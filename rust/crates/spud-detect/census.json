@@ -1,0 +1,1736 @@
+{
+ "schema": "spudguard.detect.census.v1",
+ "source_sha256": "76b1540b4948298501b81bb1a5308d2d46346126af42f7f88202a3b82e5cc0de",
+ "scope": "204 REA appendix rules + 7 explicitly mentioned IDs + 8 native rules + live inventory additions (including adapter signatures)",
+ "limitations": [
+  "REA reports 31 external descendants; only 10100 is named in supplied prose. Remaining 30 cannot be enumerated from approved specification.",
+  "No host, archive, DB or live loaded-rule inventory performed. No owner-approved drops.",
+  "Implemented means minimal normalized subtree implementation and fixtures, not upstream qualification.",
+  "Live IDs are an offline supplied snapshot, not a new production inventory. Adapter signatures have separate provenance and are not numeric Wazuh rules.",
+  "First-seen typed tuple v1 is bounded and volatile; legacy collision/update timing and group-search default remain unqualified against an upstream executable. Full decoder/corpus parity is not claimed."
+ ],
+ "entries": [
+  {
+   "id": "1",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "2",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Typed firewall category traversal root, synthetic fixtures.",
+   "spec_section": "Rule 2"
+  },
+  {
+   "id": "4",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "7",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "550",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 550"
+  },
+  {
+   "id": "553",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 553"
+  },
+  {
+   "id": "554",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 554"
+  },
+  {
+   "id": "4100",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 4100"
+  },
+  {
+   "id": "5300",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5300"
+  },
+  {
+   "id": "5301",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5301"
+  },
+  {
+   "id": "5302",
+   "level": 9,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5302"
+  },
+  {
+   "id": "5303",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5303"
+  },
+  {
+   "id": "5304",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5304"
+  },
+  {
+   "id": "5305",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5305"
+  },
+  {
+   "id": "5306",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5306"
+  },
+  {
+   "id": "5400",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5400"
+  },
+  {
+   "id": "5401",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5401"
+  },
+  {
+   "id": "5402",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5402"
+  },
+  {
+   "id": "5403",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "5404",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5404"
+  },
+  {
+   "id": "5405",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5405"
+  },
+  {
+   "id": "5406",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5406"
+  },
+  {
+   "id": "5407",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5407"
+  },
+  {
+   "id": "5500",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5500"
+  },
+  {
+   "id": "5501",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5501"
+  },
+  {
+   "id": "5502",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5502"
+  },
+  {
+   "id": "5503",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5503"
+  },
+  {
+   "id": "5504",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5504"
+  },
+  {
+   "id": "5521",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5521"
+  },
+  {
+   "id": "5522",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5522"
+  },
+  {
+   "id": "5523",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5523"
+  },
+  {
+   "id": "5551",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5551"
+  },
+  {
+   "id": "5552",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5552"
+  },
+  {
+   "id": "5553",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5553"
+  },
+  {
+   "id": "5554",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5554"
+  },
+  {
+   "id": "5555",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5555"
+  },
+  {
+   "id": "5556",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5556"
+  },
+  {
+   "id": "5557",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5557"
+  },
+  {
+   "id": "5700",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5700"
+  },
+  {
+   "id": "5701",
+   "level": 8,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5701"
+  },
+  {
+   "id": "5702",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5702"
+  },
+  {
+   "id": "5703",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5703"
+  },
+  {
+   "id": "5704",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5704"
+  },
+  {
+   "id": "5705",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5705"
+  },
+  {
+   "id": "5706",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5706"
+  },
+  {
+   "id": "5707",
+   "level": 14,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5707"
+  },
+  {
+   "id": "5709",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5709"
+  },
+  {
+   "id": "5710",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5710"
+  },
+  {
+   "id": "5711",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5711"
+  },
+  {
+   "id": "5712",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5712"
+  },
+  {
+   "id": "5713",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5713"
+  },
+  {
+   "id": "5714",
+   "level": 14,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5714"
+  },
+  {
+   "id": "5715",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5715"
+  },
+  {
+   "id": "5716",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5716"
+  },
+  {
+   "id": "5717",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5717"
+  },
+  {
+   "id": "5718",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5718"
+  },
+  {
+   "id": "5719",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "5720",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5720"
+  },
+  {
+   "id": "5721",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5721"
+  },
+  {
+   "id": "5722",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5722"
+  },
+  {
+   "id": "5723",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5723"
+  },
+  {
+   "id": "5724",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5724"
+  },
+  {
+   "id": "5725",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5725"
+  },
+  {
+   "id": "5726",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5726"
+  },
+  {
+   "id": "5727",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5727"
+  },
+  {
+   "id": "5728",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5728"
+  },
+  {
+   "id": "5729",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5729"
+  },
+  {
+   "id": "5730",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 5730"
+  },
+  {
+   "id": "5731",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5731"
+  },
+  {
+   "id": "5732",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5732"
+  },
+  {
+   "id": "5733",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5733"
+  },
+  {
+   "id": "5734",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5734"
+  },
+  {
+   "id": "5735",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5735"
+  },
+  {
+   "id": "5736",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5736"
+  },
+  {
+   "id": "5737",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5737"
+  },
+  {
+   "id": "5738",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5738"
+  },
+  {
+   "id": "5739",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5739"
+  },
+  {
+   "id": "5740",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5740"
+  },
+  {
+   "id": "5741",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5741"
+  },
+  {
+   "id": "5742",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5742"
+  },
+  {
+   "id": "5743",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5743"
+  },
+  {
+   "id": "5744",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5744"
+  },
+  {
+   "id": "5745",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5745"
+  },
+  {
+   "id": "5746",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5746"
+  },
+  {
+   "id": "5747",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5747"
+  },
+  {
+   "id": "5748",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5748"
+  },
+  {
+   "id": "5749",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5749"
+  },
+  {
+   "id": "5750",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5750"
+  },
+  {
+   "id": "5751",
+   "level": 1,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5751"
+  },
+  {
+   "id": "5752",
+   "level": 2,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5752"
+  },
+  {
+   "id": "5753",
+   "level": 2,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5753"
+  },
+  {
+   "id": "5754",
+   "level": 1,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5754"
+  },
+  {
+   "id": "5755",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5755"
+  },
+  {
+   "id": "5756",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5756"
+  },
+  {
+   "id": "5757",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5757"
+  },
+  {
+   "id": "5758",
+   "level": 8,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5758"
+  },
+  {
+   "id": "5759",
+   "level": 2,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5759"
+  },
+  {
+   "id": "5760",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5760"
+  },
+  {
+   "id": "5761",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5761"
+  },
+  {
+   "id": "5762",
+   "level": 4,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5762"
+  },
+  {
+   "id": "5763",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 5763"
+  },
+  {
+   "id": "31100",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31100"
+  },
+  {
+   "id": "31101",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31101"
+  },
+  {
+   "id": "31102",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31102"
+  },
+  {
+   "id": "31103",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31103"
+  },
+  {
+   "id": "31104",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31104"
+  },
+  {
+   "id": "31105",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31105"
+  },
+  {
+   "id": "31106",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31106"
+  },
+  {
+   "id": "31107",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31107"
+  },
+  {
+   "id": "31108",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31108"
+  },
+  {
+   "id": "31109",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31109"
+  },
+  {
+   "id": "31110",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31110"
+  },
+  {
+   "id": "31115",
+   "level": 13,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31115"
+  },
+  {
+   "id": "31120",
+   "level": 5,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31120"
+  },
+  {
+   "id": "31121",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31121"
+  },
+  {
+   "id": "31122",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31122"
+  },
+  {
+   "id": "31123",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31123"
+  },
+  {
+   "id": "31140",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31140"
+  },
+  {
+   "id": "31141",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31141"
+  },
+  {
+   "id": "31151",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31151"
+  },
+  {
+   "id": "31152",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31152"
+  },
+  {
+   "id": "31153",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31153"
+  },
+  {
+   "id": "31154",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31154"
+  },
+  {
+   "id": "31161",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31161"
+  },
+  {
+   "id": "31162",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31162"
+  },
+  {
+   "id": "31163",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31163"
+  },
+  {
+   "id": "31164",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31164"
+  },
+  {
+   "id": "31165",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31165"
+  },
+  {
+   "id": "31166",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 31166"
+  },
+  {
+   "id": "31167",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31167"
+  },
+  {
+   "id": "31168",
+   "level": 15,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31168"
+  },
+  {
+   "id": "31169",
+   "level": 15,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31169"
+  },
+  {
+   "id": "31170",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31170"
+  },
+  {
+   "id": "31171",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 31171"
+  },
+  {
+   "id": "31516",
+   "level": 6,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "80700",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 80700"
+  },
+  {
+   "id": "80701",
+   "level": 1,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80701"
+  },
+  {
+   "id": "80702",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80702"
+  },
+  {
+   "id": "80703",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80703"
+  },
+  {
+   "id": "80704",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80704"
+  },
+  {
+   "id": "80705",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80705"
+  },
+  {
+   "id": "80710",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule"
+  },
+  {
+   "id": "80711",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80711"
+  },
+  {
+   "id": "80712",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80712"
+  },
+  {
+   "id": "80713",
+   "level": 7,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80713"
+  },
+  {
+   "id": "80714",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80714"
+  },
+  {
+   "id": "80715",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80715"
+  },
+  {
+   "id": "80716",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80716"
+  },
+  {
+   "id": "80717",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80717"
+  },
+  {
+   "id": "80718",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80718"
+  },
+  {
+   "id": "80719",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80719"
+  },
+  {
+   "id": "80720",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80720"
+  },
+  {
+   "id": "80721",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80721"
+  },
+  {
+   "id": "80722",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80722"
+  },
+  {
+   "id": "80723",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80723"
+  },
+  {
+   "id": "80724",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80724"
+  },
+  {
+   "id": "80725",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80725"
+  },
+  {
+   "id": "80726",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80726"
+  },
+  {
+   "id": "80730",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80730"
+  },
+  {
+   "id": "80731",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80731"
+  },
+  {
+   "id": "80732",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80732"
+  },
+  {
+   "id": "80740",
+   "level": 12,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80740"
+  },
+  {
+   "id": "80741",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80741"
+  },
+  {
+   "id": "80742",
+   "level": 5,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80742"
+  },
+  {
+   "id": "80780",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80780"
+  },
+  {
+   "id": "80781",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80781"
+  },
+  {
+   "id": "80782",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80782"
+  },
+  {
+   "id": "80783",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80783"
+  },
+  {
+   "id": "80784",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80784"
+  },
+  {
+   "id": "80785",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80785"
+  },
+  {
+   "id": "80786",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80786"
+  },
+  {
+   "id": "80787",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80787"
+  },
+  {
+   "id": "80788",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80788"
+  },
+  {
+   "id": "80789",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80789"
+  },
+  {
+   "id": "80790",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80790"
+  },
+  {
+   "id": "80791",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80791"
+  },
+  {
+   "id": "80792",
+   "level": 3,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80792"
+  },
+  {
+   "id": "80793",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80793"
+  },
+  {
+   "id": "80794",
+   "level": 8,
+   "status": "implemented",
+   "scope": "Approved prose specification; normalized typed subtree with synthetic positive, negative and boundary fixtures.",
+   "spec_section": "Rule 80794"
+  },
+  {
+   "id": "100700",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100700"
+  },
+  {
+   "id": "100701",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100701"
+  },
+  {
+   "id": "100702",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100702"
+  },
+  {
+   "id": "100703",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100703"
+  },
+  {
+   "id": "100704",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100704"
+  },
+  {
+   "id": "100705",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100705"
+  },
+  {
+   "id": "100706",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100706"
+  },
+  {
+   "id": "100707",
+   "level": 6,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100707"
+  },
+  {
+   "id": "100708",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100708"
+  },
+  {
+   "id": "100709",
+   "level": 12,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100709"
+  },
+  {
+   "id": "100710",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100710"
+  },
+  {
+   "id": "100711",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100711"
+  },
+  {
+   "id": "100740",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100740"
+  },
+  {
+   "id": "100741",
+   "level": 0,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100741"
+  },
+  {
+   "id": "100742",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100742"
+  },
+  {
+   "id": "100743",
+   "level": 7,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100743"
+  },
+  {
+   "id": "100744",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100744"
+  },
+  {
+   "id": "100760",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100760"
+  },
+  {
+   "id": "100761",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100761"
+  },
+  {
+   "id": "100762",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100762"
+  },
+  {
+   "id": "100763",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100763"
+  },
+  {
+   "id": "100764",
+   "level": 3,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100764"
+  },
+  {
+   "id": "100765",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100765"
+  },
+  {
+   "id": "100766",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100766"
+  },
+  {
+   "id": "100767",
+   "level": 10,
+   "status": "implemented",
+   "scope": "normalized-input minimal-subtree; no full loaded-tree parity",
+   "spec_section": "Rule 100767"
+  },
+  {
+   "id": "10100",
+   "level": null,
+   "status": "not-yet",
+   "scope": "Not specified in approved prose: exact predicate/level and attachment needed; no upstream source consulted."
+  },
+  {
+   "id": "100500",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Owner-authored normalized JSON predicate replay with fixtures; no live/upstream qualification or full-log projection.",
+   "kind": "owner_rule",
+   "source": "legacy-inventory/execution/configure_wazuh_canary.py:44",
+   "ingest_mapping": "decoder=json; defense_canary exactly pipeline-test-v1"
+  },
+  {
+   "id": "100720",
+   "level": 0,
+   "status": "implemented",
+   "scope": "Owner-authored normalized JSON predicate replay with fixtures; no live/upstream qualification or full-log projection.",
+   "kind": "owner_rule",
+   "source": "legacy-inventory/defense-vulnresearch/defense_vuln_rules.xml",
+   "ingest_mapping": "decoder=json; defense_vuln_type non-whitespace root; case-sensitive _critical/_high/_medium suffix children."
+  },
+  {
+   "id": "100721",
+   "level": 10,
+   "status": "implemented",
+   "scope": "Owner-authored normalized JSON predicate replay with fixtures; no live/upstream qualification or full-log projection.",
+   "kind": "owner_rule",
+   "source": "legacy-inventory/defense-vulnresearch/defense_vuln_rules.xml",
+   "ingest_mapping": "decoder=json; defense_vuln_type non-whitespace root; case-sensitive _critical/_high/_medium suffix children."
+  },
+  {
+   "id": "100722",
+   "level": 7,
+   "status": "implemented",
+   "scope": "Owner-authored normalized JSON predicate replay with fixtures; no live/upstream qualification or full-log projection.",
+   "kind": "owner_rule",
+   "source": "legacy-inventory/defense-vulnresearch/defense_vuln_rules.xml",
+   "ingest_mapping": "decoder=json; defense_vuln_type non-whitespace root; case-sensitive _critical/_high/_medium suffix children."
+  },
+  {
+   "id": "100723",
+   "level": 4,
+   "status": "implemented",
+   "scope": "Owner-authored normalized JSON predicate replay with fixtures; no live/upstream qualification or full-log projection.",
+   "kind": "owner_rule",
+   "source": "legacy-inventory/defense-vulnresearch/defense_vuln_rules.xml",
+   "ingest_mapping": "decoder=json; defense_vuln_type non-whitespace root; case-sensitive _critical/_high/_medium suffix children."
+  },
+  {
+   "id": "100768",
+   "level": null,
+   "status": "not-yet",
+   "scope": "Not specified in approved prose: exact predicate/level and attachment needed; no upstream source consulted."
+  },
+  {
+   "id": "native:SourceLoss",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API"
+  },
+  {
+   "id": "native:AccountChange",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API"
+  },
+  {
+   "id": "native:TrustChange",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API"
+  },
+  {
+   "id": "native:ServicePersistence",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API"
+  },
+  {
+   "id": "native:DefenderFailure",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API"
+  },
+  {
+   "id": "native:ManagementAuth",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API (two-record correlation)"
+  },
+  {
+   "id": "native:CronSuccess",
+   "level": null,
+   "status": "implemented",
+   "scope": "existing BN-07 rule; separate Detector API and native_finding"
+  },
+  {
+   "id": "native:PrivilegeDenied",
+   "level": null,
+   "status": "implemented",
+   "scope": "native rule; separate Detector API and native_finding"
+  },
+  {
+   "id": "400",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "401",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "402",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "403",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "200",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "203",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. 203: Firewall traffic blocked, firewall_policy, medium, blocked.",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "SYSTEM:ESCALATION",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/nas_events.py:project/validate/disposition",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed.",
+   "ingest_mapping": "Validated service SYSTEM + event ESCALATION -> signature_id=service+\":\"+event; source_format=truenas-audit-v1; medium/investigate for either success outcome; intake.py enqueue_many revalidates.",
+   "limitations": "Collector-reported pinned TLS metadata; no authenticated actor or response authority."
+  },
+  {
+   "id": "591",
+   "level": 3,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "40112",
+   "level": 12,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "40101",
+   "level": 12,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "503",
+   "level": 3,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "501",
+   "level": 3,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "502",
+   "level": 3,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "506",
+   "level": 3,
+   "status": "implemented",
+   "kind": "upstream_rule",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md"
+  },
+  {
+   "id": "547",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "544",
+   "level": null,
+   "status": "adapter_signature",
+   "kind": "adapter_signature",
+   "source": "legacy-python-baseline/unifi_events.py:fixed/project/validate",
+   "scope": "Existing Python projection only; no Wazuh rule or Rust detector claimed. CEF class is vendor metadata, mapping is ours.",
+   "ingest_mapping": "unifi_cef.py parse_cef device_event_class_id -> unifi_events.py project -> fixed(int(cls)) signature_id=str(n); source_format=unifi-cef-v1; intake.py enqueue_many revalidates. Unclassified UniFi event, unclassified, medium, observed (default mapping).",
+   "limitations": "Source-filtered UDP is unauthenticated; no identity or attack claim."
+  },
+  {
+   "id": "11",
+   "level": null,
+   "status": "blocked",
+   "kind": "unresolved_signature",
+   "scope": "Not implemented. Bundled/upstream Wazuh semantics require held REA specification; no bundled source or enrollment-staging content read.",
+   "blocked_reason": "Production cases: Wazuh manager agent 000, category stats, severity raw 4, low, no signature text. Not in ruleset files; appears built into the analysis engine. Needs a retained raw alert to specify. Low priority."
+  },
+  {
+   "id": "500",
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule",
+   "level": 0
+  },
+  {
+   "id": "40111",
+   "status": "implemented",
+   "scope": "Owner-authored normalized typed definition and local fixtures; not deployed or full Wazuh parity.",
+   "spec_section": "WAZUH-RULE-TOPUP-REA-ANALYSIS.md",
+   "kind": "upstream_rule",
+   "level": 10
+  }
+ ],
+ "totals": {
+  "implemented": 226,
+  "not-yet": 2,
+  "adapter_signature": 9,
+  "blocked": 1
+ },
+ "live_totals": {
+  "observed_ids": 55,
+  "implemented": 45,
+  "adapter_signature": 9,
+  "blocked": 1
+ }
+}

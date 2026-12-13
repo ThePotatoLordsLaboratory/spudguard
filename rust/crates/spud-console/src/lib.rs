@@ -1,0 +1,84 @@
+//! SpudGuard console implementation.
+#![forbid(unsafe_code)]
+#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
+
+pub mod action_readiness;
+pub mod action_round;
+pub mod admin;
+pub mod ai_budget;
+pub mod answers;
+pub mod api;
+pub mod assets;
+pub mod backup_posture;
+pub mod blackbox;
+pub mod bridges;
+mod bounded_json;
+pub mod case_detail;
+pub mod case_fixtures;
+pub mod case_list;
+pub mod case_sections;
+pub mod census;
+pub mod changes;
+pub mod check_cards;
+pub mod checks_reading;
+pub mod cases;
+pub mod compat;
+pub mod custody_audit;
+pub mod demo;
+pub mod desk;
+pub mod display;
+pub mod error;
+pub mod facts;
+pub mod site;
+pub mod files;
+pub mod fixtures;
+pub mod front_line;
+pub mod health;
+pub mod incident_timeline;
+pub mod integration_inventory;
+pub mod inventory;
+pub mod jsonview;
+pub mod listener;
+pub mod live;
+pub mod logic;
+pub mod looks;
+pub mod machines;
+pub mod manager_notes;
+pub mod model;
+pub mod model_control;
+pub mod notification_backlog;
+pub mod operator;
+pub mod ops_state;
+pub mod opt_in;
+#[cfg(test)]
+mod optional_panels_tests;
+pub mod owner_answer;
+pub mod owner_requests;
+pub mod phone;
+pub mod playbooks;
+pub mod posture_pack;
+pub mod printable_export;
+pub mod qol;
+pub mod qr;
+pub mod recovery_checklist;
+pub mod redact;
+pub mod release_onboarding;
+pub mod retrospective_view;
+pub mod server;
+pub mod resources;
+pub mod settings;
+pub mod settings_fixtures;
+pub mod shadow;
+pub mod sign_in_limit;
+pub mod sources;
+pub mod synthetic;
+pub mod telemetry;
+pub mod traffic;
+mod network;
+mod network_process;
+pub use network_process::network_reader_entry;
+pub mod validate;
+pub mod views;
+
+pub const CRATE: &str = env!("CARGO_PKG_NAME");

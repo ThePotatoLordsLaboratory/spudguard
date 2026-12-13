@@ -1,0 +1,41 @@
+{
+  "nftables": [
+    {
+      "metainfo": {
+        "version": "1.1.3",
+        "release_name": "Commodore Bullmoose #4",
+        "json_schema_version": 1
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "tel_rate",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 29,
+        "size": 65535,
+        "flags": [
+          "timeout",
+          "dynamic"
+        ],
+        "timeout": 600,
+        "elem": [
+          {
+            "elem": {
+              "val": "tap9901i0",
+              "expires": 599,
+              "limit": {
+                "rate": 256,
+                "burst": 0,
+                "per": "second",
+                "rate_unit": "kbytes",
+                "burst_unit": "bytes"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

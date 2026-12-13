@@ -1,0 +1,103 @@
+# SpudGuard root reader: a short one-shot that reads the root-only places the sensor
+# cannot open (/root/.ssh, /var/spool/cron, /etc/sudoers, /etc/sudoers.d and the approved
+# accounts' .ssh and user-unit folders) and writes names, metadata and SHA-256 digests to
+# /run/spud-rootwatch/state.v1 for the sensor. It writes one more file there, for itself
+# only: verified.v1, in which run each kept hash was last read in full (no names, no
+# content). It keeps only these two files between runs. See docs/ROOT-READER.md.
+#
+# Shipped as a file only. Nothing in this repository installs, enables or starts it.
+# It is OPTIONAL: without it the sensor works as before and lists the places it cannot
+# watch (fim_watch_holes). It is started only by spud-rootwatch.path and
+# spud-rootwatch.timer; it is not enabled on its own and takes no arguments.
+#
+# Why root with one capability, not a dedicated account with that capability: the
+# sensor trusts the state file only when it and its folder belong to root and nobody
+# else may write them. A dedicated account would make that rule "root, or this other
+# account whose id the sensor must look up", and would mean one more account on every
+# machine. The root identity is narrowed instead: SecureBits=noroot-locked gives uid 0 no
+# capability of its own, the one capability (CAP_DAC_READ_SEARCH: read and search any
+# file and folder, nothing else) is ambient and bounded, the whole file system is
+# read-only except the runtime folder, there is no network of any kind, and the system
+# calls that could signal or trace other root processes, change ownership, mount, or
+# change identity are filtered out. What uid 0 still has without capabilities is the
+# owner's access to root-owned files; ProtectSystem=strict and ProtectHome=read-only make
+# every one of them read-only here, and PrivateDevices/PrivateTmp/PrivateIPC hide the rest.
+#
+# `systemd-analyze security spud-rootwatch.service` reasoning (not run here): the items
+# left exposed are User=root (see above), and the AF_UNIX-free, network-free,
+# syscall-filtered, read-only remainder scores close to the lowest exposure a service
+# that must read root-only files can have.
+
+[Unit]
+Description=SpudGuard root reader (root-only places for the sensor's file watch)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/spud-rootwatch
+
+# Identity: root, narrowed to one capability. Group is the sensor's account group, so
+# the runtime folder (0750) and the state file (0640) are readable by the sensor and by
+# nobody else besides root.
+User=root
+Group=spudguard-agent
+SecureBits=noroot-locked
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+UMask=0027
+
+# The only writable place: /run/spud-rootwatch (root:spudguard-agent 0750), kept between
+# runs so the sensor always finds the last state and the reader its side file (it is a
+# tmpfs: gone at reboot, until the timer's first run; without the side file a run keeps
+# no hash and reads everything again within its budget).
+RuntimeDirectory=spud-rootwatch
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+
+# Budget. The reader holds at most 4,096 entries' metadata, one 64 KiB read buffer and,
+# during the run, its previous state file (at most 2 MiB) and side file (at most 1 MiB);
+# ceiling 16 MB (the resident size has not been measured again since the kept hashes,
+# 2026-11-28). A run reads at most 16 MiB of file
+# content and stops listing after 15 s; it first waits until 10 s have passed since the
+# last state file, so a folder that changes all the time causes at most 6 runs a minute.
+MemoryMax=16M
+MemorySwapMax=0
+CPUQuota=50%
+TasksMax=4
+LimitNOFILE=64
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45
+
+# File system: everything read-only, home folders and /root included.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+
+# No network at all.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=none
+
+# Kernel and process surface.
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @swap @reboot @raw-io @module @debug @cpu-emulation @obsolete @clock @setuid @chown @keyring @ipc
+SystemCallFilter=~kill tkill rt_sigqueueinfo pidfd_send_signal process_vm_readv process_vm_writev
+SystemCallErrorNumber=EPERM

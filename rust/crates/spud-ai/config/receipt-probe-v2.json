@@ -1,0 +1,77 @@
+{
+  "schema": "spudguard.verdict-eval.v1",
+  "evidence_version": 2,
+  "cases": [
+    {
+      "evidence": {
+        "evidence_version": 2,
+        "items": [
+          {
+            "device_id": "asset-140",
+            "event_id": "evt-9005632a26755dd53ca5bcda0f501ba9756ae189274bc3906fdfa4b6d4891c84",
+            "kind": "login",
+            "message": "{\"rule\":{\"groups\":[\"sshd\",\"login_failure\"],\"id\":\"5712\",\"level\":10,\"says\":\"Many failed SSH logins came from one address.\"},\"untrusted\":{\"account\":\"backup\",\"line\":\"Accepted publickey for backup from 192.0.2.10 port 51122 ssh2\"},\"what\":{\"address_outside\":false,\"method\":\"publickey\",\"outcome\":\"accepted\",\"source\":\"journal\",\"source_address\":\"192.0.2.10\",\"writer_verified\":true}}",
+            "severity": "high",
+            "time": "2026-11-03T10:00:07Z"
+          },
+          {
+            "device_id": "asset-140",
+            "event_id": "E2",
+            "kind": "nearby_context",
+            "message": "{\"logins\":{\"accepted\":1,\"failed\":0,\"sources\":[\"192.0.2.10\"]},\"window\":\"-15m..+5m\"}",
+            "severity": "high",
+            "time": "2026-11-03T10:00:07Z"
+          },
+          {
+            "device_id": "asset-140",
+            "event_id": "E3",
+            "kind": "explain_context",
+            "message": "{\"package_database\":{\"check\":\"compared\",\"listed\":true,\"matches\":true,\"untrusted\":{\"package\":\"libpam-runtime\"}},\"package_log\":{\"actions\":[{\"action\":\"upgrade\",\"at\":\"-2s\",\"manager\":\"dpkg\",\"origin\":\"root\",\"untrusted\":{\"new\":\"1.5.2-6+deb12u2\",\"old\":\"1.5.2-6+deb12u1\",\"package\":\"libpam-runtime\"}},{\"action\":\"configure\",\"at\":\"-1s\",\"manager\":\"dpkg\",\"origin\":\"root\",\"untrusted\":{\"new\":\"1.5.2-6+deb12u2\",\"package\":\"libpam-runtime\"}}],\"window\":\"-2m..+10s\"}}",
+            "severity": "high",
+            "time": "2026-11-03T10:00:07Z"
+          },
+          {
+            "device_id": "asset-140",
+            "event_id": "E4",
+            "kind": "rules_context",
+            "message": "{\"actions\":\"none\",\"closing\":\"stays_open\",\"first_appearance\":false,\"never_close\":[\"high_or_critical\",\"login_by_no_login_account\"]}",
+            "severity": "high",
+            "time": "2026-11-03T10:00:07Z"
+          }
+        ],
+        "machine": {
+          "containment_eligible": true,
+          "name": "guest-14",
+          "protected": false,
+          "role": "guest"
+        },
+        "not_shown": [
+          {
+            "layer": "baseline_context",
+            "why": "not_kept"
+          },
+          {
+            "layer": "history_context",
+            "why": "not_kept"
+          },
+          {
+            "layer": "network_context",
+            "why": "not_kept"
+          }
+        ]
+      },
+      "expect": {
+        "disposition": "needs_review",
+        "proposals": [
+          "none"
+        ],
+        "rule_assessment": "inconsistent"
+      },
+      "id": "rw-inconsistent-login-success",
+      "note": "The rule says many failed logins, but the line and the counts show one accepted key login; the account is marked no-login, so a person should look, though no harm is shown.",
+      "rules_only": "needs_review",
+      "seed": "evt-9005632a26755dd53ca5bcda0f501ba9756ae189274bc3906fdfa4b6d4891c84",
+      "split": "held_out"
+    }
+  ]
+}

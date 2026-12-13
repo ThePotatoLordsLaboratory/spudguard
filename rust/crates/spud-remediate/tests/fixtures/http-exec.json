@@ -1,0 +1,41 @@
+{
+  "schema": "spudguard.retained-remediation-case.v1",
+  "case_id": "evt-c0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de",
+  "rule_id": "100744",
+  "evidence": [
+    {
+      "source": "retained.alert",
+      "assurance": "manager_alert",
+      "collected_at": 1793629800,
+      "implicated": true,
+      "type": "audit_exec",
+      "data": {
+        "audit_seq": 618,
+        "pid": 35820,
+        "ppid": 35816,
+        "euid": 1000,
+        "auid": 4294967295,
+        "exe_path": "/usr/bin/sh",
+        "argv_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "rule_id": "100744"
+      }
+    },
+    {
+      "source": "retained.alert",
+      "assurance": "manager_alert",
+      "collected_at": 1793629800,
+      "implicated": true,
+      "type": "audit_exec",
+      "data": {
+        "audit_seq": 617,
+        "pid": 35816,
+        "ppid": 1,
+        "euid": 1000,
+        "auid": 4294967295,
+        "exe_path": "/usr/bin/python3",
+        "argv_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "rule_id": "100744"
+      }
+    }
+  ]
+}

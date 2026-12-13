@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SpudGuard approval</title><script src="/ceremony.js" defer></script></head>
+<body><h1>SpudGuard passkey preview</h1><p>Passkeys are not available in production. Real phone testing is still required.</p>
+<p>The phone prompt shows the site name, not the action. Read the exact manifest below. Independently check the node's own notification naming the target and action. Queued does not mean delivered. A compromised page can misdescribe an action.</p>
+<button id="load" type="button">Load pending action</button><pre id="action">No action loaded.</pre><button id="approve" type="button" disabled>Approve this exact action</button>
+<h2>Register a passkey</h2><p>Generate a fresh random challenge in the node root Shell. Enter that challenge here. Validate the result in that same Shell against the original challenge. This page cannot pin or replace a key.</p>
+<label>Node challenge <input id="challenge" autocomplete="off" spellcheck="false"></label>
+<button id="register" type="button">Create registration blob</button>
+<label>Single line result <textarea id="output" readonly rows="8" spellcheck="false"></textarea></label><button id="copy" type="button">Copy result</button><p id="status" role="status"></p></body></html>

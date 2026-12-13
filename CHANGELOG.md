@@ -1,0 +1,69 @@
+# Changelog
+
+## 1.0.0 - 2026-12-13
+
+This entry describes the source for the first release. Check the [release gates](docs/ROADMAP-TO-RELEASE.md) before relying on an integration or installing binaries.
+
+### Collection and evidence
+
+- Linux sensors follow selected journal, audit, file and log sources. A durable spool tracks delivery and gaps. The gateway authenticates enrolled sensors over pinned mutual TLS 1.3.
+- The manager normalizes events, correlates findings and keeps cases in SQLite. Network inputs include IPFIX and NetFlow v9. One can generate daily summaries without asking a model.
+- The optional black box stores compressed segments locally. Retain-until-clear is the default full-box policy. Overwrite is opt-in. Both storage pressure and incomplete coverage matter when interpreting a case.
+- `spudd blackbox-storage` displays the newest reported capacity, fill, state and audit result. `spudd blackbox-audit` requests a bounded sample from one named or randomly selected eligible sensor. Reconciliation checks checkpoints and scans returned records for typed findings and threat indicators.
+- Network telemetry on every path. `spud-agent` decodes Linux audit `SOCKADDR` records (IPv4, IPv6 and Unix destinations with the owning PID, executable and system call) and adds TCP state, inode, send and receive queues and bounded process attribution to `/proc/net` socket records; `record_baseline_and_closing` is opt-in. `spud-flow` alerts carry the full 5-tuple, packets, bytes, direction, TCP flags and interfaces, and city, region and country names when a local database has them. The network sensor's full records (ports, protocol, direction, bytes and packets, duration, state, DNS, TLS and HTTP) are unpacked into per-peer summaries, and `spud-ingest` keeps every socket, process and `SOCKADDR` field.
+- Offline IP intelligence (`spud-proto::ip_intel`), with no lookup ever sent: IP scope (LAN and RFC 1918, Tailscale and CGNAT, loopback, site inside, public), IANA IPv4 `/8` and IPv6 regional registry, and 107 port, service and risk labels work out of the box. Optional local MaxMind or DB-IP `.mmdb` files (City or Country, and ASN) in `[geoip] dir` (site) or `geoip_dir` (console) add country, region, city and AS. They are read once, read-only and size-bounded, and links are refused.
+- Quiet-day spot audits are opt-in and off by default. The manager's tick uses a UTC threshold and a once-per-day guard, and requests an audit only after positive attack-check coverage. Console storage meters, the random-pull button and the brief receipt still need integration verification.
+
+### Console and operator workflow
+
+- Server-rendered pages for the brief, machines, network, cases, models, playbooks, backups and settings. SVG charts and text summaries require no JavaScript.
+- Labeled device sessions, one-use tickets, sign-out controls and a read-only approval helper. The ticket QR contains just the sign-in address. Treat an **authenticator enrollment QR** as a secret.
+- Optional Admin Mode unlock with a salted PBKDF2-HMAC-SHA256 verifier (600,000 rounds), six-digit TOTP with replay protection or an SSH challenge, including supported FIDO2-backed keys. It stays on until locked, sign-out, device revocation or the session's end, up to 14 days.
+- A device sign-in lasts 14 days on the loopback address and on a private host name alike, and for all of it the device may answer cases, change settings and use Admin Mode.
+- **Needs you** (`/needs-you`) takes 1-tap rulings: **Safe / Routine**, **Needs a look** or **Suspicious**. The opt-in **Ask Line 3 (Auto-decide)** (`allow_line3_auto_decide`) asks Line 3 about one case at a time, up to 240 an hour, and shows **Line 3 decided & why**. The ruling is recorded as advice, never acted on.
+- A case page's **Network & connection evidence** fold lists connected addresses with offline location, AS and scope, ports and services, direction, bytes and packets, state and the owning process (from Linux audit records, and from `/proc` only for processes the sensor's account may read under its hardened systemd unit), links each address to `/traffic?ip=…` and fences untrusted machine text. **Needs you** shows a compact network and process line, `/traffic` tags ports and scopes, and **Settings → Inputs** shows the offline GeoIP status read-only.
+- Calls per hour are editable after an admin unlock on **AI & Models** and **Settings**: up to 3,600 an hour for each model line and up to 600 an hour for an external Line 3 advisor.
+- **Prepare a case for sharing** (`allow_case_export` with the site's `allow_console_exports_and_verify`): a scrubbed `spudguard.community-case.v1` preview of one case, downloaded as `.json` or `.md` bound to the reviewed `bundle_sha256`. Addresses, MACs, host and user names, home paths (quoted or not, spaces included), private domains, credentials, exact times and raw case IDs are removed, and a survivor refuses the bundle. Nothing is uploaded.
+- **Community batch share** on the case list (same two switches): 1 to 5,000 cases (500 by default), newest first from the hot queue and then the archive, as one `spudguard.community-case-batch.v1` `.jsonl` file of at most 16 MiB. One random salt per batch keeps `host-` pseudonyms consistent inside it and unlinkable across batches. Each case, each line and the whole file are checked; a case that leaks or shows another case's names is left out and counted. A session-bound preview is downloaded exactly as reviewed within 15 minutes. Nothing is uploaded.
+- Manager-validated requests for model tests, model selection, pause and layer settings. Time-limited Away and Maintenance announcements, routine drafts for review and an enrollment sheet for a new sensor. A draft never changes policy by itself.
+- UTC quiet hours defer routine notifications. Critical and urgent system alerts pass through. Test notification, sanitized JSON and HTML case export, backup confidence and read-only verification use individually configured console bridges.
+- **Black & Ivory** is the console's only look: three finishes (Obsidian Rail + Ivory, Obsidian & Ivory Dark, Warm Ivory Studio) and three accents (Cobalt, Harvest Gold, Pure Ink), chosen during `/setup` or at `/settings?tab=theme`, with no script, and Live or Paused motion. The earlier looks and their top-navigation shell are removed, and a display choice saved by an older console is read into the nearest Black & Ivory finish and accent.
+- **Machines** shows each sensor's own reported memory and processor use beside its planned RAM, CPU and Black Box budget.
+- The expanded provider picker, local-time controls, pending draft list and first-run checklist remain previews or integration work.
+
+### Model review and playbooks
+
+- Optional deterministic guard before the first model. Line 2 reviews evidence with citations. A separate reviewer may assess a proposed action. A model never receives execution authority.
+- Thirty-eight provider profiles distinguish local endpoints, API keys, accounts and enterprise credentials. Seven profiles describe account sign-in. Clean-room OAuth implements RFC 8628 device authorization and RFC 7636 PKCE, including redirect and paste-code support in the library. The live bridge currently offers device authorization only.
+- Provider-specific verification, device destination checks, bounded model discovery with a five-minute cache, reasoning-effort limits and Vercel team lookup. No embedded third-party client secrets.
+- Line 3 external agent configuration, signed probe and advisory webhook contract. A probe does not establish automatic case delivery: a case packet is sent only when an operator asks Line 3 about that case. An external reply cannot satisfy a required second vote.
+- Lines 1 and 2 are shown a case's network peers (address, scope, region, country, AS, direction, transport, ports with service and risk, counts, bytes, packets, duration, TCP states and owning process), flow alerts, `spud-net-watch` sockets and audit destinations. Line 3 (`spudguard.escalation.v1`) gets up to 2,400 characters per summary with the event, the review document, the sensor's evidence, nearby network records, playbook facts and the Line 1 and Line 2 readings. Only secrets are masked for the review lines; addresses, MACs, host names, user names and paths are scrubbed only on export and sharing. An external Line 3 advisor may be allowed 1 to 600 calls an hour.
+- Sixteen compiled scenarios. Preview TOML or JSON packs up to 64 KiB, inspect the diff and export a sanitized version. Custom rules can tighten the compiled floor. Added scenarios are advisory. The manager’s compiled evaluation is shadow only. Applying saved custom limits to this path remains unverified.
+- Verdict v2 records a rule assessment and proposed class when requested. Both decision-use switches remain unavailable.
+
+### Network host quarantine
+
+- Opt-in with the console's `allow_quarantine_actions`; every change needs a live Admin Mode unlock. With it off (the default), and in **Trial** or **Learning**, SpudGuard is advisory and changes no host. A fresh site is in **Trial** (never acts) with an **empty per-host allowlist**. **Learning** records dry-run "would act" decisions only. In **Live**, a Line 2 `suspicious` reading on a high or critical case for an allowlisted, unprotected host can open a lease-bounded quarantine automatically. Line 3 inspects or repairs a quarantined host only on the operator's explicit press.
+- Protected infrastructure from the site file (SpudGuard's own machines, gateways, name servers, owner addresses, time sources, network host endpoints, the manager's guest) is checked before and after the allowlist. No live quarantine opens while the manager's address is unknown.
+- One **Emergency stop** (**Stop actions and request release**) stops every playbook and asks every network host to release; it cannot be turned off while a release is unconfirmed.
+- Eight network host providers with **Test connection**: UniFi, Proxmox VE, OPNsense, pfSense, MikroTik, OpenWrt, Linux `nftables` and a signed HMAC webhook. A quarantine or release counts only when the provider affirmatively confirms it. Proxmox VE state is journaled before any change and restored on release. MikroTik and local `nftables` also end the quarantine themselves at lease end.
+- Four built-in action playbooks: `quarantine_and_line3_inspect`, `persistence_quarantine_and_repair`, `lateral_movement_quarantine` and `forensic_capture_only`. Line 3 proposes confined, bounded tool calls inside the lease; repairs write an exact-undo snapshot first and run only through a repair door named in the site's `quarantine-site.json`, never a raw shell.
+- Drivers are tested against the providers' documented interfaces. Prove your own router, firewall or hypervisor in Learning before Live.
+
+### Recovery and operations
+
+- Manager snapshots, read-only checks and restore drills. Keep an independent gateway backup. Rehearse recovery of the matched pair before upgrading.
+- Offline checks for readiness, recovery, canaries, backup posture, restoration and case custody. Optional report refresh timers cover posture, custody and notification backlog.
+- Resource plans: the manager and gateway size their Tokio runtime and SQLite cache from a saved plan at startup (`lightweight` by default). `spudctl resources` previews every change until `--apply`. The console editor is off by default. No tool changes a service limit.
+- Separate privileged tools remain disabled. Offline Stage A4 helpers for `collect_evidence` and `exact_undo_fix` are library code behind a verified lease or Q2 hold and a fresh owner hardware approval. No shipped program runs them.
+- Release targets are Linux x86_64 and aarch64. Verify the signed checksum for the exact bundle before use.
+
+### Limits
+
+- No independent security audit.
+- The separate privileged `spud-execd` containment is not qualified on production hardware and stays off. Stage A3 requires physical FIDO2 approvals. Stage A4 requires isolated drills and demonstrated rollback.
+- `exact_undo_fix` and `collect_evidence` are held: no shipped program runs them, and they stay unqualified until Stage A4 drills pass. Phone passkeys are a preview only.
+- No native Windows or macOS sensor. Windows and macOS PCs can use the browser console and are visible to network summaries. See [Upcoming updates](docs/UPCOMING-UPDATES.md).
+- Posture pack settings exist, but the manager does not read them yet. Delivery to a notification service cannot prove handset receipt.
+- The sensor target is 32,000,000 bytes combined RSS including helpers and half a CPU core on average, with a 40,000,000-byte working ceiling only for a measured Black Box need. Measure locally. No fleet-wide fit is claimed.
+- [Third-party licence texts](THIRD-PARTY-LICENSES.txt) are collected from the locked crate archives. All 331 of 331 crates resolve to verbatim notices (0 unresolved entries). Ten crates whose crates.io archives omit a standalone licence file were resolved from their exact packaged upstream VCS revisions.

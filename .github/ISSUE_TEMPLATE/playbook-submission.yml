@@ -1,0 +1,45 @@
+# Share a playbook without a pull request. Security issues: SECURITY.md, privately.
+name: "Share or propose a playbook"
+description: "Share a detection scenario, custom playbook pack, or response runbook with the SpudGuard community"
+labels: ["playbook", "community"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing. Playbooks in SpudGuard 1.0.0 run in **shadow only**: they record what they would propose and act on nothing. A custom pack can only tighten the compiled playbooks, and new scenarios are advisory.
+
+        Use synthetic data only: reserved addresses such as `192.0.2.10` or `198.51.100.20`, and names such as `nas.example.test`. For a security problem, follow SECURITY.md privately instead.
+  - type: input
+    id: scenario
+    attributes:
+      label: Scenario name and threat covered
+      placeholder: "Example: unexpected SMB share enumeration from a guest device"
+    validations:
+      required: true
+  - type: textarea
+    id: signals
+    attributes:
+      label: Signals and log sources used
+      description: Sensor records, flow records, DNS summaries, alert rules or other sources, and the pattern that should trigger it.
+    validations:
+      required: true
+  - type: textarea
+    id: actions
+    attributes:
+      label: Proposed shadow actions and safety limits
+      description: What it would propose, the severity floor, the operator window and the hard stops. Nothing may enable live containment.
+    validations:
+      required: true
+  - type: textarea
+    id: pack
+    attributes:
+      label: Optional pack or runbook snippet (sanitized)
+      description: A JSON or TOML pack (schema `spudguard.custom-playbooks.v1`) or runbook steps. Check it in the `/playbooks` dry run first.
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: "I removed all real IPs, hostnames, MACs, tokens, and private lab details"
+          required: true

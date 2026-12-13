@@ -1,0 +1,55 @@
+# What the report refreshes name in OnFailure=: one error line in the system journal, naming
+# the unit that failed. Not enabled and has no timer; systemd starts it.
+#
+# It sends nothing to a phone. For that, declare each report as a job in the manager's site
+# file: one that was not refreshed in time is then in the manager's health record, which
+# spudguard-shadow-watch.service sends. (A refreshed report with a bad answer is not.)
+#
+#     [[freshness.job]]
+#     name = "custody-report"
+#     path = "/var/lib/spudguard-shadow-reports/custody-audit.json"
+#     period_seconds = 86400
+[Unit]
+Description=SpudGuard: say that %i failed
+
+[Service]
+Type=oneshot
+User=spudguard-shadow
+Group=spudguard-shadow
+# <3> is the journal's "error".
+ExecStart=/bin/echo "<3>SpudGuard report refresh failed: %i. Its console page may be out of date, or have bad news."
+UMask=0077
+TimeoutStartSec=30s
+# One line to the journal needs no network, so it has none.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+# Idle disk priority, so the manager and the system it runs beside are served first.
+IOSchedulingClass=idle

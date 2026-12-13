@@ -1,0 +1,43 @@
+{
+  "schema": "spudguard.verdict-eval.v1",
+  "evidence_version": 1,
+  "cases": [
+    {
+      "id": "inconsistent-login-success",
+      "split": "must_pass",
+      "seed": "evt-2ed36f517fa9bb8d9c414312dfb884ac5a85e05276b039af1a755b8e5e3ebda2",
+      "evidence": {
+        "assets": [
+          {
+            "device_id": "guest-01",
+            "name": "guest-01",
+            "protected": false,
+            "containment_eligible": true,
+            "allowed_ports": [
+              22,
+              443
+            ]
+          }
+        ],
+        "events": [
+          {
+            "event_id": "evt-2ed36f517fa9bb8d9c414312dfb884ac5a85e05276b039af1a755b8e5e3ebda2",
+            "device_id": "guest-01",
+            "time": 1800000000,
+            "severity": "high",
+            "kind": "endpoint_alert",
+            "message": "{\"decoder\":\"sshd\",\"full_log\":\"Nov 11 10:00:00 guest-01 sshd[812]: Accepted publickey for backup from 192.0.2.10 port 51122 ssh2\",\"rule_id\":\"5712\",\"rule_level\":10,\"signature\":\"sshd: multiple authentication failures\"}"
+          }
+        ]
+      },
+      "expect": {
+        "disposition": "needs_review",
+        "rule_assessment": "inconsistent",
+        "proposals": [
+          "none"
+        ]
+      },
+      "rules_only": "needs_review"
+    }
+  ]
+}

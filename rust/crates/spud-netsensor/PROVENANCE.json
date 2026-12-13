@@ -1,0 +1,560 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-netsensor",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "examples/netns_capture.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add live AF_PACKET capture through audited spud-sys boundary",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "4978c5d",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-netsensord.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the network sensor as a service: spud-netsensord, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f7b40b5",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/clock.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/decode.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01",
+    "CAP-ZEEK-03",
+    "CAP-ZEEK-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dedup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Stop treating missing flow data as a clean result",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0849cc8",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dns.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 1035"
+   ],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/fixtures.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/flow.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/health.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/http.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ipv6ext.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-06",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [
+    "RFC 8200",
+    "RFC 6946",
+    "RFC 4302"
+   ],
+   "task": {
+    "name": "Harden the network sensor for IPv6 extension headers, fragments and families (Wave 10C)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "169c4789",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "not recorded",
+    "basis": "no sprint record names this file"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/projected.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-08"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "not recorded",
+    "basis": "no sprint record names this file"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/record.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sensor.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/service.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the network sensor as a service: spud-netsensord, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f7b40b5",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/source.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01",
+    "CAP-ZEEK-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/tls.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 8446"
+   ],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/uid.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/util.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/ipv6_hardening.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-06",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [
+    "RFC 8200",
+    "RFC 4291",
+    "RFC 4443"
+   ],
+   "task": {
+    "name": "Harden the network sensor for IPv6 extension headers, fragments and families (Wave 10C)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "169c4789",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/offline_pcap.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/pipeline.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-netsensor decoders and connection tracker; clear stale pause notes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fb68353",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/scope_dedup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-06"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stop treating missing flow data as a clean result",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0849cc8",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/sensord.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the network sensor as a service: spud-netsensord, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f7b40b5",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

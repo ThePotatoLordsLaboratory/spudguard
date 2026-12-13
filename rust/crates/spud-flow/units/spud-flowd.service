@@ -1,0 +1,63 @@
+# There is deliberately no [Install] section: nothing enables this unit. Enablement is a separate
+# decision that needs the network owner's approval (see FLOWD-INSTALL.md).
+[Unit]
+Description=SpudGuard flow collector (IPFIX / NetFlow v9) and flow detector
+Documentation=file:/usr/local/share/doc/spudguard/FLOWD-INSTALL.md
+ConditionPathExists=/etc/spud-flow/flowd.json
+After=local-fs.target network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/libexec/spudguard/spud-flowd --config /etc/spud-flow/flowd.json
+# A fixed service account: this program learns MACs and paths in memory only and owns its files.
+User=spud-flow
+Group=spud-flow
+StateDirectory=spud-flow
+StateDirectoryMode=0700
+# Optional, for a manager on this host: when flowd.json sets shared_output_dir, the installer adds
+# a drop-in, for example /etc/systemd/system/spud-flowd.service.d/shared-output.conf containing
+#   [Service]
+#   ReadWritePaths=/var/lib/spud-flow-out
+# (see FLOWD-INSTALL.md). Without it the file system stays read-only there. The umask below stays:
+# the service itself sets the alert file in that directory to 0640.
+UMask=0077
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=30s
+# It listens on UDP and needs nothing else, so no capability is granted and nothing else is reachable.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Everything inbound and outbound is denied. The installer must add a drop-in that names the
+# exporter, for example /etc/systemd/system/spud-flowd.service.d/exporter.conf containing
+#   [Service]
+#   IPAddressAllow=192.0.2.10
+# Until that file exists and names the exporter, no flow datagram can reach the service.
+IPAddressDeny=any
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

@@ -1,0 +1,16 @@
+# Runs spud-rootwatch.service 30 s after boot and 5 minutes after each run ends, whatever
+# changed: the fallback for changes the path unit cannot see and the freshness the sensor
+# checks (it treats a state file older than 15 minutes as stale). See docs/ROOT-READER.md.
+# Shipped as a file only.
+
+[Unit]
+Description=SpudGuard root reader: regular run
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=spud-rootwatch.service
+
+[Install]
+WantedBy=timers.target

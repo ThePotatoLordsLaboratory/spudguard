@@ -1,0 +1,64 @@
+# There is deliberately no [Install] section: nothing enables this unit. Enablement is a separate
+# decision that needs the host owner's approval (see SENSORD-INSTALL.md).
+[Unit]
+Description=SpudGuard network sensor (own-host traffic metadata)
+Documentation=file:/usr/local/share/doc/spudguard/SENSORD-INSTALL.md
+ConditionPathExists=/etc/spud-netsensor/netsensord.json
+After=local-fs.target network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/libexec/spudguard/spud-netsensord --config /etc/spud-netsensor/netsensord.json
+# A fixed service account, not DynamicUser: it owns its record and health files and nothing else.
+User=spud-netsensor
+Group=spud-netsensor
+StateDirectory=spud-netsensor
+StateDirectoryMode=0700
+# Optional, for a manager on this host: when netsensord.json sets shared_output_dir, the installer
+# adds a drop-in, for example /etc/systemd/system/spud-netsensord.service.d/shared-output.conf
+# containing
+#   [Service]
+#   ReadWritePaths=/var/lib/spud-netsensor-out
+# (see SENSORD-INSTALL.md). Without it the file system stays read-only there. The umask below stays:
+# the service itself sets the record files in that directory to 0640.
+UMask=0077
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=30s
+# Opening the capture socket is the only privileged operation, and this is the only capability
+# granted. Nothing needs a privilege after the open.
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_RAW
+AmbientCapabilities=CAP_NET_RAW
+# AF_PACKET is the capture socket. AF_NETLINK and AF_UNIX are what the C library uses inside
+# if_nametoindex() to resolve the interface name. AF_INET/AF_INET6 are deliberately absent: the
+# sensor opens no network connection and resolves no name.
+RestrictAddressFamilies=AF_PACKET AF_UNIX AF_NETLINK
+# Nothing inbound or outbound is reachable from this process.
+IPAddressDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

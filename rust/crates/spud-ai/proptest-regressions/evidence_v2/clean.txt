@@ -1,0 +1,11 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1bfefdd00443c6a0ceedadc27514cb86457cd897ea2eadac5b0d3ffb501ff691 # shrinks to raw = "\\#", max = 4
+cc a20bb4aef01f1e7b37f474b5e0edbd4c880fa4bb00202caf82cd688dc68cec33 # shrinks to raw = "PwD:0", max = 15
+cc 57189cdb33587536fe41dad8485b1eb891bb65afb267d3ed9662c47179f2d02d # shrinks to raw = ";\\#a00!!!AA!AA0!0AaAaAAa!A0A!!AAA0!aAAAAaa!A0A!aa!0a0aa0a!A0!'A0: ", max = 6
+cc 041701377b9f06cffd3612d969e90d962615dd0a0e35d2c68c958f63caf52002 # shrinks to raw = "0AAa00a!0A!!0AA!!a00aA0aAaaaAAAA0![pwd:!;!!AaAaA0A!AAAa!", max = 49
+cc 5c8eb39bebca410de01fdc657dfc6c700144d5e3817ae00628e89e8ebf723222 # shrinks to raw = "?0$0AA=0!Aaa0!0AAAa!A!!A!0aAA0!A!AaA!0!A!A!0aa![R.!!AaA000!000!00", max = 10

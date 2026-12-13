@@ -1,0 +1,136 @@
+# SpudGuard Rust workspace. See CONVENTIONS.md for development guidelines.
+# Build from this workspace with the checked-in Cargo.lock.
+
+[workspace]
+resolver = "3"
+members = [
+    # Shared formats and storage
+    "crates/spud-proto",
+    "crates/spud-store",
+    # Services and libraries
+    "crates/spud-core",
+    "crates/spud-cases",
+    "crates/spud-ingest",
+    "crates/spud-ai",
+    "crates/spud-notify",
+    "crates/spud-console",
+    "crates/spud-response",
+    "crates/spud-execd",
+    "crates/spud-remediate",
+    "crates/spud-wire",
+    "crates/spud-agent",
+    "crates/spud-backup",
+    "crates/spudctl",
+    # Detection, collection and operations
+    "crates/spud-detect",
+    "crates/spud-netsensor",
+    "crates/spud-sys",
+    "crates/spud-labgate",
+    "crates/spud-flow",
+    "crates/spud-intel",
+    "crates/spudd",
+    # Receivers for the gateway, storage and DNS servers
+    "crates/spud-feeds",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+publish = false
+authors = ["SpudGuard owner"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"
+
+[workspace.dependencies]
+# --- internal ---------------------------------------------------------------
+spud-proto = { path = "crates/spud-proto", version = "1.0.0" }
+spud-store = { path = "crates/spud-store", version = "1.0.0" }
+# Executor-safe by default: the `desk` feature (SQLite, tokio, serde_json) is opt-in.
+spud-response = { path = "crates/spud-response", version = "1.0.0", default-features = false }
+spud-wire = { path = "crates/spud-wire", version = "1.0.0" }
+
+# --- serialization / errors ---------------------------------------------------
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.17"
+anyhow = "1.0.100"
+ciborium = "0.2.2"
+toml = "1.0"
+
+# --- async / io ----------------------------------------------------------------
+tokio = { version = "1.48", features = ["full"] }
+tokio-util = { version = "0.7.16", features = ["codec", "io", "rt"] }
+bytes = "1.10"
+futures = "0.3.31"
+
+# --- observability / cli ---------------------------------------------------------
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
+clap = { version = "4.5", features = ["derive"] }
+
+# --- storage ------------------------------------------------------------------------
+rusqlite = { version = "0.41", features = ["bundled", "backup", "hooks", "limits"] }
+
+# --- crypto (RustCrypto stack kept coherent with ssh-key 0.6; see CONVENTIONS.md) ----------
+sha2 = "0.10.9"
+sha1 = "0.10"
+hex = "0.4.3"
+base64 = "0.23"
+hmac = "0.12.1"
+subtle = "2.6"
+ed25519-dalek = { version = "2.2", features = ["std", "rand_core", "zeroize"] }
+p256 = { version = "0.13.2", features = ["ecdsa"] }
+signature = "2.2"
+ssh-key = { version = "0.6.7", default-features = false, features = ["std", "alloc", "ed25519", "p256"] }
+rand = "0.8.5"
+getrandom = "0.2.16"
+zeroize = { version = "1.8", features = ["derive"] }
+
+# --- time / ids -------------------------------------------------------------------------
+time = { version = "0.3.44", features = ["formatting", "parsing", "macros", "serde"] }
+uuid = { version = "1.18", features = ["v4", "serde"] }
+
+# --- http / tls -----------------------------------------------------------------------------
+axum = "0.8.4"
+tower = { version = "0.5.2", features = ["util", "limit", "timeout"] }
+tower-http = { version = "0.6.6", features = ["limit", "set-header"] }
+hyper = "1.7"
+maud = { version = "0.27", features = ["axum"] }
+rustls = { version = "0.23.31", default-features = false, features = ["std", "ring", "logging"] }
+tokio-rustls = { version = "0.26.2", default-features = false, features = ["ring", "logging"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+# TLS via our ring-backed rustls. Callers MUST pass a ClientConfig (tls_backend_preconfigured)
+# or install rustls::crypto::ring::default_provider() first; see CONVENTIONS.md.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+
+# --- system ------------------------------------------------------------------------------------
+inotify = "0.11"
+nix = { version = "0.31", features = ["fs", "signal", "user", "process", "time", "poll", "term"] }
+libc = "0.2.175"
+
+# --- parsing / misc -------------------------------------------------------------------------------
+ipnet = { version = "2.11", features = ["serde"] }
+regex = "1.11"
+globset = "0.4.16"
+flate2 = "1.1"
+etherparse = "0.21.1"
+crc32fast = "1.5"
+
+# --- test -------------------------------------------------------------------------------------------
+proptest = "1.7"
+tempfile = "3.20"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = 1
+overflow-checks = true
+
+[profile.dev]
+overflow-checks = true

@@ -1,0 +1,1 @@
+{"call":"look","mode":"trial","ok":{"answer":"served","calls_left":15,"delivered":1,"dropped":0,"looks_left":3,"tool":"get_asset","untrusted_result":{"containment_eligible":false,"name":"srv-12","protected":false,"role":"server"}},"performs_nothing":true,"schema":"spudguard.door.v1","seq":1,"session":"session-0001"}

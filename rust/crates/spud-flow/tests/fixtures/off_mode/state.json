@@ -1,0 +1,1 @@
+{"format":"spudguard.flow-detector-state","version":1,"saved_at_unix":1793580000,"digest":"6af601813f3fb6d038f25ae41b5edd98989e5b40f7ec0ba14e81f376371a7c23","snapshot":{"started":1793580000.0,"device_started":1793580000.0,"known_macs":["02:00:00:00:00:01","02:00:00:00:00:02"],"admin_paths":[]}}

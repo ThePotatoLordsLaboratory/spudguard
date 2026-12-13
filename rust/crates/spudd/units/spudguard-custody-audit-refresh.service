@@ -1,0 +1,101 @@
+# Replaces the file the console's /custody page shows (console.toml:
+# case_custody_audit_input), by auditing the newest snapshot of spudguard-shadow-backup.service:
+# the last one its publish-order file names. The names alone do not say which that is, as they
+# carry the wall clock's time, which can step back. Only without that file do they decide. A
+# file that holds anything but snapshot names, or a snapshot that is not there, is refused.
+#
+# The snapshot, not the running manager: an audit may hold a store for two minutes, and the
+# manager's writer waits three seconds. So the report is about the stores as they stood at
+# that backup. It does not cover the cold archive or the sealed segments, and says so.
+#
+# A failure counter that was set back shows only against an earlier report. To have that
+# checked, keep one as /var/lib/spudguard-shadow-reports/custody-baseline.json (0600).
+#
+# Exit 0: refreshed, no anomaly in what was read. 3: refreshed, and there is one, or not
+# everything could be read; that fails this unit on purpose. 2: not refreshed, and the old
+# file stays. The report does not say when it was made.
+[Unit]
+Description=SpudGuard: refresh the console's case custody report
+After=local-fs.target spudguard-shadow-backup.service
+ConditionPathExists=/var/lib/spudguard-shadow-backup/live/last-backup.json
+OnFailure=spudguard-report-refresh-failed@%n.service
+
+[Service]
+Type=oneshot
+# The console reads only its own account's files, so this is the console's account.
+User=spudguard-shadow
+Group=spudguard-shadow
+# case-custody-audit never replaces a file, so it writes custody-audit.next (0600), and that
+# is renamed over the old report when the audit ends. In ExecStopPost, because an audit that
+# found something (3) must reach the page too; after any other failure there is nothing to
+# rename. A .next file that is there at the start is the whole report of a run that was cut
+# short before its rename, so it is renamed first; a symbolic link is refused. ($$ is a $.)
+ExecStart=/bin/sh -euc '\
+  refuse() { /bin/echo "custody audit not refreshed: $$1" >&2; exit 2; }; \
+  cd /var/lib/spudguard-shadow-reports; \
+  [ ! -L custody-audit.next ] || refuse "custody-audit.next is a symbolic link"; \
+  [ ! -f custody-audit.next ] || /bin/mv -fT custody-audit.next custody-audit.json; \
+  snaps=/var/lib/spudguard-shadow-backup/live/snapshots; order=/var/lib/spudguard-shadow-backup/live/publish-order; last=; \
+  if [ -e "$$order" ] || [ -L "$$order" ]; then \
+    [ -f "$$order" ] && [ ! -L "$$order" ] || refuse "publish-order is not a plain file"; \
+    while IFS= read -r line || [ -n "$$line" ]; do \
+      [ -n "$$line" ] || continue; \
+      case "$$line" in snap-?*) ;; *) refuse "publish-order holds a bad name";; esac; \
+      case "$$line" in *[!A-Za-z0-9_-]*) refuse "publish-order holds a bad name";; esac; \
+      last=$$line; \
+    done < "$$order"; \
+    [ -n "$$last" ] || refuse "publish-order is empty"; \
+    copy=$$snaps/$$last; \
+  else \
+    for copy in "$$snaps"/snap-*; do :; done; \
+  fi; \
+  [ -d "$$copy" ] && [ ! -L "$$copy" ] || refuse "the newest snapshot is not there"; \
+  set --; \
+  ledger=$$copy/case-closings.sqlite; [ ! -e "$$ledger" ] || set -- "$$@" --closing-db "$$ledger"; \
+  earlier=/var/lib/spudguard-shadow-reports/custody-baseline.json; [ ! -e "$$earlier" ] || set -- "$$@" --baseline "$$earlier"; \
+  exec /usr/local/libexec/spudguard/spudctl case-custody-audit --db "$$copy/shadow-queue.sqlite" "$$@" --output-snapshot /var/lib/spudguard-shadow-reports/custody-audit.next'
+# systemd sets EXIT_STATUS to what the audit answered. A rename that fails fails the unit.
+ExecStopPost=/bin/sh -euc '\
+  case "$${EXIT_STATUS:-}" in \
+    0|3) exec /bin/mv -fT /var/lib/spudguard-shadow-reports/custody-audit.next /var/lib/spudguard-shadow-reports/custody-audit.json;; \
+  esac'
+StateDirectory=spudguard-shadow-reports
+StateDirectoryMode=0700
+UMask=0077
+# The audit stops by itself after two minutes.
+TimeoutStartSec=5min
+ReadOnlyPaths=/var/lib/spudguard-shadow-backup
+ReadWritePaths=/var/lib/spudguard-shadow-reports
+# A file refresh needs no network, so it has none.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+# Idle disk priority, so the manager and the system it runs beside are served first.
+IOSchedulingClass=idle

@@ -1,0 +1,10 @@
+[Unit]
+Description=SpudGuard spudguard-execd-net local invocation socket
+[Socket]
+ListenStream=/run/spudguard-execd-net.sock
+SocketUser=root
+SocketGroup=sg-exec
+SocketMode=0660
+Accept=yes
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,1468 @@
+[
+  {
+    "id": 5300,
+    "fields": {
+      "decoder": "su"
+    }
+  },
+  {
+    "id": 5400,
+    "fields": {
+      "decoder": "sudo"
+    }
+  },
+  {
+    "id": 5500,
+    "fields": {
+      "decoder": "pam"
+    }
+  },
+  {
+    "id": 5700,
+    "fields": {
+      "decoder": "sshd"
+    }
+  },
+  {
+    "id": 31100,
+    "fields": {
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 4100,
+    "fields": {
+      "decoder": "firewall"
+    }
+  },
+  {
+    "id": 80700,
+    "fields": {
+      "decoder": "auditd"
+    }
+  },
+  {
+    "id": 550,
+    "fields": {
+      "decoder": "fim",
+      "fim.kind": "modified",
+      "file": "/tmp/example"
+    }
+  },
+  {
+    "id": 553,
+    "fields": {
+      "decoder": "fim",
+      "fim.kind": "deleted",
+      "file": "/tmp/example"
+    }
+  },
+  {
+    "id": 554,
+    "fields": {
+      "decoder": "fim",
+      "fim.kind": "added",
+      "file": "/tmp/example"
+    }
+  },
+  {
+    "id": 100766,
+    "fields": {
+      "decoder": "fim",
+      "fim.kind": "added",
+      "file": "/etc/systemd/system/example.service"
+    }
+  },
+  {
+    "id": 5301,
+    "fields": {
+      "decoder": "su",
+      "message": "failed",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5302,
+    "fields": {
+      "decoder": "su",
+      "message": "failed",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5306,
+    "fields": {
+      "decoder": "su",
+      "message": "unknown class",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5401,
+    "fields": {
+      "decoder": "sudo",
+      "message": "incorrect password attempt",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5404,
+    "fields": {
+      "decoder": "sudo",
+      "message": "3 incorrect password attempts",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5405,
+    "fields": {
+      "decoder": "sudo",
+      "message": "user NOT in sudoers",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5406,
+    "fields": {
+      "decoder": "sudo",
+      "message": "command not allowed",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5501,
+    "fields": {
+      "decoder": "pam",
+      "message": "session opened for user test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5502,
+    "fields": {
+      "decoder": "pam",
+      "message": "session closed for user test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5503,
+    "fields": {
+      "decoder": "pam",
+      "message": "authentication failure; logname=test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5504,
+    "fields": {
+      "decoder": "pam",
+      "message": "check pass; user unknown",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5710,
+    "fields": {
+      "decoder": "sshd",
+      "message": "invalid user test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5715,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Accepted publickey for test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5716,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Failed unknown",
+      "user": "root"
+    }
+  },
+  {
+    "id": 5760,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Failed password for test",
+      "user": "root"
+    }
+  },
+  {
+    "id": 100767,
+    "fields": {
+      "decoder": "sudo",
+      "message": "user NOT in sudoers"
+    }
+  },
+  {
+    "id": 5402,
+    "fields": {
+      "decoder": "sudo",
+      "message": "a : TTY=x ; PWD=/ ; USER=root ; COMMAND=/bin/true"
+    }
+  },
+  {
+    "id": 5407,
+    "fields": {
+      "decoder": "sudo",
+      "message": "a : TTY=x ; PWD=/ ; USER=test ; COMMAND=/bin/true"
+    }
+  },
+  {
+    "id": 31103,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?q=select+1",
+      "status": "500"
+    }
+  },
+  {
+    "id": 31104,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?x=%00",
+      "status": "500"
+    }
+  },
+  {
+    "id": 31105,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?q=%3Cscript",
+      "status": "500"
+    }
+  },
+  {
+    "id": 31101,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/missing",
+      "status": "404"
+    }
+  },
+  {
+    "id": 31108,
+    "fields": {
+      "decoder": "web-log",
+      "status": "200",
+      "url": "/"
+    }
+  },
+  {
+    "id": 31115,
+    "fields": {
+      "decoder": "web-log",
+      "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  {
+    "id": 31106,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?q=select+1",
+      "status": "200"
+    }
+  },
+  {
+    "id": 31107,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/search.php?search=select+1"
+    }
+  },
+  {
+    "id": 100762,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/../../a"
+    }
+  },
+  {
+    "id": 100764,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/.env",
+      "status": "404"
+    }
+  },
+  {
+    "id": 100760,
+    "fields": {
+      "decoder": "firewall",
+      "message": "[UFW BLOCK] SRC=1 PROTO=TCP"
+    }
+  },
+  {
+    "id": 100740,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "defense_exec",
+      "audit.type": "SYSCALL"
+    }
+  },
+  {
+    "id": 100741,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "defense_exec",
+      "audit.type": "SYSCALL",
+      "audit.success": "yes",
+      "audit.exe": "/bin/sh"
+    }
+  },
+  {
+    "id": 100742,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "defense_exec",
+      "audit.type": "SYSCALL",
+      "audit.success": "yes",
+      "audit.exe": "/bin/sh",
+      "audit.euid": "33",
+      "audit.tty": "(none)"
+    }
+  },
+  {
+    "id": 100743,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "defense_exec",
+      "audit.type": "SYSCALL",
+      "audit.success": "yes",
+      "audit.exe": "/bin/sh",
+      "audit.euid": "0",
+      "audit.auid": "4294967295",
+      "audit.tty": "(none)"
+    }
+  },
+  {
+    "id": 100744,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "defense_exec",
+      "audit.type": "SYSCALL",
+      "audit.success": "yes",
+      "audit.exe": "/bin/sh",
+      "audit.euid": "1000",
+      "audit.auid": "4294967295",
+      "audit.tty": "(none)"
+    }
+  },
+  {
+    "id": 100700,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "unknown"
+    }
+  },
+  {
+    "id": 100701,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "vertical_scan"
+    }
+  },
+  {
+    "id": 100702,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "horizontal_scan"
+    }
+  },
+  {
+    "id": 100703,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "untrusted_admin_attempt"
+    }
+  },
+  {
+    "id": 100704,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "new_device_sensitive"
+    }
+  },
+  {
+    "id": 100705,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "new_admin_path"
+    }
+  },
+  {
+    "id": 100706,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "large_upload"
+    }
+  },
+  {
+    "id": 100707,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "new_device"
+    }
+  },
+  {
+    "id": 100708,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "admin_sweep"
+    }
+  },
+  {
+    "id": 100709,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "threat_intel_contact"
+    }
+  },
+  {
+    "id": 100710,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "untrusted_outbound_port"
+    }
+  },
+  {
+    "id": 100711,
+    "fields": {
+      "decoder": "json",
+      "defense_flow_type": "suspicious_outbound_port"
+    }
+  },
+  {
+    "id": 31120,
+    "fields": {
+      "decoder": "web-log",
+      "status": "500"
+    }
+  },
+  {
+    "id": 31166,
+    "fields": {
+      "decoder": "web-log",
+      "status": "500",
+      "message": "\"() { :; };"
+    }
+  },
+  {
+    "id": 100763,
+    "fields": {
+      "decoder": "web-log",
+      "status": "500",
+      "message": "\"() { :; };"
+    }
+  },
+  {
+    "id": 5701,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Bad protocol version identification"
+    }
+  },
+  {
+    "id": 5704,
+    "fields": {
+      "decoder": "sshd",
+      "message": "fatal: Timeout before authentication for"
+    }
+  },
+  {
+    "id": 5706,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Did not receive identification string from"
+    }
+  },
+  {
+    "id": 5707,
+    "fields": {
+      "decoder": "sshd",
+      "message": "fatal: buffer_get_string: bad string"
+    }
+  },
+  {
+    "id": 5709,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: Could not get shadow information for NOUSER"
+    }
+  },
+  {
+    "id": 5711,
+    "fields": {
+      "decoder": "sshd",
+      "message": "authentication failure; logname= uid=0 euid=0 tty=ssh"
+    }
+  },
+  {
+    "id": 5713,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Corrupted check bytes on"
+    }
+  },
+  {
+    "id": 5717,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: Bad prime description in line"
+    }
+  },
+  {
+    "id": 5718,
+    "fields": {
+      "decoder": "sshd",
+      "message": "not allowed because"
+    }
+  },
+  {
+    "id": 5721,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Received disconnect from"
+    }
+  },
+  {
+    "id": 5722,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Connection closed"
+    }
+  },
+  {
+    "id": 5723,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: buffer_get_bignum2_ret: negative numbers not supported"
+    }
+  },
+  {
+    "id": 5724,
+    "fields": {
+      "decoder": "sshd",
+      "message": "fatal: buffer_get_bignum2: buffer error"
+    }
+  },
+  {
+    "id": 5725,
+    "fields": {
+      "decoder": "sshd",
+      "message": "fatal: Write failed: Host is down"
+    }
+  },
+  {
+    "id": 5726,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: PAM: Module is unknown for"
+    }
+  },
+  {
+    "id": 5727,
+    "fields": {
+      "decoder": "sshd",
+      "message": "failed: Address already in use."
+    }
+  },
+  {
+    "id": 5728,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Authentication service cannot retrieve user credentials"
+    }
+  },
+  {
+    "id": 5729,
+    "fields": {
+      "decoder": "sshd",
+      "message": "debug1: attempt"
+    }
+  },
+  {
+    "id": 5731,
+    "fields": {
+      "decoder": "sshd",
+      "message": "AKASSH_Version_Mapper1."
+    }
+  },
+  {
+    "id": 5732,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: connect_to "
+    }
+  },
+  {
+    "id": 5733,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Invalid credentials"
+    }
+  },
+  {
+    "id": 5734,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Could not load host key"
+    }
+  },
+  {
+    "id": 5735,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Write failed: Broken pipe"
+    }
+  },
+  {
+    "id": 5736,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: setsockopt SO_KEEPALIVE: Connection reset by peer"
+    }
+  },
+  {
+    "id": 5737,
+    "fields": {
+      "decoder": "sshd",
+      "message": "fatal: Cannot bind any address."
+    }
+  },
+  {
+    "id": 5738,
+    "fields": {
+      "decoder": "sshd",
+      "message": "set_loginuid failed opening loginuid"
+    }
+  },
+  {
+    "id": 5739,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: Could not stat AuthorizedKeysCommand"
+    }
+  },
+  {
+    "id": 5740,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Connection reset by peer"
+    }
+  },
+  {
+    "id": 5741,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Connection refused"
+    }
+  },
+  {
+    "id": 5742,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Connection timed out"
+    }
+  },
+  {
+    "id": 5743,
+    "fields": {
+      "decoder": "sshd",
+      "message": "No route to host"
+    }
+  },
+  {
+    "id": 5744,
+    "fields": {
+      "decoder": "sshd",
+      "message": "failure direct-tcpip"
+    }
+  },
+  {
+    "id": 5745,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Transport endpoint is not connected"
+    }
+  },
+  {
+    "id": 5746,
+    "fields": {
+      "decoder": "sshd",
+      "message": "get_remote_port failed"
+    }
+  },
+  {
+    "id": 5747,
+    "fields": {
+      "decoder": "sshd",
+      "message": "bad client public DH value"
+    }
+  },
+  {
+    "id": 5748,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Corrupted MAC on input."
+    }
+  },
+  {
+    "id": 5749,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Bad packet length"
+    }
+  },
+  {
+    "id": 5750,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Unable to negotiate with "
+    }
+  },
+  {
+    "id": 5751,
+    "fields": {
+      "decoder": "sshd",
+      "message": "no hostkey alg [preauth]"
+    }
+  },
+  {
+    "id": 5752,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Unable to negotiate with no matching key exchange method found."
+    }
+  },
+  {
+    "id": 5753,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Unable to negotiate with no matching cipher found"
+    }
+  },
+  {
+    "id": 5754,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Failed to create session: "
+    }
+  },
+  {
+    "id": 5755,
+    "fields": {
+      "decoder": "sshd",
+      "message": "bad ownership or modes for file"
+    }
+  },
+  {
+    "id": 5756,
+    "fields": {
+      "decoder": "sshd",
+      "message": " failed, subsystem not found"
+    }
+  },
+  {
+    "id": 5757,
+    "fields": {
+      "decoder": "sshd",
+      "message": "but this does not map back to the address - POSSIBLE BREAK-IN ATTEMPT!"
+    }
+  },
+  {
+    "id": 5758,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: maximum authentication attempts exceeded "
+    }
+  },
+  {
+    "id": 5759,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Unable to negotiate with no matching mac found"
+    }
+  },
+  {
+    "id": 5761,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Disconnected from user"
+    }
+  },
+  {
+    "id": 5762,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Connection reset"
+    }
+  },
+  {
+    "id": 100500,
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v1"
+    }
+  },
+  {
+    "id": 100720,
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "unknown"
+    }
+  },
+  {
+    "id": 100721,
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_critical"
+    }
+  },
+  {
+    "id": 100722,
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_high"
+    }
+  },
+  {
+    "id": 100723,
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_medium"
+    }
+  },
+  {
+    "id": 1,
+    "fields": {
+      "category": "syslog"
+    }
+  },
+  {
+    "id": 4,
+    "fields": {
+      "category": "web-log"
+    }
+  },
+  {
+    "id": 7,
+    "fields": {
+      "category": "ossec"
+    }
+  },
+  {
+    "id": 500,
+    "fields": {
+      "category": "ossec",
+      "decoder": "ossec"
+    }
+  },
+  {
+    "id": 501,
+    "fields": {
+      "decoder": "ossec",
+      "message": "Agent started",
+      "fts.eligible": "true",
+      "location": "l",
+      "extra_data": "a"
+    }
+  },
+  {
+    "id": 502,
+    "fields": {
+      "decoder": "ossec",
+      "message": "Manager started"
+    }
+  },
+  {
+    "id": 503,
+    "fields": {
+      "decoder": "ossec",
+      "message": "Agent started"
+    }
+  },
+  {
+    "id": 506,
+    "fields": {
+      "decoder": "ossec",
+      "message": "Agent stopped"
+    }
+  },
+  {
+    "id": 591,
+    "fields": {
+      "decoder": "ossec",
+      "message": "ossec: File rotated "
+    }
+  },
+  {
+    "id": 5403,
+    "fields": {
+      "decoder": "sudo",
+      "srcuser": "u",
+      "location": "l",
+      "fts.eligible": "true"
+    }
+  },
+  {
+    "id": 80710,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_PROMISCUOUS",
+      "message": "prom=256"
+    }
+  },
+  {
+    "id": 31516,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/wallet.dat"
+    }
+  },
+  {
+    "id": 40101,
+    "fields": {
+      "decoder": "sshd",
+      "message": "Accepted",
+      "dstuser": "nobody"
+    }
+  },
+  {
+    "id": 5521,
+    "fields": {
+      "message": "pam_unix(cron:session): session opened for user example",
+      "program_name": "CRON",
+      "decoder": "pam"
+    }
+  },
+  {
+    "id": 5522,
+    "fields": {
+      "message": "pam_unix(cron:session): session closed for user example",
+      "program_name": "CRON",
+      "decoder": "pam"
+    }
+  },
+  {
+    "id": 5552,
+    "fields": {
+      "message": "gdm:auth): conversation failed",
+      "decoder": "pam"
+    }
+  },
+  {
+    "id": 5553,
+    "fields": {
+      "message": "cannot open shared object file: No such file or directory",
+      "program_name": "login",
+      "decoder": "pam",
+      "category": "syslog"
+    }
+  },
+  {
+    "id": 5554,
+    "fields": {
+      "message": "illegal module type: ",
+      "program_name": "login",
+      "decoder": "pam",
+      "category": "syslog"
+    }
+  },
+  {
+    "id": 5555,
+    "fields": {
+      "message": ": password changed for",
+      "decoder": "pam",
+      "category": "syslog"
+    }
+  },
+  {
+    "id": 5557,
+    "fields": {
+      "message": "password check failed ",
+      "decoder": "unix_chkpwd"
+    }
+  },
+  {
+    "id": 31110,
+    "fields": {
+      "url": "?-d",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31121,
+    "fields": {
+      "status": "501",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31122,
+    "fields": {
+      "status": "500",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31123,
+    "fields": {
+      "status": "503",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31141,
+    "fields": {
+      "status": "499",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31164,
+    "fields": {
+      "url": "=%27",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31165,
+    "fields": {
+      "url": "%EF%BC%87",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31170,
+    "fields": {
+      "url": "%2csleep",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 31171,
+    "fields": {
+      "url": "select%20",
+      "decoder": "web-log"
+    }
+  },
+  {
+    "id": 80701,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_RESUME",
+      "audit.res": "success"
+    }
+  },
+  {
+    "id": 80702,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_RESUME",
+      "audit.res": "failed"
+    }
+  },
+  {
+    "id": 80703,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_END",
+      "audit.res": "success"
+    }
+  },
+  {
+    "id": 80704,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_ABORT"
+    }
+  },
+  {
+    "id": 80705,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CONFIG_CHANGE"
+    }
+  },
+  {
+    "id": 80711,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ABEND"
+    }
+  },
+  {
+    "id": 80712,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_EXEC"
+    }
+  },
+  {
+    "id": 80713,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MK_EXEC"
+    }
+  },
+  {
+    "id": 80714,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ACCESS_FS"
+    }
+  },
+  {
+    "id": 80715,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_AMTU_FAIL"
+    }
+  },
+  {
+    "id": 80716,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MAX_DAC"
+    }
+  },
+  {
+    "id": 80717,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_RBAC_FAIL"
+    }
+  },
+  {
+    "id": 80718,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ADD_ACCT"
+    }
+  },
+  {
+    "id": 80719,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_DEL_ACCT"
+    }
+  },
+  {
+    "id": 80720,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MOD_ACCT"
+    }
+  },
+  {
+    "id": 80721,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ROOT_TRANS"
+    }
+  },
+  {
+    "id": 80722,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_ACCT"
+    }
+  },
+  {
+    "id": 80723,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_FAILURES"
+    }
+  },
+  {
+    "id": 80724,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_LOCATION"
+    }
+  },
+  {
+    "id": 80725,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_SESSIONS"
+    }
+  },
+  {
+    "id": 80726,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_TIME"
+    }
+  },
+  {
+    "id": 80730,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "AVC"
+    }
+  },
+  {
+    "id": 80731,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "MAC_STATUS"
+    }
+  },
+  {
+    "id": 80732,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "SELINUX_ERR"
+    }
+  },
+  {
+    "id": 80740,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CRYPTO_REPLAY_USER"
+    }
+  },
+  {
+    "id": 80741,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CHGRP_ID"
+    }
+  },
+  {
+    "id": 80742,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CHUSER_ID"
+    }
+  },
+  {
+    "id": 80793,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ACCT_LOCK"
+    }
+  },
+  {
+    "id": 80794,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ACCT_UNLOCK"
+    }
+  },
+  {
+    "id": 5303,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user root"
+    }
+  },
+  {
+    "id": 5304,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user example"
+    }
+  },
+  {
+    "id": 5305,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user example",
+      "srcuser": "example",
+      "location": "example",
+      "fts.eligible": "true"
+    }
+  },
+  {
+    "id": 5523,
+    "fields": {
+      "decoder": "pam",
+      "message": "pam_unix(example): check pass; user unknown"
+    }
+  },
+  {
+    "id": 5556,
+    "fields": {
+      "decoder": "unix_chkpwd"
+    }
+  },
+  {
+    "id": 5702,
+    "fields": {
+      "decoder": "sshd",
+      "message": "reverse mapping example failed - POSSIBLE BREAK"
+    }
+  },
+  {
+    "id": 5730,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: connect to example port 22: Connection refused"
+    }
+  },
+  {
+    "id": 31102,
+    "fields": {
+      "decoder": "web-log",
+      "status": "404",
+      "url": "/example.jpg"
+    }
+  },
+  {
+    "id": 31109,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?q=+as+varchar",
+      "message": "%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)"
+    }
+  },
+  {
+    "id": 31140,
+    "fields": {
+      "decoder": "web-log",
+      "status": "404",
+      "message": "66.249.example"
+    }
+  },
+  {
+    "id": 31167,
+    "fields": {
+      "decoder": "web-log",
+      "status": "500",
+      "message": "\"() { _; } >_[$($())] {"
+    }
+  },
+  {
+    "id": 31168,
+    "fields": {
+      "decoder": "web-log",
+      "status": "200",
+      "url": "/",
+      "message": "\"() { :; };"
+    }
+  },
+  {
+    "id": 31169,
+    "fields": {
+      "decoder": "web-log",
+      "status": "200",
+      "url": "/",
+      "message": "\"() { _; } >_[$($())] {"
+    }
+  },
+  {
+    "id": 80780,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w"
+    }
+  },
+  {
+    "id": 80783,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r"
+    }
+  },
+  {
+    "id": 80786,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a"
+    }
+  },
+  {
+    "id": 80789,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-x"
+    }
+  },
+  {
+    "id": 80792,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-c"
+    }
+  },
+  {
+    "id": 80781,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "audit.file.name": "/example"
+    }
+  },
+  {
+    "id": 80782,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "audit.directory.name": "/example"
+    }
+  },
+  {
+    "id": 80784,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r",
+      "audit.file.name": "/example"
+    }
+  },
+  {
+    "id": 80785,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r",
+      "audit.directory.name": "/example"
+    }
+  },
+  {
+    "id": 80787,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a",
+      "audit.file.name": "/example"
+    }
+  },
+  {
+    "id": 80788,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a",
+      "audit.directory.name": "/example"
+    }
+  },
+  {
+    "id": 80790,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "message": "nametype=CREATE"
+    }
+  },
+  {
+    "id": 80791,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "message": "nametype=DELETE"
+    }
+  },
+  {
+    "id": 2,
+    "fields": {
+      "category": "firewall"
+    }
+  }
+]

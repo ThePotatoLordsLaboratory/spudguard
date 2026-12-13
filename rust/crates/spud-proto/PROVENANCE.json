@@ -1,0 +1,723 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-proto",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/canonical.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/de.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/digest.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/frame.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/host_resources.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 26F-Core: plan program and sensor resources and persist the fleet budget",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "88ec4b4b",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/host_resources/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 26F-Core: plan program and sensor resources and persist the fleet budget",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "88ec4b4b",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/mmdb.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/ports.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/rir.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/scope.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/testing.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ip_intel/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39A: spud-proto ip_intel: offline scope, RIR, port and MaxMind DB intelligence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f20b5a86",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/reject.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ser.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/strict.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/traffic.rs",
+   "adoption_ids": [
+    "CAP-SNIFFNET-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/alert.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/asset.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/case.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/evidence.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/ids.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/manifest.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/quarantine.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/receipt.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/remediation.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/severity.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/text.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/time.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types/verdict.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/value.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/proptests.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/python_oracle.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/python_parity.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/strict_validate.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-proto: strict::validate, a non-allocating check with parse's exact results, and its differential tests",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f91c7163",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the Claude Code session that wrote the file and made the commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/types.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "foundation (coordinator-owned)",
+    "basis": "documented ownership only; writing task not recorded"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

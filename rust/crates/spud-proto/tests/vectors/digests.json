@@ -1,0 +1,51 @@
+{
+ "ledger": [
+  {
+   "kind": "test",
+   "body_stored": "{\"value\":1}",
+   "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+   "hash": "68a9ef7771d1a870ebcfe22fdeb2ed48309a344b8f55d237ee78a1d1e9e7f2cb"
+  },
+  {
+   "kind": "case_opened",
+   "body_stored": "{\"at\":1761886988.5,\"event_id\":\"evt-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+   "previous": "68a9ef7771d1a870ebcfe22fdeb2ed48309a344b8f55d237ee78a1d1e9e7f2cb",
+   "hash": "36f32bcec49eeed8425ac69f2478541be7e56b88af31d875bf520332edc520da"
+  },
+  {
+   "kind": "unicode",
+   "body_stored": "{\"n\":[1,2.0,-0.0,1000000000000000000000000000000],\"text\":\"caf\\u00e9 \\ud83d\\ude00 \\u0000\"}",
+   "previous": "36f32bcec49eeed8425ac69f2478541be7e56b88af31d875bf520332edc520da",
+   "hash": "59426f49f7bd0f9f643e03475a31b75c521959dd884e085ce7bb110f983b0d35"
+  }
+ ],
+ "audit": [
+  {
+   "body": "{\"actor\":\"owner\",\"at\":1761886988.0,\"data\":{},\"kind\":\"login\"}",
+   "previous": "0000000000000000000000000000000000000000000000000000000000000000",
+   "hash": "90f13414ebba9006ac7e1c4917044f7e61fd50765cb1478c21e01af3e21c2b09"
+  },
+  {
+   "body": "{\"actor\":\"owner\",\"at\":1761886999.25,\"data\":{\"event_id\":\"evt-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"kind\":\"note\"}",
+   "previous": "90f13414ebba9006ac7e1c4917044f7e61fd50765cb1478c21e01af3e21c2b09",
+   "hash": "1f11542d4db913671686bfb2d1e9fb1e03b43b938e08e52a453c866bc8886f5a"
+  }
+ ],
+ "record": {
+  "record": "{\"archived\":1761890000.0,\"attempts\":1,\"body\":\"{\\\"a\\\":1}\",\"body_digest\":\"015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862\",\"created\":1761886988.0,\"delivery_attempts\":\"[]\",\"id\":\"evt-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"notification\":null,\"result\":null,\"state\":\"needs_review\",\"updated\":1761886990.5}",
+  "record_digest": "60c1ffa7102954105e4bda704de782b75d911560130f1bd43d7766c48c64b9d4"
+ },
+ "content_chain": {
+  "records": [
+   [
+    "evt-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "60c1ffa7102954105e4bda704de782b75d911560130f1bd43d7766c48c64b9d4"
+   ],
+   [
+    "evt-dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "5041bf1f713df204784353e82f6a4a535931cb64f1f4b4a5aeaffcb720918b22"
+   ]
+  ],
+  "digest": "fd21fd70f4ffd5c9b300ebbfceb1eb4cbd93539edce69e2602e28eeb8e55f930"
+ }
+}

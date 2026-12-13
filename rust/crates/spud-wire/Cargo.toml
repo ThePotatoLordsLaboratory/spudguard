@@ -1,0 +1,45 @@
+[package]
+name = "spud-wire"
+description = "SpudGuard agent wire protocol: bounded v2 frames, HELLO/DATA/COMMIT_ACK/CREDIT/HEALTH, pinned TLS 1.3 verifiers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Off by default: sg-ingest-gw (network, no DB) links this crate.
+store = ["dep:spud-store"]
+
+[dependencies]
+spud-proto.workspace = true
+spud-store = { workspace = true, optional = true }
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+bytes.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+futures.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+crc32fast.workspace = true
+ciborium.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+ed25519-dalek.workspace = true
+signature.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+rcgen.workspace = true

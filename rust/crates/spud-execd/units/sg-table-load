@@ -1,0 +1,35 @@
+#!/bin/sh
+# Load the empty containment table at boot. A live table is never replaced or
+# flushed. The chains accept by default and the maps start empty, so a failure
+# here leaves traffic alone; it only means containment is not ready.
+set -eu
+table="bridge spudguard_contain"
+source=/usr/local/lib/spudguard/bridge-static.nft
+pins=/etc/spudguard/qualification.json
+
+pin() {
+    grep -o "\"$1\"[[:space:]]*:[[:space:]]*\"[0-9a-f]\{64\}\"" "$pins" | grep -o '[0-9a-f]\{64\}' | tail -n 1
+}
+
+if nft list table $table >/dev/null 2>&1; then
+    echo "table already loaded; left unchanged"
+    exit 0
+fi
+want_source=$(pin static_source_sha256)
+want_dump=$(pin static_dump_sha256)
+if [ -z "$want_source" ] || [ -z "$want_dump" ]; then
+    echo "table pins are missing; nothing loaded" >&2
+    exit 1
+fi
+if [ "$(sha256sum "$source" | cut -d' ' -f1)" != "$want_source" ]; then
+    echo "table source does not match its pin; nothing loaded" >&2
+    exit 1
+fi
+nft -f "$source"
+live=$(nft -j list table $table | /usr/local/libexec/spudguard/sg-verify --static-digest) || live=
+if [ "$live" != "$want_dump" ]; then
+    nft destroy table $table
+    echo "loaded table does not match its pin; removed it" >&2
+    exit 1
+fi
+echo "table loaded and matches its pin"

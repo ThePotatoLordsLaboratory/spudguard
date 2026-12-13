@@ -1,0 +1,305 @@
+# SpudGuard sensor (spud-agent) configuration: EXAMPLE.
+#
+# Copy it, replace every value with your own, and install the copy where the unit
+# (crates/spud-agent/units/spud-agent.service) reads it:
+#
+#     install -m 0640 -o root -g spudguard-agent \
+#         rust/sensor.example.toml /etc/spudguard/agent.toml
+#
+# The file must belong to root or to the sensor's account, and nobody else may be able to
+# write it or its folder. 64 KiB at most. It holds no secret: paths and public values only.
+#
+# Check it before you start the sensor. Nothing is collected or sent:
+#
+#     spud-agent --config /etc/spudguard/agent.toml --supervise --check
+#     spudctl canary-check --config /etc/spudguard/agent.toml
+#
+# STRICT: one unknown key or one wrong type and the sensor does not start. A source that breaks
+# its own rules is reported as failing while the others run; `--check` refuses it. An older
+# build refuses a key it does not know: take new keys out before you go back to one.
+#
+# BUDGET. The target for the whole sensor, with every helper it starts, is 32 MB of memory
+# (32,000,000 bytes, combined RSS) and half of one CPU core on average. The unit holds it to
+# that (MemoryMax=32000000, CPUQuota=50%); no key in this file sets or raises either. They are
+# ceilings, not measurements. Each source and each option below costs some of them, so turn on
+# one at a time, and measure.
+#
+# Every host name, address, id, digest and path here is made up (RFC 5737 addresses, example.test
+# names). A test parses this file, with the commented sections too.
+
+# ---------------------------------------------------------------------------
+# Who this sensor is. `spudctl fleet` fills these in when it installs one.
+# ---------------------------------------------------------------------------
+
+# The sensor's own folder (0700, its own account): the spool and its positions. Nothing
+# below may read from inside it.
+state_dir = "/var/lib/spudguard-agent"
+
+# The device id: the SHA-256 of the device certificate's public key (64 lower-case hex).
+device = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+# The enrollment this is, 1 or more.
+epoch = 1
+
+# The SHA-256 of the policy it runs under (64 lower-case hex).
+policy_digest = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+
+# ---------------------------------------------------------------------------
+# How much it does at a time. These are the defaults.
+# ---------------------------------------------------------------------------
+
+# Milliseconds between turns, 1000 to 60000. The unit's watchdog restarts a sensor that
+# finishes no turn in 180 seconds.
+tick_ms = 1000
+
+# The first slice of each source in a turn: records (1 to 16), and bytes (65537 to 262144).
+max_records = 16
+max_bytes = 262144
+
+# What all sources together may do in one turn. wall_ms bounds the CPU a busy log can take.
+[turn]
+records = 1024           # max_records to 4096
+bytes = 2097152          # 262144 to 8388608
+wall_ms = 500            # 10 to 750
+slice_records = 64       # max_records to 64
+
+# The spool on disk: what waits here while the gateway cannot be reached. These are the
+# defaults and also the most; a smaller spool loses records sooner in a long outage.
+[spool]
+max_bytes = 67108864     # 4194304 to 67108864
+max_records = 16384      # 256 to 16384
+control_reserve_percent = 10   # 5 to 50: kept for gaps, health and other control records
+
+# ---------------------------------------------------------------------------
+# Where the records go: one gateway, over TLS with both sides pinned. Nothing the sensor reads
+# can change it. Without this section the sensor only fills its spool.
+# ---------------------------------------------------------------------------
+[uplink]
+# An address, never a name: the sensor looks nothing up.
+address = "192.0.2.10:8443"
+# The name in the gateway's certificate.
+server_name = "gateway.example.test"
+ca_file = "/etc/spudguard/pki/agent-ca.pem"
+certificate_file = "/etc/spudguard/pki/device.pem"
+# Owner-only (0600), the sensor's own account. The key itself never goes in this file.
+private_key_file = "/etc/spudguard/pki/device.key"
+# The SHA-256 of the gateway's public key (64 lower-case hex), and which pin this is.
+manager_spki_pin = "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+pin_generation = 1
+# A label of your own for this installation.
+boot_id = "node-a-1"
+# How long a few records may wait for more before it connects, 0 to 60000 ms.
+batch_wait_ms = 5000
+
+# ---------------------------------------------------------------------------
+# What it reads: 1 to 16 sources, each with its own `id`. Keep an id for one source: a
+# position is saved under it, and an id given to another file is refused.
+#
+# Records are kept as evidence only, and no line or message text is sent, unless a source
+# below says so. `interval_ms` (1000 to 86400000) is how often it is looked at.
+# ---------------------------------------------------------------------------
+
+# The system journal. Needs the systemd-journal group (the unit's section 1).
+[[sources]]
+id = "journal"
+kind = "native_journal"
+interval_ms = 1000
+# BEGIN journal example
+# # Let its records open cases.
+# detect = true
+# # Send the (masked) message text of these programs. Read the unit's section 5 first.
+# message_text = ["sshd", "sudo"]
+# # "journalctl" (the default) starts a helper; "native" reads the files itself.
+# journal_reader = "native"
+# # Sign-ins to a product: proxmox_ve, proxmox_backup, vaultwarden, home_assistant, or a name
+# # of your own with `[[sources.product_logins.patterns]]`.
+# [[sources.product_logins]]
+# product = "proxmox_ve"
+# END journal example
+
+# What the package manager did (Debian, Ubuntu). On Arch: `pacman_log`, /var/log/pacman.log.
+[[sources]]
+id = "packages"
+kind = "dpkg_log"
+path = "/var/log/dpkg.log"
+interval_ms = 5000
+
+# BEGIN tail example
+# # A log file. Its lines are counted and digested, not sent.
+# [[sources]]
+# id = "web-access"
+# kind = "tail"
+# path = "/var/log/nginx/access.log"
+# expected_uid = 0         # the file's owner; another owner is refused
+# from_start = false       # true: a new source reads what is already there
+# line_text = false        # true: send each (masked) line. Read the unit's section 6 first.
+# END tail example
+
+# BEGIN audit example
+# # Programs started, from the audit log. Needs read access to it (the unit's section 2).
+# [[sources]]
+# id = "audit"
+# kind = "audit_exec"
+# path = "/var/log/audit/audit.log"
+# boot_id = "auto"
+# argv_mode = "strict"     # flags and paths only; "pattern" also keeps what is not secret-like
+# coalesce_seconds = 300   # 0: every command in full; 60 to 3600: repeats are counted
+# detect = true
+# # Who opens a secret. You install the audit rules that carry `key`; the sensor installs none.
+# [sources.secret_watch]
+# key = "spud_secret"
+# summary_seconds = 3600
+# [[sources.secret_watch.paths]]
+# label = "shadow_file"
+# path = "/etc/shadow"
+# # The programs expected to open it, with the uid they run as.
+# [[sources.secret_watch.paths.readers]]
+# exe = "/usr/sbin/unix_chkpwd"
+# uid = 0
+# END audit example
+
+# BEGIN files example
+# # Changes to the files that decide who gets in and what starts: ssh, sudo, PAM, cron, systemd.
+# [[sources]]
+# id = "files"
+# kind = "fim_extended"
+# expected_uid = 1000      # also this account's own files; 0: none
+# detect = true
+# # Up to eight folders or files of your own.
+# [[sources.extra_roots]]
+# path = "/opt/example-app/etc"
+# group = "custom"
+# kind = "tree"
+# max_depth = 2
+# hash = true
+#
+# # Or one file on its own, inside a folder named once.
+# [[sources]]
+# id = "one-file"
+# kind = "fim"
+# path = "/etc/ssh/sshd_config"
+# root = "/etc/ssh"
+# root_id = "ssh-config"
+# hash_content = true      # never for a file that holds a secret
+# interval_ms = 60000      # 60000 at least
+# END files example
+
+# BEGIN inventory example
+# # What is installed and what listens, from export files that a job of yours makes.
+# [[sources]]
+# id = "installed"
+# kind = "inventory_deb"   # or inventory_rpm
+# path = "/var/lib/example-exports/packages"
+# interval_ms = 86400000   # 300000 at least
+#
+# [[sources]]
+# id = "listening"
+# kind = "listeners"
+# path = "/var/lib/example-exports/listeners"
+# root_id = "host"
+# interval_ms = 3600000
+# END inventory example
+
+# BEGIN connections example
+# # New network connections, from /proc/net.
+# [[sources]]
+# id = "connections"
+# kind = "net_conn"
+# interval_ms = 15000
+# idle_look_ms = 60000
+# detect = true
+# watch_ports = [4444]     # at most 64
+# fanout_hosts = 50        # this many different hosts within a minute; 0: not looked for
+# fanout_ports = 25        # this many ports of one host within a minute; 0: not looked for
+# delivery = "stream"      # "alert_only": alerts only. "blackbox": the rest to [blackbox]
+# END connections example
+
+# ---------------------------------------------------------------------------
+# The black box: routine records kept on this machine, up to a size, for the manager to ask
+# about later. Off unless the section is here. It costs disk and some memory: measure the
+# sensor against the budget above before you leave it on.
+# ---------------------------------------------------------------------------
+# BEGIN black box example
+# [blackbox]
+# enabled = true
+# max_bytes = 5368709120           # 1 MiB to 10 GiB
+# min_free_bytes = 2147483648      # it stops writing before the disk has less than this
+# on_full = "keep_oldest"          # or "overwrite_oldest"
+# report_percent = 80              # asks for a clear from here, 50 to 95
+# # Without `clear_key` (the manager's clear public key, 64 hex) every clear is refused.
+# segment_max_bytes = 16777216
+# segment_max_age_seconds = 3600
+# stage_records_per_turn = 128
+# proof_reports = false
+# # Whether the manager may ask for records, and for how much at a time.
+# allow_pull = false
+# max_pull_window_seconds = 7200
+# max_pull_records = 2048
+# max_pull_bytes = 4194304
+# max_pulls_per_hour = 4
+# allowed_pull_sources = ["journal", "audit", "fim", "tail", "inventory", "net"]
+# END black box example
+
+# Mark routine records that could one day stay on this machine. They are still sent.
+# BEGIN keep local example
+# [[keep_local]]
+# id = "routine-cron"
+# sources = ["journal"]
+# units = ["cron.service"]
+# END keep local example
+
+# ---------------------------------------------------------------------------
+# Internal canaries: files and ports nobody should touch (crates/spud-agent/docs/CANARY.md).
+# OFF: with `enabled = false`, or without the section, no thread, socket or file watch exists.
+# The section is checked all the same, and one broken rule in it refuses the whole file.
+# ---------------------------------------------------------------------------
+[canary]
+enabled = false
+# BEGIN canary example
+# # The audit key of the rules you install for the files. Not a secret watch's key.
+# audit_key = "spud_canary"
+#
+# # A file you made, with nothing real in it. The sensor never opens it.
+# [[canary.honeyfiles]]
+# id = "hf-1"
+# label = "old_notes"
+# path = "/srv/share/old-notes.txt"
+#
+# # A program that reads it and may: the backup, say.
+# [[canary.exclusions]]
+# class = "backup"
+# exe = "/usr/bin/restic"
+# uid = 0
+#
+# # A port that only answers "someone connected". Loopback here; on a real machine, one of its
+# # own internal addresses. A public or wildcard address is refused, and so is this file's kind
+# # of example address.
+# [[canary.decoys]]
+# id = "port-1"
+# label = "old_admin"
+# bind = "127.0.0.1:2222"
+#
+# # An internal address that connects to it and may: a scanner, say.
+# [[canary.known_peers]]
+# class = "monitoring"
+# ip = "127.0.0.1"
+# END canary example
+
+# ---------------------------------------------------------------------------
+# NOT part of the file above: the whole of another, smaller kind of file. Without `--supervise`
+# the sensor reads one log once (`--once`) or sends what waits (`--upload-once`), and takes
+# these keys, with the [uplink] section above if it is to send. Its two budgets are
+# what you allow, not what it enforces; 30 MiB is the most that fits in 32,000,000 bytes.
+# ---------------------------------------------------------------------------
+# BEGIN one pass example
+# state_dir = "/var/lib/spudguard-agent-once"
+# source = "/var/log/example.log"
+# collector_id = "example-log"
+# expected_uid = 0
+# device = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+# epoch = 1
+# policy_digest = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
+# max_records = 100
+# cpu_budget_percent = 2
+# memory_budget_mib = 30
+# END one pass example

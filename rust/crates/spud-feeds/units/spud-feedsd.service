@@ -1,0 +1,73 @@
+# There is deliberately no [Install] section: nothing enables this unit. Enablement is a separate
+# decision (see FEEDSD-INSTALL.md).
+[Unit]
+Description=SpudGuard receivers for the gateway, storage and DNS servers (extra inputs for the manager)
+Documentation=file:/usr/local/share/doc/spudguard/FEEDSD-INSTALL.md
+ConditionPathExists=/etc/spud-feeds/feedsd.json
+After=local-fs.target network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/libexec/spudguard/spud-feedsd --config /etc/spud-feeds/feedsd.json
+User=spud-feeds
+Group=spud-feeds
+# state.json, udp-times.json and health.json live here, owner-only.
+StateDirectory=spud-feeds
+StateDirectoryMode=0700
+# The output files the manager follows. The installer creates this directory set-group-id with the
+# manager's group, so the 0640 files are readable by the manager and by no one else.
+# receiver-health.json there is the manager's view of this service's health (state and the last
+# datagram and event times only); health.json above stays private.
+ReadWritePaths=/var/lib/spud-feeds-out
+# Read access to recorded input files, if they belong to another account, comes from one extra
+# group named in a drop-in, for example
+#   [Service]
+#   SupplementaryGroups=spud-feeds-input
+UMask=0027
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=30s
+# It may listen on one configured UDP port and connect out to the configured storage servers, and
+# needs nothing else, so no capability is granted. A listening port below 1024 is not supported:
+# configure 5514 or another unprivileged port. Connecting out to port 443 needs no privilege.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Everything inbound and outbound is denied. With a UDP listener, the installer adds a drop-in that
+# names the gateway, for example /etc/systemd/system/spud-feedsd.service.d/gateway.conf containing
+#   [Service]
+#   IPAddressAllow=192.0.2.1
+# With the storage-server collector, a drop-in names exactly the servers it connects to, for example
+# /etc/systemd/system/spud-feedsd.service.d/storage.conf containing
+#   [Service]
+#   IPAddressAllow=192.0.2.20 192.0.2.21
+# Without a listener or collector (recorded files only), a drop-in with PrivateNetwork=yes removes
+# the network.
+IPAddressDeny=any
+# Ceilings, not expectations. The program's own bound is in FEEDSD-INSTALL.md.
+MemoryMax=64M
+CPUQuota=10%
+TasksMax=8
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

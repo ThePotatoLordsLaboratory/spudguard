@@ -1,0 +1,8 @@
+{"src_addr":"198.51.100.10","dst_addr":"203.0.113.20","dst_port":443,"bytes":1000,"proto":"TCP","src_mac":"02:00:00:00:00:01"}
+{"src_addr":"192.0.2.148","dst_addr":"198.51.100.11","dst_port":22,"bytes":100,"proto":"TCP","src_mac":"02:00:00:00:00:01"}
+{"src_addr":"203.0.113.5","dst_addr":"192.0.2.150","dst_port":8443,"bytes":500,"proto":"TCP","src_mac":"02:00:00:00:00:02"}
+{"src_addr":"192.0.2.150","dst_addr":"203.0.113.5","dst_port":40000,"bytes":900,"proto":"TCP","src_mac":"02:00:00:00:00:02"}
+{"src_addr":"203.0.113.6","dst_addr":"192.0.2.150","dst_port":8443,"bytes":500,"proto":"TCP","src_mac":"02:00:00:00:00:02"}
+{"src_addr":"192.0.2.150","dst_addr":"203.0.113.6","dst_port":40001,"bytes":900,"proto":"TCP","src_mac":"02:00:00:00:00:02"}
+{"src_addr":"203.0.113.7","dst_addr":"192.0.2.150","dst_port":8443,"bytes":500,"proto":"TCP","src_mac":"02:00:00:00:00:02"}
+{"src_addr":"192.0.2.150","dst_addr":"203.0.113.7","dst_port":40002,"bytes":900,"proto":"TCP","src_mac":"02:00:00:00:00:02"}

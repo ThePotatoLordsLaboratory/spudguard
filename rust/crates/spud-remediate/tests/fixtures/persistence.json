@@ -1,0 +1,37 @@
+{
+  "schema": "spudguard.retained-remediation-case.v1",
+  "case_id": "evt-c0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de",
+  "rule_id": "100766",
+  "evidence": [
+    {
+      "source": "file_restore.b0",
+      "assurance": "out_of_guest",
+      "collected_at": 1793629800,
+      "implicated": true,
+      "type": "file_object",
+      "data": {
+        "path": "/etc/systemd/system/fixture-persistence-0001.service",
+        "device": 42,
+        "inode": 4242,
+        "mode": 33188,
+        "uid": 0,
+        "size": 512,
+        "sha256": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1",
+        "view": "B0"
+      }
+    },
+    {
+      "source": "crossview.b0",
+      "assurance": "out_of_guest",
+      "collected_at": 1793629800,
+      "implicated": true,
+      "type": "crossview",
+      "data": {
+        "subject_path": "/etc/systemd/system/fixture-persistence-0001.service",
+        "guest_sha256": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1",
+        "out_of_guest_sha256": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1",
+        "consistent": true
+      }
+    }
+  ]
+}

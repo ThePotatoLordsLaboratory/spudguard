@@ -1,0 +1,39 @@
+[Unit]
+# The timer runs this every second, above the default start limit.
+StartLimitIntervalSec=0
+Description=SpudGuard guardian (bridge Q2)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/spudguard/sg-guardian --lease cycle
+User=sg-exec
+Group=sg-exec
+NoNewPrivileges=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+ReadWritePaths=/var/lib/spudguard
+# Stage A4 write domains: the verifier's state is read-only to this role.
+# sg-apply/sg-guardian refuse (verifier_custody_not_separated) if they can write it.
+ReadOnlyPaths=/var/lib/spudguard/nonces /var/lib/spudguard/authority /var/lib/spudguard/documents /var/lib/spudguard/confirmations
+ReadOnlyPaths=-/var/lib/spudguard/totp -/var/lib/spudguard/one-key-counters -/var/lib/spudguard/passkey-counters -/var/lib/spudguard/printed-recovery -/var/lib/spudguard/replacements
+SupplementaryGroups=www-data
+TemporaryFileSystem=/etc/pve:ro
+BindReadOnlyPaths=-/etc/pve/nodes/%l/qemu-server
+TimeoutStartSec=15s
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+InaccessiblePaths=/etc/spudguard/totp.secret
+# The second signature check needs this scratch folder, as in sg-verify@.service.
+RuntimeDirectory=sg-verify
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes

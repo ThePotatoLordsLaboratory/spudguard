@@ -1,0 +1,1 @@
+{"call":"request_undo","mode":"trial","ok":{"proposal_id":"proposal-0001","undo":"would_undo"},"performs_nothing":true,"schema":"spudguard.door.v1","seq":8,"session":"session-0001"}

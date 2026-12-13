@@ -1,0 +1,78 @@
+{
+  "canonical": "{\"action\":\"detected\",\"category\":\"ips_detection\",\"collector_id\":\"unifi-cef-receiver\",\"detector_severity\":\"medium\",\"detector_severity_raw\":\"5\",\"dst_ip\":\"198.51.100.2\",\"dst_port\":443,\"event_id\":\"evt-5bd6883cc661dac546abcf970be591cccac0f2da66ba09672bf4d6f9f0e8bca3\",\"identity_assurance\":\"unresolved\",\"ips\":{\"mapping\":\"unresolved\",\"signature_id\":\"2009967\"},\"limitations\":[\"Source-filtered UDP is unauthenticated; source and device identity are unresolved.\",\"Only selected metadata is retained; the source clock and arbitrary CEF text are not trusted.\",\"Severity is local policy and does not mean an attack occurred.\"],\"observed_at\":1767225600.0,\"provenance\":\"source_filtered_udp_unverified\",\"schema_version\":1,\"signature\":\"Gateway IPS signature detected\",\"signature_id\":\"200\",\"signature_revision\":null,\"source_digest\":\"4738ae5dc5aa50481db9bb94a88ef6db7a3b50f51b409d01cae050235c48a734\",\"source_format\":\"unifi-cef-v1\",\"source_occurrence\":{\"sequence\":1,\"stream\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"src_ip\":\"192.0.2.1\",\"src_port\":123,\"transport\":\"tcp\"}",
+  "canonical_v2": "{\"action\":\"detected\",\"category\":\"ips_detection\",\"collector_id\":\"unifi-cef-receiver\",\"detector_severity\":\"medium\",\"detector_severity_raw\":\"5\",\"dst_ip\":\"198.51.100.2\",\"dst_port\":443,\"event_id\":\"evt-b6caa6e847bb085d3318cc11ebe8c48cc78a52ac95b6ddb0253ef009495f17bc\",\"identity_assurance\":\"unresolved\",\"ips\":{\"mapping\":\"unresolved\",\"policy_name\":\"Example Policy 1\",\"risk\":\"high\",\"signature_id\":\"2009967\",\"signature_name\":\"ET SCAN Example Probe Seen\"},\"limitations\":[\"Source-filtered UDP is unauthenticated; source and device identity are unresolved.\",\"Only selected metadata is retained; the source clock and arbitrary CEF text are not trusted.\",\"Severity is local policy and does not mean an attack occurred.\"],\"mapping_version\":2,\"observed_at\":1767225600.0,\"provenance\":\"source_filtered_udp_unverified\",\"schema_version\":1,\"signature\":\"Gateway IPS signature detected\",\"signature_id\":\"200\",\"signature_revision\":null,\"source_digest\":\"ee0ce85c3b47e9b8abb31ea763526bdcef1b4fcaca5e6cc8fc3119d666d4665c\",\"source_format\":\"unifi-cef-v1\",\"source_occurrence\":{\"sequence\":1,\"stream\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"src_ip\":\"192.0.2.1\",\"src_port\":123,\"transport\":\"tcp\"}",
+  "comment": "Synthetic class-200 gateway IPS detection. datagram/canonical: mapping version 1 (signature id only). datagram_v2/canonical_v2: mapping version 2, with the bounded signature name, policy name and risk.",
+  "datagram": "CEF:0|Ubiquiti|UniFi Network|1|200|Threat Detected|5|src=192.0.2.1 dst=198.51.100.2 spt=123 dpt=443 proto=TCP UNIFIipsSignatureId=2009967",
+  "datagram_v2": "CEF:0|Ubiquiti|UniFi Network|1|200|Threat Detected|5|src=192.0.2.1 dst=198.51.100.2 spt=123 dpt=443 proto=TCP UNIFIipsSignatureId=2009967 UNIFIipsSignature=ET SCAN Example Probe Seen UNIFIpolicyName=Example Policy 1 UNIFIrisk=high",
+  "event": {
+    "action": "detected",
+    "category": "ips_detection",
+    "collector_id": "unifi-cef-receiver",
+    "detector_severity": "medium",
+    "detector_severity_raw": "5",
+    "dst_ip": "198.51.100.2",
+    "dst_port": 443,
+    "event_id": "evt-5bd6883cc661dac546abcf970be591cccac0f2da66ba09672bf4d6f9f0e8bca3",
+    "identity_assurance": "unresolved",
+    "ips": {
+      "mapping": "unresolved",
+      "signature_id": "2009967"
+    },
+    "limitations": [
+      "Source-filtered UDP is unauthenticated; source and device identity are unresolved.",
+      "Only selected metadata is retained; the source clock and arbitrary CEF text are not trusted.",
+      "Severity is local policy and does not mean an attack occurred."
+    ],
+    "observed_at": 1767225600.0,
+    "provenance": "source_filtered_udp_unverified",
+    "schema_version": 1,
+    "signature": "Gateway IPS signature detected",
+    "signature_id": "200",
+    "signature_revision": null,
+    "source_digest": "4738ae5dc5aa50481db9bb94a88ef6db7a3b50f51b409d01cae050235c48a734",
+    "source_format": "unifi-cef-v1",
+    "source_occurrence": {
+      "sequence": 1,
+      "stream": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "src_ip": "192.0.2.1",
+    "src_port": 123,
+    "transport": "tcp"
+  },
+  "legacy_canonical": "{\"action\":\"observed\",\"category\":\"unclassified\",\"collector_id\":\"unifi-cef-receiver\",\"detector_severity\":\"medium\",\"detector_severity_raw\":\"5\",\"dst_ip\":\"198.51.100.2\",\"dst_port\":443,\"event_id\":\"evt-ad918b96d3d1868824cc7b4facbf505cbe9e3cc27eaf00292a556147beade810\",\"identity_assurance\":\"unresolved\",\"limitations\":[\"Source-filtered UDP is unauthenticated; source and device identity are unresolved.\",\"Only selected metadata is retained; the source clock and arbitrary CEF text are not trusted.\",\"Severity is local policy and does not mean an attack occurred.\"],\"observed_at\":1767225600.0,\"provenance\":\"source_filtered_udp_unverified\",\"schema_version\":1,\"signature\":\"Unclassified UniFi event\",\"signature_id\":\"200\",\"signature_revision\":null,\"source_digest\":\"4738ae5dc5aa50481db9bb94a88ef6db7a3b50f51b409d01cae050235c48a734\",\"source_format\":\"unifi-cef-v1\",\"source_occurrence\":{\"sequence\":1,\"stream\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"src_ip\":\"192.0.2.1\",\"src_port\":123,\"transport\":\"tcp\"}",
+  "legacy_event": {
+    "action": "observed",
+    "category": "unclassified",
+    "collector_id": "unifi-cef-receiver",
+    "detector_severity": "medium",
+    "detector_severity_raw": "5",
+    "dst_ip": "198.51.100.2",
+    "dst_port": 443,
+    "event_id": "evt-ad918b96d3d1868824cc7b4facbf505cbe9e3cc27eaf00292a556147beade810",
+    "identity_assurance": "unresolved",
+    "limitations": [
+      "Source-filtered UDP is unauthenticated; source and device identity are unresolved.",
+      "Only selected metadata is retained; the source clock and arbitrary CEF text are not trusted.",
+      "Severity is local policy and does not mean an attack occurred."
+    ],
+    "observed_at": 1767225600.0,
+    "provenance": "source_filtered_udp_unverified",
+    "schema_version": 1,
+    "signature": "Unclassified UniFi event",
+    "signature_id": "200",
+    "signature_revision": null,
+    "source_digest": "4738ae5dc5aa50481db9bb94a88ef6db7a3b50f51b409d01cae050235c48a734",
+    "source_format": "unifi-cef-v1",
+    "source_occurrence": {
+      "sequence": 1,
+      "stream": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "src_ip": "192.0.2.1",
+    "src_port": 123,
+    "transport": "tcp"
+  },
+  "received_at": "2026-01-01T00:00:00+00:00",
+  "sequence": 1,
+  "source_ip": "192.0.2.254",
+  "stream": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

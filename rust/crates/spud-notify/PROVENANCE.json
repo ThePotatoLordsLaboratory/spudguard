@@ -1,0 +1,489 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-notify",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/backlog.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md (Useful follow-up functions: Notification delivery/backlog view)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 8S: bounded notification delivery, backlog and independent handset-ack projection",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "43c016e2",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/backlog/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md (Useful follow-up functions: Notification delivery/backlog view)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 8S: bounded notification delivery, backlog and independent handset-ack projection",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "43c016e2",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/brief.rs",
+   "adoption_ids": [
+    "CAP-NTFY-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/config.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/handset_ack.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12G: one-time handset acknowledgement challenges and receipt verification (I-13)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "8a95bb86",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/handset_ack/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12G: one-time handset acknowledgement challenges and receipt verification (I-13)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "8a95bb86",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/hosts.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/message.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/metrics.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/outbox.rs",
+   "adoption_ids": [
+    "CAP-NTFY-02",
+    "CAP-NTFY-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NTFY"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/probe.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13J: backlog snapshot writer (U3) and I-13 handset probe foundation (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "fab0415b",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/probe/file_channel.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 16A: dry-run display in the notification backlog and the I-13 file acknowledgement channel (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "3e29c69c",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/probe/file_channel/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 16A: dry-run display in the notification backlog and the I-13 file acknowledgement channel (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "3e29c69c",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/probe/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/TEST-PROGRAM.md (I-13 Handset probe)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13J: backlog snapshot writer (U3) and I-13 handset probe foundation (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "fab0415b",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/publish.rs",
+   "adoption_ids": [
+    "CAP-NTFY-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NTFY"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quiet_hours.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 25B: quiet hours",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "0ccf8ae9",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/redact.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/schema.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/snapshot.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md (Useful follow-up functions: Notification delivery/backlog view)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13J: backlog snapshot writer (U3) and I-13 handset probe foundation (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "fab0415b",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/snapshot/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md (Useful follow-up functions: Notification delivery/backlog view)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13J: backlog snapshot writer (U3) and I-13 handset probe foundation (M1)",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "fab0415b",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  },
+  {
+   "path": "src/test_notification.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 25B: test notification",
+    "basis": "recorded by the task that wrote the file"
+   },
+   "commit": "0ccf8ae9",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "recorded by the task that wrote the file"
+  }
+ ]
+}

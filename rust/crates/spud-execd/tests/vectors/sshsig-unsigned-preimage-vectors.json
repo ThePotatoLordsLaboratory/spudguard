@@ -1,0 +1,954 @@
+{
+  "status": "independently generated serialization/hash fixtures only; no keys, no signatures, no upstream execution; not cryptographic parity vectors",
+  "namespace_is_proposed_product_policy": true,
+  "vectors": [
+    {
+      "id": "empty-sha256",
+      "message_hex": "",
+      "message_length": 0,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686132353600000020e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "75abca87bba4ebb62f3eaf3f8875174d3ca3b93b1ea72f9ba3f164a601cdad20",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "f29d3712a295e1542f9831094007797bd34353a6d0511ca86521025081c8260a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "b4d0761f5236dfa792b3484cbf329f50c9440ed82d1503d13595dc5b353b9c8e",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "19b7a93e1679535075a044dc31776e327e82dc99deb8d3091813170be3e25538",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "e824f39d69ba3967161a9bcafad17c2611ce9d65c76b8ba72a81e9a8ee3dd36f",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "e2679f5e498027d7086b9161b43efc0a988f770ad66b6103421b22265bfc4bc3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001138bff85f625761def05ec3982a8b5c83d267ce5487727b59aabb2aef6335ca3",
+          "ecdsa_p256_prehash_sha256_hex": "c61e3db48b09b1dcbcc6f21c779fc58488a118528d5f4ba78fc34e0506bd9880",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "empty-sha512",
+      "message_hex": "",
+      "message_length": 0,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686135313200000040cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "69da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf000000000069da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "6a2f05af6c1d5756f533af67f0bbb0662a963ab56cf54e5ee181abb4d29451e4",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000069da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "a284ac657cfd56d0a6b14ba0070f1f4abed4cfd601c74efb7e7b85306f415ac5",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000169da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "32450fcf3e7407b6b0e5073bae4713c9d88ffd290569a9c4c23686c4fe915d9b",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf040000000169da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "523d414cbadffe92df6f8dfcd4a0a614bfe1f13b475cd0d92a5f41f41580ca79",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf050000000169da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "7ea0985c2fe8b9e6051e6eab3afaab365e815bdd453244f1cee837777d55f846",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff69da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "647f66f7707ab1222410c2787f7f8f061e008c1b11b5e04574ccccb565f02b05",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf800000000169da7e6a388f464a90c45b12b7cd4b664859e92a61b9395e723ef5b9b4e7131f",
+          "ecdsa_p256_prehash_sha256_hex": "7b92800a46e935bd15599315985993c0ca9e4b6c652bf3dc5299b1456319732c",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "abc-sha256",
+      "message_hex": "616263",
+      "message_length": 3,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686132353600000020ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "bc3668213eeb316d83635b60316068adc1f896a9ae7e4fcd51019732671e6ae9",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "141abf7e59e03e3fa0de54fce597f6ca13f94fb94ced94f040f9de7aa086822b",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "bbd33a0301f54efecb202244ddddc68e42c02a14455e0fab3809b96f618e53de",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "920e8c9f82346e2e99bb56f5305c0b14c251a56b697ea37786a6dcad1370eb1a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "21128468b178ba47c0515f5485145efe5cd7b3d42b0894e86c1110f34ed420cb",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05fffffffff6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "86f5665c64ee7cd2530079c08f04d53fe487a18a5df36d425c00e570adb94a7e",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001f6dd1100af21e475a1ed04c42b400bacf2703974c44891b55c719a1e182b0bee",
+          "ecdsa_p256_prehash_sha256_hex": "a9d058900c2645886f80d2c70d0e0ea1e5f90bf9c766fa6565fb3b5531e45445",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "abc-sha512",
+      "message_hex": "616263",
+      "message_length": 3,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686135313200000040ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "1a27cbea04491ae27a84394526a431a7e8ac18d444291e9193d2b9eb70040149",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "a911fe7e52f6211d7076d8e145caae251e5669b35d072f38e1e41f8015293b46",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "752839c4b40270855171929e1982a35b2b9f5407c958b4fff5315c0dc6b20a2f",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "7167c1d1b72665259c78d1cc3f44c0036c9ce8f8471080efe74e8f102bf39bc1",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "9b746098c3bb500ae37aa441ab991229b13dccad47f1569495cd60dd3335bd84",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "e6a65b399f48f0ffa4275f8f7fd978a622bf7a1d46bde76daef1ef1031a8ad02",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001115c37d5520ac96ac8cd1b8709227ce2fc67f4c86b33cdc0136edcbaaca05302",
+          "ecdsa_p256_prehash_sha256_hex": "882b4215f28d92703ee9877df45a4fad9f21049a4fbcc6016a44afe183edb2c0",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "abc-lf-sha256",
+      "message_hex": "6162630a",
+      "message_length": 4,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "edeaaff3f1774ad2888673770c6d64097e391bc362d7d6fb34982ddf0efd18cb",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686132353600000020edeaaff3f1774ad2888673770c6d64097e391bc362d7d6fb34982ddf0efd18cb",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "2d1554734275646cb4776b0d06319bc8ff5fd1fe134d9aeca99ecd086e77e49b",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "3de0b82b4dad1df7446851e70dbfc603acff1071396d40ea17171f4a88131106",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "3a801b11e225089d5c483055a5bf50bb55e4e67c324e3539c601c4cd9842cd89",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "9f240fbda9d443fafd696d71ac8fd344d03fdfc02ca291d968c7d28e7ac35ae5",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "7298c12643bece5aea827e0f718b2ccce0e90bd684dcb231f27f6396be3345b2",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "bea05b918b1cbb2fb081fbdae428b669cc60c5397294032d33b55ea02f4b167d",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001128d2a8d6cbdae72dc3776f903f82133aaaf8fa42e06f5685cff27d831d07f01",
+          "ecdsa_p256_prehash_sha256_hex": "d921a60763228159d7d4682dab3482386b4a9e48253684e27cec2669dd1554f3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "abc-lf-sha512",
+      "message_hex": "6162630a",
+      "message_length": 4,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "4f285d0c0cc77286d8731798b7aae2639e28270d4166f40d769cbbdca5230714d848483d364e2f39fe6cb9083c15229b39a33615ebc6d57605f7c43f6906739d",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d76310000000000000006736861353132000000404f285d0c0cc77286d8731798b7aae2639e28270d4166f40d769cbbdca5230714d848483d364e2f39fe6cb9083c15229b39a33615ebc6d57605f7c43f6906739d",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "42313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf000000000042313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "98cc0e44cbb7f1e241daa54d304efc7920fdee351dde6ec070dae248bf83e061",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000042313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "5500616d3c87cc1b41921769fed6de8670aa160fd33626e3144925c354ebf258",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000142313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "b1422b155c1023e088c50791bcfea509f7509046bee7c96b783d49687c1a646d",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf040000000142313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "2e905a4f7d16777439aa3d192a166aa10e9ff34f5ba802aee16a7ae8a847c07a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf050000000142313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "e2cef435c551eb2ec271ac7d05a803f544a620faf34fbd7d2a7848291eb8c8e3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff42313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "383e3098e65252a5ad5250e0453c50f6161d684e953df320a65f8e03b9e580f0",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf800000000142313a257e4690b5edb7b96ccb9fb66dba68f8525b4e367d0a55218720c90ce3",
+          "ecdsa_p256_prehash_sha256_hex": "406b33ae7d4444350d84b4ed4b9231c97c45c9064cb6c3ea0bab627b6a00bc44",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "binary-sha256",
+      "message_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "message_length": 256,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d763100000000000000067368613235360000002040aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "c9b9967f9ba13e55863a32b8e958edb7869eba6240c6957b4843ae01d22fcb15",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "beea911cf8fd77866028253505d3b3483becd337460ef7a456457ac06ff9551a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "af4270584da176a746e46879e82285c4faa02c7faab7847839bac8c4a1a4ea41",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "cddb534108786aa7eab40d4ff906d5d37a7940da1dd6c1f552f30884cbf4ce9a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "cb1760e2f34739757e6ffe7f8075aeaad33cb00bd8d2d5b279e94b9eeb091630",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "4f497e2c066a803aca9de491f4f19c9dd4d94e2e5e1a1348c4a1a93e3b5c5083",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001991351ee29b82a0649ac0caf9b737bac48d63319b9745e043eebcd0a921106b2",
+          "ecdsa_p256_prehash_sha256_hex": "99b1fe80862b80904d22024350e67909a80e72c05cb3cadd409a174d11845911",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "binary-sha512",
+      "message_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+      "message_length": 256,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "1e7b80bc8edc552c8feeb2780e111477e5bc70465fac1a77b29b35980c3f0ce4a036a6c9462036824bd56801e62af7e9feba5c22ed8a5af877bf7de117dcac6d",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d76310000000000000006736861353132000000401e7b80bc8edc552c8feeb2780e111477e5bc70465fac1a77b29b35980c3f0ce4a036a6c9462036824bd56801e62af7e9feba5c22ed8a5af877bf7de117dcac6d",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "5ceb8fb5fb5f2857d062d3d4e81ca9d5b50d62729c15c733b3b452739f562175",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "07117b9f618b469ea2e360f3176e540b2cab073047dd35fbc145ff3238124678",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "baf549cb07295618a40f7373d7c7aba784f9922cb838c64bde6888a6a724d5cd",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "481520fcd2d10bf121e5e292881ae359523dd2f87ad25674c44c34a42d4bddb9",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "7c5612bb7f59e5a6ca83660bfff861859a1128d9f57ff342bfb09e88d489cab1",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "cee5615178bd6cc5d5d74cbbdb5f74aa5f9419211dd92bc3a4ec15a9469be7cc",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001573aa02aaabe86747bfbac84fe06456bcc808c145a885d7400dd893174f8d26a",
+          "ecdsa_p256_prehash_sha256_hex": "717faf8621bd1baaf399c71ef8bf953963e53389debf8e64e558830b74c49180",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "utf8-sha256",
+      "message_hex": "6f776e657220e2869220616374696f6e0a",
+      "message_length": 17,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "36eb9c15595bf7afdd37693311be9b4457a99eba06fc8e8af9d4d97924ef4103",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d763100000000000000067368613235360000002036eb9c15595bf7afdd37693311be9b4457a99eba06fc8e8af9d4d97924ef4103",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "4f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf00000000004f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "dbecd7e9309f33966a5a3f9c62e90875be863cf033c6e1b74ce9a95f2494cf3a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf01000000004f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "2822e029b7a98ea3ec60d2eb5dbee301734c198ff281d8f84d6992900d70534e",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf01000000014f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "504351d2bb361467a1e830a87b6f969d3f315d2322a4ce5dd900a68b2f25472d",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf04000000014f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "dffd2eeb74f03b6179f081fbc26aaf53e39fdaa59fcced07a5c955ba189f7c12",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05000000014f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "aa07d8f081a477de397a97cbf733688234bccc956ee2e53d3f9d9153577b4cad",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff4f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "5852ede330e74cb56d8c3664df9d5fbb2cf84952503b65de4d652569fe5679f0",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf80000000014f153adfc6c1cc406771f061b194dc93d59239492c95959605590d328bb56c65",
+          "ecdsa_p256_prehash_sha256_hex": "123ac99e6c552d69bfee838a642524cc7e0820e15b152926d531a32ada659f74",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "utf8-sha512",
+      "message_hex": "6f776e657220e2869220616374696f6e0a",
+      "message_length": 17,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "6e81383aac6bc11c86d1d0b2a8d44a1b4dc4a889accb06340d211a17b1883070465935493b58505b5d97c7e69267b92bc825310f3197757c456069e3986f6ed9",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d76310000000000000006736861353132000000406e81383aac6bc11c86d1d0b2a8d44a1b4dc4a889accb06340d211a17b1883070465935493b58505b5d97c7e69267b92bc825310f3197757c456069e3986f6ed9",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "81d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf000000000081d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "879f05b5bd27d06bdbe47ff85b80c13224617fa33af696161ca7bfc6dd881171",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000081d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "365367b6599793e06a976b7cd4f70665576d2bac03158354d4185dd9fb097d4a",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf010000000181d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "29484cad924499128fc562a317c5c32ee0f5ecfa241d0d277eee93249c42c2b3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf040000000181d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "c5b81d8e12f0cc36347dc4cee8501abb167fad32c50dcc61e69cc7e76ed0c24e",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf050000000181d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "3edf6bf15e8f66199c9d9589a2d3ed9d64266c931245aca43902b9a0e0e9a4ea",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff81d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "46e472f4b49820dfa3df00b689ccc7bc43a1eed6fe907afb84e5a942453122a3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf800000000181d19f67908d8dd3200bb95ac986010470b9107698d3eb75d0b1682633a5cc65",
+          "ecdsa_p256_prehash_sha256_hex": "ce87e8d79c035875570a26277cc1fb9be17d4d2b0a4e430d391e365d0ce9f772",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "manifest-sha256",
+      "message_hex": "7b22616374696f6e223a22737461747573222c2261756469656e6365223a2272616e67652d6578656375746f72222c2265787069726573223a313930303030303036302c226964223a2272616e67652d6f6e6c792d30303031222c22697373756564223a313930303030303030302c2276657273696f6e223a317d0a",
+      "message_length": 124,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha256",
+      "message_digest_hex": "2611fccb57b31b47d3ce050390c3b61639a709951630d79b2260870045bab7ca",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d76310000000000000006736861323536000000202611fccb57b31b47d3ce050390c3b61639a709951630d79b2260870045bab7ca",
+      "sshsig_signed_data_length": 79,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0000000000a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "f74f881a62f6212bfc57f1c8b7b5af483aea1514e7592f2605f94041d0273708",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000000a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "e67383258e2a50659e5e0f58afbab919bf20c9c73a63ed806c7642ce3e22bd9c",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0100000001a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "ea5502d850ed05d921e5b64fc11f9aa461af5aae7209f9ec88e458f986baad37",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0400000001a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "0a3ac1898e9730d15db57380da521c5cbfcf3910e446ad915eeafd9eb65dee5f",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf0500000001a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "ff44ac72a3728d038ae8d5a4766e2279b2136aa83df4ea52be4859e3370eaed2",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffffa897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "bdc640985a835dadeecd18c79b9ddcddab0eb40e72b84cfbd63c38157be03472",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf8000000001a897f37b03e4f0fbc0642c161022c66c205cd3cee7cff6d588b1fce9d90e8120",
+          "ecdsa_p256_prehash_sha256_hex": "fb0330d55f8598af073139036929b2ce423ac60b1f1df43261de3ac35c9e0740",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    },
+    {
+      "id": "manifest-sha512",
+      "message_hex": "7b22616374696f6e223a22737461747573222c2261756469656e6365223a2272616e67652d6578656375746f72222c2265787069726573223a313930303030303036302c226964223a2272616e67652d6f6e6c792d30303031222c22697373756564223a313930303030303030302c2276657273696f6e223a317d0a",
+      "message_length": 124,
+      "namespace": "spudguard-action-v1",
+      "reserved_hex": "",
+      "hash_algorithm": "sha512",
+      "message_digest_hex": "f87dc5306b90f2781dca26665e05dbefe1d0e339fbbf328a74d227735d2e2b1f733615cd7d0f9138e594c967bf5e86752282ae4e482b73ff8ff74dde2ef82ec2",
+      "sshsig_signed_data_hex": "535348534947000000137370756467756172642d616374696f6e2d7631000000000000000673686135313200000040f87dc5306b90f2781dca26665e05dbefe1d0e339fbbf328a74d227735d2e2b1f733615cd7d0f9138e594c967bf5e86752282ae4e482b73ff8ff74dde2ef82ec2",
+      "sshsig_signed_data_length": 111,
+      "sk_application": "ssh:",
+      "application_sha256_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf",
+      "sshsig_signed_data_sha256_hex": "3e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+      "authenticator_cases": [
+        {
+          "flags": 0,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf00000000003e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "1211062e9910ed969b42b3bfdcfa142fb5114043511c15c7798a4ceb4fee3230",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 0,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf01000000003e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "aec41c61cfe96215d7bacc9ab3341bd78b67bc1fc5b23edd85053a5ae0e328f7",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 1,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf01000000013e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "867029fba2a59aa16d8ef2ac2e7e3aacdaebea8b9af99c6ffe57ace5867ce2e3",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 4,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf04000000013e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "661e30dd9a6cccb0f59e03072d2aa2ccbe7204a777035892b9486523d1e65322",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05000000013e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "4a528095c3108004700b0bbeb85423adfe38666ff5dce024c5065e719de758e0",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 5,
+          "counter": 4294967295,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf05ffffffff3e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "1135d60ed269d27a3088ac4b4db38633357088da7e318d1113a966bcd8c5fb77",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": true,
+          "signature_present": false
+        },
+        {
+          "flags": 128,
+          "counter": 1,
+          "signed_authenticator_payload_hex": "e30610e8a162115960fe1ec223e6529c9f4b6e80200dcb5e5c321c8af1e2b1bf80000000013e3f40217386fcae8de7b610b1a034818ff694add9a6b5d73b915a936f588368",
+          "ecdsa_p256_prehash_sha256_hex": "c9924e73725a7287e5bf6d66376f7bf6483beca080ae0fd109e397a83d52bf75",
+          "ed25519_message": "signed_authenticator_payload_hex without additional prehash",
+          "default_up_uv_policy_accepts_flags": false,
+          "signature_present": false
+        }
+      ]
+    }
+  ]
+}

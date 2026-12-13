@@ -1,0 +1,171 @@
+{
+  "schema": "spudguard.protected.v1",
+  "inputs": {
+    "synthetic": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "assets": {
+    "hv3.example.test/727": {
+      "host": "hv3.example.test",
+      "vmid": 727,
+      "name": "critical_service",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "protected",
+      "macs": [
+        "02:00:00:00:00:09"
+      ],
+      "ips": [
+        "192.0.2.200"
+      ],
+      "cidrs": [
+        "192.0.2.200/24"
+      ],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    "hv4.example.test/210": {
+      "host": "hv4.example.test",
+      "vmid": 210,
+      "name": "controller.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "protected",
+      "macs": [],
+      "ips": [
+        "192.0.2.89"
+      ],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    "hv1.example.test/102": {
+      "host": "hv1.example.test",
+      "vmid": 102,
+      "name": "passwords.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "daily_use",
+      "macs": [],
+      "ips": [],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    "hv1.example.test/103": {
+      "host": "hv1.example.test",
+      "vmid": 103,
+      "name": "automation.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "daily_use",
+      "macs": [],
+      "ips": [],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    "hv2.example.test/9901": {
+      "host": "hv2.example.test",
+      "vmid": 9901,
+      "name": "fixture-guest",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "disposable",
+      "macs": [],
+      "ips": [
+        "192.0.2.110"
+      ],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    }
+  },
+  "gaps": [],
+  "inventory_assets": [
+    {
+      "host": "hv3.example.test",
+      "vmid": 727,
+      "name": "critical_service",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "protected",
+      "macs": [
+        "02:00:00:00:00:09"
+      ],
+      "ips": [
+        "192.0.2.200"
+      ],
+      "cidrs": [
+        "192.0.2.200/24"
+      ],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    {
+      "host": "hv4.example.test",
+      "vmid": 210,
+      "name": "controller.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "protected",
+      "macs": [],
+      "ips": [
+        "192.0.2.89"
+      ],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    {
+      "host": "hv1.example.test",
+      "vmid": 102,
+      "name": "passwords.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "daily_use",
+      "macs": [],
+      "ips": [],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    {
+      "host": "hv1.example.test",
+      "vmid": 103,
+      "name": "automation.example.test",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "daily_use",
+      "macs": [],
+      "ips": [],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    },
+    {
+      "host": "hv2.example.test",
+      "vmid": 9901,
+      "name": "fixture-guest",
+      "aliases": [],
+      "category": "control_plane",
+      "protection": "disposable",
+      "macs": [],
+      "ips": [
+        "192.0.2.110"
+      ],
+      "cidrs": [],
+      "sources": [
+        "synthetic"
+      ]
+    }
+  ]
+}

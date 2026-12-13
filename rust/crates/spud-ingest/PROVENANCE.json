@@ -1,0 +1,723 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-ingest",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/agent_alert.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-09",
+    "CAP-WAZUH-MANAGER-10",
+    "CAP-WAZUH-MANAGER-11",
+    "CAP-WAZUH-MANAGER-12"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Fix the design and the shared interface for cases from agent records",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ef0cc12",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/audit.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-10"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/fim.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-11"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/syslog.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 3339"
+   ],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/tests.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/web.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-12"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/intake.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/isotime.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/native.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Validate projected native UniFi and NAS feed events with Python parity",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1c9b441",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "none",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/netaddr.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 5952"
+   ],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/py.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/routine.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/routine/why_not.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Explain why a routine binding did not match, as codes",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "3321f35",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/site.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Move lab data out of 14 crates into private site config",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "29c1e30",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/source.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/agent_alert_sample.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Project agent records into the alert shape the manager's rules read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23e23fc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/agent_fixture.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-09"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Drive the agent's own records through the real decoders to a decision",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "b4e40cd",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/chaos_redteam.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 19E: chaos and red-team suite for store, backup, ingest and feeds",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1717e421",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/native_feeds.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Validate projected native UniFi and NAS feed events with Python parity",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1c9b441",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "none",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/r2_parity.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/binding_id.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Say which routine binding matched",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f64e690",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/su_and_logind.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "su forms the typed rules can name; login-manager session lines as known lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "23ecb82",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/service_sudo.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "service_sudo binding for scheduled sudo jobs",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0725d2c",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/why_not.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Test the routine bindings' why-not explainer",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "3321f35",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/feed_records.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PLAYBOOKS-AND-NORMAL-TRAFFIC.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "The manager reads the record files and the sensor's typed facts (playbook build order steps 7 to 9)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "123bab9",
+   "commit_date": "2026-11-20",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/feed_records/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PLAYBOOKS-AND-NORMAL-TRAFFIC.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "The manager reads the record files and the sensor's typed facts (playbook build order steps 7 to 9)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "123bab9",
+   "commit_date": "2026-11-20",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/typed.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PLAYBOOKS-AND-NORMAL-TRAFFIC.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "The manager reads the record files and the sensor's typed facts (playbook build order steps 7 to 9)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "123bab9",
+   "commit_date": "2026-11-20",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/event_context.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ingest: companion context records for storage audit and gateway events, and the gateway's reply-shape rule",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "204fbba",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/event_context/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ingest: companion context records for storage audit and gateway events, and the gateway's reply-shape rule",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "204fbba",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_alert/canary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/DEFENSE-RESEARCH.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-agent, spud-ingest: internal canaries, off by default (Wave 8L)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "4120f7d0",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/canary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/DEFENSE-RESEARCH.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-agent, spud-ingest: internal canaries, off by default (Wave 8L)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "4120f7d0",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/rollup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/DEFENSE-RESEARCH.md",
+    "docs/BUILD-NOW.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ingest: count-preserving burst rollup (BN-02, Wave 12C)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ef9c4ce0",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/rollup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/DEFENSE-RESEARCH.md",
+    "docs/BUILD-NOW.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ingest: count-preserving burst rollup (BN-02, Wave 12C)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ef9c4ce0",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

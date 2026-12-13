@@ -1,0 +1,10 @@
+# Python sources used to generate these vectors (read-only, python3 -I -B), 2026-11-03T04:30:44Z
+# python: Python 3.14.8
+f96297ac2268150ec590b482ab7673dea9dea9788febed62fe60109bf135cc38  defense.py
+1f0a81bcaaee48e51c0c0c78cb97edb44dbba7870cfaaf7e11bbb75031f2a5b1  intake.py
+8c871c7209c7a8f35521c7eab3896a6161ebc9cf8d82f167358e17e17a68815c  notifications.py
+72e605e3b83b1044f91b648d895279a0d00a7553bd547af17df3e32795806302  ledger_history.py
+ee47b67cb359f734101032aebf187378b518d212b6b5a322226c2c6ceec2dbd6  archive_segments.py
+0434e025f9c21d7536ac80cbcfa6995e80d8f5495aa590f02470926b3ce0a889  operator_store.py
+126079e64610dc0468c34f9e02526353a05ab0afc1cb8b9b2403af007147892b  retention.py
+b909d7943ed503953ffd8e8050ae63ce42a86e1f62d2d249cc2e134ed5c30351  fixtures/unifi-mdns-manual.json

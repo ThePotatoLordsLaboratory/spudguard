@@ -1,0 +1,59 @@
+[package]
+name = "spudctl"
+description = "SpudGuard operator CLI: inventory, stage, qualify, promote, verify, rollback, migrate, install, pki, provider."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "spudctl"
+path = "src/main.rs"
+
+[dependencies]
+spud-response.workspace = true
+spud-remediate = { path = "../spud-remediate" }
+spud-execd = { path = "../spud-execd" }
+spud-core = { path = "../spud-core" }
+spud-cases = { path = "../spud-cases" }
+spud-backup = { path = "../spud-backup" }
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+time.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+toml.workspace = true
+nix.workspace = true
+ed25519-dalek.workspace = true
+ssh-key.workspace = true
+rcgen.workspace = true
+rand.workspace = true
+getrandom.workspace = true
+zeroize.workspace = true
+# Fleet, pki and site commands: the product's own verifier, site parser and agent tables.
+spud-wire.workspace = true
+spud-agent = { path = "../spud-agent" }
+spudd = { path = "../spudd" }
+rustls.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true

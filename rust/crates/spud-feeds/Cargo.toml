@@ -1,0 +1,31 @@
+[package]
+name = "spud-feeds"
+description = "SpudGuard receivers for the network gateway (CEF over UDP), the storage server and the DNS server: strict parsers and the spud-feedsd service."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+spud-ingest = { path = "../spud-ingest" }
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+libc.workspace = true
+tokio.workspace = true
+# The collector that fetches from a storage server: TLS to the server, and the one hash a WebSocket opening needs.
+rustls.workspace = true
+sha1.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+# Test authority and certificates made while the tests run: no key is ever checked in.
+rcgen.workspace = true

@@ -1,0 +1,14 @@
+[Unit]
+Description=SpudGuard empty containment table
+# Ordering only. Nothing depends on this unit, so a failure cannot hold up boot.
+After=local-fs.target network.target pve-firewall.service proxmox-firewall.service
+ConditionPathExists=/usr/local/lib/spudguard/bridge-static.nft
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/libexec/spudguard/sg-table-load
+TimeoutStartSec=30s
+
+[Install]
+WantedBy=multi-user.target

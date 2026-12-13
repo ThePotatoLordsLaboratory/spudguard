@@ -1,0 +1,1 @@
+{"call":"look","mode":"trial","ok":{"answer":"not_available","calls_left":13,"delivered":0,"dropped":0,"looks_left":1,"tool":"artifact_evidence"},"performs_nothing":true,"schema":"spudguard.door.v1","seq":3,"session":"session-0001"}

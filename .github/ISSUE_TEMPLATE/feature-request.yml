@@ -1,0 +1,52 @@
+# Ideas for features, integrations and new platform sensors. Security issues: SECURITY.md.
+name: Feature request
+description: Suggest a feature, an integration or a sensor for another platform
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow SECURITY.md privately. Use synthetic examples only.
+        If another project inspired this idea, link to its documentation and use your own words.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of request
+      options:
+        - Feature
+        - Integration
+        - Platform sensor
+        - Console or operator workflow
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: obstacle
+    attributes:
+      label: What gets in the way today?
+  - type: textarea
+    id: result
+    attributes:
+      label: What would a good result look like?
+  - type: textarea
+    id: data
+    attributes:
+      label: What information would be stored or sent elsewhere?
+  - type: textarea
+    id: authority
+    attributes:
+      label: Would this need new permissions or change a system?
+      description: Describe the safe default, who would approve a change and how to undo it.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed real IPs, hostnames, MACs, user names, tokens and private lab details.
+          required: true

@@ -1,0 +1,926 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-feeds",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/cef.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "Common Event Format"
+   ],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/unifi.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "Common Event Format",
+    "ISO 8601"
+   ],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/nas.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dns.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/record.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 4648",
+    "ISO 8601"
+   ],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/input.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/output.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/state.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/udp.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 768"
+   ],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/service.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-feedsd.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add spud-feeds: receivers for the gateway, storage and DNS servers",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "589d7b0",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/chaos_redteam.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 19E: chaos and red-team suite for store, backup, ingest and feeds",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1717e421",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/parity.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: parity vectors from the owner's adapters, and a DNS key fix",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "2b1a1b9",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/hostile.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: hostile-input property tests and service tests",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "315deb5",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/service.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01",
+    "CAP-TRUENAS-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: hostile-input property tests and service tests",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "315deb5",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own Python adapters; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/collect.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/nas_api.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 8446",
+    "JSON-RPC 2.0"
+   ],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/credential.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "ISO 8601"
+   ],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ws.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 6455"
+   ],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/collector_parity.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/collector_net.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 6455",
+    "RFC 8446"
+   ],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/fake_nas/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 6455",
+    "RFC 8446",
+    "JSON-RPC 2.0"
+   ],
+   "task": {
+    "name": "spud-feeds: the storage-server collector (WebSocket, verified TLS, credential, windows and place)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7bfd48b",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own older collector, publisher and receiver (Python) and spud-feeds/spud-ingest/spud-wire/spud-agent sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dns_fetch.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: the DNS fetcher (spud-dns-fetch), producer of the DNS summary documents",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "005822e",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: dns_sync, dns_store, network_context, the DNS-side export module, defense) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it ran the owner's old code on made-up input; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-dns-fetch.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: the DNS fetcher (spud-dns-fetch), producer of the DNS summary documents",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "005822e",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: dns_sync, dns_store, network_context, the DNS-side export module, defense) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it ran the owner's old code on made-up input; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/dns_fetch.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: the DNS fetcher (spud-dns-fetch), producer of the DNS summary documents",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "005822e",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: dns_sync, dns_store, network_context, the DNS-side export module, defense) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it ran the owner's old code on made-up input; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/controller.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [
+    "HTTP/1.1",
+    "TLS 1.3"
+   ],
+   "task": {
+    "name": "DNS fetcher: device claims from the network controller's client list",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1292f1c",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: unifi_api_v3, network_identity, dns_store, dns_sync) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inventory.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "DNS fetcher: device claims from the network controller's client list",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1292f1c",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: unifi_api_v3, network_identity, dns_store, dns_sync) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/controller.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "DNS fetcher: device claims from the network controller's client list",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1292f1c",
+   "commit_date": "2026-11-14",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read the owner's own old DNS job (Python: unifi_api_v3, network_identity, dns_store, dns_sync) and spud-feeds/spud-ingest/spud-proto/spud-store sources; it opened no vendor source and used no network",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/unifi_ips.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Preserve bounded UniFi IPS identifiers through review evidence",
+    "basis": "the commit subject of the introducing commit (entry added by the coordinator from git history)"
+   },
+   "commit": "8755c3b",
+   "commit_date": "2026-11-20",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "not recorded",
+   "writer_model_basis": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/nas_extra.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: storage inventory and MIDDLEWARE audit (read-only, off unless configured)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a51a71c",
+   "commit_date": "2026-11-21",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read spud-feeds/spud-ingest/spud-proto/spud-store sources and the playbook synthesis; it looked up the storage server's public API reference for query options; it opened no vendor source, called no device and used no lab data",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/gateway_settings.rs",
+   "adoption_ids": [
+    "CAP-UNIFI-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: daily gateway settings read and DNS counters without names",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "207f86d",
+   "commit_date": "2026-11-21",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read spud-feeds/spud-ingest/spud-proto/spud-store sources and the playbook synthesis; it looked up the storage server's public API reference for query options; it opened no vendor source, called no device and used no lab data",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dns_counters.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: daily gateway settings read and DNS counters without names",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "207f86d",
+   "commit_date": "2026-11-21",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read spud-feeds/spud-ingest/spud-proto/spud-store sources and the playbook synthesis; it looked up the storage server's public API reference for query options; it opened no vendor source, called no device and used no lab data",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-dns-counters.rs",
+   "adoption_ids": [
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: daily gateway settings read and DNS counters without names",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "207f86d",
+   "commit_date": "2026-11-21",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read spud-feeds/spud-ingest/spud-proto/spud-store sources and the playbook synthesis; it looked up the storage server's public API reference for query options; it opened no vendor source, called no device and used no lab data",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/extras.rs",
+   "adoption_ids": [
+    "CAP-TRUENAS-01",
+    "CAP-UNIFI-01",
+    "CAP-DNSSERVER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: tests and install notes for the three read-only additions",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "27cf39a",
+   "commit_date": "2026-11-21",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "the writing session read spud-feeds/spud-ingest/spud-proto/spud-store sources and the playbook synthesis; it looked up the storage server's public API reference for query options; it opened no vendor source, called no device and used no lab data",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_text.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: one rule for device-chosen text in records: bounded, invisible and direction characters replaced and counted",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "c309c7b",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/audit_context.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: storage audit context file: the account, program, session and address of each written audit event",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a043625",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/audit_context/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: storage audit context file: the account, program, session and address of each written audit event",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a043625",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/claims.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: device records beside gateway events and an address claims file, both off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e845d26",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Sonnet 5.5; GPT-6.2 Sol",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Sonnet 5.5; a later fix round on GPT-6.2 Sol changed it (that round's hand-back); the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sidecar.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: device records beside gateway events and an address claims file, both off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e845d26",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Sonnet 5.5; whether the later fix round on GPT-6.2 Sol changed this file is not recorded; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/raw_archive.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: device records and address claims hardened after review, and a bounded raw archive of gateway messages, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "dd5a02c",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/paths.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-feeds: round 5 of the gateway feed: with the optional outputs unset the service is the base again",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9c29584",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

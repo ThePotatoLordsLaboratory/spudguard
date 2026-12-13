@@ -1,0 +1,210 @@
+# SpudGuard operator console configuration: EXAMPLE.
+#
+# Copy it, replace every value with your own, and protect the copy:
+#
+#     install -d -m 0700 -o spudguard-shadow -g spudguard-shadow /etc/spudguard-shadow
+#     install -m 0600 -o spudguard-shadow -g spudguard-shadow \
+#         rust/console.example.toml /etc/spudguard-shadow/console.toml
+#
+# The console beside a running manager (spudguard-shadow-console.service) reads it:
+#
+#     spudd console --state /var/lib/spudguard-shadow/shadow-manager-1 \
+#         --config /etc/spudguard-shadow/console.toml
+#
+# The file must belong to root or to the console's own account, and nobody else may be able
+# to write it or its folder. 64 KiB at most.
+#
+# STRICT: one unknown key, one wrong type or one relative path, and the console does not
+# start (`console_config`). An older build refuses a key it does not know: take new keys out
+# before you go back to one. A change is read at the next start.
+#
+# Every host name, address and path here is made up. A test parses this file, with the
+# commented keys too.
+
+# Where the console listens. Loopback only: any other address is refused. From another
+# machine, come through an SSH tunnel to this port.
+bind = "127.0.0.1:8611"
+
+# The bearer token. An owner-only (0600) file in an owner-only folder, holding 32 to 128
+# letters, digits, `-` and `_`. The token itself never goes in this file.
+token_file = "/etc/spudguard-shadow/console-token"
+
+# ---------------------------------------------------------------------------
+# Everything below is optional and off. To turn one on, take off the leading `# `.
+# ---------------------------------------------------------------------------
+
+# Saving a plan requires an admin unlock and the same opt-in under
+# [console_changes] in the manager's site file. Use that file with spudd console --site.
+# Changes are saved for review. Service limits are installed separately, one machine at a time.
+allow_resource_tuning = false
+
+# --- Read-only sources ------------------------------------------------------
+# BEGIN sources example
+# # The detection rules' census, as `spud-detect` writes it. Without it, detection coverage
+# # shows as unavailable.
+# census_file = "/var/lib/spudguard-shadow-reports/detection-census.json"
+#
+# # Daily network summaries named YYYY-MM-DD.json, for the Network page (/network).
+# network_summary_dir = "/var/lib/spudguard-shadow-reports/network"
+#
+# # Offline IP location databases (MaxMind .mmdb: City or Country, and ASN), read once when
+# # the console starts, at most 8 files of 128 MiB each, no links. Without it, addresses get
+# # scope and region only. Nothing is ever looked up over the network.
+# geoip_dir = "/var/lib/spudguard-console/geoip"
+#
+# # Only the `spud-console` program reads this key; `spudd console` takes --state and ignores
+# # it. A `spudd --shadow` output folder (0700), shown read-only.
+# shadow_dir = "/var/lib/spudguard-shadow-reports/shadow-output"
+# END sources example
+
+# --- Sign-in from a phone or browser ----------------------------------------
+# Without `operator_store` nobody signs in and no page has a form that changes anything.
+# The other three keys need it. Use a folder outside the manager's state (--state): one
+# inside is refused. Each file needs its own path.
+# BEGIN sign-in example
+# operator_store = "/var/lib/spudguard-shadow/console/operator.sqlite"
+#
+# # Your answers to cases. Without it none are taken.
+# answer_inbox = "/var/lib/spudguard-shadow/console/owner-answers.sqlite"
+#
+# # Settings you change from the console. Without it none can be changed.
+# change_inbox = "/var/lib/spudguard-shadow/console/console-changes.sqlite"
+#
+# # One more host name the console answers to: lower case, and the port if there is one. It
+# # opens no listener. Set it only once a private HTTPS route to the loopback port exists.
+# public_host = "console.example.test"
+# END sign-in example
+
+# --- Admin settings ----------------------------------------------------------
+# Admin Mode: one more proof than a sign-in, before the console asks the manager for another
+# model, a pause of the models or a switch of their layers. An unlock lasts for the signed-in
+# session that proved it (up to 14 days), until it is locked or the session signs out. On its
+# own it lets nothing be blocked, closed or run. The manager's site file must take the change
+# too ([console_changes] in site.example.toml). Needs `operator_store` and `change_inbox`.
+# Any one of the first three will do. Each file is owner-only (0600), in an owner-only folder
+# (0700) outside the manager's state (--state).
+# BEGIN admin example
+# # The admin key, kept as a salted hash. Set it with
+# #     spudd console-admin-init --config /etc/spudguard-shadow/console.toml --admin-key --generate
+# admin_key_file = "/etc/spudguard-shadow/admin/admin-key"
+#
+# # Six-digit codes from an authenticator app. Set them up with
+# #     spudd console-admin-init --config /etc/spudguard-shadow/console.toml --totp --qr
+# admin_totp_file = "/etc/spudguard-shadow/admin/totp.secret"
+#
+# # SSH public keys that may sign, one a line: ssh-ed25519, ecdsa-sha2-nistp256 and the two
+# # hardware (sk-) kinds.
+# admin_ssh_keys_file = "/etc/spudguard-shadow/admin/ssh-keys"
+#
+# # The folder of the custom models' API keys: the console writes them, the manager reads them.
+# # The same as [console_changes] model_keys_dir in the manager's site file.
+# model_keys_dir = "/var/lib/spudguard-shadow/model-keys"
+# END admin example
+
+# --- What the console may reach out to ----------------------------------------
+# Served by `spudd console`. Each action needs `operator_store` and its own opt-in.
+# Pass the manager's --site file to both processes. The console checks its fingerprint
+# against the running manager. In [console_changes], allow_external_models controls
+# provider access and allow_line3_agent controls the line 3 probe. The switch
+# allow_console_exports_and_verify covers exports, backups, notification tests and
+# gateway context. A manual spot audit also needs allow_blackbox_spot_audit.
+# Absolute paths, no `..`, none inside the manager's state (--state). Apart from
+# `allow_quarantine_actions` below, nothing here lets the console block, close or run anything.
+# BEGIN bridges example
+# # Sign in to a model provider (device sign-in only). Both keys or neither; needs
+# # `model_keys_dir`, where the tokens are kept owner-only.
+# oauth_providers_file = "/etc/spudguard-shadow/oauth-providers.toml"
+# allow_external_models = true
+#
+# # "Try it" for line 3's external agent: one signed request to the address typed, with the
+# # secret typed or kept. Needs `model_keys_dir`.
+# allow_line3_agent_probe = true
+#
+# # "Send a test notification", with the manager's own notification settings.
+# notify_config_file = "/etc/spudguard-shadow/notify.toml"
+#
+# # A case's sanitized document to download, from the hot queue or the archive.
+# allow_case_export = true
+#
+# # The provider studio on AI & Models: every provider of the manager's catalog, with
+# # sign-in, a key check and its model list. Needs `allow_external_models` and `model_keys_dir`.
+# allow_provider_studio = true
+#
+# # "Ask Line 3 (Auto-decide)" on Needs you and on a case page, one case at a time and at
+# # most 240 an hour: with the site's own model as Line 3 its newest round about the case is read
+# # (the console calls no model); with an external agent in force (and the site's
+# # `allow_line3_agent`) the agent is asked whether it agrees with Line 2. The ruling is recorded
+# # in the answer inbox as advice, never acted on. Needs `operator_store` and `answer_inbox`.
+# allow_line3_auto_decide = true
+#
+# # Actions & Quarantine: Trial/Learning/Live, the emergency stop, network hosts, the allowlist,
+# # action playbooks and quarantine leases, each under a live Admin Mode unlock. Needs `operator_store`.
+# # Quarantine starts in Trial, which only records what it would have done. A machine is cut off
+# # at the network only in Live, and only after an Admin Mode unlock switches Live on, the
+# # machine is on the allowlist and a network host is configured. `spud-execd` stays off: no
+# # command is run on the machine itself.
+# allow_quarantine_actions = true
+#
+# # "Pull random black box for inspection" on Machines: one sensor, picked at random, sends
+# # its black box. The ticket goes to the gateway's pull inbox, the same folder as the
+# # manager's `[feeds.agents.quiet_day_audit]` or `[feeds.agents.auto_pull]` `pull_inbox_dir`;
+# # any other folder is refused at start. Both keys or neither.
+# allow_blackbox_spot_audit = true
+# blackbox_pull_inbox_dir = "/var/lib/spudguard-shadow/pull-inbox"
+#
+# # "Check the backups": the newest copy in this folder is read back and verified.
+# backup_dir = "/var/lib/spudguard-backups"
+#
+# # Shown on a new sensor's setup sheet: where it sends, and the SHA-256 of the gateway's
+# # public key. All three or none.
+# sensor_gateway_host = "gateway.example.test"
+# sensor_gateway_port = 8443
+# sensor_gateway_key_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+# END bridges example
+
+# --- Reports made elsewhere -------------------------------------------------
+# A page or section for each file named here. The console only reads the file: it never makes,
+# checks or refreshes it, and a missing or unsafe file is said on the page. Each is owner-only
+# (0600), in an owner-only folder (0700), of the console's own account. Absolute paths, no
+# `..`. A page calls a report that says when it was made stale after a day.
+# BEGIN reports example
+# # /notifications/backlog: where each notification stands.
+# # Made by spudguard-notification-backlog-refresh.timer.
+# notification_backlog_input = "/var/lib/spudguard-shadow-reports/notification-backlog.json"
+#
+# # /backups/posture: what the backups are shown to be, and who controls them.
+# # Made by spudguard-backup-posture-refresh.timer.
+# backup_posture_input = "/var/lib/spudguard-shadow-reports/backup-posture.json"
+#
+# # /custody: whether the stored cases are whole, and what was not checked. This report does
+# # not say when it was made, so the page cannot call it stale.
+# # Made by spudguard-custody-audit-refresh.timer.
+# case_custody_audit_input = "/var/lib/spudguard-shadow-reports/custody-audit.json"
+#
+# # /readiness: whether an action may be put to the owner (`spudctl readiness-check`), and
+# # whether an incident is over (`spudctl recovery-check`). Either key turns the page on.
+# action_readiness_input = "/var/lib/spudguard-shadow-reports/action-readiness.json"
+# recovery_checklist_input = "/var/lib/spudguard-shadow-reports/recovery-checklist.json"
+#
+# # /posture: where a host differs from what the owner declared.
+# posture_pack_input = "/var/lib/spudguard-shadow-reports/posture-pack.json"
+#
+# # /ai-budget: what the models were shown, used and cannot tell.
+# ai_budget_summary = "/var/lib/spudguard-shadow-reports/ai-budget.json"
+#
+# # /integrations: the selected sources, their owners, and what each may do.
+# integration_inventory = "/var/lib/spudguard-shadow-reports/integrations.json"
+#
+# # /release-impact: what a release changes, and what each machine still needs. Either key
+# # turns the page on.
+# release_compat_manifest = "/var/lib/spudguard-shadow-reports/release-compat.json"
+# release_onboarding_input = "/var/lib/spudguard-shadow-reports/release-onboarding.json"
+#
+# # /export/report.html: a sanitized report to print.
+# printable_export_input = "/var/lib/spudguard-shadow-reports/printable-report.json"
+#
+# # On a case's own page: when each step of it happened, and what it shares with others
+# # (`spudctl case-retrospective-refresh`).
+# incident_timeline = true
+# retrospective_report = "/var/lib/spudguard-shadow-reports/related-cases.json"
+# END reports example

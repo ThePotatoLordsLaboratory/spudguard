@@ -1,0 +1,34 @@
+# Starts spud-rootwatch.service when a watched root-only place changes (systemd watches
+# these as root; the sensor cannot). See docs/ROOT-READER.md. Shipped as a file only.
+#
+# A place that does not exist on this machine is watched through its parent until it
+# appears. The approved accounts' folders differ per machine: add them in a drop-in
+# (`systemctl edit spud-rootwatch.path`), for example
+#   [Path]
+#   PathChanged=/home/alice/.ssh
+#   PathChanged=/home/alice/.config/systemd/user
+# Without such lines those folders are read by the timer only (every 5 minutes).
+# A change made while the reader runs is read by the next trigger or the timer.
+#
+# In the product's settings folder the sensor watches everything it can enter itself;
+# only the folders it may not enter come from the reader. The two such folders the
+# product makes are here (each exists only on some machines): a change inside one starts
+# a run at once (one run per change, at least 10 s apart). Another such folder is read
+# by the timer. A path that does not exist costs one watch on its nearest existing
+# parent and starts nothing; once it exists it is watched as the others.
+
+[Unit]
+Description=SpudGuard root reader: start on a change of a root-only place
+
+[Path]
+PathChanged=/root/.ssh
+PathChanged=/var/spool/cron
+PathChanged=/var/spool/cron/crontabs
+PathChanged=/etc/sudoers
+PathChanged=/etc/sudoers.d
+PathChanged=/etc/spudguard/gateway-registry/private
+PathChanged=/etc/spudguard/.enrollment
+Unit=spud-rootwatch.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,71 @@
+# Share one reviewed, sanitized case. Security issues: SECURITY.md, privately.
+name: "Share a Sanitized Case (Community Learning)"
+description: "Share a reviewed, sanitized case so SpudGuard can learn false positives, routine behavior, real attack patterns and better playbooks"
+title: "[Community case] "
+labels: ["community-case", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing. Every home lab and small network sees different software, admin routines and attacks. Sanitized cases from real operators help SpudGuard learn **false positives**, **common routine behavior**, **real attack patterns** and **better action playbooks** for everyone.
+
+        Sharing is **100% opt-in**. SpudGuard has **no automatic telemetry** and never uploads a case: you export it, read it, and post it here yourself. A maintainer reviews every submission by hand before anything is learned from it.
+
+        Before you post, read `docs/COMMUNITY-CASES.md` in this repository. Use synthetic values only: reserved addresses such as `192.0.2.10` or `198.51.100.20`, and names such as `nas.example.test`. For a security problem in SpudGuard itself, follow SECURITY.md privately instead.
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Contribution type
+      options:
+        - "False positive (safe activity)"
+        - "Confirmed attack / suspicious behavior"
+        - "Common routine pattern"
+        - "Action playbook / quarantine outcome"
+        - "AI model verdict feedback"
+    validations:
+      required: true
+  - type: dropdown
+    id: ruling
+    attributes:
+      label: Your ruling
+      description: What you concluded about this case after looking at it yourself.
+      options:
+        - "Safe / Routine"
+        - "Needs a look"
+        - "Suspicious"
+        - "Not sure yet"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SpudGuard version and coarse OS family
+      description: The release and the operating system family only. No kernel build, host name or hardware serial.
+      placeholder: "v1.0.0 — Linux"
+    validations:
+      required: true
+  - type: textarea
+    id: export
+    attributes:
+      label: Sanitized case export
+      description: |
+        Paste the sanitized `spudguard.community-case.v1` JSON or Markdown from the console (**Case page → Prepare a case for sharing → Download .json or Download .md**), or a hand-written summary that uses synthetic values only. Read every line before you paste it. A batch export (`spudguard.community-case-batch.v1`, a `.jsonl` file of up to 5,000 cases) is too large for this form: send it as a pull request under `community-cases/` instead.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: lesson
+    attributes:
+      label: What actually happened, and how SpudGuard should handle it better
+      description: "For example: a new routine rule, a playbook tweak, or a detection signal that should count for more or less. Optional."
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and licence
+      options:
+        - label: "I reviewed every line of the exported JSON/Markdown above and confirmed zero real hostnames, domains, IPs, MAC addresses, usernames, file paths with my username, or credentials/tokens remain."
+          required: true
+        - label: "I agree to contribute this sanitized case under the repository's open-source license so SpudGuard rules, playbooks, and open evaluation datasets can learn from it."
+          required: true

@@ -1,0 +1,34 @@
+# Shipped legacy profiles. New profiles default to shadow.
+[fallback]
+screen = ["defense-d1"]
+investigate = ["defense-security"]
+grouped_review = ["defense-security"]
+remediation_ranking = ["defense-security"]
+
+[[profiles]]
+id = "defense-d1"
+roles = ["screen"]
+mode = "active"
+transport = "ssh_gate"
+context_tokens = 4096
+output_tokens = 640
+tokenizer = "conservative"
+prompt_format = "gate_decision"
+constrained_json = true
+concurrency = 1
+timeout_seconds = 30
+connect_timeout_seconds = 8
+
+[[profiles]]
+id = "defense-security"
+roles = ["investigate", "grouped_review", "remediation_ranking"]
+mode = "active"
+transport = "ssh_gate"
+context_tokens = 4096
+output_tokens = 640
+tokenizer = "conservative"
+prompt_format = "chat"
+constrained_json = true
+concurrency = 1
+timeout_seconds = 250
+connect_timeout_seconds = 8

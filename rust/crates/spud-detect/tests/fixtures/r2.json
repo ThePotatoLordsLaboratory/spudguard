@@ -1,0 +1,749 @@
+[
+  {
+    "id": 5521,
+    "fields": {
+      "message": "pam_unix(cron:session): session opened for user example",
+      "program_name": "CRON",
+      "decoder": "pam"
+    },
+    "patterns": {
+      "message": "(?i:^pam_unix\\(cron:session\\):\\ session\\ opened\\ for\\ user\\ )",
+      "program_name": "(?i:^CRON$)"
+    }
+  },
+  {
+    "id": 5522,
+    "fields": {
+      "message": "pam_unix(cron:session): session closed for user example",
+      "program_name": "CRON",
+      "decoder": "pam"
+    },
+    "patterns": {
+      "message": "(?i:^pam_unix\\(cron:session\\):\\ session\\ closed\\ for\\ user\\ )",
+      "program_name": "(?i:^CRON$)"
+    }
+  },
+  {
+    "id": 5552,
+    "fields": {
+      "message": "gdm:auth): conversation failed",
+      "decoder": "pam"
+    },
+    "patterns": {
+      "message": "(?i:gdm:auth\\):\\ conversation\\ failed)"
+    }
+  },
+  {
+    "id": 5553,
+    "fields": {
+      "message": "cannot open shared object file: No such file or directory",
+      "program_name": "login",
+      "decoder": "pam",
+      "category": "syslog"
+    },
+    "patterns": {
+      "message": "(?i:cannot\\ open\\ shared\\ object\\ file:\\ No\\ such\\ file\\ or\\ directory)",
+      "program_name": "(?i:login)",
+      "category": "^syslog$"
+    }
+  },
+  {
+    "id": 5554,
+    "fields": {
+      "message": "illegal module type: ",
+      "program_name": "login",
+      "decoder": "pam",
+      "category": "syslog"
+    },
+    "patterns": {
+      "message": "(?i:illegal\\ module\\ type:\\ )",
+      "program_name": "(?i:login)",
+      "category": "^syslog$"
+    }
+  },
+  {
+    "id": 5555,
+    "fields": {
+      "message": ": password changed for",
+      "decoder": "pam",
+      "category": "syslog"
+    },
+    "patterns": {
+      "message": "(?i::\\ password\\ changed\\ for)",
+      "category": "^syslog$"
+    }
+  },
+  {
+    "id": 5557,
+    "fields": {
+      "message": "password check failed ",
+      "decoder": "unix_chkpwd"
+    },
+    "patterns": {
+      "message": "(?i:password\\ check\\ failed\\ )"
+    }
+  },
+  {
+    "id": 31110,
+    "fields": {
+      "url": "?-d",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "url": "(?i:\\?\\-d|\\?\\-s|\\?\\-a|\\?\\-b|\\?\\-w)"
+    }
+  },
+  {
+    "id": 31121,
+    "fields": {
+      "status": "501",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "status": "(?i:^501)"
+    }
+  },
+  {
+    "id": 31122,
+    "fields": {
+      "status": "500",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "status": "(?i:^500)"
+    }
+  },
+  {
+    "id": 31123,
+    "fields": {
+      "status": "503",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "status": "(?i:^503)"
+    }
+  },
+  {
+    "id": 31141,
+    "fields": {
+      "status": "499",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "status": "(?i:^499)"
+    }
+  },
+  {
+    "id": 31164,
+    "fields": {
+      "url": "=%27",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "url": "(?i:=%27|select%2B|insert%2B|%2Bfrom%2B|%2Bwhere%2B|%2Bunion%2B)"
+    }
+  },
+  {
+    "id": 31165,
+    "fields": {
+      "url": "%EF%BC%87",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "url": "(?i:%EF%BC%87|%EF%BC%87|%EF%BC%87|%2531|%u0053%u0045)"
+    }
+  },
+  {
+    "id": 31170,
+    "fields": {
+      "url": "%2csleep",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "url": "(?i:%2csleep|sysdate\\(\\)|nslookup%20dns\\.sqli)"
+    }
+  },
+  {
+    "id": 31171,
+    "fields": {
+      "url": "select%20",
+      "decoder": "web-log"
+    },
+    "patterns": {
+      "url": "(?i:select%20|insert%20)"
+    }
+  },
+  {
+    "id": 80701,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_RESUME",
+      "audit.res": "success"
+    },
+    "patterns": {
+      "audit.type": "(?i:DAEMON_RESUME|DAEMON_START)",
+      "audit.res": "(?i:success)"
+    }
+  },
+  {
+    "id": 80702,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_RESUME",
+      "audit.res": "failed"
+    },
+    "patterns": {
+      "audit.type": "(?i:DAEMON_RESUME|DAEMON_START)",
+      "audit.res": "(?i:failed)"
+    }
+  },
+  {
+    "id": 80703,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_END",
+      "audit.res": "success"
+    },
+    "patterns": {
+      "audit.type": "(?i:DAEMON_END)",
+      "audit.res": "(?i:success)"
+    }
+  },
+  {
+    "id": 80704,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "DAEMON_ABORT"
+    },
+    "patterns": {
+      "audit.type": "(?i:DAEMON_ABORT)"
+    }
+  },
+  {
+    "id": 80705,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CONFIG_CHANGE"
+    },
+    "patterns": {
+      "audit.type": "(?i:CONFIG_CHANGE|DAEMON_CONFIG)"
+    }
+  },
+  {
+    "id": 80711,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ABEND"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_ABEND)"
+    }
+  },
+  {
+    "id": 80712,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_EXEC"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_EXEC)"
+    }
+  },
+  {
+    "id": 80713,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MK_EXEC"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_MK_EXEC)"
+    }
+  },
+  {
+    "id": 80714,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ACCESS_FS"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_ACCESS_FS)"
+    }
+  },
+  {
+    "id": 80715,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_AMTU_FAIL"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_AMTU_FAIL)"
+    }
+  },
+  {
+    "id": 80716,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MAX_DAC"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_MAX_DAC|ANOM_MAX_MAC)"
+    }
+  },
+  {
+    "id": 80717,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_RBAC_FAIL"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_RBAC_FAIL|ANOM_RBAC_INTEGRITY_FAIL)"
+    }
+  },
+  {
+    "id": 80718,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ADD_ACCT"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_ADD_ACCT)"
+    }
+  },
+  {
+    "id": 80719,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_DEL_ACCT"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_DEL_ACCT)"
+    }
+  },
+  {
+    "id": 80720,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_MOD_ACCT"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_MOD_ACCT)"
+    }
+  },
+  {
+    "id": 80721,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_ROOT_TRANS"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_ROOT_TRANS)"
+    }
+  },
+  {
+    "id": 80722,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_ACCT"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_LOGIN_ACCT)"
+    }
+  },
+  {
+    "id": 80723,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_FAILURES"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_LOGIN_FAILURES)"
+    }
+  },
+  {
+    "id": 80724,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_LOCATION"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_LOGIN_LOCATION)"
+    }
+  },
+  {
+    "id": 80725,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_SESSIONS"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_LOGIN_SESSIONS)"
+    }
+  },
+  {
+    "id": 80726,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ANOM_LOGIN_TIME"
+    },
+    "patterns": {
+      "audit.type": "(?i:ANOM_LOGIN_TIME)"
+    }
+  },
+  {
+    "id": 80730,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "AVC"
+    },
+    "patterns": {
+      "audit.type": "(?i:AVC)"
+    }
+  },
+  {
+    "id": 80731,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "MAC_STATUS"
+    },
+    "patterns": {
+      "audit.type": "(?i:MAC_STATUS)"
+    }
+  },
+  {
+    "id": 80732,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "SELINUX_ERR"
+    },
+    "patterns": {
+      "audit.type": "(?i:SELINUX_ERR|USER_SELINUX_ERR)"
+    }
+  },
+  {
+    "id": 80740,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CRYPTO_REPLAY_USER"
+    },
+    "patterns": {
+      "audit.type": "(?i:CRYPTO_REPLAY_USER)"
+    }
+  },
+  {
+    "id": 80741,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CHGRP_ID"
+    },
+    "patterns": {
+      "audit.type": "(?i:CHGRP_ID)"
+    }
+  },
+  {
+    "id": 80742,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "CHUSER_ID"
+    },
+    "patterns": {
+      "audit.type": "(?i:CHUSER_ID)"
+    }
+  },
+  {
+    "id": 80793,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ACCT_LOCK"
+    },
+    "patterns": {
+      "audit.type": "(?i:ACCT_LOCK)"
+    }
+  },
+  {
+    "id": 80794,
+    "fields": {
+      "decoder": "auditd",
+      "audit.type": "ACCT_UNLOCK"
+    },
+    "patterns": {
+      "audit.type": "(?i:ACCT_UNLOCK)"
+    }
+  },
+  {
+    "id": 5303,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user root"
+    },
+    "patterns": {
+      "message": "(?i:session opened for user root|'su root|^\\+ \\S+[;:]\\S+ root$|^\\S+ to root on |^SU .* \\S+-root$)"
+    }
+  },
+  {
+    "id": 5304,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user example"
+    },
+    "patterns": {
+      "message": "(?i:session opened for user |succeeded for |^\\+|^\\S+ to |^SU \\S+ \\S+ \\+)"
+    }
+  },
+  {
+    "id": 5305,
+    "fields": {
+      "decoder": "su",
+      "message": "session opened for user example",
+      "srcuser": "example",
+      "location": "example",
+      "fts.eligible": "true"
+    },
+    "patterns": {}
+  },
+  {
+    "id": 5523,
+    "fields": {
+      "decoder": "pam",
+      "message": "pam_unix(example): check pass; user unknown"
+    },
+    "patterns": {
+      "message": "(?i:^pam_unix\\S+: check pass; user unknown$)"
+    }
+  },
+  {
+    "id": 5556,
+    "fields": {
+      "decoder": "unix_chkpwd"
+    },
+    "patterns": {
+      "decoder": "^unix_chkpwd$"
+    }
+  },
+  {
+    "id": 5702,
+    "fields": {
+      "decoder": "sshd",
+      "message": "reverse mapping example failed - POSSIBLE BREAK"
+    },
+    "patterns": {
+      "message": "(?i:^reverse mapping.* failed - POSSIBLE BREAK)"
+    }
+  },
+  {
+    "id": 5730,
+    "fields": {
+      "decoder": "sshd",
+      "message": "error: connect to example port 22: Connection refused"
+    },
+    "patterns": {
+      "message": "(?i:error: connect to \\S+ port [0-9]+: Connection refused)"
+    }
+  },
+  {
+    "id": 31102,
+    "fields": {
+      "decoder": "web-log",
+      "status": "404",
+      "url": "/example.jpg"
+    },
+    "patterns": {
+      "url": "(?i:^[^?]*(?:\\.jpg|\\.gif|favicon\\.ico|\\.png|robots\\.txt|\\.css|\\.js|\\.jpeg)$)"
+    }
+  },
+  {
+    "id": 31109,
+    "fields": {
+      "decoder": "web-log",
+      "url": "/?q=+as+varchar",
+      "message": "%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)%2Bchar(1)"
+    },
+    "patterns": {
+      "url": "(?i:\\+as\\+varchar)",
+      "message": "(?i:(?:%2Bchar\\([0-9]+\\)){6})"
+    }
+  },
+  {
+    "id": 31140,
+    "fields": {
+      "decoder": "web-log",
+      "status": "404",
+      "message": "66.249.example"
+    },
+    "patterns": {
+      "message": "^(?:66\\.249\\.|72\\.14\\.|209\\.85\\.|65\\.55\\.|207\\.46\\.|74\\.6\\.|72\\.30\\.|67\\.195\\.)"
+    }
+  },
+  {
+    "id": 31167,
+    "fields": {
+      "decoder": "web-log",
+      "status": "500",
+      "message": "\"() { _; } >_[$($())] {"
+    },
+    "patterns": {
+      "message": "\"\\(\\)\\s*\\{\\s*_;.*\\}\\s*>_\\[\\$\\(\\$\\(\\)\\)\\]\\s*\\{"
+    }
+  },
+  {
+    "id": 31168,
+    "fields": {
+      "decoder": "web-log",
+      "status": "200",
+      "url": "/",
+      "message": "\"() { :; };"
+    },
+    "patterns": {
+      "message": "\"\\(\\)\\s*\\{\\s*[A-Za-z0-9_@-]*:?;\\s*\\}\\s*;"
+    }
+  },
+  {
+    "id": 31169,
+    "fields": {
+      "decoder": "web-log",
+      "status": "200",
+      "url": "/",
+      "message": "\"() { _; } >_[$($())] {"
+    },
+    "patterns": {
+      "message": "\"\\(\\)\\s*\\{\\s*_;.*\\}\\s*>_\\[\\$\\(\\$\\(\\)\\)\\]\\s*\\{"
+    }
+  },
+  {
+    "id": 80780,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w"
+    },
+    "patterns": {
+      "audit.key": "^audit-wazuh-w$"
+    }
+  },
+  {
+    "id": 80783,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r"
+    },
+    "patterns": {
+      "audit.key": "^audit-wazuh-r$"
+    }
+  },
+  {
+    "id": 80786,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a"
+    },
+    "patterns": {
+      "audit.key": "^audit-wazuh-a$"
+    }
+  },
+  {
+    "id": 80789,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-x"
+    },
+    "patterns": {
+      "audit.key": "^audit-wazuh-x$"
+    }
+  },
+  {
+    "id": 80792,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-c"
+    },
+    "patterns": {
+      "audit.key": "^audit-wazuh-c$"
+    }
+  },
+  {
+    "id": 80781,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "audit.file.name": "/example"
+    },
+    "patterns": {
+      "audit.file.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80782,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "audit.directory.name": "/example"
+    },
+    "patterns": {
+      "audit.directory.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80784,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r",
+      "audit.file.name": "/example"
+    },
+    "patterns": {
+      "audit.file.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80785,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-r",
+      "audit.directory.name": "/example"
+    },
+    "patterns": {
+      "audit.directory.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80787,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a",
+      "audit.file.name": "/example"
+    },
+    "patterns": {
+      "audit.file.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80788,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-a",
+      "audit.directory.name": "/example"
+    },
+    "patterns": {
+      "audit.directory.name": "(?s:.)"
+    }
+  },
+  {
+    "id": 80790,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "message": "nametype=CREATE"
+    },
+    "patterns": {
+      "message": "(?i:type=CREATE)"
+    }
+  },
+  {
+    "id": 80791,
+    "fields": {
+      "decoder": "auditd",
+      "audit.key": "audit-wazuh-w",
+      "message": "nametype=DELETE"
+    },
+    "patterns": {
+      "message": "(?i:type=DELETE)"
+    }
+  }
+]

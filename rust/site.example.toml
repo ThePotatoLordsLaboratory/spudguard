@@ -1,0 +1,602 @@
+# SpudGuard site configuration: EXAMPLE.
+#
+# Everything that names a real machine, account, address, key fingerprint or
+# install path belongs in YOUR private copy of this file, never in the source
+# tree. Copy this file to a private location, replace every value, then protect it:
+#
+#     install -d -m 0700 private/site
+#     install -m 0600 rust/site.example.toml private/site/spudguard-site.toml
+#
+# and start with `spudd --site private/site/spudguard-site.toml ...`.
+# The loader refuses a file or directory that is readable by group or others.
+#
+# Values here use `example.test` names and RFC 5737 / RFC 3849 documentation
+# addresses (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, 2001:db8::/32).
+#
+# FAIL CLOSED: without a site file (or with these sections empty) nothing is
+# bound. No routine-retention binding applies, so every event goes to review;
+# no host is labelled; the flow detector knows no networks or administrators;
+# the response desk has no target. Site values only label evidence and tune
+# retention. They grant no authority and authenticate no endpoint.
+#
+# Validation is strict: unknown keys, malformed addresses (must be canonical,
+# e.g. `192.0.2.10`, never `192.0.2.010`), fingerprints, sensor IDs (exactly
+# three digits), duplicate entries and over-long values are rejected at startup.
+
+schema = 1
+
+# Optional program and sensor budgets. The manager or gateway reads its own
+# private host-resources.json first. A corrupt plan stops startup. Environment
+# settings SPUDD_WORKER_THREADS (single, auto or 1..64) and SPUDD_MEMORY_BUDGET_MIB
+# (128..65536) take precedence at startup only. A saved plan never installs limits.
+# BEGIN host resources example
+# [host_resources]
+# schema_version = 1
+# [host_resources.program_host]
+# preset = "lightweight"          # lightweight, balanced, high_throughput or custom
+# threads = "single"              # "auto" or { fixed = 4 } also work
+# max_blocking_threads = 4        # 2..128
+# memory_budget_mib = 256
+# cpu_cores = 1.0                 # 0.25..64
+# [host_resources.sensor_defaults]
+# ram_target_mb = 32              # decimal MB including collection helpers
+# ram_ceiling_mb = 40
+# cpu_cores = 0.5
+# blackbox_max_mib = 5120         # 1..10240 MiB
+# worker_threads = 1              # 1..8
+# [host_resources.sensors]
+# # Overrides replace a complete budget. Use the exact sensor ID from Machines.
+# # [host_resources.sensors."002"]
+# # ram_target_mb = 128
+# # ram_ceiling_mb = 160
+# # cpu_cores = 1.5
+# # blackbox_max_mib = 10240
+# # worker_threads = 2
+# END host resources example
+
+# ---------------------------------------------------------------------------
+# The verified local manager file reader.
+# ---------------------------------------------------------------------------
+[collector]
+# Collector label stamped on events from the local manager file.
+id = "collector.example.test"
+# Manager name claim the alert's manager block must carry.
+manager = "manager.example.test"
+
+# ---------------------------------------------------------------------------
+# Operator-qualified enrollment maps the Wazuh source ID to a host name. A name labels
+# evidence for the investigator; it does not authenticate the endpoint.
+# ---------------------------------------------------------------------------
+[[host]]
+agent_id = "000"
+name = "manager.example.test"
+
+[[host]]
+agent_id = "002"
+name = "node-a.example.test"
+
+[[host]]
+agent_id = "008"
+name = "nas-b.example.test"
+
+[[host]]
+agent_id = "015"
+name = "app-a.example.test"
+
+[[host]]
+agent_id = "017"
+name = "app-b.example.test"
+
+[[host]]
+agent_id = "019"
+name = "infer.example.test"
+
+[[host]]
+agent_id = "020"
+name = "dns.example.test"
+
+[[host]]
+agent_id = "021"
+name = "nas-a.example.test"
+
+# ---------------------------------------------------------------------------
+# Routine retention bindings. A binding only lets an EXACT, expected record be
+# retained without AI review; anything that differs in any field stays visible.
+# ---------------------------------------------------------------------------
+
+# Service accounts whose SSH logins (and optional sudo job) are routine.
+# `scoped_keys = true` prefixes session keys with the sensor ID; at most one
+# binding may leave it false.
+[[routine.session]]
+agent_id = "002"
+host = "node-a.example.test"
+account = "svc-exec"
+source_ip = "192.0.2.10"
+command = "/usr/bin/python3 -I -B /opt/example/svc-exec.py"
+scoped_keys = false
+
+[[routine.session]]
+agent_id = "019"
+host = "infer.example.test"
+account = "svc-query"
+source_ip = "192.0.2.89"
+scoped_keys = true
+
+[[routine.session]]
+agent_id = "020"
+host = "dns.example.test"
+account = "svc-dns"
+source_ip = "192.0.2.10"
+command = "/usr/bin/python3 -I -B /opt/example/svc-dns.py"
+scoped_keys = true
+
+# Approved administrator SSH sessions: account, workstation address and the
+# pinned public-key fingerprint (`ssh-keygen -lf key.pub`).
+[[routine.admin_ssh]]
+agent_id = "021"
+host = "nas-a.example.test"
+account = "exadmin"
+source_ip = "192.0.2.10"
+fingerprint = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+[[routine.admin_ssh]]
+agent_id = "008"
+host = "nas-b.example.test"
+account = "root"
+source_ip = "192.0.2.10"
+fingerprint = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+# Approved administrator sudo sessions: the exact seeded status command, an
+# optional exact `root -> account` supervisor form and optional operator-tool
+# subcommands (`exec` is the command prefix; `prepare` may only point below
+# `job_root`, which must end in `/`).
+[[routine.admin_sudo]]
+agent_id = "021"
+host = "nas-a.example.test"
+account = "exadmin"
+command = "/usr/bin/python3 -ISB /opt/example/opctl status"
+
+[routine.admin_sudo.runas]
+pwd = "/opt/example-supervisor"
+command = "/opt/example-supervisor/status.py status"
+
+[routine.admin_sudo.stopgap]
+exec = "/usr/bin/python3 -ISB /opt/example/opctl"
+job_root = "/srv/example-jobs/"
+
+# Integration accounts that log in to the manager itself.
+[routine.integration]
+agent_id = "000"
+source_ip = "192.0.2.10"
+accounts = ["svc-sync-a", "svc-sync-b", "svc-sync-c", "svc-sync-d"]
+
+# Routine auditd commands per host. `families` selects which known command
+# families are routine here: docker_healthcheck, no_mptcp_containers,
+# sysstat_sa1, dpkg_savelog. `savelog_names` is required for dpkg_savelog.
+# `ip` is set only when the sensor record carries one.
+[[routine.audit_host]]
+host = "manager.example.test"
+agent_id = "000"
+families = ["sysstat_sa1", "dpkg_savelog"]
+savelog_names = ["dpkg.arch", "dpkg.diversions", "dpkg.statoverride", "dpkg.status"]
+
+[[routine.audit_host]]
+host = "app-a.example.test"
+agent_id = "015"
+ip = "192.0.2.76"
+families = ["no_mptcp_containers", "sysstat_sa1", "dpkg_savelog"]
+savelog_names = ["apt.extended_states", "dpkg.arch", "dpkg.diversions", "dpkg.statoverride", "dpkg.status"]
+
+[[routine.audit_host]]
+host = "app-b.example.test"
+agent_id = "017"
+ip = "192.0.2.75"
+families = ["docker_healthcheck", "no_mptcp_containers", "sysstat_sa1", "dpkg_savelog"]
+savelog_names = ["dpkg.arch", "dpkg.diversions", "dpkg.statoverride"]
+
+# ---------------------------------------------------------------------------
+# Flow detector: your networks and administrator workstations. The first
+# matching network wins. Roles: untrusted (IoT, guest, ...), sensitive_new_device
+# (a new device here is notable), server (may use mail/relay ports), vpn.
+# ---------------------------------------------------------------------------
+[flow]
+# Subnets attached to the gateway. Traffic inside one never crosses it, so it is
+# reported as not covered. Leave unset to report coverage as unknown.
+# gateway_subnets = ["192.0.2.0/24", "198.51.100.0/24"]
+admins = ["192.0.2.10", "192.0.2.11", "198.51.100.131"]
+# Five octets of the gateway MAC, excluded from new-device learning.
+gateway_mac_prefix = "02:00:5e:00:53"
+
+[[flow.network]]
+cidr = "192.0.2.0/25"
+name = "MAIN LAN"
+
+[[flow.network]]
+cidr = "198.51.100.0/25"
+name = "Servers"
+sensitive_new_device = true
+server = true
+
+[[flow.network]]
+cidr = "203.0.113.0/25"
+name = "NAS"
+sensitive_new_device = true
+server = true
+
+[[flow.network]]
+cidr = "192.0.2.128/26"
+name = "IoT"
+untrusted = true
+
+[[flow.network]]
+cidr = "203.0.113.128/26"
+name = "Guest"
+untrusted = true
+
+[[flow.network]]
+cidr = "192.0.2.192/26"
+name = "Management"
+sensitive_new_device = true
+
+[[flow.network]]
+cidr = "198.51.100.128/25"
+name = "VPN"
+vpn = true
+
+# ---------------------------------------------------------------------------
+# Extra manager inputs (all optional). The flow collector's alert file: each
+# alert becomes a case with a severity from the manager's fixed table for its
+# type; no machine is named (the networks above name its addresses). The
+# manager's account needs read access to the file. An older manager refuses a
+# site file with this section: remove it before going back to an older build.
+# ---------------------------------------------------------------------------
+# [feeds.flow]
+# path = "/var/lib/spud-flow/alerts.jsonl"
+
+# The network sensor's records (spud-netsensord), kept as context for one
+# machine's cases and shown on the console's case page; never cases. agent_id
+# names the machine it runs on and must be one of [feeds.agents.devices]. The
+# file must be on the manager's host and readable by its account. An older
+# manager refuses a site file with this section: remove it before going back.
+# A later build may also take a list ([[feeds.netsensor]]); this form stays.
+# [feeds.netsensor]
+# path = "/var/lib/spud-netsensor/records.jsonl"
+# agent_id = "002"
+# max_records = 100000
+# max_bytes = 33554432
+# stale_after_seconds = 900
+
+# The record files of spud-feeds' read-only additions (all optional; shadow only:
+# each record is checked exactly as its producer bounds it and gives at most a few
+# findings that the playbooks record beside the cases; nothing is queued, told or
+# changed). Each takes `stale_after_seconds` and `new_path_start` as the inputs
+# below. The manager's account needs read access to each file. An older manager
+# refuses a site file with any of these sections: remove them before going back.
+# Announce a coming gateway or storage settings change with `spudd announce-settings`
+# (see LIVE-ARCHITECTURE.md) so the change is listed daily instead of told now.
+# BEGIN record feeds example
+# [feeds.gateway_settings]
+# path = "/var/lib/spud-dns-fetch-out/gateway-settings.jsonl"
+# stale_after_seconds = 172800   # read once a day by the fetcher
+#
+# [feeds.truenas_inventory]
+# path = "/var/lib/spud-feeds/out/truenas-inventory.jsonl"
+# stale_after_seconds = 7200     # hourly passes
+#
+# [feeds.truenas_middleware]
+# path = "/var/lib/spud-feeds/out/truenas-middleware.jsonl"
+# new_path_start = "end"         # do not judge the audit already in the file
+#
+# [feeds.dns_counters]
+# path = "/var/lib/spud-dns-fetch-out/dns-counters.jsonl"
+# stale_after_seconds = 10800
+# END record feeds example
+
+# The receiver's two companion context files (spud-feeds `truenas.collect.context` and
+# `unifi.context_output`): who did each storage audit event, and whether a firewall
+# block looks like a late reply. Read as context only: shown beside the event on the
+# console and in the daily brief; nothing is closed, raised, lowered or dropped. Off
+# unless declared. An older manager refuses a site file with either section.
+# BEGIN event context example
+# [feeds.truenas_audit_context]
+# path = "/var/lib/spud-feeds/out/truenas-audit-context.jsonl"
+#
+# [feeds.gateway_context]
+# path = "/var/lib/spud-feeds/out/unifi-context.jsonl"
+# END event context example
+
+# Every file input ([feeds.unifi], [feeds.truenas], [feeds.flow], [feeds.agents],
+# [feeds.netsensor] and the four record files above) may take `stale_after_seconds`
+# (60 to 604800): past it, with
+# the input caught up on a file that has not changed, health, the stall checker
+# and the daily brief say the input is not being watched. [feeds.dns] has its own.
+# [feeds.unifi], [feeds.truenas] and [feeds.flow] may also name their receiver's
+# PUBLISHED health file (beside `stale_after_seconds`); past the limit, an input
+# whose receiver runs and heard a datagram within it is `quiet`, not stale. The
+# receiver's private health.json cannot be read from the manager's account. An
+# older manager refuses a site file with it: remove it before going back.
+# receiver_health = "/var/lib/example-receiver/out/receiver-health.json"
+
+# ---------------------------------------------------------------------------
+# Freshness, dates and silence (all optional; shadow: lines in health, the
+# stall checker and the daily brief only). An older manager refuses a site file
+# with this section: remove it before going back.
+# BEGIN freshness example
+# [[freshness.status]]
+# # A status file and the age past which it is out of date (60 s to 30 days).
+# name = "collector-health"
+# path = "/var/lib/spud-feeds/health.json"
+# max_age_seconds = 900
+# # This file is the storage collector's health record: its credentials' days
+# # left join the dates below (the manager's account needs read access).
+# credentials = "feeds_collectors"
+#
+# [[freshness.expiry]]
+# # A credential, certificate, token, key or password and when it runs out:
+# # listed from 30 days before, a warning from 14, told now from 3.
+# name = "example-viewer-token"
+# kind = "token"
+# expires = "2027-03-01T12:00:00Z"   # or "2027-03-01" (the start of that day, UTC)
+#
+# [[freshness.job]]
+# # A declared job, its period, and a file each run rewrites. Overdue when the
+# # file did not change within the period plus the grace (default 21600).
+# # `spudd backup-live` rewrites last-backup.json in its --out folder after each
+# # backup that finished and was checked, and never after one that stopped.
+# name = "manager-backup"
+# path = "/var/lib/spudguard-shadow-backup/live/last-backup.json"
+# period_seconds = 86400
+# grace_seconds = 21600
+# END freshness example
+
+# ---------------------------------------------------------------------------
+# The owner's fact sheet (optional; the playbook checks read it; a list left
+# out answers "unknown", an empty list "none"). Write only your own facts. An
+# older manager refuses a site file with this section: remove it before going
+# back. "I am away" is not here: it is `spudd announce-away` (see
+# LIVE-ARCHITECTURE.md), and it only ever raises an outcome.
+# BEGIN owner facts example
+# [[owner_facts.key_only]]
+# machine = "021"            # a sensor id
+# accounts = ["*"]           # every account; or names, e.g. ["root", "exadmin"]
+#
+# [[owner_facts.owner_key]]
+# name = "workstation"
+# fingerprint = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+#
+# [[owner_facts.vpn_peer]]
+# name = "phone"
+# address = "198.51.100.140" # its address inside the VPN network
+# END owner facts example
+
+# ---------------------------------------------------------------------------
+# More optional sections. Each is commented out, and leaving it out is always
+# safe: the manager then does what the section's own note says. To use one, copy
+# the lines between its BEGIN and END marks, take off one leading `# `, and set
+# your own values. The addresses, paths and sensor ids are made up.
+#
+# GOING BACK TO AN OLDER BUILD: a manager refuses to start on a site file with a
+# section or key it does not know. Comment a section out again BEFORE you start
+# an older build. [detection] and [intel] are the newest.
+
+# What the action step knows about your site. Trial only: it works out and
+# records what it would do, and nothing is blocked or changed. Absent: no address
+# counts as outside and no machine is eligible, so it proposes nothing. A list
+# left out is "not supplied", which is refused; an empty list says "none".
+# BEGIN actions example
+# [actions]
+# own_networks = ["192.0.2.0/24", "198.51.100.0/24"]   # without it no address is outside
+# gateways = ["192.0.2.1"]
+# name_servers = ["192.0.2.53"]
+# time_sources = []
+# notification_route = []
+# management = ["192.0.2.192/26"]   # networks
+# approved_machines = []            # each [feeds.agents.devices] address is added
+# owner_addresses = ["192.0.2.10"]  # never blocked
+# off = ["block_address"]           # classes switched off
+# [actions.eligible]
+# # Sensor ids each class may ever name. Every id must be one of [feeds.agents.devices].
+# block_address = []
+# restrict_guest = []
+# isolate_guest = []
+# collect_evidence = []
+# exact_undo_fix = []
+# END actions example
+# [actions.block_drill] (five paths, all required) is for the supervised block drill
+# only. Leave it out: without it the drill does not exist.
+
+# Model review of cases. Absent, or max_per_hour = 0: no model is ever called.
+# An answer never acts by itself. A budget needs the permit file that says the model host is
+# quiet; with no readable, recent permit no call is made.
+# BEGIN review example
+# [review]
+# max_per_hour = 0                  # 1 to 120 turns review on
+# permit_file = "/srv/example/permit/model-permit.json"
+# permit_max_age_seconds = 180      # 30 to 900
+# quiet_seconds = 180               # 0 to 3600
+# mode = "qualified"                # or "advice": recorded and shown, decides nothing
+# call_seconds = 30                 # 5 to 300
+# verdict_version = 1               # 1 or 2
+# evidence_version = 1              # 2 needs verdict_version = 2
+# instruction_version = 1           # 2 needs evidence_version = 2
+# END review example
+# [review.front], [review.action] and [review.canary] (the first line, the big model
+# and the daily check cases) are each off unless written. Set them up one at a time.
+
+# Whose messages this manager sends. Absent: "trial", and every message is marked
+# as a test. "live" is for the one manager you rely on. This section alone sends
+# nothing: only a manager started with `--publication-config` sends messages, and
+# "live" without it is refused at start.
+# BEGIN publication example
+# [publication]
+# role = "trial"                    # or "live"
+# END publication example
+
+# Your "Was this right?" answers from the console. The same file as the console's
+# `answer_inbox`. Absent: no answer is read.
+# BEGIN owner answers example
+# [owner_answers]
+# inbox = "/srv/example/console/owner-answers.sqlite"
+# END owner answers example
+
+# Settings changed from the console. The same file as the console's
+# `change_inbox`, and never the answers' file above. A change can lower what this
+# file allows, never raise it. Absent: the console changes nothing, and the next
+# start puts this file's values back.
+# BEGIN console changes example
+# [console_changes]
+# # Start the console with the same --site file. Both files must allow each direct action.
+# allow_resource_tuning = false
+# allow_blackbox_spot_audit = false
+# allow_console_exports_and_verify = false
+# allow_line3_agent = false
+# inbox = "/srv/example/console/console-changes.sqlite"
+# watch_file = "/srv/example/watch.json"   # optional: the stall checker's settings, read only
+# # What a person who unlocked the console's admin settings may change besides.
+# # Each is off unless set. A model chosen there that did not pass your own
+# # check only gives advice: it closes and blocks nothing.
+# allow_model_changes = true       # which model is asked, and pausing them all
+# allow_ai_layer_toggles = true    # the two switches of [ai_layers]
+# allow_external_models = false    # true: a model on the internet, over HTTPS; what it is asked leaves your network
+# model_keys_dir = "/srv/example/model-keys"   # the console's model_keys_dir: a 0700 folder
+# END console changes example
+
+# Playbooks: what each kind of case means, and what is expected here. Shadow
+# only: the result is recorded beside the case. Absent: the built-in playbooks
+# run in shadow with no declared jobs and no open services; "off" runs none.
+# BEGIN playbooks example
+# [playbooks]
+# mode = "shadow"                   # or "off"
+# blackbox = false                  # three more built-in playbooks: sensor network, black box
+# open_services = ["203.0.113.10:8443/tcp"]   # open to the internet on purpose
+# # game_service = "203.0.113.10:8443/tcp"    # one of open_services; a pause may be proposed
+# # one_tap = ["pause_game_forward"]          # proposals you approve with one tap
+#
+# [[playbooks.schedule]]
+# # A job you expect. Times are UTC; over four hours needs owner_signed = true.
+# name = "nightly-copy"
+# between = ["192.0.2.20", "203.0.113.21"]    # or machine = "021"
+# ports = [445]
+# days = ["mon", "wed"]             # left out: every day
+# from = "02:00"
+# until = "04:00"
+#
+# [[playbooks.storage_pair]]
+# # A storage server and the client that uses it.
+# name = "nas-to-app"
+# server = "203.0.113.21"
+# client = "192.0.2.76"
+# ports = [2049]
+# direction = "server_to_client"    # or "either"
+# max_per_day = 5
+# END playbooks example
+
+# Daily caps on closing cases without you. Trial only: nothing is closed, and the
+# count says what a cap would have held back. Absent: the values shown.
+# BEGIN closing example
+# [closing]
+# max_per_machine_per_day = 20      # 1 to 1000
+# max_per_pattern_per_day = 10      # 1 to 1000
+# END closing example
+
+# Checks of closings by a person, and whether they count. Absent: no
+# coordinator's check is read and nothing counts. Each inbox is a file of its
+# own, never one of the console's.
+# BEGIN checks example
+# [checks]
+# coordinator_inbox = "/srv/example/coordinator/coordinator-checks.sqlite"
+# coordinator_looks_inbox = "/srv/example/coordinator/coordinator-looks.sqlite"
+# count_owner = false
+# count_coordinator = false
+# coordinator_classes = []          # only "unreviewed_after_a_day" may be named
+# brake_sample_per_week = 5         # 1 to 20
+# coordinator_resumed = []          # "class:day" of a brake you lifted
+# END checks example
+
+# Extra detection. OFF BY DEFAULT: absent, or with every line false, none of it runs.
+# A finding opens or raises a case and does nothing else; the rollup only counts, in
+# the health record. Both newer lines (chains and rollup) need [feeds.agents] cases.
+# GOING BACK: set a line to false and restart to turn it off; nothing is stored that
+# needs undoing. OLDER MANAGERS REFUSE A SITE FILE WITH THIS SECTION, and one that
+# has only the first two lines refuses the last two: comment them out BEFORE you
+# start the older build.
+# BEGIN detection example
+# [detection]
+# enable_agentic_correlation = false      # behaviour at machine speed
+# enable_internal_canary_alerts = false   # a planted canary was touched; needs [feeds.agents] cases
+# enable_cross_source_chains = false      # an odd login, program and change on one machine within half an hour
+# enable_ingest_burst_rollup = false      # exact counts of a flood; serious records are counted apart
+# END detection example
+
+# Offline threat briefs and the offline posture check. OFF BY DEFAULT: absent, no
+# file is read. Nothing is ever fetched or probed, and what the files say is
+# context for a person: no rule, verdict or action reads it. The briefs are read
+# at start; the running manager reads neither posture file. Each file must be
+# the manager's own, 0600, in a 0700 directory; a brief's body lies beside its
+# manifest with the extension `data`. OLDER MANAGERS REFUSE A SITE FILE WITH
+# THIS SECTION: comment it out before going back.
+# BEGIN intel example
+# [intel]
+# threat_brief_manifest = "/srv/example/intel/threat-brief.manifest"   # reviewed, may be official
+# early_signal_manifest = "/srv/example/intel/early-signal.manifest"   # unverified signals only
+# posture_pack = "/srv/example/intel/posture-pack.json"                # what the host should look like
+# posture_snapshot = "/srv/example/intel/posture-snapshot.json"        # what an export saw
+# END intel example
+
+# ---------------------------------------------------------------------------
+# Console: the response-desk test target (omit to leave the desk unavailable)
+# and the descriptive deployment facts shown as configuration, never as live
+# probes.
+# ---------------------------------------------------------------------------
+[console.desk_target]
+target_id = "quarantine-test-0001"
+label = "Disposable quarantine test VM"
+vmid = 9001
+node = "node-a"
+mac = "02:00:5e:00:53:01"
+ip = "192.0.2.110"
+scope = "Gateway block plus test VM net0 disconnect."
+
+[console.facts]
+monitored_host = "Defense VM (vm-1.example.test)"
+connected_source = "Wazuh manager self-telemetry"
+inference_host = "gpu-1.example.test, reached through a restricted SSH gate"
+routing = "Calls are serialized and paced."
+
+[[console.facts.models]]
+alias = "fast"
+model = "Example-2B (Q4_K_M)"
+used_for = "Verified local low-severity source events"
+
+[[console.facts.operations]]
+label = "VM backup"
+value = "vm-1.example.test is in the daily backup job."
+
+# Executor projection copied into the root-owned, hash-pinned qualification.
+[response]
+cluster = "cluster.example.test"
+cluster_nodes = ["hv1.example.test", "hv2.example.test", "hv3.example.test", "hv4.example.test", "hv5.example.test", "hv6.example.test"]
+armable_nodes = ["hv1.example.test", "hv2.example.test", "hv4.example.test", "hv5.example.test", "hv6.example.test"]
+never_armed_nodes = ["hv3.example.test"]
+range_node = "hv5.example.test"
+internal_networks = ["192.0.2.0/24", "198.51.100.0/24"]
+telemetry = "192.0.2.89"
+forensic_workstation = "192.0.2.139"
+dhcp_gateway = "192.0.2.1"
+# Gateways, which are never blocked, are worked out from this section: `dhcp_gateway`, every
+# address ending in .1 inside `internal_networks`, and the first host of a listed /25 to /30.
+# List any gateway those rules miss (optional; executors older than this key refuse it).
+# protected_gateways = ["192.0.2.254"]
+# The TCP port on `telemetry` that SpudGuard's own sensor reports to, kept open to a contained
+# machine whose registry entry allows telemetry (optional; left out, only Wazuh's 1514 is;
+# executors older than this key refuse it). Not 0, 53, 22, 1514, 1515, 3128 or 8006.
+# sensor_telemetry_port = 8514
+[response.standalone_scopes]
+"storage.example.test" = []
+
+# Optional folder of offline MaxMind DB files (*.mmdb: City or Country, and ASN) read once at
+# start for offline IP location and ASN enrichment on Defender Lines and the operator console.
+# Read-only local files only; zero network lookups. Without this, built-in IP scope, IANA RIR
+# region and port/service tables are always active.
+# [geoip]
+# dir = "/var/lib/spudguard/geoip"

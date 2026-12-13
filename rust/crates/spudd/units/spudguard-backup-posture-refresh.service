@@ -1,0 +1,64 @@
+# Replaces the file the console's /backups/posture page shows (console.toml:
+# backup_posture_input), by judging the recorded backup evidence again. No backup is read.
+#
+# Before the first run, make /var/lib/spudguard-shadow-backup-evidence: owned by
+# spudguard-shadow, 0700, with nothing in it but the backup jobs' 0600 .json evidence
+# (spudctl/OPERATOR-CHECKS.md). Without the folder this unit does nothing.
+#
+# Exit 0: refreshed, and the backups are good. 3 or 4: refreshed, and they are not, which
+# fails this unit on purpose. To be told only of a run that did not refresh, add
+# SuccessExitStatus=3 4 in a drop-in. 2: not refreshed, and the old file stays.
+[Unit]
+Description=SpudGuard: refresh the console's backup posture report
+After=local-fs.target
+ConditionPathExists=/var/lib/spudguard-shadow-backup-evidence
+OnFailure=spudguard-report-refresh-failed@%n.service
+
+[Service]
+Type=oneshot
+# The console reads only its own account's files, so this is the console's account.
+User=spudguard-shadow
+Group=spudguard-shadow
+# The ages are yours to set: a backup of at most 26 hours, checked in the last 8 days and
+# restored in the last 35. Without the host's time-sync marker (/run/spudguard/timesync.json)
+# nothing counts as current, and the answer is a 3.
+ExecStart=/usr/local/libexec/spudguard/spudctl backup-posture-refresh --evidence-dir /var/lib/spudguard-shadow-backup-evidence --max-backup-age-secs 93600 --max-verify-age-secs 691200 --max-restore-age-secs 3024000 --output /var/lib/spudguard-shadow-reports/backup-posture.json
+StateDirectory=spudguard-shadow-reports
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=2min
+ReadOnlyPaths=/var/lib/spudguard-shadow-backup-evidence
+ReadWritePaths=/var/lib/spudguard-shadow-reports
+# A file refresh needs no network, so it has none.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+# Idle disk priority, so the manager and the system it runs beside are served first.
+IOSchedulingClass=idle

@@ -1,0 +1,10 @@
+{
+  "fixtures/lab.json": "fb51a07e94b0287050c9533596b25454c4559c4208b3bc7bc24e35218c218d8e",
+  "intake.py": "1f0a81bcaaee48e51c0c0c78cb97edb44dbba7870cfaaf7e11bbb75031f2a5b1",
+  "collector.py": "f3ed69703baab8ec30c140f3c3d5e3cbc3ab7b98e90f4c0b770900a1080b956c",
+  "routine_sessions.py": "384eff4bdd76a4dbae6df2ee44d1bfc8308ed820512cd63f32a3079102920571",
+  "admin_sessions.py": "dfd66ccb93b2d67f1322c33cc53ffe587a935f0b1f6638456a885c22468f02fc",
+  "package_context.py": "449cf3ce6a3f9b6e5e58d6c6b5e2180c79493e442a7e046b766554bd6629a6cd",
+  "defense.py": "f96297ac2268150ec590b482ab7673dea9dea9788febed62fe60109bf135cc38",
+  "notifications.py": "8c871c7209c7a8f35521c7eab3896a6161ebc9cf8d82f167358e17e17a68815c"
+}

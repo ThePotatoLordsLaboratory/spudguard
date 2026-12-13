@@ -1,0 +1,102 @@
+{
+  "AUDIT_RULE": {
+    "id": "100743",
+    "level": 7,
+    "mail": false,
+    "groups": [
+      "defense_exec",
+      "audit"
+    ],
+    "description": "Root shell launched without a login session; investigate service context",
+    "mitre": {
+      "id": [
+        "T1059"
+      ],
+      "tactic": [
+        "Execution"
+      ],
+      "technique": [
+        "Command and Scripting Interpreter"
+      ]
+    }
+  },
+  "AUDIT_FIXED": {
+    "type": "SYSCALL",
+    "arch": "c000003e",
+    "syscall": "59",
+    "success": "yes",
+    "exit": "0",
+    "tty": "(none)",
+    "session": "4294967295",
+    "key": "defense_exec",
+    "exe": "/usr/bin/dash",
+    "auid": "4294967295",
+    "uid": "0",
+    "euid": "0",
+    "suid": "0",
+    "fsuid": "0",
+    "gid": "0",
+    "egid": "0",
+    "sgid": "0",
+    "fsgid": "0"
+  },
+  "AUDIT_FAMILIES": {
+    "docker_healthcheck": [
+      "sh",
+      "/",
+      "/usr/bin/sh"
+    ],
+    "no_mptcp_containers": [
+      "sh",
+      "/",
+      "/bin/sh"
+    ],
+    "sysstat_sa1": [
+      "sa1",
+      "/",
+      "/usr/lib/sysstat/sa1"
+    ],
+    "dpkg_savelog": [
+      "savelog",
+      "/var/backups",
+      "/usr/bin/savelog"
+    ]
+  },
+  "AUDIT_KEYS": [
+    "arch",
+    "auid",
+    "command",
+    "cwd",
+    "egid",
+    "euid",
+    "exe",
+    "execve",
+    "exit",
+    "file",
+    "fsgid",
+    "fsuid",
+    "gid",
+    "id",
+    "key",
+    "pid",
+    "ppid",
+    "session",
+    "sgid",
+    "success",
+    "suid",
+    "syscall",
+    "tty",
+    "type",
+    "uid"
+  ],
+  "AUDIT_RECORD_KEYS": [
+    "agent",
+    "data",
+    "decoder",
+    "id",
+    "location",
+    "manager",
+    "rule",
+    "timestamp"
+  ]
+}

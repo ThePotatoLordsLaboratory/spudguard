@@ -1,0 +1,3247 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-console",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "examples/console_preview.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 1: colours, shell, Light/Dark and Pause, icons",
+    "basis": "the builder's task brief for slice 1 of the console UI design"
+   },
+   "commit": "d941f92",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/action_round.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Line 3, the big model, on the case page and the Model page",
+    "basis": "the builder's task brief for step 14 of docs/FINISH-PLAN.md and line 3 on the console"
+   },
+   "commit": "633d573",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/answers.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 6: phone sign-in and the owner's answers",
+    "basis": "the builder's task brief for slice 6 of the console UI design (console side)"
+   },
+   "commit": "27301f4",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/api.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/assets.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 1: colours, shell, Light/Dark and Pause, icons",
+    "basis": "the builder's task brief for slice 1 of the console UI design"
+   },
+   "commit": "2ca72eb",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/approval/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add separate disabled passkey approval frontend and local software proof",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "eb62191",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-approval.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add separate disabled passkey approval frontend and local software proof",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "eb62191",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_detail.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "rust/crates/spudd/LIVE-ARCHITECTURE.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 3: the case page",
+    "basis": "the builder's task brief for slice 3 of the console UI design"
+   },
+   "commit": "deb5209",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_fixtures.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "rust/crates/spudd/LIVE-ARCHITECTURE.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 3: the case page",
+    "basis": "the builder's task brief for slice 3 of the console UI design"
+   },
+   "commit": "e76d8f3",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_list.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 4: lists with search, filter and sort",
+    "basis": "the builder's task brief for slice 4 of the console UI design"
+   },
+   "commit": "d1b1a42",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/cases.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/census.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/change_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Changing settings from the console: page and POST tests",
+    "basis": "the builder's task brief for step 14 of docs/FINISH-PLAN.md and line 3 on the console"
+   },
+   "commit": "e593636",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/changes.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Changing settings from the console: the change inbox and its allow-list",
+    "basis": "the builder's task brief for step 14 of docs/FINISH-PLAN.md and line 3 on the console"
+   },
+   "commit": "e593636",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/desk.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/display.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 1: colours, shell, Light/Dark and Pause, icons",
+    "basis": "the builder's task brief for slice 1 of the console UI design"
+   },
+   "commit": "2ca72eb",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/facts.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/files.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/fixtures.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/front_line.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI: the front line on the Model page and the case page",
+    "basis": "the builder's task brief for the reviewer's new members, the last seven briefs and the front line"
+   },
+   "commit": "6df9f0f",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/health.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inventory.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-16"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add a read-only inventory page to the console",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3a13754",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/jsonview.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/live.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Show a running live-shadow manager in the read-only console",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a25aebc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/logic.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/main.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/model.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 5: the Model page",
+    "basis": "the builder's task brief for slice 5 of the console UI design"
+   },
+   "commit": "d212bb2",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/offline_case_page_fixtures.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "offline-case-page",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/operator.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/owner_answer.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 6: phone sign-in and the owner's answers",
+    "basis": "the builder's task brief for slice 6 of the console UI design (console side)"
+   },
+   "commit": "27301f4",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/phone.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 6: phone sign-in and the owner's answers",
+    "basis": "the builder's task brief for slice 6 of the console UI design (console side)"
+   },
+   "commit": "27301f4",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/phone_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 6: phone sign-in and the owner's answers",
+    "basis": "the builder's task brief for slice 6 of the console UI design (console side)"
+   },
+   "commit": "27301f4",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/server.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/server_page_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/settings.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "rust/crates/spudd/src/site.rs"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI: Settings, in depth",
+    "basis": "the builder's task brief for the console's simpler pages, trial marker and Settings"
+   },
+   "commit": "540c81f",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/settings_fixtures.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "rust/crates/spudd/src/site.rs"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI: Settings, in depth",
+    "basis": "the builder's task brief for the console's simpler pages, trial marker and Settings"
+   },
+   "commit": "540c81f",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/shadow/detail.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Connect console to shadow output, read-only, with end-to-end test",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "93fc9db",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/shadow/load.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Connect console to shadow output, read-only, with end-to-end test",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "93fc9db",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/shadow/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Connect console to shadow output, read-only, with end-to-end test",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "93fc9db",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/shadow/store.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Connect console to shadow output, read-only, with end-to-end test",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "93fc9db",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/site.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 5737"
+   ],
+   "task": {
+    "name": "Move lab data out of 14 crates into private site config",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "29c1e30",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sources.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-01"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/synthetic.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Connect console to shadow output, read-only, with end-to-end test",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "93fc9db",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/telemetry.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/traffic.rs",
+   "adoption_ids": [
+    "CAP-SNIFFNET-03",
+    "CAP-SNIFFNET-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/validate.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/approval_setup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed approval menu and safety grade policy",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "b755ada",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/case_decision.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "case-card-composition",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/case_list.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 4: lists with search, filter and sort",
+    "basis": "the builder's task brief for slice 4 of the console UI design"
+   },
+   "commit": "d1b1a42",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/case_live.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md",
+    "rust/crates/spudd/LIVE-ARCHITECTURE.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 3: the case page",
+    "basis": "the builder's task brief for slice 3 of the console UI design"
+   },
+   "commit": "e76d8f3",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/case_milestones.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "case-milestones",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/case_page.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/cases.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/decision_card.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "response-card-renderer",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/home.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/inventory.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-16"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add a read-only inventory page to the console",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3a13754",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/live.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Show a running live-shadow manager in the read-only console",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a25aebc",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/mod.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "case-card-composition",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/mode.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI: the trial marker",
+    "basis": "the builder's task brief for the console's simpler pages, trial marker and Settings"
+   },
+   "commit": "60cdb3f",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/model.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 5: the Model page",
+    "basis": "the builder's task brief for slice 5 of the console UI design"
+   },
+   "commit": "d212bb2",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/models.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/needs_you.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 2: Today and Needs you",
+    "basis": "the builder's task brief for slice 2 of the console UI design"
+   },
+   "commit": "c1c2d09",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/notifications.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "notification-status-panel",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/pages.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/phone.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 6: phone sign-in and the owner's answers",
+    "basis": "the builder's task brief for slice 6 of the console UI design (console side)"
+   },
+   "commit": "27301f4",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/readiness.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "readiness-status-panel",
+    "basis": "task change list (file created by the task)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "gpt-6.1-sol",
+   "writer_model_basis": "model of the task that created the file, per the sprint task registry",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/response.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/sensors.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-01"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add phone-first console home, sensors, case decision and AI pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "481fa5c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/settings.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI: Settings, in depth",
+    "basis": "the builder's task brief for the console's simpler pages, trial marker and Settings"
+   },
+   "commit": "540c81f",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/setup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 30B: guided setup, admin mode until locked, trial/live switches",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "1d8a71ad",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/today.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 2: Today and Needs you",
+    "basis": "the builder's task brief for slice 2 of the console UI design"
+   },
+   "commit": "c1c2d09",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/today_live.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 2: Today and Needs you",
+    "basis": "the builder's task brief for slice 2 of the console UI design"
+   },
+   "commit": "c1c2d09",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/today_offline.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Console UI slice 2: Today and Needs you",
+    "basis": "the builder's task brief for slice 2 of the console UI design"
+   },
+   "commit": "c1c2d09",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/traffic.rs",
+   "adoption_ids": [
+    "CAP-SNIFFNET-03",
+    "CAP-SNIFFNET-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/entrypoint.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/listener.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: limit connections, idle time, request time and size on the real listener",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d25997a",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sign_in_limit.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: budget sign-in tries before the form is read, and check a ticket read-only first",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "757df9b",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/check_cards.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the owner's check cards on Today, how far each kind of closing is, and the manager's newer health keys and brief lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a157d55",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/checks_reading.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the owner's check cards on Today, how far each kind of closing is, and the manager's newer health keys and brief lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a157d55",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/manager_notes.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the owner's check cards on Today, how far each kind of closing is, and the manager's newer health keys and brief lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a157d55",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/checks.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the owner's check cards on Today, how far each kind of closing is, and the manager's newer health keys and brief lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a157d55",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/notes.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the owner's check cards on Today, how far each kind of closing is, and the manager's newer health keys and brief lines",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a157d55",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/sensor_state.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: one reading of each sensor from every member, old and new, for every page",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d27ddbc",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the builder that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/looks.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: the looks seam, a person's recorded answer about a case",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "839e8c0",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the builder that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/network.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: a Network page for the flow collector's daily summary, absent unless its folder is set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e72198d",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/network.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: a Network page for the flow collector's daily summary, absent unless its folder is set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e72198d",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/network_page_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: a Network page for the flow collector's daily summary, absent unless its folder is set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e72198d",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/network_process.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Isolate the daily Network report's filesystem opens from the console store lock",
+    "basis": "coordinator's RN1 isolation order and source review"
+   },
+   "commit": "6106ef45",
+   "commit_date": "2026-12-05",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "OpenAI Codex (GPT-6 family)",
+   "writer_model_basis": "the Codex session implementing the RN1 repair",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ai_budget.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ai_budget_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bounded_json.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/compat.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/compat_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/optional_panels_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 5F: read-only AI explanation/budget pane and release/recovery compatibility report",
+    "basis": "the coordinator's builder brief for Wave 5F, from docs/PROJECT-ADDITIONS.md 'Build next' item 5 and the 'AI explanation/budget pane' follow-up"
+   },
+   "commit": "ab2b802",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/integration_inventory.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 6Q: guided integration inventory and sanitized offline printable case/status export",
+    "basis": "the coordinator's builder brief for Wave 6Q, from docs/PROJECT-ADDITIONS.md 'Guided integration inventory' follow-up and the 'Allowlisted, sanitized offline case/status HTML with browser PDF export' nice-to-have"
+   },
+   "commit": "2dbfc2e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/integration_inventory_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 6Q: guided integration inventory and sanitized offline printable case/status export",
+    "basis": "the coordinator's builder brief for Wave 6Q, from docs/PROJECT-ADDITIONS.md 'Guided integration inventory' follow-up and the 'Allowlisted, sanitized offline case/status HTML with browser PDF export' nice-to-have"
+   },
+   "commit": "2dbfc2e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/printable_export.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 6Q: guided integration inventory and sanitized offline printable case/status export",
+    "basis": "the coordinator's builder brief for Wave 6Q, from docs/PROJECT-ADDITIONS.md 'Guided integration inventory' follow-up and the 'Allowlisted, sanitized offline case/status HTML with browser PDF export' nice-to-have"
+   },
+   "commit": "2dbfc2e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/printable_export_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 6Q: guided integration inventory and sanitized offline printable case/status export",
+    "basis": "the coordinator's builder brief for Wave 6Q, from docs/PROJECT-ADDITIONS.md 'Guided integration inventory' follow-up and the 'Allowlisted, sanitized offline case/status HTML with browser PDF export' nice-to-have"
+   },
+   "commit": "2dbfc2e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/redact.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md",
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 6Q: guided integration inventory and sanitized offline printable case/status export",
+    "basis": "the coordinator's builder brief for Wave 6Q, from docs/PROJECT-ADDITIONS.md 'Guided integration inventory' follow-up and the 'Allowlisted, sanitized offline case/status HTML with browser PDF export' nice-to-have"
+   },
+   "commit": "2dbfc2e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/release_onboarding.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in release change-impact and onboarding summaries from validated receipts",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ae3d348",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/release_onboarding_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in release change-impact and onboarding summaries from validated receipts",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ae3d348",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/release_onboarding.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in release change-impact and onboarding summaries from validated receipts",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ae3d348",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/opt_in.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in, read-only pages for the release, integration, AI budget and printable reports",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9d517858",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/opt_in_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in, read-only pages for the release, integration, AI budget and printable reports",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9d517858",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/incident_timeline.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: single-case incident timeline and related cases card, not yet routed",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0b49e39",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/incident_timeline_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: single-case incident timeline and related cases card, not yet routed",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0b49e39",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/retrospective_view.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: single-case incident timeline and related cases card, not yet routed",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0b49e39",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/retrospective_view_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console: single-case incident timeline and related cases card, not yet routed",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0b49e39",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_sections.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in case-page sections, and the overview JSON redacted like the pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9240f72e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_sections_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in case-page sections, and the overview JSON redacted like the pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9240f72e",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/notification_backlog.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/notification_backlog_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/action_readiness.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/action_readiness_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/recovery_checklist.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/recovery_checklist_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in notification backlog and readiness/recovery pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0db9dbe9",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/backup_posture.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in backup posture and host posture pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9a48d703",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/backup_posture_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in backup posture and host posture pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9a48d703",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/posture_pack.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in backup posture and host posture pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9a48d703",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/posture_pack_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in backup posture and host posture pages",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9a48d703",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/custody_audit.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in case custody page, and the mode marker on the Network page",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03f577f2",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/custody_audit_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: opt-in case custody page, and the mode marker on the Network page",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03f577f2",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/demo_walkthrough.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-console: an end-to-end test of the --demo program",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0074343b",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/machines.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qr.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [
+    "ISO/IEC 18004 (QR Code)"
+   ],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit; adapted from this repository's rust/crates/spud-execd/src/qr.rs"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qr_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [
+    "ISO/IEC 18004 (QR Code)"
+   ],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/approval_helper.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/brief.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/machines.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-console, spudd: the Brief and Machines pages, named devices, the approval helper and a QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8d695145",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/admin.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/admin_server_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/admin_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/model_control.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/server/admin_forms.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/admin.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9a7d13e2",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bridges.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/desk_server_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/owner_requests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/playbooks.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qol.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/server/desk_forms.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/ai_models.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/charts.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/desk.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/overview.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/playbooks.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/qol.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25C: the console's redesign, the Playbooks and AI & Models pages, and six owner controls",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f56a0920",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/blackbox.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 26C: the console's five palettes, the 38-provider studio, black-box coverage and the remaining owner functions",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "27cfc4d7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ops_state.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 26C: the console's five palettes, the 38-provider studio, black-box coverage and the remaining owner functions",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "27cfc4d7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/blackbox.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 26C: the console's five palettes, the 38-provider studio, black-box coverage and the remaining owner functions",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "27cfc4d7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/checklist.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 26C: the console's five palettes, the 38-provider studio, black-box coverage and the remaining owner functions",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "27cfc4d7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/provider_studio.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 26C: the console's five palettes, the 38-provider studio, black-box coverage and the remaining owner functions",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "27cfc4d7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/resources.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 26F-Wire: connect resource plans and enforce console and audit gates",
+    "basis": "named in the task brief and the introducing commit"
+   },
+   "commit": "141f3b3b61a95eb03eec4ddedefc6b774863a699",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/resources.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 26F-Wire: connect resource plans and enforce console and audit gates",
+    "basis": "named in the task brief and the introducing commit"
+   },
+   "commit": "141f3b3b61a95eb03eec4ddedefc6b774863a699",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "implementation task and source commit model trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/provider_emblems.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-console/UI-DESIGN.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 30E: the Overview, model-provider emblems, plain-English Playbooks and one machine-name style",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3f09139b",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/demo.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35G-Console: toggle switches, Trial/Learning/Live, network hosts, quarantine repair cards and community case share UI",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0ffca6ef",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_server_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35G-Console: toggle switches, Trial/Learning/Live, network hosts, quarantine repair cards and community case share UI",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0ffca6ef",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/server/quarantine_routes.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35G-Console: toggle switches, Trial/Learning/Live, network hosts, quarantine repair cards and community case share UI",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0ffca6ef",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/quarantine.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35G-Console: toggle switches, Trial/Learning/Live, network hosts, quarantine repair cards and community case share UI",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0ffca6ef",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/views/net_evidence.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 39E-Console: full network, offline IP location, port/service and endpoint-process evidence on cases, Needs you, Traffic and Settings",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "f2c5a446",
+   "commit_date": "2026-12-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

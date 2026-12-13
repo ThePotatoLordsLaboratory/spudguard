@@ -1,0 +1,33 @@
+[package]
+name = "spud-netsensor"
+description = "SpudGuard network sensor for a host's own traffic: privacy-typed conn/dns/tls/http records (service spud-netsensord)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+spud-sys = { path = "../spud-sys" }
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+etherparse.workspace = true
+ipnet.workspace = true
+nix.workspace = true
+sha2.workspace = true
+hex.workspace = true
+time.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true

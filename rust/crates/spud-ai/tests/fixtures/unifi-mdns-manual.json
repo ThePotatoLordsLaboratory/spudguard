@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event": "Threat Detected",
+  "timestamp": "2026-10-31T00:03:08-05:00",
+  "severity": "Very High",
+  "source": {"ip": "192.0.2.50", "port": 45577},
+  "destination": {"ip": "224.0.0.251", "port": 5353},
+  "protocol": "UDP",
+  "signature_id": 2009967,
+  "signature": "ET P2P eMule KAD Network Connection Request",
+  "category": "P2P",
+  "action": "Allow"
+}

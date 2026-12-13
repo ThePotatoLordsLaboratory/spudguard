@@ -1,0 +1,1149 @@
+# SpudGuard endpoint agent: continuous supervised collection.
+#
+# Shipped as a file only. Nothing in this repository installs, enables or
+# starts it. Paths below are placeholders an operator adapts on the endpoint.
+#
+# Resource ceilings match the endpoint budget (AGENTS.md, 2026-11-07): at most
+# 0.5 average CPU core and 32,000,000 bytes combined memory, including any
+# helper the agent spawns (the native journal helper runs inside this unit's
+# cgroup, so these limits cover it). They are ceilings for the kernel to
+# enforce, not a measurement; see examples/measure.rs for the local harness.
+# Note: the cgroup memory limit also counts page cache charged to the unit
+# (SQLite state, read logs), which is wider than process RSS.
+
+#
+# Enrolling this device at a gateway (two hosts; nothing here opens a connection):
+#  1. Agent host: spud-agent enroll-request --config /etc/spudguard/agent.toml \
+#       --out /absolute/request.json --asset ASSET --detector-device ID --enrollment ID \
+#       --boot ID --target ID --vantage ID --source journal=medium [--source NAME=LEVEL ...]
+#     IDs are 32 lowercase hex characters. Device, epoch, policy, generation (the uplink
+#     pin_generation) and the certificate come from the agent configuration; the key is
+#     only checked against the certificate. An existing --out file is refused.
+#  2. Note the printed line (device, asset, epoch, generation, policy, fingerprint).
+#  3. Copy request.json (no key in it) to the gateway host.
+#  4. Gateway host: spudd gateway-enroll --config GATEWAY.toml --request /absolute/request.json
+#     Compare its first line with step 2, then rerun with --confirm DEVICE_ID.
+#
+# Delivery (the [uplink] section of the agent configuration):
+#  - The agent connects only when its spool holds records: at once for a full batch (64
+#    records), otherwise when the first waiting record has waited batch_wait_ms (default
+#    5000, 0..=60000). A quiet host connects about once a minute, for its heartbeat record.
+#    A failed attempt still backs off 1 to 60 s.
+#  - With a gateway of this build the session is kept (protocol version 2): every waiting
+#    batch goes over one TLS session, each removed from the spool only after the gateway has
+#    acknowledged storing it, then the agent says GOAWAY done. The gateway ends a session
+#    cleanly (idle, session_budget, session_lifetime); a batch it did not acknowledge stays
+#    in the spool and is sent again next time. With an older gateway: at most four batches
+#    per connection, as before.
+#  - Log lines. One failed attempt followed by a working one is not a failure of delivery:
+#    it is logged at info as `uplink_retry` (with its code; the next attempt comes 2 s
+#    later) and, when that one works, `uplink_retry_succeeded`. `uplink_failed` (error) is
+#    written when two attempts in a row fail, and `uplink_recovered` when delivery works
+#    again after that; `uplink_incomplete` is latched only then. An attempt the stop
+#    cancels is `uplink_cancelled` (info): not a failure, it keeps the retry delay, and its
+#    batch is sent again at the next start. Every failed attempt is still counted in
+#    `uplink_attempt_failures`. Codes of a failed attempt that were all `io_error` before:
+#    `connect_refused` (nothing listens: the gateway stopped or restarting),
+#    `connect_unreachable` (no route: the network not up yet), `connect_failed`,
+#    `tls_handshake_closed` (the gateway closed during the handshake: at capacity, or the
+#    address over its limit), `tls_handshake_failed`, and `hello_closed`: the gateway
+#    closed the connection after the handshake without answering the hello. With TLS 1.3
+#    the agent's side of the handshake ends before the gateway has judged the certificate,
+#    so every refusal the gateway makes after it (unknown or revoked device, a second
+#    session of the same device, a hello it refuses, its store busy) arrives as exactly
+#    this; the gateway's health.json counts which. After the hello, a session that ends is
+#    named by where it ended: `session_closed` (between batches of a kept session),
+#    `batch_send_closed` (while a batch was being sent), `ack_closed` (while its
+#    acknowledgement was awaited: a gateway restarting, or refusing a batch because its
+#    store is full, arrives as this; the protocol carries no reason). The same steps end in
+#    `_failed` for any other socket error and `_timeout` for their deadline (`hello_timeout`,
+#    `batch_send_timeout`, `ack_timeout`; `tls_handshake_timeout` for the handshake). Before
+#    the session: `uplink_identity_io` (the CA, certificate or key file could not be read),
+#    `uplink_state_io` (the state database), `uplink_runtime_failed`. These were all
+#    `io_error` (or `connection_closed`, `io_timeout`) before; the uplink no longer logs
+#    `io_error`. In every case the batch stays in the spool and is sent again.
+#  - Time. A record's envelope time (`observed_ms`) is when it happened: for a journal
+#    record the journal's own realtime of the entry (`__REALTIME_TIMESTAMP`, carried as
+#    `realtime_us`), for an audit record the time stamp of its event (`audit(seconds.millis:
+#    serial)`; for a group, that of its first record). File changes, tailed lines, health,
+#    gap, quarantine, policy, canary and inventory records, and the summary of folded audit
+#    repeats, carry the time of the turn that collected them (a file's own times and a time
+#    written inside a line can be set by whoever writes them). A time is never later than
+#    its collection: one after it (a clock stepped back) is replaced by the collection time
+#    and counted in `time_clamped_journal` / `time_clamped_audit`. There is no lower bound:
+#    a backlog read after a restart keeps its old times, and a record more than five
+#    minutes old when collected is counted in `collected_old_journal` / `collected_old_audit`.
+#    All four are in every health record. The envelope time is not part of the event id, and
+#    it is not monotonic across turns (an old entry can follow a newer record); sequence
+#    numbers are. `backlog_oldest_ms` is still the collection time of the oldest record held.
+#  - Order. What one turn collected leaves in the order it happened, not in one block per
+#    source: at the turn's bookkeeping, the turn's records not yet offered are given the
+#    turn's sequence numbers again, merged by their envelope times (so the order and the
+#    times agree), ties and each source's own records in the order they were read. A
+#    source's own order never changes, a sequence already sent is never given to another
+#    record, and nothing waits for it: it is part of the turn's one bookkeeping commit.
+#    Counter: `turn_records_reordered` (records that moved). Only one turn at a time: records
+#    of different turns already leave in turn order.
+#  - The certificate, key and CA files are read once and kept; they are read again after any
+#    failed attempt and at least every 15 minutes, so a renewed certificate is picked up.
+#  - Syncs on the state database (WAL, synchronous=FULL): one per collection that admits
+#    records (records and the source position commit together, so the position never passes
+#    a record that is not in the spool), one for the turn's bookkeeping when a source was due
+#    (the clock mark and tick counter ride along, at least every 10 s), and per session about
+#    two for each batch (the sent mark before sending, the acknowledgement after) plus two for
+#    the attempt (its schedule before it, its accounting after). A source's interval_ms groups admissions: 1000 (the default)
+#    commits each second a source has lines, 5000 every five seconds. Measured figures are in
+#    MEASUREMENTS.md.
+
+[Unit]
+Description=SpudGuard endpoint agent (observe-only collection and pinned uplink)
+After=network-online.target systemd-journald.service
+Wants=network-online.target
+# A persistent fault must not become an unbounded restart loop.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/local/bin/spud-agent --config /etc/spudguard/agent.toml --supervise --service
+# Supervisor turns are at most 60 s apart; every completed turn pets the watchdog.
+WatchdogSec=180
+Restart=on-failure
+RestartSec=10
+# SIGTERM is handled between turns; the uplink worker is cancelled and joined.
+KillSignal=SIGTERM
+KillMode=control-group
+TimeoutStartSec=120
+TimeoutStopSec=45
+
+# Identity. A dedicated system account with no supplementary groups and no
+# capabilities. Optional sources that need more read access get it from a
+# drop-in (see "Optional source access" at the end of this file), one source
+# at a time, only on hosts where that source is configured.
+User=spudguard-agent
+Group=spudguard-agent
+UMask=0077
+StateDirectory=spudguard-agent
+StateDirectoryMode=0700
+ConfigurationDirectory=spudguard
+ConfigurationDirectoryMode=0755
+
+# Budget ceilings. MemoryMax is the 32,000,000 byte combined budget. MemoryHigh
+# is above the measured agent+helper resident set (about 19 MB) and below
+# MemoryMax, so steady collection is not throttled and extra file-backed pages
+# (journal mappings, executables, SQLite cache) are reclaimed before a hard kill.
+# The helper is `journalctl` (system and user journals) with no per-field matches. Matches fault
+# every archive data-hash (about 44 MB file-backed; a 32 MB max killed that
+# process). Without matches the helper was about 8.2 MB resident (0.7 MB
+# anonymous, 7.5 MB file-backed). The allowlist is applied in the agent
+# (`journal_prefilter=agent`). `journal_scope=all` is every retained boot
+# and rotated journal file the account may read, system and users' own
+# (`user-<uid>.journal`, where a person's sudo and session lines are stored),
+# not the current boot only. Those 8.2 MB were measured with `--system`; the
+# user files add file-backed pages and one descriptor per file (not measured).
+CPUQuota=50%
+MemoryHigh=24000000
+MemoryMax=32000000
+MemorySwapMax=0
+TasksMax=16
+LimitNOFILE=1024
+Nice=10
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+
+# Privilege and kernel surface.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SecureBits=noroot-locked
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# The journalctl helper does not work under ProtectProc=invisible on systemd 252 in a container
+# (found 2026-11-27 on four such machines): `journalctl --follow` starts, opens the journal
+# files and never prints a new entry, with no error text. Without this one setting it follows
+# normally, and newer systemd versions work with it. On such a machine use the native reader
+# (`journal_reader = "native"` on the native_journal source), which runs no helper. This unit
+# keeps the setting; the sensor reports such a source as failing (`journal_source_silent`).
+# Not ProcSubset=pid: it hides /proc/sys/kernel/random/boot_id, and `journalctl --follow` then
+# exits at once ("Failed to get boot id"), so a native_journal source never starts (found on
+# the first real install, systemd 255). Other processes stay hidden through ProtectProc.
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateUsers=no
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @swap @reboot @raw-io @module @debug @cpu-emulation @obsolete @clock
+SystemCallErrorNumber=EPERM
+
+# Filesystem: read-only host, private writable state only. FIM roots and
+# tailed files are read through these read-only views.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/spudguard-agent
+
+# Network: the pinned uplink is TCP to one literal address; AF_UNIX is for
+# sd_notify and the journal. No listener is opened by the agent.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAccounting=yes
+
+[Install]
+WantedBy=multi-user.target
+
+# ---------------------------------------------------------------------------
+# Optional source access: drop-in examples (documentation only)
+#
+# None of these is active. Each grants read access for exactly one optional
+# source kind; add only the one(s) a host's agent.toml configures, with
+#   systemctl edit spud-agent.service
+# (which writes /etc/systemd/system/spud-agent.service.d/override.conf), then
+# restart the unit. A group is preferred over a capability: a group reads only
+# what is shared with it, while CAP_DAC_READ_SEARCH reads and searches every
+# file on the host. Nothing below changes the hardening above; drop-ins add
+# lines, they do not remove them.
+#
+# 1. native_journal (the journalctl helper, BN-03).
+#    Needs: membership of the systemd-journal group (read all journal files).
+#    There is no narrower journald permission. On Debian/Ubuntu the adm group
+#    also reads the journal; prefer systemd-journal, which grants nothing else.
+#      [Service]
+#      SupplementaryGroups=systemd-journal
+#
+# 2. audit and audit_exec (tailing /var/log/audit/audit.log, BN-05).
+#    By default auditd writes the log root:root 0600 in a 0700 directory, so
+#    no group can read it. Preferred: a dedicated read group, set by the host
+#    operator outside this unit:
+#      - /etc/audit/auditd.conf: log_group = spudguard-audit
+#        (auditd then creates the log 0640 root:spudguard-audit);
+#      - the directory: chgrp spudguard-audit /var/log/audit; chmod 0750 it;
+#      - the source keeps expected_uid = 0 (the file stays root-owned and
+#        must not be group/world-writable, which the agent checks).
+#      [Service]
+#      SupplementaryGroups=spudguard-audit
+#    Alternative without touching auditd (broad: reads every file):
+#      [Service]
+#      CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+#      AmbientCapabilities=CAP_DAC_READ_SEARCH
+#
+# 3. tail of adm-readable logs (for example /var/log/auth.log, 0640 root/syslog:adm).
+#    Needs: membership of the adm group. On many distributions adm also reads
+#    the systemd journal; account for that when choosing it.
+#      [Service]
+#      SupplementaryGroups=adm
+#
+# 4. fim_extended (metadata and hashes under the fixed root table, BN-04, and any
+#    extra_roots of the source, see 10).
+#    Most roots under /etc are world-readable and need nothing. Root-only
+#    entries (/etc/sudoers 0440, /etc/sudoers.d 0750, /var/spool/cron) need
+#    CAP_DAC_READ_SEARCH; without it they are reported as unreadable or
+#    unresolvable, never as clean. There is no group for them.
+#      [Service]
+#      CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+#      AmbientCapabilities=CAP_DAC_READ_SEARCH
+#    Preferred instead: the optional root reader (spud-rootwatch.service/.path/.timer,
+#    docs/ROOT-READER.md). It reads /root/.ssh, /var/spool/cron, /etc/sudoers,
+#    /etc/sudoers.d and the approved accounts' .ssh and user units as a separate
+#    one-shot and the agent keeps no capability; nothing changes in this unit.
+#
+# 5. native_journal message text (off by default; agent.toml, not this unit).
+#    By default the agent reads a journal message only to classify it and never
+#    sends the text. A host that needs the text (the manager's login and sudo
+#    rules read user names, source addresses and commands) names the journal
+#    profiles whose text may be sent, on the native_journal source:
+#      [[sources]]
+#      id = "journal"
+#      kind = "native_journal"
+#      message_text = ["sshd", "sudo", "su", "cron", "logind"]
+#    Profiles: sshd (covers sshd and sshd-session), sudo, su, cron
+#    (CRON/CROND), logind (systemd-logind); also account, passwd, polkit,
+#    pkexec, login_chkpwd. PAM session lines come from those same programs
+#    and need no entry of their own. A record carries text only when journald's
+#    own fields (_COMM, _EXE, _UID, unit) prove the named program wrote it; a
+#    record that merely claims the identifier carries none. Each message is cut
+#    to 4096 bytes (flagged truncated, with its full length and SHA-256), and
+#    the host name is sent with it. This needs no extra permission beyond 1.
+#    Masking (since 2026-11-27): before the text leaves, the agent replaces with
+#    [REDACTED] the value of a key=value or "key":"value" pair whose key names a
+#    secret (password, passwd, passphrase, secret, token, api key, credential,
+#    bearer, private, cookie, auth, access key, signature), the credential after an
+#    Authorization, Proxy-Authorization, Cookie, X-Api-Key or X-Auth-Token header or
+#    after Bearer/Basic, a URL's password, and token-shaped runs (known token
+#    prefixes, AWS key ids, JWTs, long opaque runs of letters and digits). The
+#    account, program, command, source address, outcome words and PWD stay, because
+#    the manager's rules read them. Such a record has `text_masked` (how many spans)
+#    and is counted in `journal_text_masked`; `bytes` and `sha256` describe the text
+#    as written. WARNING: masking is a pattern match. A secret typed as a bare
+#    argument (`mysql -pSECRET`, a password typed at a user-name prompt, which sshd
+#    logs as "Invalid user <it>") is not recognised and is still sent. Turn this on
+#    only for hosts where that is acceptable, and only for the profiles needed.
+#    Cost on a busy host is not yet measured (MEASUREMENTS.md).
+#
+# 6. tail line text (off by default; agent.toml, not this unit).
+#    A tailed file normally contributes metadata only: its lines are read to
+#    find their boundaries, and only offset, length, digest and path are sent.
+#    Where the manager's rules must read the lines themselves (a web server
+#    access log, a JSON-lines file written by a local tool), that one source
+#    can carry each complete line instead:
+#      [[sources]]
+#      id = "access"
+#      kind = "tail"
+#      path = "/var/log/nginx/access.log"
+#      line_text = true
+#    Only `kind = "tail"` accepts `line_text`; the agent refuses any other kind
+#    that sets it. Each line is carried as written, bounded to 8192 bytes
+#    (flagged truncated, with its full length and SHA-256), base64-encoded when
+#    it is not UTF-8, beside the configured path and the digest of the bytes as
+#    read. With it off (the default) the records are exactly as before. Needs
+#    the same file access as 3. Nothing in the agent parses or filters the
+#    line, and a remote policy cannot turn this on: a candidate must configure
+#    every source exactly as the host did.
+#    The line is masked as the journal text is (see 5): secret query parameters,
+#    secret key=value pairs, credentials in headers, token-shaped runs. The rest of
+#    a URL, query string included, is kept: the web rules look for attacks in it.
+#    Such a record has `text_masked`, counted in `tail_text_masked`.
+#    WARNING: this makes a metadata-only source carry content. Whatever the
+#    file holds - a request line, a query string, a user name, an address,
+#    anything a local tool wrote - is stored on the agent, sent to the manager
+#    and kept there, less what the masking recognises. Turn it on only for files
+#    whose content is meant to be read by the manager.
+#
+# 7. detect (off by default; agent.toml, not this unit).
+#    The manager decides cases only from records marked alert-eligible; every
+#    journal, audit and file-change record is otherwise stored as evidence and
+#    never decided on. One source can ask for its records to be eligible:
+#      [[sources]]
+#      id = "journal"
+#      kind = "native_journal"
+#      message_text = ["sshd", "sudo", "cron"]
+#      detect = true
+#    Accepted for `native_journal`, `audit_exec` and `fim_extended`; the agent
+#    refuses any other kind that sets it (a `tail` source is eligible through
+#    `line_text`, see 6). What becomes eligible:
+#      native_journal: a verified record that carries its message text, or that
+#        says `message_text_omitted`. Every other journal record stays
+#        evidence only, so without `message_text` nothing is eligible.
+#      audit_exec: every assembled record, complete or not.
+#      fim_extended: every change after the first baseline of a root; the
+#        baseline records stay evidence only.
+#    Nothing else changes: with it off (the default) every record is exactly
+#    what it was, and with it on the record differs only in `route` (the event
+#    id does not cover the route). It sends nothing new off the host: it
+#    chooses between the records the source already sends and what the manager
+#    does with them. A remote policy cannot turn it on: a candidate must
+#    configure every source exactly as the host did.
+#
+# 8. audit_exec argument policy: `argv = "strict" | "pattern"` (default strict).
+#      [[sources]]
+#      id = "exec"
+#      kind = "audit_exec"
+#      path = "/var/log/audit/audit.log"
+#      argv = "pattern"
+#    `strict` (the default, and exactly what the agent has always sent) keeps
+#    only flags, path-like arguments and the program name; every other argument
+#    is replaced by [REDACTED] and the record says `spud-argv-strict-v2`.
+#    `pattern` sends the command arguments as the command was run, except the
+#    ones that look like secrets (passwords and tokens given as options or
+#    environment-style assignments, credentials in URLs, key and token shapes,
+#    inline shell code), which are replaced; the record says `spud-argv-v1`.
+#    Pattern matching cannot recognise every secret: an argument that does not
+#    look like one is sent as written, bounded to a short length. Turn it on
+#    only for hosts where command lines may leave the host, and only when the
+#    manager's rules need to read them. `argv_mode` is the same option. The
+#    audit assembly always sends the group ids (`sgid`, `fsgid`) beside the
+#    other ids when the record has them, and writes an interface entering
+#    promiscuous mode (`ANOM_PROMISCUOUS`) as an event of its own
+#    (`promiscuous`: device name, `prom`, `old_prom` and the acting ids); this
+#    applies to `audit_exec` sources whatever the two options say.
+#
+# 9. What the agent says about a source that fails (always on; nothing to configure).
+#    When a source's status changes, the agent writes one line to its own log (the
+#    journal): `source_recovered`, or `source_failed` with the status code. For a
+#    `native_journal` source whose journalctl helper exited, that line also has
+#    `detail`: the last words of the helper, which is the tail of what journalctl
+#    wrote to its standard error ("Failed to get boot id" was the first real one).
+#    It is kept to the last 3 non-empty lines and at most 240 bytes, with every byte
+#    that is not printable ASCII (and every `"` and `\`) replaced by `?`. It is
+#    another program's output: it is shown, never interpreted, and it is only ever
+#    produced by a failure, so a healthy source adds nothing. Standard error is read
+#    by a thread of its own that keeps only the last 1 KiB, so the helper never
+#    blocks on it and a flood costs no memory.
+#
+#    The same text goes into the rich health record while the source stays failing
+#    (and is dropped when it is healthy again). Health records have `channel`
+#    "health"; the rich one has `rich` = true (every 15 minutes, and at once when any
+#    source changes status) and a `sources` array with one entry per configured source
+#    (at most 16), in id order. Each entry is a JSON array, positions fixed:
+#      0  id            string, the source id from agent.toml (at most 48 bytes)
+#      1  status        string: "ok", or the failure code (for example
+#                       "journal_helper_exited", "source_unavailable",
+#                       "source_lagging", "spool_full"); "new" before the first
+#                       attempt; "retired" for a source that was removed from
+#                       agent.toml. A source that is only behind is "ok" (see 17)
+#      2  progress      integer, turns in which the source made progress
+#      3  offset        integer, file offset (0 for a source that has none)
+#      4  gaps          integer, gaps recorded for the source
+#      5  cursor        string (SHA-256 hex of the journal cursor) or null
+#      6  behind_bytes  integer or null: bytes of the file not yet read (null when
+#                       unknown or not a file source)
+#      7  age_s         integer or null, seconds the oldest unread data has waited
+#                       (null when nothing is unread)
+#      8  kind          string, the source kind as written in agent.toml: tail,
+#                       journal_import, audit, audit_exec, fim, fim_extended,
+#                       native_journal, inventory_deb, inventory_rpm, listeners
+#      9  detail        string, OPTIONAL: present only when the status is a failure
+#                       and the agent has last words for it (so far only a
+#                       native_journal source); at most 240 bytes of printable
+#                       ASCII with no `"` or `\`. Absent otherwise: the entry then
+#                       has exactly nine members.
+#    A host with `coalesce_seconds` on also has `audit_coalesce` in the rich record (see 13).
+#    Positions 0 to 7 are unchanged from earlier versions; 8 and 9 are added at the
+#    end, so a reader that stops at 7 keeps working. An alert on a source needs only 0,
+#    1 and 8.
+#    Size: the gateway accepts at most 1024 bytes for an ordinary health record and
+#    4096 for a rich one, and the agent never builds one that is larger. An entry is
+#    at most about 260 bytes without a detail (a typical one is under 150); sixteen
+#    sources with the longest possible ids, statuses and counters nearly fill the limit.
+#    So when a rich record would be too big the agent first drops `detail` from entries
+#    (last source first), then whole entries (those of sources that are "ok" first,
+#    last first, then any), and writes how many it dropped as `sources_omitted` (an
+#    integer; the member is absent when nothing was dropped). It never refuses the
+#    record for this and never truncates a string. Hosts with a few sources are never
+#    near the limit. A manager must treat a source missing from `sources` while
+#    `sources_omitted` is present as "not reported", not as healthy.
+#    `journal_resume` (present once a native_journal reader has started): one array
+#    per reader, `[id, mode, since_s or null]`, how it last started. Modes: "cursor"
+#    (after the saved cursor), "since_last_delivered" (the cursor was lost: from the
+#    last delivered record's time less 60 s, so lines in that minute can arrive twice),
+#    "max_lookback" (lost, and that record was older than 6 hours: from 6 hours ago;
+#    the lines between are not read), "now", "retained". `since_s` is Unix seconds. A
+#    lost cursor never re-reads the whole retained journal any more; its gap event
+#    carries the same `resume_mode` and `resume_since_s`. Dropped before any entry of
+#    `sources` when the record would be too big.
+#    `journal_native_faults` (every record, since 2026-11-27): an integer, the sum of
+#    the native journal reader's loss counters since the state was made (files left
+#    out as damaged or unreadable, unreadable entries and fields, entries over the
+#    64 KiB line bound, falls back to journalctl). 0 on a host that never had one. The
+#    ordinary record leaves it out only if it would pass 1024 bytes (every counter near
+#    its largest); the rich record always has it.
+#    `journal_native` (rich record, present when any of its counters is above zero):
+#    an object of counters by name: files_broken, files_skipped, files_retried (re-checks
+#    of a live journal file that looked damaged; not a loss by itself), live_set_aside,
+#    bad_entries, bad_fields, oversize_lines, fallback, and the fallback reasons
+#    fallback_incompatible_flag, fallback_entry_items, fallback_layout,
+#    fallback_too_many_files, and (since 2026-11-27) helper_recycles (the journalctl
+#    helper restarted at the end of its ten-minute life or after 4 MiB) and silent (times
+#    a source became journal_source_silent). Dropped (after `journal_resume`, before any
+#    entry of `sources`) when the record would be too big. A native_journal source also
+#    fails with its own status: `journal_native_no_files` (no journal file it can read),
+#    `journal_native_live_set_aside` (a live journal file failed six re-checks; the
+#    other files are still read) and, with either reader, `journal_source_silent` (the
+#    active journal files' headers show entries written 30 minutes ago or more and the
+#    source has read nothing since; its detail, member 9, gives the facts:
+#    "journal_source_silent: journal written, nothing read for <s> s; reader starts <n>;
+#    cursor yes|none"). All clear on their own once the cause goes.
+#
+#    Retry after a restart. A failing source waits between attempts (its delay doubles
+#    each attempt up to 60 s, and is saved in the state database). When the service
+#    starts, a source that was failing is tried at once instead of waiting out the
+#    saved delay, so a fix (a drop-in, a permission) shows with the restart. The saved
+#    delay is kept: if it still fails the wait grows from where it was, so a fault that
+#    persists is one extra attempt per start, bounded by StartLimitBurst / RestartSec
+#    above and by the delay inside a run. Healthy sources keep their schedule.
+#
+# 10. More watched folders for fim_extended (off by default; agent.toml, not this unit).
+#    `fim_extended` watches a fixed table of roots (/etc/ssh, sudoers, PAM, cron,
+#    systemd, loader, account files, authorized_keys). A host that has more places
+#    worth watching (an application's configuration, a web root's scripts) lists them
+#    on the source:
+#      [[sources]]
+#      id = "fim"
+#      kind = "fim_extended"
+#      [[sources.extra_roots]]
+#      path = "/srv/example/app/conf"
+#      group = "custom"
+#      kind = "tree"
+#      max_depth = 2
+#      [[sources.extra_roots]]
+#      path = "/srv/example/app/app.env"
+#      group = "custom"
+#      kind = "file"
+#      hash = false
+#    path       absolute, printable ASCII, no `..`.
+#    group      one of custom, ssh, sudoers, pam, cron, systemd, loader, account,
+#               authorized_keys. Use `custom` unless the manager has rules for the
+#               named group that you want applied to this root.
+#    kind       "tree" (a directory and what is below it) or "file" (one regular file).
+#    max_depth  tree only, 1 to 4 (default 1); a file takes none.
+#    hash       default true. false reports metadata only (no content digest), as the
+#               fixed table does for shadow files and the agent's own configuration.
+#               Use it where the content is a low-entropy secret.
+#    At most 8 extra roots per source, no repeated path. Refused when agent.toml is
+#    loaded: `/`, anything under /proc, /sys, /dev, /tmp or /var/tmp (pseudo file
+#    systems and this unit's private temporary directories, which the agent would only
+#    see empty), the agent's own state directory or any directory above it, and any other
+#    kind of source, and a path that is already watched (in the fixed table, an approved
+#    account's own roots, or listed twice); `--check` refuses all of these. The limits per root
+#    are the fixed ones: 4096 baseline entries, 256 watches, 256 MiB per hashed file,
+#    2 MiB hashed per turn and 64 MiB per minute for the whole pack (see 16). Each root has a stable id derived
+#    from its path (`x-` and 16 hex), so reordering the list moves no baseline. Events
+#    are the same records the fixed roots produce, with `group` set to the configured
+#    name. With no extra roots the watched set and every record are unchanged.
+#    Access: this unit mounts the host read-only (ProtectSystem=strict,
+#    ProtectHome=read-only), so a path is readable whenever the agent's own user can
+#    read it; nothing needs adding to the unit for world-readable files. For a path
+#    that user cannot read, grant the least: a group that already owns it
+#    (SupplementaryGroups=, as in 3), or CAP_DAC_READ_SEARCH as in 4, which reads every
+#    file on the host. Without access the root is reported as unreadable or
+#    unresolvable, never as clean. A remote policy cannot add, change or remove a root:
+#    a candidate must configure every source exactly as the host did.
+#
+# 11. Checking a configuration, and a source that cannot start (always on).
+#    `spud-agent --config agent.toml --supervise --check` runs the same checks as start,
+#    through the same function, and exits 2 if any source would fail; each failing source
+#    is logged as `source_refused` with its id and code. It opens no state and starts
+#    nothing. Its only file access is a stat of /usr/bin/journalctl (native_journal) and a
+#    read of /etc/passwd (fim_extended with a non-zero expected_uid). Two refusals need the
+#    state database: an id reused for another file, kind, owner, boot or root
+#    (`source_identity_conflict`), and a registry that would hold more than 16 sources
+#    (`source_registry_full`, which stops start altogether). Plain --check cannot see them.
+#
+#    `spud-agent --config agent.toml --supervise --check --state` also looks at the saved
+#    state, opened read-only (nothing is created, migrated or written; it is safe while the
+#    agent runs). Run it as the agent's user, since the state directory is private to it:
+#      sudo -u spudguard-agent spud-agent --config /etc/spudguard/agent.toml --supervise --check --state
+#    Each id reused for another file is logged as `source_refused` with
+#    `source_identity_conflict`, a registry that would be full as `source_refused` with
+#    `source_registry_full`, then one `state_checked` line: whether a state database was
+#    found, the sources registered, the configured ones not registered yet, the conflicts
+#    and whether the registry would be full. Exit 2 on any refusal. No state database yet
+#    (a first start) passes.
+#
+#    At start, a source that cannot start no longer stops the agent. Every source that can
+#    start runs; the one that cannot is shown failing in the rich health record (status =
+#    its code, see 9; the manager pages on a failing source), and `source_failed` is
+#    written to the log once, with `status` and `retry`. Then:
+#      - where trying again can help (the journalctl program missing or unsafe:
+#        journal_helper_path; the approved account not in /etc/passwd, or /etc/passwd not
+#        readable: fim_identity_unknown and the read's own code), the agent tries again at
+#        the source's usual retry times, doubling from its interval up to 60 s, and logs
+#        `source_started` when it works;
+#      - a configuration error (any code from the checks above, and
+#        source_identity_conflict) is not retried: correct agent.toml and restart. A source
+#        refused for its configuration is registered under a placeholder, so the corrected
+#        configuration is accepted under the same id.
+#    Per-source (the agent runs the others): every check of one [[sources]] entry. Its
+#    code names the member at fault: source_<member> (source_interval_ms,
+#    source_argv_mode, source_coalesce_seconds, source_hash_content, source_line_text,
+#    source_from_start, source_detect, source_extra_roots, source_message_text,
+#    source_path, source_root, source_root_id, source_boot_id), or the rule broken
+#    (source_path_required, invalid_source_path, source_state_overlap, inventory_config,
+#    fim_root_required, fim_root_bounds, fim_extra_root). Before, most of these were all
+#    `source_config`. building its collector (journal_helper_path, fim_identity_unknown,
+#    fim_pack_roots, fim_pack_config), and source_identity_conflict.
+#    Still stop the agent (exit 2, the unit's restart limits apply): the configuration file
+#    itself (unreadable, not TOML, unknown keys: supervisor_config), the device, epoch or
+#    policy digest, tick_ms and the [turn] and [spool] budgets, no sources, more than 16,
+#    a repeated or unusable source id (source_id), the [uplink] section (uplink_config), the state
+#    directory and its database, a registry already holding 16 sources
+#    (source_registry_full), a device/epoch that does not match enrollment.json
+#    (enrollment_mismatch, service mode), and no source at all that can start
+#    (no_source_started).
+#
+# 12. Where a new tail source starts (always on; `from_start` in agent.toml to change it).
+#    A `tail` source with no saved position (newly added, or under a new id) starts after
+#    the last complete line already in the file, so old lines are not judged as if they had
+#    just happened. It sends one record saying so, a `tail` event with
+#    `marker` = "started_at_end", `offset` and `skipped_bytes` (both the start offset),
+#    device, inode, epoch and path, and no content; the agent counts it in
+#    `tail_started_at_end`. Nothing is sent for an empty file (nothing was skipped). An
+#    unfinished last line is not skipped: it is read once it is complete. The record is
+#    stored before the position is, so a crash in between starts the source again from the
+#    end as it then is, with a new record. Where the old lines are wanted:
+#      [[sources]]
+#      id = "app"
+#      kind = "tail"
+#      path = "/var/log/example/app.log"
+#      from_start = true
+#    `from_start = true` reads the file from its beginning, as the agent always did before.
+#    Only `kind = "tail"` takes it. Either way, a source that already has a saved position
+#    reads on from it. The audit and journal_import kinds always read a new file from its
+#    beginning.
+#    Rotation: a `tail` source follows a rotation as the audit sources do. When the file
+#    at the path is no longer the one the saved position is in, the rotated file is looked
+#    for next to it, named after it (`app.log.1`, `app.log-20261111`, ...): the same file
+#    renamed, or, after copy-and-truncate, a copy whose bytes before the saved position
+#    are the saved anchor; it must be a regular file of the expected owner, not writable
+#    by everyone. Its unread lines are read first, then the new file from its beginning
+#    (the next epoch), with no gap; the agent counts `tail_rotations_followed`. Only a
+#    rotation that cannot be followed (the rotated file is gone, moved elsewhere, fails a
+#    check or does not match) is a gap, as before, and a rotated file whose last line has
+#    no newline records a gap for that line (`rotated_file_ended_in_partial_line`).
+#    Gaps: every gap (any source) is kept as a row and sent to the manager as a `gap`
+#    event (retain-only, on the control lane, one per turn). The row is deleted once the
+#    manager has acknowledged that event; the loss stays counted (`gaps_<source>`,
+#    `gap_rows_released`, the source's epoch, the `source_loss` latch), and the health
+#    record's `gaps_recorded` is still every gap ever recorded. A source holds at most
+#    1,000 rows not yet acknowledged; it stalls (`gap_record_capacity`) only while that
+#    many have not reached the manager, never because old, already reported gaps fill it.
+#    Rows an earlier agent version had already sent are resolved after the upgrade: the
+#    ones the spool no longer holds were acknowledged and go at once.
+#
+#    box_exec is held until program-start copies have their own storage.
+#    Program starts taken by the secret watcher are excluded from copies.
+#    The agent refuses unsigned local clear requests. Any restart loses the
+#    unreported aggregate. The lifetime refusal count becomes durable at a
+#    manifest save, independently of admission to the spool.
+#
+# 13. Repeated audit records: `coalesce_seconds` on audit_exec (off by default).
+#    On a busy host the audit log holds several commands a second, nearly all the same
+#    few commands run by the host's own services or by service accounts that log in
+#    every few seconds, plus a login record, a unit start or a watched file read for
+#    each; sending each one fills the manager's store in days. With this option the
+#    first record group of each identity in a window is sent in full at once, exactly
+#    as without the option, and later ones of the same identity in that window are
+#    counted; when the window ends one summary per identity that had repeats is sent.
+#    Nothing is filtered by name, so a command an attacker runs is sent in full the
+#    first time it differs in anything a rule can see.
+#      [[sources]]
+#      id = "exec"
+#      kind = "audit_exec"
+#      path = "/var/log/audit/audit.log"
+#      coalesce_seconds = 3600
+#    0 (the default) is off: every record is exactly as before. Otherwise 60 to 3600.
+#    On a host whose commands come from many short sessions use 3600: most identities
+#    come back only a few times in five minutes, and with 300 the measured host still
+#    sent about 10,000 records an hour against 1,300 with 3600 (MEASUREMENTS.md).
+#    Only these shapes may be counted (an allow-list; any other is always in full):
+#      command  an execve group: SYSCALL, EXECVE, and only CWD, PATH, PROCTITLE, EOE,
+#               BPRM_FCAPS (file capabilities; their masks are part of the identity);
+#      syscall  any other system call group: SYSCALL, and only CWD, PATH, PROCTITLE, EOE;
+#      bpf      a bpf call group: BPF, SYSCALL, and only PROCTITLE, EOE; or one BPF
+#               record alone (no result is written for it: success is implied), its
+#               operation (LOAD or UNLOAD) part of the identity;
+#      session  one USER_ACCT, USER_START, USER_END, CRED_ACQ or CRED_DISP record;
+#      unit     one SERVICE_START or SERVICE_STOP record.
+#    And only when the group is complete, decoded, sent at full size and successful
+#    (success=yes and exit 0 for a command, an exit that is not negative for another
+#    call, res=success for a single record). So these always go in full: every failure,
+#    every account or group change (ADD_USER, USER_MGMT, USER_CHAUTHTOK, ...), every
+#    anomaly or integrity record (ANOM_*, AVC, SECCOMP, KERN_MODULE, CONFIG_CHANGE,
+#    DAEMON_*, ...), the other login records (USER_LOGIN, USER_AUTH, USER_CMD, CRED_REFR,
+#    CRYPTO_*, the kernel's LOGIN alone or as LOGIN, SYSCALL, PROCTITLE), any record type
+#    not listed, and every incomplete, timed-out, truncated, orphan or late group.
+#    Identity: the whole record the manager would have received, except the audit
+#    serial, the record's place in the file (start_offset, epoch) and the process ids
+#    (pid, ppid); the session number counts only as "set" or "unset", and a
+#    pseudo-terminal number only as its kind (pts3 counts as pts#). So the program and
+#    its file (path, inode, mode, owner), every id (auid, uid, euid, suid, fsuid, gid,
+#    egid, sgid, fsgid), the terminal kind, audit key, success and exit code, working
+#    directory, kept arguments and the digest of all redacted arguments, the PATH items,
+#    the record types, and for a login record the account, operation, program, remote
+#    address and host name all count: a login from another address or to another
+#    account is sent in full at once; for a unit start or stop, the unit's name (so a
+#    newly installed unit's first start is sent in full at once).
+#    A summary is an `audit` event with `record` = "coalesced_summary", always
+#    retain-only (never decided on by itself, whatever `detect` says): `coalesce_set`
+#    (the shape above), `identity` (the fields above), `identity_sha256`,
+#    `repeats_event_id` (the full event that opened the window), `repeat_count` (groups
+#    counted, not including that one), `first_ms` and `last_ms` (audit times of the
+#    first and last counted group), `window_start_ms`, `window_end_ms`, `closed_by`
+#    ("window_end", or "stop" for a clean stop), and the counted groups' sessions:
+#    `sessions` (how many distinct), `session_list` (the first 8), `sessions_more` (more
+#    than listed) and `sessions_exact` (false in the rare case where a lower session
+#    number came back that the agent no longer remembers; the count is then at least
+#    that many). It is sent at the first collection after the window ends (within the
+#    source's poll interval, at most 60 s for an idle source), at most 8 per collection,
+#    and on a clean stop for every open window. Turning the option off or removing the
+#    source sends what was counted. At most 2,048 identities are tracked per source
+#    (about 4 MB of state when full); past that a new identity is sent in full and not
+#    tracked (never dropped). The rich health record then has `audit_coalesce`: per
+#    source `[id, identities tracked, untracked, summaries sent, repeats counted]`
+#    (absent on a host that never turned the option on).
+#    Nothing is lost on a crash: a count and its sessions are saved only with the
+#    source position that passes the group, and a summary's row is deleted only after
+#    the summary is in the spool (a repeat after a crash is the same record and is stored
+#    once). In the rare case of a crash just before a window ends a group can be
+#    represented twice (in full and counted), never not at all.
+#    Cost: the table is kept in memory between collections and only what changed is
+#    written. On the busy-host shape (MEASUREMENTS.md) 3600 takes less than half the
+#    processor time of the option off, because far fewer records reach the spool.
+#
+# 14. How audit records are grouped. The audit daemon writes no EOE record to its log,
+#    and PROCTITLE is the last record of every system call group, so a group is closed
+#    by its PROCTITLE (`completion` = "proctitle"): complete when its PATH records match
+#    the SYSCALL's items= and every argument argc= announces is there. A feed that does
+#    carry EOE is closed by it ("eoe"); an EOE after a group closed by its PROCTITLE is
+#    taken in silently. Records the kernel or a program writes on their own close as a
+#    whole event ("single"), with or without coalescing: every user-space message
+#    (USER_*, CRED_*, SERVICE_*, DAEMON_*, CRYPTO_*, ACCT_*, VIRT_*, ADD_/DEL_USER and
+#    _GROUP, GRP_*, CHUSER_ID, CHGRP_ID, SYSTEM_BOOT, SYSTEM_SHUTDOWN, SYSTEM_RUNLEVEL,
+#    SOFTWARE_UPDATE, TRUSTED_APP, ROLE_*, and the user-space ANOM_* reports) and the
+#    two kernel records with a serial of their own (ANOM_ABEND, a core dump;
+#    NETFILTER_PKT, a packet logged by a firewall rule) at once. The records the kernel
+#    writes inside a call before that call's own records (LOGIN, BPF, CONFIG_CHANGE,
+#    NETFILTER_CFG, AVC, SELINUX_ERR, ANOM_PROMISCUOUS, ANOM_LINK, ANOM_CREAT, MAC_*,
+#    SECCOMP, TIME_*) are one group with the call's SYSCALL and PROCTITLE when they
+#    follow, and a whole event on their own once it is clear none follow (a record of
+#    another group at least 0.5 s newer by the log's time stamps, or the end of a read
+#    that reached the end of the file); they never wait out the timeout. KERN_MODULE is
+#    written with its call's records and closes with them. None of these is ever
+#    counted (`coalesce_seconds`). LOGIN, SYSCALL, PROCTITLE is one login event. If the guess is wrong the call's records come as a second whole event
+#    marked `after_lone_record` (never counted), not as a late component. A PROCTITLE
+#    with nothing before it (a log that begins inside a group) is one incomplete
+#    "orphan_proctitle" event. A group without PROCTITLE waits at most 2 s, by the log's
+#    own time stamps (so a backlog read in one go is judged right) and, once the reader
+#    has caught up, by the clock; then it closes incomplete ("timeout").
+#    SERVICE_START and SERVICE_STOP carry `user_record.unit`, the unit's name (at most
+#    128 characters, cleaned like the other text). Health counters
+#    `audit_exec_closed_<rule>` count the groups closed by each rule.
+#    While a group is still assembling the source's position stays at it, so the next
+#    collection reads the following records again; it sends nothing for the groups it
+#    had already sent or counted (health counter `audit_exec_reread_suppressed`), even
+#    when the spool has delivered and dropped them.
+#
+# 15. The boot label of the audit sources: `boot_id` (agent.toml; "auto" by default).
+#    Every audit record carries `boot_id`, because audit serial numbers start again at
+#    each boot. With `boot_id` left out, or `boot_id = "auto"`, an `audit` or
+#    `audit_exec` source reads the kernel's own boot id
+#    (/proc/sys/kernel/random/boot_id) and the boot time (`btime` in /proc/stat) when it
+#    starts, and uses the boot id as the label. If it cannot read either, that source
+#    alone fails with `source_boot_id_unreadable` or `source_boot_time_unreadable` and is
+#    tried again at its usual retry times. After the host restarts, the log still holds
+#    the old boot's last records after the saved position (written after the agent
+#    stopped): an `audit_exec` source reads them under the old boot id and changes the
+#    label at the first record of the new boot, the audit daemon's DAEMON_START or the
+#    first record stamped at or after the boot time, whichever comes first. A group the
+#    old boot left open (its records can never come now) is closed as `boot_ended`,
+#    incomplete, under the old label, and takes nothing of the new boot, whose serial
+#    numbers start again. The saved position is kept, so nothing read is lost or sent
+#    twice; the label saved with the source's state is the old one until every old group
+#    is closed (a restart in between finds the change at the same record again).
+#    Counted: `audit_exec_boot_changes`, `audit_exec_closed_boot_ended`. The grouped
+#    `audit` kind changes its label when it starts (its old groups are closed first by
+#    their timeout, and its serial mark starts again; `audit_boot_changes`); unlike
+#    `audit_exec`, records of the old boot still unread at that moment get the new label.
+#    A fixed `boot_id = "<label>"` is used as it is, as before: nothing above applies to
+#    it, and it says the same after a reboot. "auto" and a missing member are the same
+#    source; changing a source between a fixed label and "auto" is a change of identity
+#    (`source_identity_conflict`): give it a new id.
+#
+# 16. What the file watch (fim_extended) hashes, and when (always on).
+#    Size. A regular file up to 256 MiB is hashed (before: 8 MiB); a larger one is
+#    reported `oversize`, without a hash, as before. Hashing is spread over turns:
+#    at most 2 MiB a turn and 64 MiB a minute for the whole watch (before: 16 MiB a
+#    minute), at most four large files at a time, through one 64 KiB buffer, so memory
+#    does not grow with the file and the other sources keep their turns. A 15 MB file
+#    takes about 8 turns, a 200 MB file about 3 minutes. The record is sent when the
+#    hash is complete. Counter: `fim_hashed_bytes`.
+#    Complete content. A file that was written (or created) is hashed only after its
+#    writer closed it, or after another file was renamed onto it, and after a quiet
+#    second. A new write or close while it is being hashed cancels the hash, which
+#    starts again when the file is quiet; a file that changes under the read is read
+#    again, four reads in all, then reported `unstable` without a hash, as before.
+#    What cannot be known: a writer that keeps the file open and stops writing is
+#    waited for 30 s of quiet (or 5 minutes of writing), then hashed; that record says
+#    `settled: "open"`. A file changed through a memory map makes no write event; the
+#    next event or the scan (every 12 h, and at every start) finds it, `settled:
+#    "quiet"` or `"scan"`. The record's `settled` member: `closed` (a close after
+#    writing, or a rename onto the path, was seen), `quiet` (no write was seen: an
+#    attribute change, a link, a removal), `open` (see above), `scan` (found by the
+#    reconciliation scan or at start).
+#    Replacements. `replaces` is null, or says what the new file replaced: `how`
+#    `rename` (a file renamed onto the path; the record is the path's one
+#    modification, change `replaced`, with old and new hashes) or `remove_then_add`
+#    (the path was removed and a new file appeared within 60 s: the removal and the
+#    addition stay two records, and the addition carries this), with the old file's
+#    `sha256` (null if it had none), `inode` and `removed_ms` (when the removal was
+#    recorded; null when both happened inside one quiet second and make one record).
+#    Removals are remembered in memory only: a restart between the two forgets it.
+#    Links. A file with more than one link is hashed only when the watch already has
+#    that very file (device and inode) hashed in the same root: a new name for it, or
+#    the old name after a dated copy was linked to it, carries its hash (unchanged)
+#    instead of none; a link to a file whose content is never hashed (a key, a shadow
+#    file) or to anything else still is metadata only. The kernel reports a new link
+#    only on the new name, so the file's other known names are looked at again then.
+#    After an upgrade from an older agent: the saved baseline is used as it is. At
+#    start the scan hashes files the older agent could not (8 to 256 MiB, or a file
+#    that was unstable before); when nothing else about such a file changed, its
+#    record is `metadata` with `changed: ["hash_status"]` and is kept as evidence
+#    (`retain_only`), not an alert. Every other record is as before plus the two
+#    members `settled` and `replaces`.
+#    At start. The first scan of each root after a start does not read a file again
+#    whose device, inode, size, modification time and change time all equal what was
+#    saved with its hash: the saved hash is kept (`fim_start_hashes_kept`). Every other
+#    file is read as before, and so is every file a later scan sees, every path the
+#    watch saw change, and every file of a reconciliation (events lost). The trade:
+#    content rewritten while the agent was stopped, keeping the size and putting the
+#    modification time back, still moves the change time (a program cannot set it), so it
+#    is read at start; only a change that also keeps the change time (the clock set back,
+#    or a write to the raw disk) is not seen at start, and the next full scan (12 hours
+#    after the start scan ends) reads it. Before this, every start read every watched
+#    file again, up to 256 MiB each: on a small board many seconds of processor time.
+#
+# 17. Normal, behind and failing: what a source that reads a file says (always on).
+#    A file source (tail, journal_import, audit, audit_exec) reads a log that its
+#    writer appends to and rotates while the agent reads it. Three things are kept
+#    apart:
+#    Normal (status "ok", never logged as a failure, counted in the agent's counters):
+#      - a rotation followed: the file renamed (`.1`, `-20261111`) or copied and
+#        truncated, its rest read, then the new file (`tail_rotations_followed`);
+#      - the file renamed while it was being read (`tail_renamed_during_read`): what
+#        was read is checked again and is still there;
+#      - the writer appending while the read was being checked: the check is made
+#        again, up to three times, and a file that only grew is an append
+#        (`tail_append_during_proof`). Before this, such a moment made the source
+#        fail with `source_poll_incomplete` five to nine times an hour on an audit
+#        log written 50 records a second;
+#      - a last line still being written: read once it has its newline
+#        (`tail_partial_line_waits`);
+#      - the file missing at its path for a moment, between the rename and the new
+#        file (`tail_path_missing`), for up to 30 seconds;
+#      - the audit reader kept in memory no longer fitting the file after a rotation:
+#        it is loaded from the state and the read made again at once
+#        (`tail_resume_refused`); the same after the file changed under a read
+#        (`tail_changed_during_read_again`, a copy-and-truncate rotation);
+#      - a line the reader cannot parse: kept as metadata only in the quarantine and
+#        skipped (`tail_quarantined_records`); a full quarantine is a failure.
+#    Behind (status "ok"): the source stopped on its budget with more waiting. The
+#    ordinary health record says how many sources are behind
+#    (`collect_sources_behind`), the largest lag in bytes and seconds
+#    (`collect_backlog_max_bytes`, `collect_oldest_unread_max_s`), and how long the
+#    source longest over its lag bound has been over it (`collect_lag_over_bound_s`,
+#    null when none). The bound is more than 4 MiB or more than 120 seconds behind;
+#    the agent writes `source_behind` to its log when a source goes over it and
+#    `source_caught_up` when it is back under. A behind source is read every turn.
+#    Failing (logged once as `source_failed` with the status, and shown in the rich
+#    record's status):
+#      - `source_lagging`: over the lag bound for five minutes without a break;
+#      - `source_unavailable`: the file cannot be opened, is not the expected
+#        owner's, is writable by anyone, or has been missing for over 30 seconds;
+#      - lines lost, for the turn that found it, with the gap's reason:
+#        `source_changed_or_truncated` (replaced or truncated and the old file not
+#        found), `checkpoint_bytes_changed`, `rotated_file_ended_in_partial_line`,
+#        `rotated_files_skipped` (rotated more than once since the last read, so a
+#        file between was never read), `oversized_line_skipped` (since 2026-11-27: a
+#        line over 64 KiB was skipped through its newline and the read went on; the
+#        gap report carries the line's size as `line_bytes`). The gap is reported as
+#        before as well;
+#      - `source_changed_during_read`: the file kept being rewritten under three
+#        reads in a row;
+#      - `quarantine_capacity`, `gap_record_capacity`, `admission_or_checkpoint_failed`
+#        (or `spool_full`): the source cannot go on. (`oversized_line_stalled` is no
+#        longer produced since 2026-11-27: one over-long line stopped a source for good.)
+#    The failure code is the poll's own; `source_poll_incomplete` is no longer used
+#    for these. A source that only had one of the normal moments, or is behind,
+#    no longer counts in `source_failures` nor latches `source_incomplete`.
+#    Before switching an audit source on, `examples/audit_live.rs` follows the real
+#    log for some minutes exactly as this service would and prints the counts above
+#    (see MEASUREMENTS.md).
+#
+# 18. Latched conditions, and when a latch clears (always on; nothing to configure).
+#    A condition of loss or doubt (`source_loss`, `source_incomplete`, `journal_loss`,
+#    `fim_loss`, `fim_reader`, `audit_incomplete`, `audit_retirement_incomplete`,
+#    `health_incomplete`, `uplink_incomplete`, `scheduling_clock_uncertain`) is latched when first seen; every
+#    record says `fault_latched: true` while any is latched (the same member, same meaning).
+#    Before this a latch never cleared, so one false alarm marked a machine faulty for good.
+#    Now a condition that has not recurred for 24 hours of the agent's own running time is
+#    retired: no longer latched, counted in `latches_retired`, kept in a short history (the
+#    16 most recent in the state, the 4 most recent in the rich record), and the agent logs
+#    `fault_retired` with its code. Running time is what the supervisor's turns cover, at
+#    most a minute per turn: a stopped or suspended agent does not count, and the clock
+#    alone retires nothing. A retired condition that comes back is latched afresh.
+#    Beside `fault_latched`, the ordinary record has:
+#      `latched_count`   how many conditions are latched now;
+#      `latch_last_ms`   when the most recently seen one was last seen (null: none), so an
+#                        old flag is told apart from a new fault;
+#      `latches_retired` how many have retired since the state was created.
+#    The rich record also has:
+#      `latches`        up to 8, most recently seen first:
+#                       [code, first seen ms, last seen ms, times seen, running seconds quiet]
+#                       (it retires when the last member reaches 86400);
+#      `latch_history`  up to 4 retired ones, most recent first:
+#                       [code, first seen ms, last seen ms, times seen, retired ms].
+#    Example (rich): "latches":[["uplink_incomplete",1762900000000,1762903600000,3,5400]],
+#    "latch_history":[["source_loss",1762800000000,1762810000000,1,1762900000000]].
+#    For the manager to show it: `latched_count` and `latch_last_ms` from every record
+#    (new versus old), and `latches` / `latch_history` from the rich one (which condition,
+#    since when, how often, how close to retiring).
+#    Recovered (since 2026-11-28). A latch says something may have been missed; it does not
+#    say whether the condition is still there. So beside it the sensor gives, per latched
+#    condition, one of three answers from its own evidence: recovered, not recovered, or
+#    nothing (it cannot say). A wrong "recovered" would hide a loss, so when the sensor cannot
+#    know it says nothing (src/recovery.rs has the table):
+#      uplink_incomplete            recovered when every record spooled before the last
+#                                   failure was acknowledged by the manager and an
+#                                   acknowledgement came after it ("delivered"), else not;
+#      source_loss                  recovered when delivered and every gap row given out up
+#                                   to the fault was reported and its report acknowledged;
+#      journal_loss                 the same for the journal's gap rows (the reader resumes
+#                                   past a gap);
+#      audit_incomplete             recovered when delivered (the event, marked incomplete,
+#                                   reached the manager);
+#      fim_loss                     never recovered in this build: a finished pass does not
+#                                   prove every folder watched and every entry read. Not
+#                                   recovered when the sensor knows the watch is not whole
+#                                   now, from what it keeps across a restart: a re-read
+#                                   after lost events under way, or the last one cut short,
+#                                   late or cut by a stop; the newest finished scan of a
+#                                   root cut short or with a read that failed; the watch of
+#                                   a root last made with a read that failed; the real-time
+#                                   watch not made at the last start; a folder with no watch
+#                                   that nothing covers (any hole but absent and
+#                                   covered_by_reader). Otherwise nothing;
+#      fim_reader                   recovered when a check that began after the fault found
+#                                   the root reader's state ok, else not;
+#      source_incomplete            recovered when a turn that began after the fault was
+#                                   saved and no source is failing now, else not;
+#      health_incomplete            recovered when a health record built after the fault
+#                                   was admitted, else not;
+#      audit_retirement_incomplete  recovered when a turn that began after the fault was
+#                                   saved (it retires again every turn), else not;
+#      scheduling_clock_uncertain   recovered when a turn that began after the fault was
+#                                   saved, else not;
+#      any other code               nothing.
+#    "After" is never read from a clock (a clock set back would let evidence saved before a
+#    fault look later than it). Each fault takes the next number of a durable order that only
+#    goes up (`sequences.evidence_order`) when it is latched; each piece of evidence keeps the
+#    order's value when it began; spool and gap positions are sequences too. The mark is bound
+#    to the one occurrence it was taken for (`latches.mark_ord`, with the count): a latch
+#    without a mark of its own, made by an older build (also one rolled back to, which retires
+#    and makes latches knowing nothing of marks), gets no answer for any kind until its next
+#    occurrence is seen by this build; marks that do not belong to their latch row are removed
+#    at every start, with the file-watch causes when `fim_loss` has no mark of its own.
+#    A scan that could not read something (a folder it could not open or list, an entry whose
+#    metadata it could not read, for a reason other than being gone or closed by permission)
+#    is not a whole pass: it is counted (`fim_scan_unread`, `fim_scan_unread_reads`), is a
+#    gap and latches `fim_loss` with the cause `fim_scan_unread` once per scan and root, and
+#    proves no deletion. A folder closed by permission that the watch had not listed as a hole
+#    (watched before it was closed) is made a hole by the scan (`fim_scan_denied_unlisted`).
+#    When the spool refuses a step's records, the scan's entries of that step go back to it
+#    and are sent again (`fim_scan_batches_given_back`): a scan never finishes without them. Recovered changes nothing else: the latch
+#    stays latched, with its count and times, until 24 hours of quiet running retire it, as
+#    above; a reconnect clears nothing. A fault that recovered still happened: a re-read
+#    cannot bring back a file that came and went, lines rotated away are not read again, and
+#    the missing parts of an audit event stay missing. A fault seen again is not recovered
+#    until new evidence. Members:
+#      `fault_recovered`  (every record) false when some latched condition is known not
+#                         recovered; true only when every latched condition is known
+#                         recovered; absent otherwise (nothing latched, or one the sensor
+#                         cannot answer for);
+#      `latch_recovered`  (rich record) for each condition listed in `latches` that the
+#                         sensor can answer for, by code (absent when it answers for none):
+#                         {"fim_loss":false,"uplink_incomplete":true}. Beside the list, not
+#                         in its entries: the manager running today reads each entry as
+#                         exactly five members and drops the whole detail for a sixth
+#                         (tests/health_manager_shape.rs). Absent when nothing is latched.
+#    When a record would not fit, these members of 2026-11-28 give way before anything a
+#    manager already reads: in the rich record `fim_loss_roots`, `fim_loss_last`,
+#    `fim_loss_causes`, `latch_recovered`, then `fault_recovered` when it is true, and only
+#    then the older order (named holes, history, ...); in the short record `fault_recovered`
+#    when it is true, then `journal_native_faults` as before. A `fault_recovered` that is false
+#    is never shed (a manager that reads it takes "absent" as "the sensor does not say" and
+#    judges by what it sees now); when the short record still does not fit with it,
+#    `budget_measured` (always false, read by no manager, kept in the rich record) gives way.
+#    Example (short): "fault_latched":true,"fault_recovered":true,"latched_count":2.
+#    Example (rich): "latches":[["fim_loss",1762900000000,1762903600000,3,5400],
+#    ["uplink_incomplete",1762800000000,1762810000000,7,9000]],
+#    "latch_recovered":{"uplink_incomplete":true} (no answer for fim_loss: nothing known wrong).
+#    What the manager that runs today does with them: nothing; it reads members by name and
+#    passes over these two. Its own record and the console are unchanged until it is taught
+#    to pass `fault_recovered` on.
+#    Why `fim_loss` comes back between restarts on some machines: every scan of a root (each
+#    root every 12 hours, and at once after an event loss or a new folder) latches it again
+#    while a cause lasts: a folder over 1,024 entries (`fim_dir_truncated`, also at each
+#    re-watch), a root over its entry bound (`fim_scan_truncated`), an account root over its
+#    share (`fim_inventory_full`, once per scan), a system root's inventory full
+#    (`fim_inventory_evicted`, `fim_baseline_not_stored`), a path over the length bound
+#    (`fim_path_too_long`, per event); and at each start a folder that cannot be watched for a
+#    reason other than permission (a symlink, over 256 watches, the kernel's watch limit:
+#    `fim_watch_failed_limit`), the real-time watch unavailable, or an event loss still being
+#    re-read when the sensor stopped. An event loss itself (a burst of changes filling the
+#    kernel's queue or the sensor's list, a watched folder removed or moved, a mount) latches
+#    only when its re-read is cut short (one of the causes above) or takes over an hour. The
+#    counters of the same names (and `fim_loss_unrecovered`) say which; the rich record's
+#    `fim_watch_holes` names the holes.
+#    Why, in the record (since 2026-11-28). The rich record says why `fim_loss` was latched
+#    since it last retired:
+#      `fim_loss_causes`  {reason: count}, one member per reason below (at most 17);
+#      `fim_loss_roots`   {reason: root id} for the reasons whose latest occurrence was in
+#                         one root: the root table's own id (such as `systemd-system`) or an
+#                         operator root's `x-` digest, never a folder's name;
+#      `fim_loss_last`    [reason, ms on the sensor's clock] of the latest.
+#    All three are absent when nothing is counted; they are emptied when `fim_loss` retires
+#    (counted afresh after, as its own count is); a `fim_loss` latched by an older build
+#    has no causes until it is latched again. Each latch is counted once, in the same write as
+#    the latch itself (all or none), so the counts add up to the latch's count since this
+#    build. When the record would not fit they give way first (see above).
+#    Example: "fim_loss_causes":{"fim_dir_truncated":4,"fim_scan_truncated":4},
+#    "fim_loss_roots":{"fim_dir_truncated":"systemd-system","fim_scan_truncated":"systemd-system"},
+#    "fim_loss_last":["fim_scan_truncated",1764331200000].
+#    The reasons, what they mean and what a person can do (every bound is a constant of this
+#    build: no setting in agent.toml changes it; only what lies in the watched folders, the
+#    operator's extra roots, and the kernel's own limits can be changed):
+#      fim_dir_truncated         a folder holds more than 1,024 entries; the sensor lists
+#                                only the first 1,024 and cannot see the rest. Latched at each
+#                                scan (every 12 hours) and re-watch. Fewer files there, or
+#                                (an extra root) a narrower root; else a build with a higher
+#                                bound.
+#      fim_scan_unread           a scan could not open or list a folder, or read an entry's
+#                                metadata (in its listing, or when it looked at the entry),
+#                                for a reason other than permission or the thing being gone
+#                                (an I/O error, a full kernel table, no memory; an interrupted
+#                                call is tried again first). Once per scan and root. Look at
+#                                the machine's own logs for disk or file system errors there.
+#      fim_watch_unread          the same while the watches of a root were made: a folder
+#                                below may have no watch and no hole until the root's watches
+#                                are made again without a failure (at its next scan). Once per
+#                                establishment and root.
+#      fim_scan_truncated        a scan of a root was cut short: the root has more than
+#                                4,096 entries to list, a folder in it more than 1,024, or a
+#                                path in it is over 255 bytes. Latched at each scan. Same
+#                                remedy as for those; the bounds are build constants.
+#      fim_inventory_full        an account root (inside an approved account's home) holds
+#                                more new files than its share (256 a root, 1,024 all account
+#                                roots); files over it are not recorded. Once per scan. Fewer
+#                                files there; the share is a build constant.
+#      fim_inventory_evicted     a system root needed room and an account entry over its share
+#                                gave way. Same as above.
+#      fim_baseline_not_stored   a system root's file was sent but its baseline entry not kept
+#                                (no room at all): its next change is seen as new. Fewer files
+#                                in the watched roots; the bound (4,096) is a build constant.
+#      fim_path_too_long         a path below a root longer than 255 bytes; not recorded. Each
+#                                event on it and each scan latch again. Rename or move it.
+#      fim_watch_unresolvable    a folder (or the root) that is a symlink or not a folder where
+#                                one is expected, or cannot be opened for a reason other than
+#                                permission; latched once per start and folder. Replace the link with the
+#                                folder, or point an extra root at the real place.
+#      fim_watch_failed          the kernel refused a watch for a reason other than permission:
+#                                mostly its per-user watch limit (counter
+#                                fim_watch_failed_limit), shared by every container whose root
+#                                maps to the same host user. Raise fs.inotify.max_user_watches
+#                                on the host (a machine setting), or run fewer watchers there.
+#      fim_watch_capacity        the sensor's own watch bound (256 folders) is reached. Fewer
+#                                folders in the roots (or a shallower extra root); the bound is
+#                                a build constant.
+#      fim_realtime_unavailable  the kernel gave no file watch at all (fs.inotify
+#                                .max_user_instances reached); only the 12-hour scans see
+#                                changes. Raise that machine setting, then restart the sensor.
+#      fim_reread_cut_short      after lost events, the re-read of a root was cut short by one
+#                                of the bounds above (its root is named): remove that cause.
+#      fim_reread_late           after lost events, the re-read did not finish within an hour
+#                                (a very large root, or a constant burst of changes).
+#      fim_reread_open_at_start  the sensor stopped while a re-read after lost events was under
+#                                way; latched at the next start. Nothing to do: an ordinary
+#                                restart during a burst.
+#      fim_event_unread          a path an event named could not be read on any of its 5
+#                                tries (about 15 s): its change may be lost; the root is read
+#                                again (eligible at once, or 5 minutes after the last such
+#                                re-read started; it starts at the next scan start). Same
+#                                remedy as fim_scan_unread.
+#      other                     a reason this build does not name (none today).
+#    What the file watch does not cover now (since 2026-11-28, round 11), with or without a
+#    latch, in the rich record only: `fim_coverage`, absent when every watched root's newest
+#    finished scan was whole. Example:
+#    {"by_cause":{"content_unread":1},"content_unread_files":1,"reader_deferred_files":0,"roots_not_whole":1}
+#    (causes: cut_short, unread, content_unread, reader_deferred, hash_unfinished,
+#    walk_unfinished; current only when written by this run's own scan of the root; file
+#    counts each at most 4,096; it gives way after the other members of 2026-11-28, first
+#    cut to roots_not_whole).
+#    A scan open longer than 10 minutes (round 13), rich record only, absent otherwise:
+#    "fim_scan_open":{"open_s":<seconds>,"root_id":"<root id or null>"}. A scan ends not whole
+#    at 30 minutes after it started on the process's monotonic clock, not wall time (rounds
+#    14, 15): hash_unfinished when its walk was complete, walk_unfinished when it was not (no
+#    removal reported for what it did not reach). While it runs, the scan and the events are
+#    each owed a quarter of the hashing bytes the other cannot take, and neither holds more
+#    than three of the four hash slots. Once its own work is done a scan waits for reads the
+#    events owe it at most 60 seconds (round 18); a root whose scan ended not whole for a read
+#    it owned is scanned again after 10 minutes, then 20, 40, ..., at most its normal interval.
+#    Every place the file watch reads something and a failure could be dropped, and every
+#    condition that makes the sensor say "not recovered", with what clears it:
+#    docs/FILE-WATCH-READS.md.
+#    FIM losses that were recovered (since 2026-11-27). When the file-change watch loses
+#    events (`fim_inotify_overflow`: the kernel queue was full; `fim_dirty_overflow`: the
+#    sensor's own list was full; `fim_watch_invalidated`: a watch was lost), the gap is
+#    recorded and reported at once, as before, and every folder it touched is re-read in
+#    full (listed again, every entry restatted, every file's content read again, every
+#    entry no longer there reported). `fim_loss` (and `source_loss`) now keeps one
+#    meaning: a loss that was NOT followed by a completed re-read. It is latched when the
+#    re-read ends truncated (a listing over its limits), has not finished within an hour,
+#    or the sensor stopped before it finished (latched at the next start). A re-read that
+#    finishes latches nothing. The re-read cannot bring back a file created and removed
+#    again before it, nor the steps of a file changed several times. Every other FIM gap
+#    latches `fim_loss` at once, as before. The rich record has:
+#      `fim_loss_recovered`          losses followed by a completed re-read of every
+#                                    affected folder (losses close together count once);
+#      `fim_loss_recovered_last_ms`  time of the last such loss (null: none yet);
+#      `fim_loss_reread_done_ms`     when its re-read finished (null: none yet);
+#      `fim_loss_unrecovered`        losses latched because the re-read did not finish;
+#      `fim_loss_open_ms`            first loss whose re-read is still under way (null: none);
+#      `fim_watch_holes`             folders without a watch now, by reason (absent when
+#                                    none): `absent` (the folder is not on this machine:
+#                                    not a fault; looked for every minute and watched and
+#                                    re-read once it appears), `unresolvable` (a symlink,
+#                                    a non-directory, or no permission to enter it),
+#                                    `failed` (the kernel refused the watch: counters
+#                                    fim_watch_failed_limit / _denied / _other say why;
+#                                    they count every attempt, each scan's re-try
+#                                    included. For how many folders were denied, read
+#                                    fim_watch_failed_denied_folders and
+#                                    fim_watch_unresolvable_denied_folders: once per
+#                                    start and folder),
+#                                    `capacity` (over 256 watches). All but `absent`,
+#                                    `covered_by_reader` and a folder denied for want of
+#                                    permission (a standing hole: one gap row in all, no
+#                                    latch) latch `fim_loss` once per start and folder.
+#                                    A hole ends only when its folder is watched, when
+#                                    the root reader covers it, or when the folder is
+#                                    gone (removed, or no longer a folder: counted in
+#                                    `fim_watch_hole_gone`; seen through its parent's
+#                                    watch, or at the next scan of the root when that
+#                                    event was lost). The same name made again and still
+#                                    closed is a hole again, with a gap row of its own.
+#                                    No record says "hole closed": the gap row said once
+#                                    that a place could not be seen, and the next rich
+#                                    record (within 15 minutes) no longer lists it.
+#      `fim_watch_hole_list`         (since 2026-11-27) which folders: up to 32 of the holes
+#                                    that are a real lack of coverage (every reason but
+#                                    `absent` and `covered_by_reader`), by root id and
+#                                    folder, each [root_id, folder or null, reason]; the
+#                                    folder is null for the root itself and for an
+#                                    operator's extra root (named by its x-... id only),
+#                                    otherwise text cut to 64 escaped bytes, with a fourth
+#                                    member true when it was cut or was not UTF-8. Example:
+#                                    [["root-ssh",null,"unresolvable"],["sudoers-d",null,"failed"]];
+#      `fim_watch_hole_list_rest`    how many such holes are not named (over 32, or left
+#                                    out so the record fits). Both absent when none.
+#    For the manager: a sensor whose only FIM news is `fim_loss_recovered` going up (and no
+#    `fim_loss` latch) had a loss and recovered it; that is not a fault. A rich record is sent at once when a
+#    condition retires (a change of fault state). An upgraded agent's existing latches
+#    have no running-time mark; they are marked at the first turn after the upgrade and so
+#    retire 24 hours of running later unless they recur.
+#
+# 19. Package activity (off unless configured; agent.toml, not this unit; see
+#    docs/PACKAGE-ACTIVITY.md). A source of kind `dpkg_log` (path "/var/log/dpkg.log")
+#    or `pacman_log` (path "/var/log/pacman.log") sends one retain-only `tail` record
+#    with `data.kind = "package_activity"` per run of package actions (manager, origin,
+#    log_time, actions). Lines of any other shape are never sent. A log that is not
+#    there is `absent`, not a fault. Both files are 0644 root: no group or capability is
+#    needed. On a machine with dpkg's database the file watch's records of regular files
+#    also say `owner_package`, `matches_package` and `package_check` (always on there;
+#    nothing to configure; /var/lib/dpkg is read-only under ProtectSystem=strict and
+#    readable by this account). Rich health keys: `package_logs`, `package_index`.
+#
+# Several drop-ins combine: SupplementaryGroups= lines accumulate, and one
+# CapabilityBoundingSet/AmbientCapabilities pair covers 2 and 4. Check the
+# result with `systemd-analyze security spud-agent.service` and
+# `systemctl show -p SupplementaryGroups,AmbientCapabilities spud-agent`.
+# ---------------------------------------------------------------------------

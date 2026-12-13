@@ -1,0 +1,48 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-sys",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [
+    "CAP-ZEEK-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add live AF_PACKET capture through audited spud-sys boundary",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "4978c5d",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/recover.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 10D: spud-sys capture-socket poll, error and interface-flap resilience",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "42f3cd61",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

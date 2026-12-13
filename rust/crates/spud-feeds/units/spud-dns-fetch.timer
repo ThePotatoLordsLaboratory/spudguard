@@ -1,0 +1,14 @@
+# Runs spud-dns-fetch.service every minute, as the old DNS job ran. Nothing enables this timer on
+# its own: `systemctl enable --now spud-dns-fetch.timer` is a separate decision.
+[Unit]
+Description=SpudGuard DNS fetcher, every minute
+Documentation=file:/usr/local/share/doc/spudguard/FEEDSD-INSTALL.md
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=60s
+AccuracySec=5s
+RandomizedDelaySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the SpudGuard notification backlog report every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+Unit=spudguard-notification-backlog-refresh.service
+
+[Install]
+WantedBy=timers.target

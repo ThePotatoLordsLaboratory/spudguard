@@ -1,0 +1,76 @@
+# One run of the DNS fetcher, started by spud-dns-fetch.timer. There is deliberately no [Install]
+# section here; enabling the timer is a separate decision (see FEEDSD-INSTALL.md).
+[Unit]
+Description=SpudGuard DNS fetcher (the DNS server's query metadata for spud-feedsd's DNS input)
+Documentation=file:/usr/local/share/doc/spudguard/FEEDSD-INSTALL.md
+ConditionPathExists=/etc/spud-feeds/dns-fetch.json
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/spudguard/spud-dns-fetch --config /etc/spud-feeds/dns-fetch.json
+User=spud-dns-fetch
+Group=spud-dns-fetch
+# store.json, status.json and the run lock, owner-only.
+StateDirectory=spud-dns-fetch
+StateDirectoryMode=0700
+# The recorded-document file spud-feedsd follows. The installer creates this directory
+# set-group-id with spud-feeds' group, so the 0640 files are readable by the receiver only.
+ReadWritePaths=/var/lib/spud-dns-fetch-out
+# The SSH key reaches the run as a systemd credential (/run/credentials/spud-dns-fetch.service/…),
+# readable by this run only. No home directory is visible; the program passes the path to ssh and
+# never opens the key itself.
+LoadCredential=dns-export-identity:/etc/spud-feeds/credentials/dns-export-identity
+# The network controller's API key, only when dns-fetch.json has a "controller" block. It reaches
+# the run as /run/credentials/spud-dns-fetch.service/controller-key (the block's "key_file"),
+# readable by this run only; the program reads it for each inventory, sends it only as the
+# X-API-Key header and never logs it. systemd refuses to start the run at all when this file is
+# missing, so the line is not active here (a fetcher without a controller must keep running):
+# put it, uncommented, in the drop-in that allows the controller's address (see below).
+#LoadCredential=controller-key:/etc/spud-feeds/credentials/controller-key
+UMask=0027
+# At most max_pages calls of at most timeout_secs each (defaults: 10 x 20 s), plus, with a
+# controller, its max_pages calls of its timeout_secs each (defaults: 2 x 8 s).
+TimeoutStartSec=300
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# Everything inbound and outbound is denied. A drop-in names exactly the DNS server, for example
+# /etc/systemd/system/spud-dns-fetch.service.d/dns.conf containing
+#   [Service]
+#   IPAddressAllow=192.0.2.53
+# Configure the server by address: with only that address allowed, a name cannot be looked up.
+# With a "controller" block the drop-in must name the controller's address too, or every
+# inventory read fails (counted as inventory_failed; DNS documents are still written), and
+# carries the key's credential line, for example
+#   [Service]
+#   IPAddressAllow=192.0.2.53 192.0.2.1
+#   LoadCredential=controller-key:/etc/spud-feeds/credentials/controller-key
+IPAddressDeny=any
+MemoryMax=64M
+CPUQuota=25%
+TasksMax=8
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

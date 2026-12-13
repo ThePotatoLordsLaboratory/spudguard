@@ -1,0 +1,39 @@
+[Unit]
+Description=SpudGuard verify (bridge Q2)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/spudguard/sg-verify --lease admit
+User=sg-exec
+Group=sg-exec
+NoNewPrivileges=yes
+ProtectProc=invisible
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+ReadWritePaths=/var/lib/spudguard
+# Stage A4 write domains: the applier's intents, plans, claims and breaker are read-only here.
+# sg-verify refuses (applier_custody_not_separated) if it can write them.
+ReadOnlyPaths=/var/lib/spudguard/intents /var/lib/spudguard/plans -/var/lib/spudguard/claims -/var/lib/spudguard/breaker
+SupplementaryGroups=www-data
+TemporaryFileSystem=/etc/pve:ro
+BindReadOnlyPaths=-/etc/pve/nodes/%l/qemu-server
+TimeoutStartSec=15s
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+RuntimeDirectory=sg-verify
+RuntimeDirectoryMode=0700
+# Shared with the applier and guardian, so no unit may remove it on stop.
+RuntimeDirectoryPreserve=yes
+StandardInput=socket
+StandardOutput=socket
+StandardError=socket

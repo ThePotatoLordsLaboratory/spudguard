@@ -1,0 +1,36 @@
+[Unit]
+Description=SpudGuard offline approver on the local operator console
+
+[Service]
+Type=oneshot
+User=sg-approver
+Group=sg-approver
+ExecStart=/usr/local/libexec/spudguard/sg-approver --sign approve /run/sg-approver/request.json
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/console
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ReadWritePaths=/var/lib/sg-approver
+InaccessiblePaths=-/var/lib/spudguard -/etc/spudguard/totp.secret -/etc/spudguard/notify.token -/etc/spudguard/notify.hmac -/etc/spudguard/.enrollment
+UMask=0077
+TasksMax=8
+MemoryMax=64M
+TimeoutStartSec=180s
+# No Install section. Never enabled or started by install.

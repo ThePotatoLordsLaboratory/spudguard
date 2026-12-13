@@ -1,0 +1,25 @@
+[package]
+name = "spud-store"
+description = "SpudGuard storage: the only opener of SQLite/state paths (POSIX-lock-safe), pragmas, migrator, private-file helpers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+spud-proto.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+nix.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+proptest.workspace = true

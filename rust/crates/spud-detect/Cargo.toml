@@ -1,0 +1,28 @@
+[package]
+name = "spud-detect"
+description = "SpudGuard rule-based detection engine and typed alert evaluator"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+regex.workspace = true
+globset.workspace = true
+ipnet.workspace = true
+time.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true

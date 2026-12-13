@@ -1,0 +1,855 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-detect",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/admission.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-15",
+    "CAP-WAZUH-MANAGER-16"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/boundary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/corpus.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-03",
+    "CAP-WAZUH-MANAGER-04",
+    "CAP-WAZUH-MANAGER-17"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed detection engine, rule corpus and census",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f08ac0c",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-03",
+    "CAP-WAZUH-MANAGER-05",
+    "CAP-WAZUH-MANAGER-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed detection engine, rule corpus and census",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f08ac0c",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine/event_time.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add an event-time entry point with a bounded reorder window and if-matched rules",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d030ee7",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine/state.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Persist detection state across restarts and add shadow warm-up",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "dae6efb",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/labels.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [
+    "BN-07"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Fix the design and the shared interface for cases from agent records",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ef0cc12",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-01"
+   ],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/liveness.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-14"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/native.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-13"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add detection rules from endpoint evidence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "dd71295",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/routine.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed detection engine, rule corpus and census",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f08ac0c",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/rules.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-03",
+    "CAP-WAZUH-MANAGER-04",
+    "CAP-WAZUH-MANAGER-17"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [
+    "BN-07"
+   ],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/site.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Move lab data out of 14 crates into private site config",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "29c1e30",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/types.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [
+    "BN-02",
+    "BN-07"
+   ],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/boundary.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/bounded.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/checkpoint.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/event_time.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add an event-time entry point with a bounded reorder window and if-matched rules",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d030ee7",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/history_isolation.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Partition detection history against floods; add 78 typed rules",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8fb1fd3",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/if_matched.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add an event-time entry point with a bounded reorder window and if-matched rules",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d030ee7",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/labels.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Give every typed rule a plain-words name and a category",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ab03c9",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Cursor Composer 2.5",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/live_census.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-08"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Pass full quarantine lease lifecycle with real binaries in a namespace",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e54ead9",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/native_finding.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add the native rule pack's second opinion for one agent record",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8067605",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/privilege_denied.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add native denied-sudo rule sg-privilege-denied-v1",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e691914",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "coordinator delegation record for Wave 2A hardening",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/restore_review.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/routine_bindings.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed detection engine, rule corpus and census",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f08ac0c",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/rule_engine.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-03",
+    "CAP-WAZUH-MANAGER-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed detection engine, rule corpus and census",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f08ac0c",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/state_fix_review.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "bounded-detection/durable-detection",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/state_snapshot.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Persist detection state across restarts and add shadow warm-up",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "dae6efb",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/topup.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-MANAGER-17",
+    "CAP-WAZUH-MANAGER-18"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Implement remaining REA-specified live detections",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9059083",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/su_forms.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "su rules know the lines current su writes",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "dc534c3",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/unreadable_line.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "A finding for a log line that could not be read",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3a68406",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/event_time_burst.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Tell early release from lost order and add an optional burst hold",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "9c655d9",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/event_time_streams.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Order and judge lateness per source within a machine",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "5d429af",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/clock_cases.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: a machine whose clock runs behind keeps its rule history across a restart",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3c10c5c",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/history_keys.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: rule history keys are bounded per machine; a new key takes the least useful one's place",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d54f05c",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agentic.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: opt-in correlation of machine-speed attack behaviour",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7d928ac",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/agentic_attacker.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: opt-in correlation of machine-speed attack behaviour",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "7d928ac",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/canary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: CanaryDetector, sg-internal-canary-v1 (Wave 8R)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fa14d935",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/canary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: CanaryDetector, sg-internal-canary-v1 (Wave 8R)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "fa14d935",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/chain.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: ChainCorrelator, cross-source intrusion chains (Wave 12B, BN-07)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f88f6e47",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/chain_correlator.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-detect: ChainCorrelator, cross-source intrusion chains (Wave 12B, BN-07)",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "f88f6e47",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

@@ -1,0 +1,668 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-intel",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/advisory.rs",
+   "adoption_ids": [
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bundle_writer.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13L: offline intelligence bundle writer and hot reload",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d903efc4",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bundle_writer_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13L: offline intelligence bundle writer and hot reload",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d903efc4",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/context.rs",
+   "adoption_ids": [
+    "CAP-INTEL-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/distro.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [
+    "Debian Policy 5.6.12"
+   ],
+   "task": {
+    "name": "Wave 12F: Debian/Ubuntu version comparison and package-advisory matching",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c1905910",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine.rs",
+   "adoption_ids": [
+    "CAP-INTEL-02",
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine_tests.rs",
+   "adoption_ids": [
+    "CAP-INTEL-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "BN-09",
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/image.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12F: Debian/Ubuntu version comparison and package-advisory matching",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c1905910",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/image_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12F: Debian/Ubuntu version comparison and package-advisory matching",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c1905910",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inventory.rs",
+   "adoption_ids": [
+    "CAP-INTEL-03",
+    "CAP-WAZUH-AGENT-16"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [
+    "BN-08",
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/iplist.rs",
+   "adoption_ids": [
+    "CAP-INTEL-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [
+    "RFC 3339"
+   ],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/kev.rs",
+   "adoption_ids": [
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-08",
+    "BN-09"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add spud-intel crate skeleton",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d5c1fef",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/limits.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "BN-08",
+    "BN-09"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/manifest.rs",
+   "adoption_ids": [
+    "CAP-INTEL-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/matcher.rs",
+   "adoption_ids": [
+    "CAP-INTEL-02",
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "BN-08",
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/matcher_tests.rs",
+   "adoption_ids": [
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "BN-08",
+    "BN-09",
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/posture.rs",
+   "adoption_ids": [
+    "CAP-INTEL-05",
+    "CAP-WAZUH-AGENT-15"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [
+    "BN-08",
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/posture_pack.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 10B: owner-authored exposure and posture pack evaluator",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "f86e82d7",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/posture_pack_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 10B: owner-authored exposure and posture pack evaluator",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "f86e82d7",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/reload.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13L: offline intelligence bundle writer and hot reload",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d903efc4",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/reload_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13L: offline intelligence bundle writer and hot reload",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d903efc4",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/store.rs",
+   "adoption_ids": [
+    "CAP-INTEL-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/store_tests.rs",
+   "adoption_ids": [
+    "CAP-INTEL-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "BN-09",
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/text.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 3339"
+   ],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/threat_brief.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-DEFENSE-RESEARCH",
+    "docs/PROJECT-ADDITIONS.md (Daily Threat Brief)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 8T: offline KEV / threat-brief advisory cross-correlator",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d0aad2e6",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/threat_brief_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-DEFENSE-RESEARCH",
+    "docs/PROJECT-ADDITIONS.md (Daily Threat Brief)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 8T: offline KEV / threat-brief advisory cross-correlator",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d0aad2e6",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/version.rs",
+   "adoption_ids": [
+    "CAP-INTEL-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-intel offline feeds and inventory matching",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d134b",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

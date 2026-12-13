@@ -1,0 +1,56 @@
+# Replaces the file the console's /notifications/backlog page shows (console.toml:
+# notification_backlog_input). The manager keeps running; its outbox is only read.
+#
+# Exit 0: refreshed. Anything else: not refreshed, and the old file stays.
+[Unit]
+Description=SpudGuard: refresh the console's notification backlog report
+After=local-fs.target
+ConditionPathExists=/var/lib/spudguard-shadow/shadow-manager-1/SHADOW-LIVE
+OnFailure=spudguard-report-refresh-failed@%n.service
+
+[Service]
+Type=oneshot
+# The console reads only its own account's files, so this is the console's account.
+User=spudguard-shadow
+Group=spudguard-shadow
+# Writes a new file beside the old one, 0600, and renames it over the old one.
+ExecStart=/usr/local/libexec/spudguard/spudd notification-backlog-refresh --state /var/lib/spudguard-shadow/shadow-manager-1 --output /var/lib/spudguard-shadow-reports/notification-backlog.json
+StateDirectory=spudguard-shadow-reports
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=2min
+ReadOnlyPaths=/var/lib/spudguard-shadow
+ReadWritePaths=/var/lib/spudguard-shadow-reports
+# A file refresh needs no network, so it has none.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+# Idle disk priority, so the manager and the system it runs beside are served first.
+IOSchedulingClass=idle

@@ -1,0 +1,1491 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-flow",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/bin/spud-flowd.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the flow collector as a service: spud-flowd, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "138dcbf",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-traffic-report.rs",
+   "adoption_ids": [
+    "CAP-SNIFFNET-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/collector.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-02",
+    "CAP-GOFLOW2-03",
+    "CAP-GOFLOW2-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/config.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/cursor.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/decode.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/detector.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ingress.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 3954",
+    "RFC 7011"
+   ],
+   "task": {
+    "name": "not recorded",
+    "basis": "no sprint record names this file"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/message.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/model.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 3954",
+    "RFC 7011"
+   ],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/output.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sampling.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-07"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sequence.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-02",
+    "CAP-GOFLOW2-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/service.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the flow collector as a service: spud-flowd, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "138dcbf",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/site.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 3849",
+    "RFC 5737"
+   ],
+   "task": {
+    "name": "Move lab data out of 14 crates into private site config",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "29c1e30",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/state_file.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Flow service keeps what it learned across restarts and bounds its record file",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "732ccb9",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Cursor Composer",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/template.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 7011"
+   ],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/timeconv.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 7011"
+   ],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/traffic.rs",
+   "adoption_ids": [
+    "CAP-SNIFFNET-01",
+    "CAP-SNIFFNET-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add bounded traffic summaries and a console traffic view",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "24cb73b",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/vantage.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stop treating missing flow data as a clean result",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0849cc8",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/common/vectors.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 3954",
+    "RFC 7011",
+    "RFC 7012"
+   ],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/counters_direction.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [
+    "BN-06"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stop treating missing flow data as a clean result",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0849cc8",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/flowd.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Run the flow collector as a service: spud-flowd, hardened unit, install note",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "138dcbf",
+   "commit_date": "2026-11-10",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/ingress.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/ipfix_parse.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/netflow9_parse.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/properties.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/sampling_meta.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-07"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TRAFFIC-VIEW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/sequence_flow.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/support/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/templates.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/vectors_golden.rs",
+   "adoption_ids": [
+    "CAP-GOFLOW2-01",
+    "CAP-GOFLOW2-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 7011"
+   ],
+   "task": {
+    "name": "Build spud-flow IPFIX and NetFlow v9 collector and detector port",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e317a30",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/import.rs",
+   "adoption_ids": [],
+   "origin": "written for this repository: hand-over of an older detector's state",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flowd imports what an older detector learned",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3fe6c28",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "named in the commit trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/intel_feed.rs",
+   "adoption_ids": [],
+   "origin": "written for this repository: the optional threat-list file of spud-flowd",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flowd reads a threat list and health shows the detector",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "259a759",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "named in the commit trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/intel.rs",
+   "adoption_ids": [],
+   "origin": "written for this repository: the optional threat-list file of spud-flowd",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flowd reads a threat list and health shows the detector",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "259a759",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Sonnet 5.5",
+   "writer_model": "Claude Sonnet 5.5",
+   "writer_model_basis": "named in the commit trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/conversation.rs",
+   "adoption_ids": [],
+   "origin": "written for this repository: the conversation summary of spud-flowd",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: optional per-slot conversation summary in spud-flowd",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d8d04f7",
+   "commit_date": "2026-11-20",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "named in the commit trailer",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-network-summary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/doors.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/network_summary.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/network_summary/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/optional.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/paths.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/optional_outputs.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: a conversation summary, a table of doors reached from outside and a daily report tool, all off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "188a879",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the session record of the delegated task that wrote the file shows Claude Opus 5.5; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/geoip.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/geoip/mmdb.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/geoip/testing.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/geoip/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/dns.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/state.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/state/canonical_hash.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: the device profile state is read, checked and digested without a value tree",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "deaa409",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/state/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: the device profile state is read, checked and digested without a value tree",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "deaa409",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow,spud-console: offline GeoIP/ASN enrichment and per-device profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "bcd452f",
+   "commit_date": "2026-12-08",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-flow-case.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Count retained gateway flow observations for one IPS case",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "92e9e0f",
+   "commit_date": "2026-12-05",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "not recorded",
+   "writer_model_basis": "the introducing commit has no model trailer; its author is a crate builder",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/output/case_lookup.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Count retained gateway flow observations for one IPS case",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "92e9e0f",
+   "commit_date": "2026-12-05",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "not recorded",
+   "writer_model_basis": "the introducing commit has no model trailer; its author is a crate builder",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-dns-hours.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: spud-dns-hours, the producer of D6 DNS hour rows",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03a36d6",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/dns_ingest.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: spud-dns-hours, the producer of D6 DNS hour rows",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03a36d6",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/dns_ingest/testing.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: spud-dns-hours, the producer of D6 DNS hour rows",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03a36d6",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/dns_ingest/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: spud-dns-hours, the producer of D6 DNS hour rows",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03a36d6",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/dns_hours.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: spud-dns-hours, the producer of D6 DNS hour rows",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "03a36d6",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/lateral.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside peer fan-out and management-port sweep deviations",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0f75275",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/tests/lateral.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside peer fan-out and management-port sweep deviations",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0f75275",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/fixtures/device_profile/pre_8n_state.json",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside peer fan-out and management-port sweep deviations",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0f75275",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/sweeps.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside sweeps told plainly in the daily summary and a case lookup",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d62fc28",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/device_profile/tests/sweeps.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside sweeps told plainly in the daily summary and a case lookup",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d62fc28",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/output/case_sweeps.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside sweeps told plainly in the daily summary and a case lookup",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d62fc28",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/lateral_surface.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside sweeps told plainly in the daily summary and a case lookup",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d62fc28",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/fixtures/network_summary/pre_8n_summary.json",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-flow: inside sweeps told plainly in the daily summary and a case lookup",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d62fc28",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/support/geo_dir.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28B: bound network parsing, cache updates and metadata output",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "c2aedd2652b1eef615cd255b1475317c788f160e",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

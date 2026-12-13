@@ -1,0 +1,70 @@
+{
+  "schema": "spudguard.network_summary/v1",
+  "generated_at_unix": 1699920000,
+  "period": {"from_unix": 1699833600, "to_unix": 1699920000},
+  "coverage": {
+    "slot_secs": 300,
+    "slots_expected": 288,
+    "slots_complete": 0,
+    "slots_partial": 0,
+    "slots_without_verified_coverage": 288,
+    "no_verified_coverage_ranges": [
+      {"from_unix": 1699833600, "to_unix": 1699920000, "slots": 288, "place": "no_checked_slot"}
+    ],
+    "slots_with_overflow": 0,
+    "folded": {"flows": 0, "flows_without_bytes": 0, "saturated": false},
+    "no_verified_coverage_means": "No checked flow slots were supplied.",
+    "gateway_topology_configured": false,
+    "flows_by_vantage": {},
+    "inside_to_inside": {
+      "seen": false,
+      "slots_checked": 0,
+      "statement": "No checked flow slots were supplied.",
+      "traffic": {"flows": 0, "flows_without_bytes": 0, "saturated": false},
+      "pairs_seen": [],
+      "pairs_not_seen": []
+    }
+  },
+  "inputs": {
+    "summary_lines": 0,
+    "summary_lines_refused": {},
+    "rotated_file_read": false,
+    "ancillary_short_reads": {"gateway_events": {"pinned_bytes": 200, "read_bytes": 100}}
+  },
+  "networks": [],
+  "outside_to_outside": {"flows": 0, "flows_without_bytes": 0, "saturated": false},
+  "devices_top": [],
+  "devices_seen": 0,
+  "doors": {
+    "rule": "Example door rule",
+    "min_outside_addresses": 3,
+    "window_secs": 3600,
+    "found": 0,
+    "door_table_read": false,
+    "items": []
+  },
+  "upload_destinations_top": [],
+  "protocols": [],
+  "gateway_events": {
+    "partial": true,
+    "lines": 1,
+    "lines_refused": 0,
+    "without_time": 0,
+    "in_period": 1,
+    "by_category": [["ips_detection", 1]],
+    "signatures": [{
+      "signature": "Example detection",
+      "signature_id": "example",
+      "count": 1,
+      "first": 1699833600,
+      "last": 1699833600,
+      "inside_addresses": ["192.0.2.8"],
+      "inside_addresses_at_least": false
+    }],
+    "blocks": [],
+    "block_groups": 0,
+    "admin_signins": []
+  },
+  "caps_hit": [],
+  "limits": ["Synthetic report with an incomplete gateway read."]
+}

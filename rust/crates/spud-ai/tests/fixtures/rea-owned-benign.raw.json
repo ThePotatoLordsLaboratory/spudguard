@@ -1,0 +1,178 @@
+{
+  "evidence_id": "ev_61009f0e4a01a39ac440339296622347ce9c6e967a11bf0d1e96ce23775df2b3",
+  "subject": {
+    "name": "owned_benign.pyc",
+    "digest": {
+      "sha256": "b966f828a80582beeb08ea4739b460f3d3b65dc6dd5ea616ddee5803df87fd57"
+    },
+    "local_path": "/var/lib/rea-analysis/static-smoke-1/owned_benign.pyc",
+    "format": "file",
+    "architecture": null
+  },
+  "provider": {
+    "id": "rea-python-pyc",
+    "name": "REA CPython pyc parser",
+    "version": "1"
+  },
+  "analysis_profile": null,
+  "predicate_type": "rea.analysis",
+  "operation": "inspect_python_pyc",
+  "parameters": {
+    "path": "/var/lib/rea-analysis/static-smoke-1/owned_benign.pyc",
+    "max_file_bytes": 16777216,
+    "max_objects": 16384,
+    "max_depth": 64,
+    "max_string_bytes": 1048576
+  },
+  "raw_result": null,
+  "normalized_result": {
+    "artifact": {
+      "path": "/var/lib/rea-analysis/static-smoke-1/owned_benign.pyc",
+      "sha256": "b966f828a80582beeb08ea4739b460f3d3b65dc6dd5ea616ddee5803df87fd57",
+      "bytes": 414
+    },
+    "header": {
+      "magic": 3531,
+      "python_version": "3.12",
+      "code_layout": "py311",
+      "flags": 0,
+      "hash_based": false,
+      "check_source": false,
+      "source_hash_hex": null,
+      "source_mtime": 1793421846,
+      "source_size": 171
+    },
+    "code_objects": [
+      {
+        "name": "<module>",
+        "qualname": "<module>",
+        "filename": "/var/lib/rea-analysis/static-smoke-1/owned_benign.py",
+        "firstlineno": 1,
+        "argcount": 0,
+        "posonlyargcount": 0,
+        "kwonlyargcount": 0,
+        "nlocals": null,
+        "stacksize": 1,
+        "flags": 0,
+        "names": [
+          "__doc__",
+          "describe_event"
+        ],
+        "varnames": null,
+        "freevars": null,
+        "cellvars": null,
+        "localsplusnames": [],
+        "localspluskinds_hex": "",
+        "bytecode": {
+          "bytes": 14,
+          "sha256": "29a376a9dd4c6a81ba8fd702bf47c4534cf60059c12986436ace61ad20a112a6"
+        },
+        "consts": [
+          {
+            "kind": "str",
+            "bytes": 69,
+            "truncated": false,
+            "value": "Owned benign fixture; REA inspects its bytecode without executing it."
+          },
+          {
+            "kind": "code",
+            "name": "describe_event",
+            "firstlineno": 2
+          },
+          {
+            "kind": "none"
+          }
+        ],
+        "nested_code": [
+          1
+        ]
+      },
+      {
+        "name": "describe_event",
+        "qualname": "describe_event",
+        "filename": "/var/lib/rea-analysis/static-smoke-1/owned_benign.py",
+        "firstlineno": 2,
+        "argcount": 1,
+        "posonlyargcount": 0,
+        "kwonlyargcount": 0,
+        "nlocals": null,
+        "stacksize": 3,
+        "flags": 3,
+        "names": [],
+        "varnames": null,
+        "freevars": null,
+        "cellvars": null,
+        "localsplusnames": [
+          "event"
+        ],
+        "localspluskinds_hex": "20",
+        "bytecode": {
+          "bytes": 24,
+          "sha256": "ed74ce817b49aab76ce6eba44532b3eac1d7c7b33362ce16f3116c8a7fb83731"
+        },
+        "consts": [
+          {
+            "kind": "none"
+          },
+          {
+            "kind": "str",
+            "bytes": 9,
+            "truncated": false,
+            "value": "device_id"
+          },
+          {
+            "kind": "str",
+            "bytes": 4,
+            "truncated": false,
+            "value": "kind"
+          },
+          {
+            "kind": "tuple",
+            "length": 2
+          }
+        ],
+        "nested_code": []
+      }
+    ],
+    "coverage": {
+      "status": "complete",
+      "objects": 33,
+      "code_objects": 2,
+      "marshal_bytes": 398,
+      "marshal_depth": 5
+    },
+    "limitations": [
+      "Bytecode is retained as length and SHA-256 only; this workflow does not decompile, disassemble, or recover source.",
+      "The selected file is not executed and CPython is not invoked.",
+      "source_mtime and source_size are header fields; they do not prove a matching .py is present.",
+      "python_version is the pinned CPython magic table for this header, not a runtime interpreter."
+    ]
+  },
+  "confidence": "observed",
+  "authority": "shipped-artifact",
+  "environment": null,
+  "limitations": [
+    "Bytecode is retained as length and SHA-256 only; this workflow does not decompile, disassemble, or recover source.",
+    "The selected file is not executed and CPython is not invoked.",
+    "source_mtime and source_size are header fields; they do not prove a matching .py is present.",
+    "python_version is the pinned CPython magic table for this header, not a runtime interpreter."
+  ],
+  "relationship_coverage": null,
+  "locations": [
+    {
+      "kind": "artifact-path",
+      "path": "/var/lib/rea-analysis/static-smoke-1/owned_benign.pyc"
+    },
+    {
+      "kind": "file-offset-range",
+      "start": 0,
+      "end": 16
+    },
+    {
+      "kind": "file-offset-range",
+      "start": 16,
+      "end": 414
+    }
+  ],
+  "evidence_links": []
+}

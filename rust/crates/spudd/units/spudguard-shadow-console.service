@@ -1,0 +1,49 @@
+[Unit]
+Description=SpudGuard operator console (loopback only; read-only unless sign-in and opt-in features are configured)
+After=local-fs.target
+ConditionPathExists=/etc/spudguard-shadow/console.toml
+
+[Service]
+Type=simple
+User=spudguard-shadow
+Group=spudguard-shadow
+ExecStart=/usr/local/libexec/spudguard/spudd console --state /var/lib/spudguard-shadow/shadow-manager-1 --config /etc/spudguard-shadow/console.toml
+# A reader of the write-ahead-log follow store records a read mark in the manager's shared
+# index file; a read-only mount would hide that from the Source page.
+ReadWritePaths=/var/lib/spudguard-shadow
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=128M
+CPUQuota=15%
+TasksMax=16
+Nice=15
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+# Started at boot only once enabled (systemctl enable); enabling stays the installer's or operator's step.
+WantedBy=multi-user.target

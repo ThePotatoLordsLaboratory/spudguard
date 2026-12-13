@@ -1,0 +1,12 @@
+# An hour after spudguard-shadow-backup.timer, whose snapshot this reads.
+[Unit]
+Description=Refresh the SpudGuard case custody report once a day
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=spudguard-custody-audit-refresh.service
+
+[Install]
+WantedBy=timers.target

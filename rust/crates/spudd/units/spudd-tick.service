@@ -1,0 +1,19 @@
+[Unit]
+Description=SpudGuard one-shot advisory model review (source template)
+
+[Service]
+Type=oneshot
+# Provision private state using replay first; supply qualified model configuration.
+# For SSH gate profiles, append --ssh-gate /etc/spudguard/ssh-gate.toml.
+# Provision the example connection, restricted identity and verified pins for this account.
+ExecStart=/usr/bin/spudd tick --state /tmp/spudguard/offline-manager-review --models /etc/spudguard/models.toml --qualifications /etc/spudguard/qualifications.json --fixture-set REPLACE_WITH_QUALIFIED_FIXTURE_HASH --steps 1
+User=spudguard
+Group=spudguard
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+# The manager refuses state outside its offline paths until deployment is qualified.
+ReadWritePaths=/tmp/spudguard
+PrivateTmp=false
+TimeoutStartSec=1250

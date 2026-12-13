@@ -1,0 +1,31 @@
+# Source only: do not install until the executing installer/custody gate passes.
+[Unit]
+Description=SpudGuard synchronized time
+After=chronyd.service systemd-timesyncd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/spudguard/sg-guardian --time-sync
+# Root by default. An explicit User=root stops chronyc from dropping to its account.
+NoNewPrivileges=yes
+ProtectProc=invisible
+InaccessiblePaths=/etc/spudguard/totp.secret
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+UMask=0077
+# chronyc drops root to its own account before using its socket.
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+# Recreates the directory after a reboot and keeps it when this unit stops.
+RuntimeDirectory=spudguard
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/run/spudguard /run/chrony
+TimeoutStartSec=10s
+RestrictAddressFamilies=AF_UNIX

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the SpudGuard backup posture report every six hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:20:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=spudguard-backup-posture-refresh.service
+
+[Install]
+WantedBy=timers.target

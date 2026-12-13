@@ -1,0 +1,69 @@
+# A public bug report. Vulnerabilities go through SECURITY.md, privately.
+name: Bug report
+description: Report a reproducible problem with synthetic data
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problem?** Do not describe it here. Follow SECURITY.md and use private vulnerability reporting.
+
+        **Private reporting missing?** Use the title "Private report request" and write only “Please enable private reporting.” in the first box. Leave all remaining text fields empty and confirm both privacy checkboxes. That request is public. Never add details.
+
+        Use synthetic examples only: reserved documentation addresses such as `192.0.2.10` and names such as `host1.example.test`.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Expected behavior and observed behavior.
+  - type: input
+    id: version
+    attributes:
+      label: SpudGuard version or commit
+      placeholder: v1.0.0
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: Debian 13, x86_64
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Sensor (spud-agent)
+        - Gateway
+        - Manager (spudd)
+        - Console
+        - Fleet tool (spudctl)
+        - AI review or external agent
+        - Playbooks
+        - Notifications
+        - Backup and restore
+        - Installer or packaging
+        - Documentation
+        - Other
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest reproduction with synthetic input.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs
+      description: Only the relevant lines, with addresses, names, paths and identifiers replaced.
+      render: text
+  - type: textarea
+    id: checks
+    attributes:
+      label: Relevant checks and their results
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed real IPs, hostnames, MACs, user names, paths, tokens, keys and screenshots of live systems.
+          required: true
+        - label: This is a public bug report with no vulnerability details.
+          required: true

@@ -1,0 +1,63 @@
+[package]
+name = "spudd"
+description = "SpudGuard manager orchestration and bounded offline replay."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "spudd"
+path = "src/main.rs"
+
+[dependencies]
+spud-flow = { path = "../spud-flow" }
+spud-netsensor = { path = "../spud-netsensor" }
+spud-intel = { path = "../spud-intel" }
+spud-backup = { path = "../spud-backup" }
+
+spud-core = { path = "../spud-core" }
+spud-cases = { path = "../spud-cases" }
+spud-ingest = { path = "../spud-ingest" }
+spud-ai = { path = "../spud-ai" }
+spud-notify = { path = "../spud-notify" }
+spud-console = { path = "../spud-console" }
+# The action library (closed classes, the decision, the shadow record). Only its decision and
+# ledger are used: nothing in spudd builds, signs or sends a standing authorisation.
+spud-response = { path = "../spud-response", features = ["desk"] }
+spud-detect = { path = "../spud-detect" }
+# The remediation catalogue's verb names only (`catalogue::Verb::parse`): a playbook's proposal
+# must name one. Nothing in spudd builds, plans or carries out a remediation.
+spud-remediate = { path = "../spud-remediate" }
+# The Stage A3 drill profile and drill-only signer (`blockdrill`), used only by the opt-in
+# `[actions.block_drill]` path (absent by default); its production applier is not called.
+spud-execd = { path = "../spud-execd" }
+# Key bytes read by the drill path are wiped on every exit (already built into spudd through
+# spud-execd and ed25519-dalek; no new crate).
+zeroize.workspace = true
+# The sensor's argument policy (`audit_exec::redact_argv_mode`), applied by the reviewer's
+# evidence to sudo commands so the manager removes exactly what the sensor would.
+spud-agent = { path = "../spud-agent" }
+spud-wire = { path = "../spud-wire", features = ["store"] }
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+tokio.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+rcgen.workspace = true

@@ -1,0 +1,1946 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-execd",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/admission.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/allowed_signers.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/approver.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Finish terminal two-code approver service and connected node proof",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1a2265a",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-apply.rs",
+   "adoption_ids": [
+    "CAP-NFT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-approver.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Finish terminal two-code approver service and connected node proof",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1a2265a",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-guardian.rs",
+   "adoption_ids": [
+    "CAP-NFT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-notify.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add executor notifications, installer planning and recovery work",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a93b5a3",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-verify.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/breaker_gate.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 16C circuit-breaker wiring and executor audit in spud-execd",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "9e5e24a2",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bridge.rs",
+   "adoption_ids": [
+    "CAP-NFT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/caps.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/clock.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/cmd.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/config.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add nft process backend, authority tickets and console cleanup paths",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ee166bb",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/custody.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add nft process backend, authority tickets and console cleanup paths",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ee166bb",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/custody_ipc.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add peer-credential API and bounded verifier IPC transport",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "b5006d6",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Pass full quarantine lease lifecycle with real binaries in a namespace",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e54ead9",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/flow.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Share lease dispatch between release and debug binaries",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "66d79dd",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/recovery.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add printed recovery commands and pending credential replacement",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a86cc11",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/release_approval.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 6238"
+   ],
+   "task": {
+    "name": "Reuse enrolled host approval methods for local releases",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ca6829",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "none",
+   "writer_model": "Codex",
+   "writer_model_basis": "named beside the commit in the priorities document",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/request.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add operator commands to start, renew, release and check a lease",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d3dcf09",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/test.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Pass full quarantine lease lifecycle with real binaries in a namespace",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "e54ead9",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/durable.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add live meter decoding, durable caps APIs and netns harness",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "cd1bb48",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/engine.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/failure.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add quarantine crash matrix: 160 kill points recover safely",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "83fd87c",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/guardian.rs",
+   "adoption_ids": [
+    "CAP-NFT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/hostblock.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spudd/LIVE-ARCHITECTURE.md (Acting without the owner)",
+    "docs/STANDING-DEFAULTS.md (sections 1, 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "automation-20261112 acting without the owner",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4d84a09",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/hostblock_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spudd/LIVE-ARCHITECTURE.md (Acting without the owner)",
+    "docs/STANDING-DEFAULTS.md (sections 1, 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "automation-20261112 acting without the owner",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4d84a09",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/journal.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/local.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add nft process backend, authority tickets and console cleanup paths",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ee166bb",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/nft.rs",
+   "adoption_ids": [
+    "CAP-NFT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add typed nft bridge renderer, readback and fake-backed lease lifecycle",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0a593ca",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/notify.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add executor notifications, installer planning and recovery work",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a93b5a3",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/one_key.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add one-hardware-key approval with Shell-bound document confirmation",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "190c488",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/operation.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed nft bridge renderer, readback and fake-backed lease lifecycle",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0a593ca",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/passkey.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "FIPS 186"
+   ],
+   "task": {
+    "name": "Add disabled node-side passkey verification core",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "d057a2a",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/plain_signers.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add SSH key approval method, limited to expiring leases",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ff7c9e",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/plain_sshkeygen.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add SSH key approval method, limited to expiring leases",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ff7c9e",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/plain_sshsig.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add SSH key approval method, limited to expiring leases",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ff7c9e",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/printed_recovery.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add printed recovery custody core, not yet selectable",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0cfb2a2",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/privfile.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/process.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add nft process backend, authority tickets and console cleanup paths",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "ee166bb",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/pve.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qr.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Show authenticator enrollment as a terminal QR code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8b2b718",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/reconcile.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add live meter decoding, durable caps APIs and netns harness",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "cd1bb48",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/record.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/recovery.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add typed nft bridge renderer, readback and fake-backed lease lifecycle",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0a593ca",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/registry.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/replacement.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add printed recovery commands and pending credential replacement",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a86cc11",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/service_identity.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Make Stage B installation explicit and preserve operator custody",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3e7e3e0",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/signer_policy_common.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Share signer policy and second verifier code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3a0ded0",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ssh_key.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add SSH key approval method, limited to expiring leases",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "8ff7c9e",
+   "commit_date": "2026-11-05",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sshkeygen.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sshkeygen_common.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Share signer policy and second verifier code",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3a0ded0",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sshkeygen_tests.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "approval-repair",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sshsig.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01",
+    "CAP-SSHSIG-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/sshsig_review_regressions.rs",
+   "adoption_ids": [
+    "CAP-SSHSIG-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "approval-repair",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/supervision.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add executor notifications, installer planning and recovery work",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a93b5a3",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/totp.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 6238"
+   ],
+   "task": {
+    "name": "Make free authenticator codes the default quarantine approval",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "eeee04a",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/two_codes.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Finish terminal two-code approver service and connected node proof",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1a2265a",
+   "commit_date": "2026-11-04",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/util.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/wire.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 4251"
+   ],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/approval_repair.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "approval-repair",
+    "basis": "owned scope only (which task wrote this file is not recorded)"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/bridge_lifecycle.rs",
+   "adoption_ids": [
+    "CAP-NFT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add typed nft bridge renderer, readback and fake-backed lease lifecycle",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "0a593ca",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/cli.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/live_meter.rs",
+   "adoption_ids": [
+    "CAP-NFT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-NFT-PVEFW"
+   ],
+   "design_docs": [
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add live meter decoding, durable caps APIs and netns harness",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "cd1bb48",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/security.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "security-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/capacity.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-execd: report each journal's used entries and limit, warn from 80% and name a full journal",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "69ac82c",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/completion.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-execd: a failed activation whose undo is proven settles instead of fencing the node for good",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a4e068d",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/trial_facts.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Read-only executor observations for the guest response trial",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "63db2f5c",
+   "commit_date": "2026-12-01",
+   "commit_trailer_model": null,
+   "writer_model": "gpt-6.2-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/blockapply.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4 (private operations plan, 2026-12-08)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 3A Stage A3 BlockAddress: spud-block-apply root spool applier",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3dbdb813",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/blockapply_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4 (private operations plan, 2026-12-08)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 3A Stage A3 BlockAddress: spud-block-apply root spool applier",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3dbdb813",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-block-apply.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4 (private operations plan, 2026-12-08)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 3A Stage A3 BlockAddress: spud-block-apply root spool applier",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3dbdb813",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/blockdrill.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4, and the Wave 4A gates G3/G4 plan (private operations plans, 2026-12-08/09)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 4A Stage A3 BlockAddress gates G3/G4: drill-only signer and drill profile",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "6df4dd88",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/blockdrill_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4, and the Wave 4A gates G3/G4 plan (private operations plans, 2026-12-08/09)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 4A Stage A3 BlockAddress gates G3/G4: drill-only signer and drill profile",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "6df4dd88",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/spud-block-sign.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4, and the Wave 4A gates G3/G4 plan (private operations plans, 2026-12-08/09)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 4A Stage A3 BlockAddress gates G3/G4: drill-only signer and drill profile",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "6df4dd88",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qualification.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-execd/INSTALL-CONTRACT.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stage A4 execd gates: PVE/systemd version binding and receipt-content verification",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "847d04f1",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/state_custody.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-execd/INSTALL-CONTRACT.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stage A4 execd gates: privilege-separated verifier/applier state custody",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "847d04f1",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/stage_a4_install_agreement.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-execd/INSTALL-CONTRACT.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Stage A4 integration: spudctl install-node and spud-execd qualification v2/receipt agreement",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "b6b156fa",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/stage_a3_drills_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/STANDING-DEFAULTS.md (OD-8; sections 7, 9)",
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "Stage A3 BlockAddress roadmap, section 4 (private operations plan, 2026-12-08)"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12J Stage A3 drills 2-4: offline edge-case audit and hardening",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d5a45c84",
+   "commit_date": "2026-12-09",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/crash_recovery_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/QUARANTINE-AND-REMEDIATION.md (5.4, 5.5, 5.7)",
+    "rust/crates/spud-execd/tests/netns/CRASH-MATRIX.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 13P executor crash-recovery, reconciliation and nftables audit and hardening",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "47ebaa6e",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/circuit_breaker.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14L blast-radius circuit breaker for autonomous containment in spud-execd",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0d5efa25",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/circuit_breaker_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14L blast-radius circuit breaker for autonomous containment in spud-execd",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0d5efa25",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/mod.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/owner.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/owner_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/readiness.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/dispatch/stage_a4/timing.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence/files.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 28A approved offline evidence collection and exact rollback under Stage A4 custody",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4816a3f7",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "gpt-6.3-astra",
+   "task_model": "gpt-6.3-astra",
+   "writer_model": "gpt-6.3-astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_host.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35C-Core: universal network-host quarantine ruleset and API payload planner",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c915850b",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_host_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35C-Core: universal network-host quarantine ruleset and API payload planner",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c915850b",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

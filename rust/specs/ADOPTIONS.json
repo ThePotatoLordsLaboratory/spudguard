@@ -1,0 +1,1331 @@
+{
+ "schema": "spudguard.adoptions.v1",
+ "note": "Decisions only: which capabilities taken from outside projects are to be implemented, deferred or not adopted. No evidence text. No Gatekeeper-approved specification exists yet; analysis reports are listed as such.",
+ "decisions": [
+  "implement",
+  "defer",
+  "not adopted"
+ ],
+ "specifications": {
+  "DOC-BUILD-NOW": {
+   "kind": "design-document",
+   "title": "docs/BUILD-NOW.md"
+  },
+  "DOC-DEFENSE-RESEARCH": {
+   "kind": "design-document",
+   "title": "docs/DEFENSE-RESEARCH.md"
+  },
+  "DOC-QUARANTINE-AND-REMEDIATION": {
+   "kind": "design-document",
+   "title": "docs/QUARANTINE-AND-REMEDIATION.md"
+  },
+  "DOC-RUST-AND-REA-PROGRAM": {
+   "kind": "design-document",
+   "title": "docs/RUST-AND-REA-PROGRAM.md"
+  },
+  "DOC-SWAPPING-AI-MODELS": {
+   "kind": "design-document",
+   "title": "docs/SWAPPING-AI-MODELS.md"
+  },
+  "DOC-TRAFFIC-VIEW": {
+   "kind": "design-document",
+   "title": "docs/TRAFFIC-VIEW.md"
+  },
+  "REA-GOFLOW2-2.2.7": {
+   "kind": "analysis-report",
+   "title": "GoFlow2 analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-LLAMACPP-SERVER": {
+   "kind": "analysis-report",
+   "title": "llama.cpp server analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-NFT-PVEFW": {
+   "kind": "analysis-report",
+   "title": "nftables and Proxmox firewall analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-NTFY": {
+   "kind": "analysis-report",
+   "title": "ntfy analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-OPENSSH-SSHSIG": {
+   "kind": "analysis-report",
+   "title": "OpenSSH signature analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-WAZUH-AGENT-4.14.9": {
+   "kind": "analysis-report",
+   "title": "Wazuh agent analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-WAZUH-MANAGER-4.14.9": {
+   "kind": "analysis-report",
+   "title": "Wazuh manager analysis",
+   "gatekeeper_approved": false
+  },
+  "REA-ZEEK-8.0.11": {
+   "kind": "analysis-report",
+   "title": "Zeek analysis",
+   "gatekeeper_approved": false
+  },
+  "STD-RFC3954": {
+   "kind": "standard",
+   "title": "RFC 3954"
+  },
+  "STD-RFC7011": {
+   "kind": "standard",
+   "title": "RFC 7011"
+  },
+  "STD-RFC7012": {
+   "kind": "standard",
+   "title": "RFC 7012"
+  }
+ },
+ "adoptions": [
+  {
+   "id": "CAP-WAZUH-AGENT-01",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Enrol each machine with a pinned identity, no trust on first use",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-02",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Own wire protocol between agent and manager",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-03",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Keepalive and reconnect with backoff",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-04",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Fail over to a second manager",
+   "decision": "defer",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-05",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Bounded buffer, backpressure and visible loss",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-06",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Read the systemd journal through a fixed helper with trusted fields",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-07",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Tail log files with rotation and offset tracking",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-08",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "File-change watching with hashes only",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-09",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Audit records and command-execution evidence",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-10",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Local file-change database",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-11",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Locally installed policy the manager cannot widen",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-12",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Privilege split with a separate helper process",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-13",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Private state file, tamper and resource behaviour",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-14",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Multi-line log records",
+   "decision": "defer",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-15",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Security-configuration posture checks",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-16",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Package and listener inventory",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-17",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Active-response action under owner-signed manifests",
+   "decision": "defer",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-18",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Run beside an unchanged agent with a separate identity",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-19",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Trusted journal fields so a forged program name cannot clear alerts",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-20",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Heartbeat and silent-device alert",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-AGENT-21",
+   "project": "Wazuh agent",
+   "catalogue": "U01",
+   "capability": "Collect login and sudo text for rule matching",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-01",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Gateway accepts the agent protocol and acknowledges after a durable commit",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-02",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Agent registry, keepalive and status",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-03",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Typed rules with levels 0-15, parents and field tests",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-04",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Keep existing rule numbers and levels",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-05",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Repeat suppression only inside one rule",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-06",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Bounded counting state per key with counted evictions",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-07",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Event-time clock with bounded reorder window and if_matched",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-08",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Read-only census of rules, decoders and per-host sources",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-09",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Decoders for sshd, PAM, sudo, su and cron lines",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-10",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Decoders for audit and command records",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-11",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Decoders for file-change records",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-12",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Decoders for web access lines",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-13",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Native rules for agent behaviour",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-14",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Source-silence detection",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-15",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Keep evidence, finding, model and notification separate under flood",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-16",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Join evidence by device, target and vantage within time windows",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-17",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Eleven bundled rules once blocked on analysis",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-18",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Rules 11, 544, 547 and the denied-sudo rule",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9"
+   ]
+  },
+  {
+   "id": "CAP-WAZUH-MANAGER-19",
+   "project": "Wazuh manager and ruleset",
+   "catalogue": "U02-U05",
+   "capability": "Old manager as a test oracle in a range, 30-day shadow",
+   "decision": "implement",
+   "specs": [
+    "REA-WAZUH-MANAGER-4.14.9",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-01",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Own-host capture on one interface with kernel drop counts",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-02",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Connection-state codes",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-03",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Port-independent DNS, TLS and HTTP detection",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-04",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Privacy by type: no names, URLs, headers or payload",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-05",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "A drop latches a gap and alerts",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-06",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Live IPv6",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-07",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "30-day segmented record store",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-08",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Protocol records attached to cases as context",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11",
+    "DOC-DEFENSE-RESEARCH"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-09",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Offline replay of saved captures",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-ZEEK-10",
+   "project": "Zeek",
+   "catalogue": "U06",
+   "capability": "Comparison against the old tool on a range",
+   "decision": "implement",
+   "specs": [
+    "REA-ZEEK-8.0.11",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-01",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "IPFIX and NetFlow templates with a bounded template cache",
+   "decision": "implement",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC7011",
+    "STD-RFC7012"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-02",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "NetFlow v9 with sequence per source",
+   "decision": "implement",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "STD-RFC3954"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-03",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Data before its template: buffer briefly or drop with a counter",
+   "decision": "implement",
+   "specs": [
+    "REA-GOFLOW2-2.2.7"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-04",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Sequence loss, reset and wrap counted",
+   "decision": "implement",
+   "specs": [
+    "REA-GOFLOW2-2.2.7",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-05",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Flow detector rules ported from the owner's own script",
+   "decision": "implement",
+   "specs": [
+    "REA-GOFLOW2-2.2.7"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-06",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Honest vantage for same-subnet and unknown coverage",
+   "decision": "implement",
+   "specs": [
+    "DOC-DEFENSE-RESEARCH",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-07",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Sampling kept, never scaled",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-08",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Flow alerts become manager input",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-09",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Passive read of the old collector's UDP stream",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-GOFLOW2-10",
+   "project": "GoFlow2",
+   "catalogue": "U07",
+   "capability": "Replay parity against the old collector on saved exports",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-01",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "Fixed-capacity scoped traffic summaries with omission counters",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-02",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "Missing and saturated counters kept, never extrapolated",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-03",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "Console traffic page with charts and filters",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-04",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "JSON and CSV export of traffic summaries",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-05",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "File-only traffic snapshot producer",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-06",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "Extra link types in saved-capture replay",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-SNIFFNET-07",
+   "project": "Sniffnet",
+   "catalogue": "none",
+   "capability": "Live refresh of the traffic snapshot",
+   "decision": "implement",
+   "specs": [
+    "DOC-TRAFFIC-VIEW"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-01",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Client for the chat endpoint and the older forced-command gate",
+   "decision": "implement",
+   "specs": [
+    "REA-LLAMACPP-SERVER",
+    "DOC-SWAPPING-AI-MODELS"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-02",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Constrained JSON output with a fixed schema",
+   "decision": "implement",
+   "specs": [
+    "REA-LLAMACPP-SERVER",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-03",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Prompt budget using the server's token counter",
+   "decision": "implement",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-04",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Evidence projector and verdict validator",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-05",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Roles, shadow and active profiles, fallback",
+   "decision": "implement",
+   "specs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-06",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Screening lane, grouping and archival guard",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-07",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Server timing fields and prompt-cache facts",
+   "decision": "implement",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-08",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Offline tokenizer and model-file receipts",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-09",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Evaluation harness with held-out and must-pass sets",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-LLAMACPP-10",
+   "project": "llama.cpp, GGUF models, llama-swap",
+   "catalogue": "U12-U14",
+   "capability": "Rust replacement for the inference gate",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-SLIPS-01",
+   "project": "Slips",
+   "catalogue": "U09",
+   "capability": "Model-transport interface",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-SLIPS-02",
+   "project": "Slips",
+   "catalogue": "U09",
+   "capability": "Scan heuristics",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-VIGIL-01",
+   "project": "Vigil",
+   "catalogue": "U10",
+   "capability": "Backpressure and lane quotas",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-VIGIL-02",
+   "project": "Vigil",
+   "catalogue": "U10",
+   "capability": "Read, propose, act ceiling",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-AISOC-01",
+   "project": "AI_SOC",
+   "catalogue": "U11",
+   "capability": "Job leases and attempt budget",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-AISOC-02",
+   "project": "AI_SOC",
+   "catalogue": "U11",
+   "capability": "Bounded correlation and references",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM",
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-NTFY-01",
+   "project": "ntfy",
+   "catalogue": "U15",
+   "capability": "Publisher to a push service",
+   "decision": "implement",
+   "specs": [
+    "REA-NTFY"
+   ]
+  },
+  {
+   "id": "CAP-NTFY-02",
+   "project": "ntfy",
+   "catalogue": "U15",
+   "capability": "Outbox with rate limits, spacing, batches and stale hold",
+   "decision": "implement",
+   "specs": [
+    "REA-NTFY"
+   ]
+  },
+  {
+   "id": "CAP-NTFY-03",
+   "project": "ntfy",
+   "catalogue": "U15",
+   "capability": "Provider accepted is not phone delivery; handset acknowledgement",
+   "decision": "implement",
+   "specs": [
+    "REA-NTFY"
+   ]
+  },
+  {
+   "id": "CAP-NTFY-04",
+   "project": "ntfy",
+   "catalogue": "U15",
+   "capability": "Flood digests that keep exact counts",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-NTFY-05",
+   "project": "ntfy",
+   "catalogue": "U15",
+   "capability": "Daily brief with opaque references",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-AUDIT-01",
+   "project": "Linux audit userspace and Laurel",
+   "catalogue": "U20",
+   "capability": "Assemble audit records by serial with hex and split arguments",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-AUDIT-02",
+   "project": "Linux audit userspace and Laurel",
+   "catalogue": "U20",
+   "capability": "Argument redaction policy",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-AUDIT-03",
+   "project": "Linux audit userspace and Laurel",
+   "catalogue": "U20",
+   "capability": "Rotation, copy-truncate and loss counting",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-AUDIT-04",
+   "project": "Linux audit userspace and Laurel",
+   "catalogue": "U20",
+   "capability": "Optional read-only kernel multicast feed",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-AUDIT-05",
+   "project": "Linux audit userspace and Laurel",
+   "catalogue": "U20",
+   "capability": "Group ids and capture-all-mode record",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-SSHSIG-01",
+   "project": "OpenSSH ssh-keygen and SSHSIG",
+   "catalogue": "U30",
+   "capability": "Own signature parser with presence flags plus ssh-keygen as second verifier",
+   "decision": "implement",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ]
+  },
+  {
+   "id": "CAP-SSHSIG-02",
+   "project": "OpenSSH ssh-keygen and SSHSIG",
+   "catalogue": "U30",
+   "capability": "Domain-separated action and document signatures",
+   "decision": "implement",
+   "specs": [
+    "REA-OPENSSH-SSHSIG"
+   ]
+  },
+  {
+   "id": "CAP-NFT-01",
+   "project": "nftables",
+   "catalogue": "U25",
+   "capability": "Per-port bridge table with kernel-timed leases",
+   "decision": "implement",
+   "specs": [
+    "REA-NFT-PVEFW",
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ]
+  },
+  {
+   "id": "CAP-NFT-02",
+   "project": "nftables",
+   "catalogue": "U25",
+   "capability": "Guardian restores the table after a flush",
+   "decision": "implement",
+   "specs": [
+    "REA-NFT-PVEFW",
+    "DOC-QUARANTINE-AND-REMEDIATION"
+   ]
+  },
+  {
+   "id": "CAP-UNIFI-01",
+   "project": "UniFi",
+   "catalogue": "U26",
+   "capability": "UniFi events received in Rust",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-UNIFI-02",
+   "project": "UniFi",
+   "catalogue": "U26",
+   "capability": "Manager reads UniFi and TrueNAS events from a file",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-UNIFI-03",
+   "project": "UniFi",
+   "catalogue": "U26",
+   "capability": "UniFi policy slots for containment",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-DNSSERVER-01",
+   "project": "Self-hosted DNS server",
+   "catalogue": "U27",
+   "capability": "Read-only DNS statistics",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-TRUENAS-01",
+   "project": "TrueNAS",
+   "catalogue": "U28",
+   "capability": "Audit and health receiver",
+   "decision": "implement",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-01",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Feed manifest with source, terms and freshness",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-02",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "IP and network-range lists with confidence",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-03",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Known-exploited list plus exact version and reachable service",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-04",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Real Debian, Ubuntu and OSV adapters",
+   "decision": "defer",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-05",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Up to eight posture checks",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-06",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Atomic snapshots with last-known-good and rollback",
+   "decision": "implement",
+   "specs": [
+    "DOC-BUILD-NOW"
+   ]
+  },
+  {
+   "id": "CAP-INTEL-07",
+   "project": "CISA KEV, Debian and Ubuntu advisories, OSV, abuse.ch, Spamhaus DROP",
+   "catalogue": "none",
+   "capability": "Fetching feeds from fixed reviewed addresses",
+   "decision": "defer",
+   "specs": [
+    "DOC-BUILD-NOW",
+    "DOC-DEFENSE-RESEARCH"
+   ]
+  },
+  {
+   "id": "CAP-REA-01",
+   "project": "REA reverse-analysis tool",
+   "catalogue": "U31",
+   "capability": "Context adapter for REA reports",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-REA-02",
+   "project": "REA reverse-analysis tool",
+   "catalogue": "U31",
+   "capability": "Rust replacement for the REA harness",
+   "decision": "defer",
+   "specs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ]
+  },
+  {
+   "id": "CAP-OSQUERY-01",
+   "project": "osquery",
+   "catalogue": "U18",
+   "capability": "Inventory and health, only if its behaviour is borrowed",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-VELOCIRAPTOR-01",
+   "project": "Velociraptor",
+   "catalogue": "U19",
+   "capability": "Fact collection, only if Phase 3 takes from it",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-FALCO-01",
+   "project": "Falco, Tetragon, Tracee, Aya",
+   "catalogue": "U21",
+   "capability": "eBPF sensors (eBPF is cut)",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-SIGMA-01",
+   "project": "Sigma, pySigma, Chainsaw, Hayabusa",
+   "catalogue": "U22",
+   "capability": "Sigma rules (typed rules instead; no import)",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-CROWDSEC-01",
+   "project": "CrowdSec",
+   "catalogue": "U17",
+   "capability": "No capability planned",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-FAIL2BAN-01",
+   "project": "fail2ban",
+   "catalogue": "U16",
+   "capability": "Recorded as an external authority; no code planned",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-SECURITYONION-01",
+   "project": "Security Onion and ECS",
+   "catalogue": "U23",
+   "capability": "No capability planned",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-OPENCANARY-01",
+   "project": "OpenCanary",
+   "catalogue": "U29",
+   "capability": "Decoys not planned",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-JA4-01",
+   "project": "JA4 (FoxIO)",
+   "catalogue": "none",
+   "capability": "TLS fingerprints, after privacy, licence and analysis",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-TRIVY-01",
+   "project": "Trivy, Grype, Syft",
+   "catalogue": "none",
+   "capability": "Vulnerability scanners",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-RITA-01",
+   "project": "RITA and Slips deep analysis",
+   "catalogue": "U09",
+   "capability": "Research comparison, not adoption",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-PVEFW-01",
+   "project": "Proxmox firewall",
+   "catalogue": "U24",
+   "capability": "Coexistence facts only; not adopted",
+   "decision": "not adopted",
+   "specs": []
+  },
+  {
+   "id": "CAP-TESTTOOLS-01",
+   "project": "Atomic tests, tcpreplay, nmap, softflowd or pmacct",
+   "catalogue": "none",
+   "capability": "Range-only attack and exporter tools",
+   "decision": "defer",
+   "specs": []
+  },
+  {
+   "id": "CAP-PLATFORM-01",
+   "project": "Prometheus, Grafana, PBS, Tailscale",
+   "catalogue": "none",
+   "capability": "Kept platform tools; nothing reimplemented",
+   "decision": "not adopted",
+   "specs": []
+  }
+ ]
+}

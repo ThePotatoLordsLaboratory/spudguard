@@ -1,0 +1,29 @@
+# Illustrative only. Root-owned config outside agent-writable trees.
+socket = "/run/spudguard-labgate/control.sock"
+state_dir = "/var/lib/spudguard-labgate"
+key = "/var/lib/spudguard-labgate/key"
+known_hosts = "/etc/spudguard/labgate_known_hosts"
+secret = "/var/lib/spudguard-labgate/totp.secret"
+allowed_uids = [2001]
+max_sessions = 2
+# Every profile helper must live strictly under one of these folders (allow-list).
+allowed_helper_prefixes = ["/usr/local/libexec/"]
+
+[hosts."example.test"]
+address = "example.test"
+user = "operator"
+port = 22
+
+# Fixed routes for the three explicit defense SSH profile consumers.
+# These example remote helpers must be separately reviewed/provisioned.
+[profiles.defense-console]
+host = "example.test"
+command = ["/usr/local/libexec/example-console-ticket"]
+
+[profiles.defense-research]
+host = "example.test"
+command = ["/usr/local/libexec/example-inventory"]
+
+[profiles.defense-provider]
+host = "example.test"
+command = ["/usr/local/libexec/example-provider-status"]

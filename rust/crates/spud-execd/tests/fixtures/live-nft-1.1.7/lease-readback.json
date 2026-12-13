@@ -1,0 +1,1913 @@
+{
+  "nftables": [
+    {
+      "metainfo": {
+        "version": "1.1.7",
+        "release_name": "Commodore Bullmoose #8",
+        "json_schema_version": 1
+      }
+    },
+    {
+      "table": {
+        "family": "bridge",
+        "name": "spudguard_contain",
+        "handle": 1
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "pre",
+        "handle": 1,
+        "type": "filter",
+        "hook": "prerouting",
+        "prio": -250,
+        "policy": "accept"
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "post",
+        "handle": 2,
+        "type": "filter",
+        "hook": "postrouting",
+        "prio": -250,
+        "policy": "accept"
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "restrict_out",
+        "handle": 3
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "arp_out_guard",
+        "handle": 4
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "ip4_out",
+        "handle": 5
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "restrict_in",
+        "handle": 6
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "arp_in_guard",
+        "handle": 7
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "ip4_in",
+        "handle": 8
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "dhcp_meter",
+        "handle": 9
+      }
+    },
+    {
+      "chain": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "telemetry_meter",
+        "handle": 10
+      }
+    },
+    {
+      "map": {
+        "family": "bridge",
+        "name": "q_out",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 11,
+        "map": "verdict",
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          [
+            {
+              "elem": {
+                "val": "tap9901i0",
+                "timeout": 25,
+                "expires": 13
+              }
+            },
+            {
+              "jump": {
+                "target": "restrict_out"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "map": {
+        "family": "bridge",
+        "name": "q_in",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 12,
+        "map": "verdict",
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          [
+            {
+              "elem": {
+                "val": "tap9901i0",
+                "timeout": 25,
+                "expires": 13
+              }
+            },
+            {
+              "jump": {
+                "target": "restrict_in"
+              }
+            }
+          ]
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "id_mac",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ether_addr"
+        ],
+        "handle": 13,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "02:00:00:00:01:02"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "id_ip4",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "handle": 14,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.110"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "id_arp",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ether_addr",
+          "ipv4_addr"
+        ],
+        "handle": 15,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "02:00:00:00:01:02",
+                  "192.0.2.110"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "id_ip4_in",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "handle": 16,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.110"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "id_arp_in",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "handle": 17,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.110"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "routed_mac",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ether_addr"
+        ],
+        "handle": 18,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "02:00:00:00:ff:01"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "arp_out",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "handle": 19,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.1"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "arp_in",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "handle": 20,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.1"
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "init_out4",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr",
+          "inet_proto",
+          "inet_service"
+        ],
+        "handle": 21,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.89",
+                  "tcp",
+                  1514
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "reply_out4",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr",
+          "inet_proto",
+          "inet_service"
+        ],
+        "handle": 22,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "198.51.100.164",
+                  "tcp",
+                  22
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "init_in4",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr",
+          "inet_proto",
+          "inet_service"
+        ],
+        "handle": 23,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "198.51.100.164",
+                  "tcp",
+                  22
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "reply_in4",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ipv4_addr",
+          "inet_proto",
+          "inet_service"
+        ],
+        "handle": 24,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": {
+                "concat": [
+                  "tap9901i0",
+                  "192.0.2.89",
+                  "tcp",
+                  1514
+                ]
+              },
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "dhcp_out",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 25,
+        "flags": [
+          "timeout"
+        ],
+        "elem": [
+          {
+            "elem": {
+              "val": "tap9901i0",
+              "timeout": 25,
+              "expires": 13
+            }
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "dhcp_in",
+        "table": "spudguard_contain",
+        "type": [
+          "ifname",
+          "ether_addr",
+          "ipv4_addr"
+        ],
+        "handle": 26,
+        "flags": [
+          "timeout"
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "dhcp_rate",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 27,
+        "size": 65535,
+        "flags": [
+          "timeout",
+          "dynamic"
+        ],
+        "timeout": 7200
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "name": "tel_rate",
+        "table": "spudguard_contain",
+        "type": "ifname",
+        "handle": 28,
+        "size": 65535,
+        "flags": [
+          "timeout",
+          "dynamic"
+        ],
+        "timeout": 600
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "pre",
+        "handle": 29,
+        "expr": [
+          {
+            "vmap": {
+              "key": {
+                "meta": {
+                  "key": "iifname"
+                }
+              },
+              "data": "@q_out"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "post",
+        "handle": 30,
+        "expr": [
+          {
+            "vmap": {
+              "key": {
+                "meta": {
+                  "key": "oifname"
+                }
+              },
+              "data": "@q_in"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_out",
+        "handle": 31,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ether",
+                      "field": "saddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@id_mac"
+            }
+          },
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_out",
+        "handle": 32,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ether",
+                  "field": "type"
+                }
+              },
+              "right": "arp"
+            }
+          },
+          {
+            "jump": {
+              "target": "arp_out_guard"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_out",
+        "handle": 33,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ether",
+                  "field": "type"
+                }
+              },
+              "right": "ip"
+            }
+          },
+          {
+            "jump": {
+              "target": "ip4_out"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_out",
+        "handle": 34,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "arp_out_guard",
+        "handle": 36,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "htype"
+                }
+              },
+              "right": 1
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "ptype"
+                }
+              },
+              "right": "ip"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "hlen"
+                }
+              },
+              "right": 6
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "plen"
+                }
+              },
+              "right": 4
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "operation"
+                }
+              },
+              "right": {
+                "set": [
+                  "request",
+                  "reply"
+                ]
+              }
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "arp",
+                      "field": "saddr ether"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "arp",
+                      "field": "saddr ip"
+                    }
+                  }
+                ]
+              },
+              "right": "@id_arp"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "arp",
+                      "field": "daddr ip"
+                    }
+                  }
+                ]
+              },
+              "right": "@arp_out"
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "arp_out_guard",
+        "handle": 37,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 38,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "&": [
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "frag-off"
+                    }
+                  },
+                  16383
+                ]
+              },
+              "right": 0
+            }
+          },
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 39,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "meta": {
+                  "key": "iifname"
+                }
+              },
+              "right": "@dhcp_out"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ip",
+                  "field": "saddr"
+                }
+              },
+              "right": "0.0.0.0"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ether",
+                  "field": "daddr"
+                }
+              },
+              "right": "ff:ff:ff:ff:ff:ff"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ip",
+                  "field": "daddr"
+                }
+              },
+              "right": "255.255.255.255"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "sport"
+                }
+              },
+              "right": 68
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "dport"
+                }
+              },
+              "right": 67
+            }
+          },
+          {
+            "jump": {
+              "target": "dhcp_meter"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 40,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "saddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@id_ip4"
+            }
+          },
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 42,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "meta": {
+                  "key": "iifname"
+                }
+              },
+              "right": "@dhcp_out"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ip",
+                  "field": "daddr"
+                }
+              },
+              "right": {
+                "set": [
+                  "192.0.2.1",
+                  "255.255.255.255"
+                ]
+              }
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "sport"
+                }
+              },
+              "right": 68
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "dport"
+                }
+              },
+              "right": 67
+            }
+          },
+          {
+            "jump": {
+              "target": "dhcp_meter"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 43,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "daddr"
+                    }
+                  },
+                  {
+                    "meta": {
+                      "key": "l4proto"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "dport"
+                    }
+                  }
+                ]
+              },
+              "right": "@init_out4"
+            }
+          },
+          {
+            "jump": {
+              "target": "telemetry_meter"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 44,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "&": [
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "flags"
+                    }
+                  },
+                  {
+                    "|": [
+                      "syn",
+                      "ack"
+                    ]
+                  }
+                ]
+              },
+              "right": "syn"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "tcp",
+                  "field": "dport"
+                }
+              },
+              "right": {
+                "range": [
+                  1024,
+                  65535
+                ]
+              }
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "iifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "daddr"
+                    }
+                  },
+                  {
+                    "meta": {
+                      "key": "l4proto"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "sport"
+                    }
+                  }
+                ]
+              },
+              "right": "@reply_out4"
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_out",
+        "handle": 45,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_in",
+        "handle": 46,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ether",
+                  "field": "type"
+                }
+              },
+              "right": "arp"
+            }
+          },
+          {
+            "jump": {
+              "target": "arp_in_guard"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_in",
+        "handle": 47,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ether",
+                  "field": "type"
+                }
+              },
+              "right": "ip"
+            }
+          },
+          {
+            "jump": {
+              "target": "ip4_in"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "restrict_in",
+        "handle": 48,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "arp_in_guard",
+        "handle": 50,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "htype"
+                }
+              },
+              "right": 1
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "ptype"
+                }
+              },
+              "right": "ip"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "hlen"
+                }
+              },
+              "right": 6
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "plen"
+                }
+              },
+              "right": 4
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "arp",
+                  "field": "operation"
+                }
+              },
+              "right": {
+                "set": [
+                  "request",
+                  "reply"
+                ]
+              }
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "arp",
+                      "field": "daddr ip"
+                    }
+                  }
+                ]
+              },
+              "right": "@id_arp_in"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "arp",
+                      "field": "saddr ip"
+                    }
+                  }
+                ]
+              },
+              "right": "@arp_in"
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "arp_in_guard",
+        "handle": 51,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 52,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "&": [
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "frag-off"
+                    }
+                  },
+                  16383
+                ]
+              },
+              "right": 0
+            }
+          },
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 53,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ether",
+                      "field": "saddr"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "saddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@dhcp_in"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "ip",
+                  "field": "daddr"
+                }
+              },
+              "right": "255.255.255.255"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "sport"
+                }
+              },
+              "right": 67
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "dport"
+                }
+              },
+              "right": 68
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 54,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "daddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@id_ip4_in"
+            }
+          },
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 55,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ether",
+                      "field": "saddr"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "saddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@dhcp_in"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "sport"
+                }
+              },
+              "right": 67
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "udp",
+                  "field": "dport"
+                }
+              },
+              "right": 68
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 56,
+        "expr": [
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ether",
+                      "field": "saddr"
+                    }
+                  }
+                ]
+              },
+              "right": "@routed_mac"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "saddr"
+                    }
+                  },
+                  {
+                    "meta": {
+                      "key": "l4proto"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "dport"
+                    }
+                  }
+                ]
+              },
+              "right": "@init_in4"
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 57,
+        "expr": [
+          {
+            "match": {
+              "op": "!=",
+              "left": {
+                "&": [
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "flags"
+                    }
+                  },
+                  {
+                    "|": [
+                      "syn",
+                      "ack"
+                    ]
+                  }
+                ]
+              },
+              "right": "syn"
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "payload": {
+                  "protocol": "tcp",
+                  "field": "dport"
+                }
+              },
+              "right": {
+                "range": [
+                  1024,
+                  65535
+                ]
+              }
+            }
+          },
+          {
+            "match": {
+              "op": "==",
+              "left": {
+                "concat": [
+                  {
+                    "meta": {
+                      "key": "oifname"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "ip",
+                      "field": "saddr"
+                    }
+                  },
+                  {
+                    "meta": {
+                      "key": "l4proto"
+                    }
+                  },
+                  {
+                    "payload": {
+                      "protocol": "tcp",
+                      "field": "sport"
+                    }
+                  }
+                ]
+              },
+              "right": "@reply_in4"
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "ip4_in",
+        "handle": 58,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "dhcp_meter",
+        "handle": 59,
+        "expr": [
+          {
+            "set": {
+              "op": "update",
+              "elem": {
+                "meta": {
+                  "key": "iifname"
+                }
+              },
+              "set": "@dhcp_rate",
+              "stmt": [
+                {
+                  "limit": {
+                    "rate": 4,
+                    "burst": 4,
+                    "per": "hour"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "dhcp_meter",
+        "handle": 60,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "telemetry_meter",
+        "handle": 61,
+        "expr": [
+          {
+            "set": {
+              "op": "update",
+              "elem": {
+                "meta": {
+                  "key": "iifname"
+                }
+              },
+              "set": "@tel_rate",
+              "stmt": [
+                {
+                  "limit": {
+                    "rate": 256,
+                    "burst": 0,
+                    "per": "second",
+                    "rate_unit": "kbytes",
+                    "burst_unit": "bytes"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "accept": null
+          }
+        ]
+      }
+    },
+    {
+      "rule": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "chain": "telemetry_meter",
+        "handle": 62,
+        "expr": [
+          {
+            "drop": null
+          }
+        ]
+      }
+    },
+    {
+      "set": {
+        "family": "bridge",
+        "table": "spudguard_contain",
+        "name": "dhcp_gateway",
+        "type": [
+          "ifname",
+          "ipv4_addr"
+        ],
+        "flags": [
+          "timeout"
+        ]
+      }
+    }
+  ]
+}

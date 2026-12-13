@@ -1,0 +1,12 @@
+# Source only; no enablement or host installation is authorized.
+[Unit]
+Description=SpudGuard guardian-health cadence
+
+[Timer]
+OnBootSec=1s
+OnUnitInactiveSec=1s
+AccuracySec=100ms
+Unit=spudguard-guardian-health.service
+
+[Install]
+WantedBy=timers.target

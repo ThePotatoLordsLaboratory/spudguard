@@ -1,0 +1,5 @@
+# Every issue uses a form, so each one carries the privacy check.
+# Security problems: never in a public issue. Follow SECURITY.md and use private
+# vulnerability reporting. SECURITY.md uses the Bug report form only to request a
+# missing private channel. Never post private lab data in an issue.
+blank_issues_enabled: false

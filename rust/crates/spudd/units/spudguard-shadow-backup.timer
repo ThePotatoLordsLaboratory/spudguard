@@ -1,0 +1,11 @@
+[Unit]
+Description=Back up SpudGuard shadow manager state once a day
+
+[Timer]
+OnCalendar=*-*-* 01:15:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=spudguard-shadow-backup.service
+
+[Install]
+WantedBy=timers.target

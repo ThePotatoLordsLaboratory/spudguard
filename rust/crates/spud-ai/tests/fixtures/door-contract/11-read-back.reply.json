@@ -1,0 +1,1 @@
+{"call":"read_back","mode":"trial","ok":{"agreement":"agree","class":"block_address","decision":"would_act","executor":{"performed":false,"verified":"not_performed"},"plan":{"lease_s":900,"undo":"kernel_timeout"},"proposal_id":"proposal-0001","reasons":["two_lines_agree"]},"performs_nothing":true,"schema":"spudguard.door.v1","seq":7,"session":"session-0001"}

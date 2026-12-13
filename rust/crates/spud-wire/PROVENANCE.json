@@ -1,0 +1,381 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-wire",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/backoff.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-03"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/codec.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/commit.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-05",
+    "CAP-WAZUH-MANAGER-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9",
+    "REA-WAZUH-MANAGER-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/enroll.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 5958",
+    "RFC 8410",
+    "RFC 8446"
+   ],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/ids.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inventory.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-16"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Add an offline inventory collector, off by default",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "986c612",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/limits.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/meter.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Count each program's connections, handshakes, batches and syncs; add an offline harness",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "45523de",
+   "commit_date": "2026-11-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/msg.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "source cites an analysis report; the writing session likely saw it (not attested)",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/tls.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [
+    "RFC 5705"
+   ],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/tls_handshake.rs",
+   "adoption_ids": [
+    "CAP-WAZUH-AGENT-02"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-WAZUH-AGENT-4.14.9"
+   ],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/clear.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "black box: routine records can stay in a bounded ring on the sensor, pulled or cleared only by the manager; off unless set",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "a99defb",
+   "commit_date": "2026-12-03",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "writer_model": "GPT-6.2 Sol",
+   "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/clear_v2.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add standalone v2 clear tickets and results",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "67c09e44",
+   "commit_date": "2026-12-04",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "GPT-6.2 Sol",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "Written by the coordinator's delegated builder for this change (GPT-6.2 Sol); the introducing commit carries no model trailer."
+  },
+  {
+   "path": "src/clear_v2/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Add standalone v2 clear tickets and results",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "67c09e44",
+   "commit_date": "2026-12-04",
+   "commit_trailer_model": "not recorded",
+   "writer_model": "GPT-6.2 Sol",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "writer_model_basis": "Written by the coordinator's delegated builder for this change (GPT-6.2 Sol); the introducing commit carries no model trailer."
+  },
+  {
+   "path": "tests/wire_hardening.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/DEFENSE-RESEARCH.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 12K: adversarial audit and hardening of spud-wire",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "b856481e",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

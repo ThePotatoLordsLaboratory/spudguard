@@ -1,0 +1,54 @@
+[Unit]
+Description=SpudGuard shadow manager: consistent backup of live state
+After=local-fs.target
+ConditionPathExists=/var/lib/spudguard-shadow/shadow-manager-1/SHADOW-LIVE
+
+[Service]
+Type=oneshot
+User=spudguard-shadow
+Group=spudguard-shadow
+ExecStart=/usr/local/libexec/spudguard/spudd backup-live --state /var/lib/spudguard-shadow/shadow-manager-1 --out /var/lib/spudguard-shadow-backup/live --max-hold-ms 2000
+# Keep the newest 14 snapshots: about two weeks at one successful backup a day (fewer days if
+# backups run more often or more days if some fail). Objects are shared and never removed here.
+ExecStartPost=/usr/local/libexec/spudguard/spudd prune-backups --out /var/lib/spudguard-shadow-backup/live --keep 14 --apply
+StateDirectory=spudguard-shadow-backup
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=30min
+# The manager's writer waits 3 s for the store. The copy may hold it for at most 2 s, and a
+# manager kept waiting longer holds its batch and stores it later; no alert is lost either way.
+# The copy is read-only at the database level. Two of the manager's databases use a
+# write-ahead log, and a reader of those must be able to update their shared index file.
+ReadWritePaths=/var/lib/spudguard-shadow
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+# Idle disk priority, so the manager and the system it runs beside are served first.
+IOSchedulingClass=idle

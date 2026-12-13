@@ -1,0 +1,63 @@
+table bridge spudguard_contain {
+ map q_out { type ifname : verdict; flags timeout; }
+ map q_in { type ifname : verdict; flags timeout; }
+ set id_mac { type ifname . ether_addr; flags timeout; }
+ set id_ip4 { type ifname . ipv4_addr; flags timeout; }
+ set id_arp { type ifname . ether_addr . ipv4_addr; flags timeout; }
+ set id_ip4_in { type ifname . ipv4_addr; flags timeout; }
+ set id_arp_in { type ifname . ipv4_addr; flags timeout; }
+ set routed_mac { type ifname . ether_addr; flags timeout; }
+ set arp_out { type ifname . ipv4_addr; flags timeout; }
+ set arp_in { type ifname . ipv4_addr; flags timeout; }
+ set init_out4 { type ifname . ipv4_addr . inet_proto . inet_service; flags timeout; }
+ set reply_out4 { type ifname . ipv4_addr . inet_proto . inet_service; flags timeout; }
+ set init_in4 { type ifname . ipv4_addr . inet_proto . inet_service; flags timeout; }
+ set reply_in4 { type ifname . ipv4_addr . inet_proto . inet_service; flags timeout; }
+ set dhcp_gateway { type ifname . ipv4_addr; flags timeout; }
+ set dhcp_out { type ifname; flags timeout; }
+ set dhcp_in { type ifname . ether_addr . ipv4_addr; flags timeout; }
+ set dhcp_rate { type ifname; flags dynamic,timeout; timeout 2h; }
+ set tel_rate { type ifname; flags dynamic,timeout; timeout 10m; }
+ chain pre { type filter hook prerouting priority -250; policy accept; iifname vmap @q_out; }
+ chain post { type filter hook postrouting priority -250; policy accept; oifname vmap @q_in; }
+ chain restrict_out {
+  iifname . ether saddr != @id_mac drop
+  ether type arp jump arp_out_guard
+  ether type ip jump ip4_out
+  drop
+ }
+ chain arp_out_guard {
+  arp htype 1 arp ptype ip arp hlen 6 arp plen 4 arp operation { request, reply } iifname . arp saddr ether . arp saddr ip @id_arp iifname . arp daddr ip @arp_out accept
+  drop
+ }
+ chain ip4_out {
+  ip frag-off & 0x3fff != 0 drop
+  iifname @dhcp_out ip saddr 0.0.0.0 ether daddr ff:ff:ff:ff:ff:ff ip daddr 255.255.255.255 udp sport 68 udp dport 67 jump dhcp_meter
+  iifname . ip saddr != @id_ip4 drop
+  iifname @dhcp_out ip daddr 255.255.255.255 udp sport 68 udp dport 67 jump dhcp_meter
+  iifname . ip daddr @dhcp_gateway udp sport 68 udp dport 67 jump dhcp_meter
+  meta l4proto tcp iifname . ip daddr . meta l4proto . tcp dport @init_out4 jump telemetry_meter
+  tcp flags & (syn | ack) != syn tcp dport 1024-65535 iifname . ip daddr . meta l4proto . tcp sport @reply_out4 accept
+  drop
+ }
+ chain restrict_in {
+  ether type arp jump arp_in_guard
+  ether type ip jump ip4_in
+  drop
+ }
+ chain arp_in_guard {
+  arp htype 1 arp ptype ip arp hlen 6 arp plen 4 arp operation { request, reply } oifname . arp daddr ip @id_arp_in oifname . arp saddr ip @arp_in accept
+  drop
+ }
+ chain ip4_in {
+  ip frag-off & 0x3fff != 0 drop
+  oifname . ether saddr . ip saddr @dhcp_in ip daddr { 255.255.255.255 } udp sport 67 udp dport 68 accept
+  oifname . ip daddr != @id_ip4_in drop
+  oifname . ether saddr . ip saddr @dhcp_in udp sport 67 udp dport 68 accept
+  meta l4proto tcp oifname . ether saddr @routed_mac oifname . ip saddr . meta l4proto . tcp dport @init_in4 accept
+  tcp flags & (syn | ack) != syn tcp dport 1024-65535 oifname . ip saddr . meta l4proto . tcp sport @reply_in4 accept
+  drop
+ }
+ chain dhcp_meter { update @dhcp_rate { iifname limit rate 4/hour burst 4 packets } accept; drop; }
+ chain telemetry_meter { update @tel_rate { iifname limit rate 256 kbytes/second } accept; drop; }
+}

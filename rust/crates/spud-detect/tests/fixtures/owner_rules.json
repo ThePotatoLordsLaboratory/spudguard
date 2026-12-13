@@ -1,0 +1,264 @@
+[
+  {
+    "name": "canary exact",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v1"
+    },
+    "expected": 100500
+  },
+  {
+    "name": "canary near boundary ''",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'pipeline-test-v'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'pipeline-test-v10'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v10"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'xpipeline-test-v1'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "xpipeline-test-v1"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'pipeline-test-v1x'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v1x"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'PIPELINE-test-v1'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "PIPELINE-test-v1"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary near boundary 'pipeline-test-v1\\n'",
+    "fields": {
+      "decoder": "json",
+      "defense_canary": "pipeline-test-v1\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary missing",
+    "fields": {
+      "decoder": "json"
+    },
+    "expected": null
+  },
+  {
+    "name": "canary wrong decoder",
+    "fields": {
+      "decoder": "text",
+      "defense_canary": "pipeline-test-v1"
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln suffix 'finding_critical'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_critical"
+    },
+    "expected": 100721
+  },
+  {
+    "name": "vuln suffix '_critical'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "_critical"
+    },
+    "expected": 100721
+  },
+  {
+    "name": "vuln suffix 'x_criticalx'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_criticalx"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_critical\\n'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_critical\n"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_CRITICAL'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_CRITICAL"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln wrong decoder critical",
+    "fields": {
+      "decoder": "text",
+      "defense_vuln_type": "x_critical"
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln suffix 'finding_high'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_high"
+    },
+    "expected": 100722
+  },
+  {
+    "name": "vuln suffix '_high'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "_high"
+    },
+    "expected": 100722
+  },
+  {
+    "name": "vuln suffix 'x_highx'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_highx"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_high\\n'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_high\n"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_HIGH'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_HIGH"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln wrong decoder high",
+    "fields": {
+      "decoder": "text",
+      "defense_vuln_type": "x_high"
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln suffix 'finding_medium'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "finding_medium"
+    },
+    "expected": 100723
+  },
+  {
+    "name": "vuln suffix '_medium'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "_medium"
+    },
+    "expected": 100723
+  },
+  {
+    "name": "vuln suffix 'x_mediumx'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_mediumx"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_medium\\n'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_medium\n"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln suffix 'x_MEDIUM'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x_MEDIUM"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln wrong decoder medium",
+    "fields": {
+      "decoder": "text",
+      "defense_vuln_type": "x_medium"
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln root boundary ''",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": ""
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln root boundary ' \\t\\n'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": " \t\n"
+    },
+    "expected": null
+  },
+  {
+    "name": "vuln root boundary 'x'",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": "x"
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln root boundary ' critical '",
+    "fields": {
+      "decoder": "json",
+      "defense_vuln_type": " critical "
+    },
+    "expected": 100720
+  },
+  {
+    "name": "vuln missing",
+    "fields": {
+      "decoder": "json"
+    },
+    "expected": null
+  }
+]

@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: "0"
+  # The test binaries are large. Debug information would fill the runner's disk.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.99.1"
+
+defaults:
+  run:
+    shell: bash
+
+# Every step sets `umask 022`: some tests check file permissions.
+jobs:
+  policy:
+    name: Privacy, provenance and links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Relative links, static graphics and generic privacy checks
+        run: |
+          umask 022
+          python3 -I -B .github/scripts/check_doc_links.py
+      - name: Install Rust
+        run: |
+          umask 022
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - name: Generic privacy checks in Rust and README
+        working-directory: rust
+        run: |
+          umask 022
+          cargo test --locked -p spud-core --test no_lab_data_in_public_tree
+      - name: Every source file has provenance
+        working-directory: rust
+        run: |
+          umask 022
+          cargo test --locked -p spud-core --test provenance_check
+
+  lint:
+    name: Format and Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          umask 022
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update --component rustfmt --component clippy
+      - name: Format
+        working-directory: rust
+        run: |
+          umask 022
+          cargo fmt --all --check
+      - name: Clippy
+        working-directory: rust
+        run: |
+          umask 022
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: Workspace tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          umask 022
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - name: Test
+        working-directory: rust
+        run: |
+          umask 022
+          cargo test --workspace --locked

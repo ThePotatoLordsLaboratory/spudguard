@@ -1,0 +1,10 @@
+[Unit]
+Description=SpudGuard sg-verify local invocation socket
+[Socket]
+ListenStream=/run/sg-verify.sock
+SocketUser=root
+SocketGroup=sg-exec
+SocketMode=0660
+Accept=yes
+[Install]
+WantedBy=sockets.target

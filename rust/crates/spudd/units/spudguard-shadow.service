@@ -1,0 +1,60 @@
+[Unit]
+Description=SpudGuard manager (local; optional advisory model review; opt-in quarantine, starts in Trial)
+Documentation=file:/usr/local/share/doc/spudguard/SHADOW-INSTALL.md
+ConditionPathExists=/etc/spudguard-shadow/site.toml
+ConditionPathExists=/etc/spudguard-shadow/source
+After=local-fs.target
+
+[Service]
+Type=exec
+# The alert file to follow is the one path in /etc/spudguard-shadow/source (ALERT_FILE=/abs/path).
+EnvironmentFile=/etc/spudguard-shadow/source
+ExecStart=/usr/local/libexec/spudguard/spudd follow --source ${ALERT_FILE} --state /var/lib/spudguard-shadow/shadow-manager-1 --site /etc/spudguard-shadow/site.toml
+User=spudguard-shadow
+Group=spudguard-shadow
+# Read access to the alert file comes from one extra group named in a drop-in, for example
+#   [Service]
+#   SupplementaryGroups=wazuh
+StateDirectory=spudguard-shadow/shadow-manager-1
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=15s
+TimeoutStopSec=30s
+# It needs no network at all, so it gets none.
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=10
+# Lowest ordinary disk priority, so the system it runs beside is served first.
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+[Install]
+WantedBy=multi-user.target

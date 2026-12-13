@@ -1,0 +1,8 @@
+[Unit]
+Description=SpudGuard bounded advisory review timer (source template)
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=1min
+Unit=spudd-tick.service
+# Deliberately no Install section: installation and activation are owner actions.

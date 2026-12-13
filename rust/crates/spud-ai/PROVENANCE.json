@@ -1,0 +1,2261 @@
+{
+ "schema": "spudguard.provenance.v1",
+ "crate": "spud-ai",
+ "note": "Records only what the repository's own records show. 'not recorded' means the records do not say; it is not a statement that the answer is favourable. This file lowers risk and makes the history auditable. It is not a legal clearance.",
+ "modules": [
+  {
+   "path": "src/audit.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-06",
+    "CAP-VIGIL-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/bin/sg-verdict-eval.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TEST-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d11def3",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/budget.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-03",
+    "CAP-LLAMACPP-08"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/d1.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-06"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/d1/tests.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/error.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, library half of build slice 2: document, text cleaning, budget fitting, three-message layout, citation scope, evaluation and qualification",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2b1602e",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/clean.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, library half of build slice 2: document, text cleaning, budget fitting, three-message layout, citation scope, evaluation and qualification",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2b1602e",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/explain.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spudd/CONTEXT-BESIDE-CASES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai: explain_context, what may explain a case, in evidence version 2",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f8b412e",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/layout.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, library half of build slice 2: document, text cleaning, budget fitting, three-message layout, citation scope, evaluation and qualification",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2b1602e",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/schema.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, library half of build slice 2: document, text cleaning, budget fitting, three-message layout, citation scope, evaluation and qualification",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2b1602e",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, library half of build slice 2: document, text cleaning, budget fitting, three-message layout, citation scope, evaluation and qualification",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2b1602e",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/front_line.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Line 1, the front line: the evidence version 2 state, the decision request in the form evidence_v2, the strict answer reader, versioned clearing thresholds and the qualification scoring",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3fdfc6d",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/front_line/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Line 1, the front line: the evidence version 2 state, the decision request in the form evidence_v2, the strict answer reader, versioned clearing thresholds and the qualification scoring",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3fdfc6d",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/gate_request.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Ask a model over HTTP exactly as the gate asks it, and a per-case report from sg-verdict-eval",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "e401bed",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/gate_request/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Ask a model over HTTP exactly as the gate asks it, and a per-case report from sg-verdict-eval",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "e401bed",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/history.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01",
+    "CAP-LLAMACPP-03",
+    "CAP-SLIPS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM",
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "changes": [
+    {
+     "task": {
+      "name": "Wave 26B model provider picker, account sign-in and discovery",
+      "basis": "Owner task and functional provider specifications only"
+     },
+     "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+     "commit_date": "2026-12-11",
+     "commit_trailer_model": "GPT-6.3 Astra",
+     "writer_model": "GPT-6.3 Astra",
+     "writer_model_basis": "recorded by the task that wrote the file",
+     "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+     "attestation": "not recorded"
+    }
+   ]
+  },
+  {
+   "path": "src/inference/mod.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01",
+    "CAP-SLIPS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM",
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/router.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01",
+    "CAP-LLAMACPP-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/ssh.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/ssh_process.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Let spudd tick reach models behind an SSH gate",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "db24346",
+   "commit_date": "2026-11-06",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/transport.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-01",
+    "CAP-SLIPS-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM",
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/investigate/mod.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/investigate/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/lib.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "changes": [
+    {
+     "task": {
+      "name": "Wave 26B model provider picker, account sign-in and discovery",
+      "basis": "Owner task and functional provider specifications only"
+     },
+     "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+     "commit_date": "2026-12-11",
+     "commit_trailer_model": "GPT-6.3 Astra",
+     "writer_model": "GPT-6.3 Astra",
+     "writer_model_basis": "recorded by the task that wrote the file",
+     "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+     "attestation": "not recorded"
+    }
+   ]
+  },
+  {
+   "path": "src/profiles.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Make AI models swappable through validated profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3823916",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/profiles/tests.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-05"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-SWAPPING-AI-MODELS"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Make AI models swappable through validated profiles",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "3823916",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/projector.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/qualify.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Judge a qualification run of a model profile and make its receipt",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "b932b0a",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/registry.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/testkit.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/triage.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-06",
+    "CAP-VIGIL-01"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [],
+   "design_docs": [
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/util.rs",
+   "adoption_ids": [],
+   "origin": "owner Python port (statement in source)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict.rs",
+   "adoption_ids": [
+    "CAP-LLAMACPP-02",
+    "CAP-LLAMACPP-04"
+   ],
+   "origin": "adopted capability (see adoption_ids)",
+   "specs": [
+    "REA-LLAMACPP-SERVER"
+   ],
+   "design_docs": [
+    "DOC-BUILD-NOW",
+    "DOC-RUST-AND-REA-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "telemetry-ports",
+    "basis": "named in the task's own source receipt; the file may predate the task"
+   },
+   "commit": "b53aa47",
+   "commit_date": "2026-11-03",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "gpt-6.1-sol",
+   "writer_model": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TEST-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d11def3",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/cli.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TEST-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d11def3",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/ev2_qualify.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, build slice 3: the qualification set in evidence version 2, generated from the library's builders, and the unsafe-answer count",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68a6896",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/ev2_qualify/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2, build slice 3: the qualification set in evidence version 2, generated from the library's builders, and the unsafe-answer count",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68a6896",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "DOC-TEST-PROGRAM"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "d11def3",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c098cc9",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/catalogue.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c098cc9",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c098cc9",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/file.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/login.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "8ba6588",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/logline.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/network.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/other.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/privilege.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/program.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/families/story.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c098cc9",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/rules.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "601d396",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/steer.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "992bcda",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Fable 5.2",
+   "task_model": "not recorded",
+   "writer_model": "Claude Fable 5.2",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Practice cases for a reviewer model: generator, scenario families from the rule catalogue, target answers and the export for fine-tuning",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "c098cc9",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/training/tests/full.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Full tests of the practice-case generator and the operator note on tuning a reviewer",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "23f2b02",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_v2.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0363c0f",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_v2/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Verdict contract version 2: rule assessment and proposed action, readers, gate routing, RG3 evaluation and change plan",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "0363c0f",
+   "commit_date": "2026-11-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "not recorded",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "tests/fixtures/front-line-states.json",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Line 1, the front line: the evidence version 2 state, the decision request in the form evidence_v2, the strict answer reader, versioned clearing thresholds and the qualification scoring",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "3fdfc6d",
+   "commit_date": "2026-11-13",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "task_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "written by the coordinator (Claude Opus 5.5) with a private measuring script from the qualification set; the states the decision model was measured on (2026-11-13)",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/mask.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai: mask secrets in every untrusted text before a model sees it",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "1935445",
+   "commit_date": "2026-11-27",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/door.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-ai/DOOR.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 7: the harness door's contract and session rules as a pure library (stage 5 step 19, slice S1)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9ad5c1c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/door/bounds.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-ai/DOOR.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 7: the harness door's contract and session rules as a pure library (stage 5 step 19, slice S1)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9ad5c1c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/door/session.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-ai/DOOR.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 7: the harness door's contract and session rules as a pure library (stage 5 step 19, slice S1)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9ad5c1c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/door/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-ai/DOOR.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 7: the harness door's contract and session rules as a pure library (stage 5 step 19, slice S1)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9ad5c1c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/door/wire.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "rust/crates/spud-ai/DOOR.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 7: the harness door's contract and session rules as a pure library (stage 5 step 19, slice S1)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "9ad5c1c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/shape.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "The shape of evidence version 2 as tables, so the manager's documents and the exam can be checked against each other",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "d98cbe3",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/cli/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 6: sg-verdict-eval report gives way by itself, and a thinking experiment",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "d69114b",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/ev2_live.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 5: the reviewer's exam in the manager's present shape",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "d0b704c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/ev2_live/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 5: the reviewer's exam in the manager's present shape",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "d0b704c",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/experiment.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 4: sg-verdict-eval report with an instruction text from a file (an experiment, never a qualification)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f6858b8",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/experiment/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 4: sg-verdict-eval report with an instruction text from a file (an experiment, never a qualification)",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "f6858b8",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/repeat.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 5: sg-verdict-eval report --repeat, how far answers move between runs",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "408862e",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/verdict_eval/repeat/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai 5: sg-verdict-eval report --repeat, how far answers move between runs",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "408862e",
+   "commit_date": "2026-11-28",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/instruction.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2 reviewer instruction derived from the answer key and measured as r1s",
+    "basis": "named by the source commit and its co-author trailer"
+   },
+   "commit": "a141e051",
+   "commit_date": "2026-11-29",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/instruction/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Evidence version 2 reviewer instruction derived from the answer key and measured as r1s",
+    "basis": "named by the source commit and its co-author trailer"
+   },
+   "commit": "a141e051",
+   "commit_date": "2026-11-29",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/case_review.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Capture pinned case-review-v1 outcomes on the forwarded evidence revision",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "6583e61a",
+   "commit_date": "2026-12-02",
+   "commit_trailer_model": "none",
+   "writer_model": "not recorded",
+   "writer_model_basis": "not recorded",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/signals.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai: canary, reconnaissance and flow-deviation signals in the reviewer's evidence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "365c7239",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/evidence_v2/signals/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "spud-ai: canary, reconnaissance and flow-deviation signals in the reviewer's evidence",
+    "basis": "subject of the introducing commit"
+   },
+   "commit": "365c7239",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/playbook_action.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14J: the playbook action plan contract and strict validator for model lines 2, 3 and 4",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "f3291c89",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/playbook_action/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14J: the playbook action plan contract and strict validator for model lines 2, 3 and 4",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "f3291c89",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line1_guard.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line1_guard/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line2_checklist.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line2_checklist/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line3_critic.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line3_critic/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/line_text.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 14M: hardened model lines: line 1 pre-filter and drift guard, line 2 checklist, line 3 critic",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "68168f15",
+   "commit_date": "2026-12-10",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "co-author trailer on the introducing commit",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/custom.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "0781d295",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/custom_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 24A: key-gated admin settings and live model and layer control",
+    "basis": "named by the task that wrote the file"
+   },
+   "commit": "0781d295",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/oauth.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 6749 (OAuth 2.0)",
+    "RFC 7636 (PKCE)",
+    "RFC 8628 (device authorization grant)"
+   ],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded",
+   "changes": [
+    {
+     "task": {
+      "name": "Wave 26B model provider picker, account sign-in and discovery",
+      "basis": "Owner task and functional provider specifications only"
+     },
+     "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+     "commit_date": "2026-12-11",
+     "commit_trailer_model": "GPT-6.3 Astra",
+     "writer_model": "GPT-6.3 Astra",
+     "writer_model_basis": "recorded by the task that wrote the file",
+     "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+     "attestation": "not recorded"
+    }
+   ]
+  },
+  {
+   "path": "src/oauth/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 6749 (OAuth 2.0)",
+    "RFC 7636 (PKCE)",
+    "RFC 8628 (device authorization grant)"
+   ],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/escalation.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 2104 (HMAC)"
+   ],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/escalation/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 2104 (HMAC)"
+   ],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/outbound.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/outbound/testing.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/outbound/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25A: custom playbook overrides, OAuth sign-in and the line 3 external agent",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "13155971",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/oauth_client.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25D: spudd and OAuth backend wiring",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "6e19e77c",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/oauth_client_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [],
+   "task": {
+    "name": "Wave 25D: spudd and OAuth backend wiring",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "6e19e77c",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/provider_catalog.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 7636",
+    "RFC 8628"
+   ],
+   "task": {
+    "name": "Wave 26B model provider picker, account sign-in and discovery",
+    "basis": "Owner task and functional provider specifications only"
+   },
+   "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/provider_catalog_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 7636",
+    "RFC 8628"
+   ],
+   "task": {
+    "name": "Wave 26B model provider picker, account sign-in and discovery",
+    "basis": "Owner task and functional provider specifications only"
+   },
+   "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/provider_verify.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 7636",
+    "RFC 8628"
+   ],
+   "task": {
+    "name": "Wave 26B model provider picker, account sign-in and discovery",
+    "basis": "Owner task and functional provider specifications only"
+   },
+   "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/inference/http/provider_verify_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 7636",
+    "RFC 8628"
+   ],
+   "task": {
+    "name": "Wave 26B model provider picker, account sign-in and discovery",
+    "basis": "Owner task and functional provider specifications only"
+   },
+   "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/oauth_tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/MODEL-LINES.md"
+   ],
+   "standards": [
+    "RFC 7636",
+    "RFC 8628"
+   ],
+   "task": {
+    "name": "Wave 26B model provider picker, account sign-in and discovery",
+    "basis": "Owner task and functional provider specifications only"
+   },
+   "commit": "71f3406a08ae9f3102deebb4c31cdbdf3851c7b6",
+   "commit_date": "2026-12-11",
+   "commit_trailer_model": "GPT-6.3 Astra",
+   "writer_model": "GPT-6.3 Astra",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "Provider names, addresses, authentication types and functional documentation only. No external implementation source.",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_http.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35F-Engine: universal network-host HTTP/TLS/HMAC quarantine dispatcher",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "4cdb94b4",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_repair.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35B-Core: Line 3 bounded quarantine investigation and reversible repair session",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2d158276",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/quarantine_repair/tests.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 35B-Core: Line 3 bounded quarantine investigation and reversible repair session",
+    "basis": "named in the task brief that created the file"
+   },
+   "commit": "2d158276",
+   "commit_date": "2026-12-12",
+   "commit_trailer_model": "Claude Opus 5.5",
+   "writer_model": "Claude Opus 5.5",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  }
+ ]
+}

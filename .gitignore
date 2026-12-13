@@ -1,0 +1,7 @@
+# Your own settings, evidence and keys. Never commit them.
+/private/
+
+/rust/target/
+__pycache__/
+*.py[cod]
+.venv/

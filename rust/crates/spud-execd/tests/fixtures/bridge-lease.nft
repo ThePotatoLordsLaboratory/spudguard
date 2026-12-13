@@ -1,0 +1,24 @@
+destroy element bridge spudguard_contain q_out { "tap9901i0" }
+add element bridge spudguard_contain q_out { "tap9901i0" timeout 117s : jump restrict_out }
+destroy element bridge spudguard_contain q_in { "tap9901i0" }
+add element bridge spudguard_contain q_in { "tap9901i0" timeout 117s : jump restrict_in }
+destroy element bridge spudguard_contain id_mac { "tap9901i0" . 02:00:00:00:01:02 }
+add element bridge spudguard_contain id_mac { "tap9901i0" . 02:00:00:00:01:02 timeout 117s }
+destroy element bridge spudguard_contain id_ip4 { "tap9901i0" . 192.0.2.110 }
+add element bridge spudguard_contain id_ip4 { "tap9901i0" . 192.0.2.110 timeout 117s }
+destroy element bridge spudguard_contain id_ip4_in { "tap9901i0" . 192.0.2.110 }
+add element bridge spudguard_contain id_ip4_in { "tap9901i0" . 192.0.2.110 timeout 117s }
+destroy element bridge spudguard_contain id_arp_in { "tap9901i0" . 192.0.2.110 }
+add element bridge spudguard_contain id_arp_in { "tap9901i0" . 192.0.2.110 timeout 117s }
+destroy element bridge spudguard_contain id_arp { "tap9901i0" . 02:00:00:00:01:02 . 192.0.2.110 }
+add element bridge spudguard_contain id_arp { "tap9901i0" . 02:00:00:00:01:02 . 192.0.2.110 timeout 117s }
+destroy element bridge spudguard_contain routed_mac { "tap9901i0" . 02:00:00:00:ff:01 }
+add element bridge spudguard_contain routed_mac { "tap9901i0" . 02:00:00:00:ff:01 timeout 117s }
+destroy element bridge spudguard_contain arp_out { "tap9901i0" . 192.0.2.139 }
+add element bridge spudguard_contain arp_out { "tap9901i0" . 192.0.2.139 timeout 117s }
+destroy element bridge spudguard_contain arp_in { "tap9901i0" . 192.0.2.139 }
+add element bridge spudguard_contain arp_in { "tap9901i0" . 192.0.2.139 timeout 117s }
+destroy element bridge spudguard_contain reply_out4 { "tap9901i0" . 192.0.2.139 . tcp . 22 }
+add element bridge spudguard_contain reply_out4 { "tap9901i0" . 192.0.2.139 . tcp . 22 timeout 117s }
+destroy element bridge spudguard_contain init_in4 { "tap9901i0" . 192.0.2.139 . tcp . 22 }
+add element bridge spudguard_contain init_in4 { "tap9901i0" . 192.0.2.139 . tcp . 22 timeout 117s }

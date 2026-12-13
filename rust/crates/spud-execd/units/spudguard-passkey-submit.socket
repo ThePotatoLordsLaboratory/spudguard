@@ -1,0 +1,10 @@
+[Unit]
+Description=SpudGuard bounded passkey admission relay (unqualified)
+[Socket]
+ListenStream=/run/spudguard-passkey-submit.sock
+SocketUser=root
+SocketGroup=sg-approval
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+# Deliberately no Install section.

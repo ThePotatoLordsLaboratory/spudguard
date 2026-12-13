@@ -1,0 +1,2454 @@
+{
+  "cases": [
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 0
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 1
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 2
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 4
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 5
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 13
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": true
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": null
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": "3"
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3.0
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5402",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": 5407,
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5501",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5502",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5403",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": null,
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "008",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "002",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": null,
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": [],
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": {},
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-b.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "other"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": null
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "pam"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sshd"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": null
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-b.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": null,
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "su",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": null,
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "exadmin"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": null
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "root",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": null,
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/tmp",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": null,
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status --all",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status;id",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py restore",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": null,
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": null,
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": [],
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": "invalid",
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": null
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": []
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": "invalid"
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": null,
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": [],
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": "invalid",
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": null,
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": null,
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": [],
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": "invalid",
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": null,
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": [],
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": "invalid",
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "error": true
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status\n",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": true,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status;id",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:  root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "other",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "journald",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    },
+    {
+      "collector": "collector.example.test",
+      "record": {
+        "agent": {
+          "id": "021",
+          "name": "nas-a.example.test"
+        },
+        "data": {
+          "command": "/opt/example-supervisor/status.py status",
+          "dstuser": "exadmin",
+          "pwd": "/opt/example-supervisor",
+          "srcuser": "root"
+        },
+        "decoder": {
+          "name": "sudo"
+        },
+        "full_log": "Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD=/opt/example-supervisor ; USER=exadmin ; COMMAND=/opt/example-supervisor/status.py status",
+        "location": "operator-import",
+        "predecoder": {
+          "hostname": "nas-a.example.test",
+          "program_name": "sudo",
+          "timestamp": "Nov 01 14:07:08"
+        },
+        "rule": {
+          "id": "5407",
+          "level": 3
+        }
+      },
+      "result": {
+        "counter": "routine_stopgap_nas_gpu_supervisor_status_retained",
+        "routine": false,
+        "state": {}
+      }
+    }
+  ],
+  "source_sha256": "dfd66ccb93b2d67f1322c33cc53ffe587a935f0b1f6638456a885c22468f02fc"
+}

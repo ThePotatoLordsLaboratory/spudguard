@@ -1,0 +1,2612 @@
+== round: store
+main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
+main.detection_checkpoint rows=1 sha256=70ddc2fe30aef5137fef15db87d9c5cf8e41c83dd2bfb03a3a2332ce346e9dda
+main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_origin rows=1 sha256=ec604dd6b0d443de654c8b14d0d7ee78f35e489862849c2ebd501689c700d89d
+main.detection_refusals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.live_review_calls rows=4 sha256=6b9744878c2495f519f3008e1f3d42c8ae0af4c542462ca985981dd119d67e54
+main.manager_action_days rows=35 sha256=66067e6ad8dc23a204118d1c87f67a37356db66eaaa4c98f0088c4c126a346ba
+main.manager_action_decided rows=100 sha256=202291005ee266f5d546e275f26e6c9840d49c82c8089ab8016e498c92480aef
+main.manager_action_evidence rows=1 sha256=aa2f54f2c254321be0bde469966ea62828289108f8df03aa03d143b22441cfbe
+main.manager_action_logins rows=20 sha256=3f31a06f6b994405c725ac843a48002226f0440a2d9f17b76b4f8b699c7c238c
+main.manager_action_round_cases rows=20 sha256=dc6c223d70f2b1606478e3f2b4eec1c8d24d27e051a02f9e9bcb1d8fc6e75023
+main.manager_action_round_days rows=7 sha256=26a7662aae4172ae61206d17c7496c3c8cf1c01fb4f0d46492de2e42d87f300d
+main.manager_action_round_state rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_action_round_waiting rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_action_rounds rows=1 sha256=9e1f325af5f60e394f89c8874220c2939e2278feb8a289d052c5a2f16d4c8faf
+main.manager_action_sessions rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_action_waits rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_days rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_endings rows=3 sha256=b9adfb12e5067ac6cf7ce18de24acdb8284dc1ab2eb0d1f07536d5ab8becb4d9
+main.manager_case_facts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_high_days rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_links rows=20 sha256=0ffe3ce0d8a1ff84839e600b46f57dee813d0e58697b91435ebd382cbea3cfee
+main.manager_case_novelty rows=20 sha256=b13dbb5369596dfe31ed9de1387c8e8e50a0ddf1f64731bab99ecf06a2ec998c
+main.manager_closing_counting rows=1 sha256=f745b23dbb762f1b9d1f53afbde87f5476f709bbcdd55e8cd275ee65c7b0437b
+main.manager_closing_days rows=14 sha256=b03904d7707e00f3c682424af673b6eeb89260a7dd351c68bbcec33259d43dd0
+main.manager_closing_sample_start rows=1 sha256=05c34297d1669af2a3f4a0eb84890d889f6182222ee422529305968770c76f17
+main.manager_closing_samples rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_day_counting rows=1 sha256=0dc9959155488f9564c8ab20ee9481161b1e682917b7ced5fe5a2141d42126e7
+main.manager_day_counting_spans rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_feed_admissions rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_feed_urgent rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_first_parts rows=5 sha256=2d7c966355b4c2b43d86907b72443125de3f201d4d40b414b64e8b11a82c7757
+main.manager_first_seen rows=2 sha256=72107bb162161e4fbb8b1dcdde7b5d16848d567ced8da3d9a2476d3801cee144
+main.manager_history_fill rows=1 sha256=6d7dab22823425b16d71089cc070195a232413f5b780d2490474f2d5d6e254d0
+main.manager_playbook_days rows=6 sha256=32b3fed9cdfb84f39fee6f402c52d6d5513eeec2071e6bdac1be5b7465edad6e
+main.manager_playbook_outcomes rows=20 sha256=74a04b8df7466e7378a1ebf22a1394df8af208c3f3e598400c17f0a1e60c90cd
+main.manager_playbook_proposals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_playbook_repeats rows=20 sha256=2679973888ed9eab9e62544e83ac0f21137c226ec9372223c13ba85438e9afb8
+main.manager_playbook_seen rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_playbook_state rows=2 sha256=d0603eb5bed86ad04fc87e77756bb84b9d16ab2e2b7f546c3bf4c9af0d02e61e
+main.manager_replay_sources rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_review_contract rows=1 sha256=0dec7c290309158171ab3eb0ddd6d13ec232bf9c81f5dffc13a0d5a4ef3f5b94
+main.manager_review_days rows=12 sha256=529a9cd207e6025a14f4384700e12852d10dc91d80f0bcf49cfc0e53d9db6ed3
+main.manager_review_sent rows=3 sha256=bf42429a616744b800c0ec72b8d2b2ac4655d447dd554a3e1116a90b157ed9b6
+main.manager_review_sent_v2 rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_review_state rows=1 sha256=421c66672646d6851fe5eb329f0865b14fa70c2fcabad86de174ee8087a1b1b9
+main.manager_review_would_be rows=17 sha256=17be8cc3e12c2abed0c45f01db84c1623839c0d96c84d440c769fe4ee1ae9983
+main.manager_reviews rows=3 sha256=5e192b19fd3c90de96acef9c36d02f6350f566191ede34244dbdacd39e95f22b
+main.manager_wire_cursors rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_health rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_origin rows=1 sha256=303af2c8aabd10a0a2084eb83a14f3f815ece2d3ac764819afcc2bb1935967eb
+main.manager_wire_peers rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_records rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_attempts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_batches rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_counters rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notifications rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.sqlite_sequence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.auto_class_modes rows=4 sha256=f32977940385b41ef83558c3b5a765877820e280cffd7efe19777be0bbc00794
+closings.auto_outcomes rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.deferred_counts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.deferred_decisions rows=15 sha256=fcf7f8517cd3ec16bf4871756d8102d999373773ed84f00c9a2cbfe65cdd2666
+closings.deferred_evicted rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.phone_high_cases rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.phone_high_scan rows=2 sha256=48e3689552dc90d9da2a6870c5489aaf91253cdb44b59a4d423b922aa7e774e6
+closings.phone_shadow_events rows=16 sha256=abc8579d6fea36d9fb413195428c53b0c220f45f321e7169afbc7e194ae1ba5d
+closings.schema_version rows=2 sha256=e5c13589c2fb74ca612f751b2431ee23e8ee13fe87cc506b030d2fbfdccc4089
+actions.action_class_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+actions.action_class_modes rows=5 sha256=b16437fcf323c769b80b15231e24ec426c6da1b0003a822a494fd9bc120a4900
+actions.action_outcomes rows=1 sha256=910f792cf8b998efb460b7e3f28fd225061cee3535036d5bfc15d7fa4cb9742b
+actions.action_requests rows=1 sha256=020498e00b2cece88fe8ef3dcdc62be8e86a1458da6feadaa394c157c05d2c7f
+actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad73a7b0793d1d67652edeb6
+== round: health
+{
+  "actions": {
+    "classes": {
+      "block_address": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {},
+        "outcomes_today": {
+          "card": 19,
+          "would_act": 1
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 19,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 1,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 1,
+          "not_disputed_by_stance": {
+            "neither": 1
+          }
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 1,
+        "would_act_today": 1,
+        "would_not_act_today": {
+          "evidence_not_corroborated": 19
+        }
+      },
+      "collect_evidence": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 0,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {
+          "no_active_lease_known": 20
+        },
+        "not_supplied_today": {},
+        "outcomes_today": {},
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "starts_live",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "live",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {}
+      },
+      "exact_undo_fix": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 0,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {
+          "no_fix_proposed": 20
+        },
+        "not_supplied_today": {},
+        "outcomes_today": {},
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_only_in_this_build",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {}
+      },
+      "isolate_guest": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {
+          "contained": 20,
+          "eligible": 20,
+          "executor_lease_counts": 20,
+          "model_verdicts": 20,
+          "threat_ongoing": 20
+        },
+        "outcomes_today": {
+          "card": 20
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {
+          "cap_count_not_known": 20,
+          "case_not_critical": 20,
+          "contained_not_known": 20,
+          "eligible_not_known": 20,
+          "threat_not_known": 20,
+          "too_few_models_agree": 20
+        }
+      },
+      "restrict_guest": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {
+          "contained": 20,
+          "eligible": 20,
+          "executor_lease_counts": 20,
+          "model_verdicts": 20,
+          "threat_ongoing": 20
+        },
+        "outcomes_today": {
+          "card": 20
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {
+          "cap_count_not_known": 20,
+          "contained_not_known": 20,
+          "eligible_not_known": 20,
+          "threat_not_known": 20,
+          "too_few_models_agree": 20
+        }
+      }
+    },
+    "day": 20833,
+    "errors": 0,
+    "go_live_min_would_act": 20,
+    "last_error": null,
+    "ledger_bytes": 73728,
+    "logins": {
+      "accepted_today": 0,
+      "bound": 20000,
+      "evicted_today": 0,
+      "failures_kept": 20,
+      "failures_today": 20,
+      "session_addresses": 0,
+      "session_bound": 4096,
+      "session_overflows_today": 0
+    },
+    "mode": "shadow",
+    "never_acted": {
+      "acted_rows": 0,
+      "dispatching_requests": 0
+    },
+    "not_decided_today": {},
+    "pruned_today": {},
+    "refused_live": 0,
+    "site_lists_supplied": {
+      "approved_machines": true,
+      "gateways": true,
+      "management": true,
+      "name_servers": true,
+      "notification_route": true,
+      "own_networks": true,
+      "owner_addresses": true,
+      "time_sources": true
+    },
+    "skipped_paused": 0,
+    "waits": {
+      "facts_lost_today": 0,
+      "open": 0,
+      "opened_today": 0,
+      "resolved_today": {}
+    }
+  },
+  "agent_cases": {
+    "admission": {
+      "admitted": 0,
+      "duplicates": 0,
+      "integrity_holds": 0,
+      "pending": 0,
+      "pending_legacy": 0,
+      "pending_snapshots": 0,
+      "refused": 0
+    },
+    "ahead_records": 0,
+    "announcements": {
+      "announced": 0,
+      "live": 0,
+      "mismatch": 0,
+      "mismatch_by_reason": {
+        "content_unchanged": 0,
+        "no_content_hash": 0,
+        "other_content": 0,
+        "outside_window": 0,
+        "removed": 0,
+        "still_being_written": 0
+      },
+      "mismatch_not_completed": 0,
+      "not_comparable": 0,
+      "note_error": null,
+      "removal_completed": 0,
+      "removals_completed": 0,
+      "unresolved": 0,
+      "unresolved_list": [],
+      "unresolved_looks": []
+    },
+    "baseline": {
+      "before_rows": 80,
+      "evicted": {
+        "before": 0,
+        "part": 0,
+        "shape": 0
+      },
+      "fill": {
+        "counted": 0,
+        "position": 0,
+        "skipped_not_kept": 0,
+        "state": "complete",
+        "until": 0
+      },
+      "fill_error": null,
+      "max_before_rows": 131072,
+      "max_rows": 65536,
+      "part_rows": 4,
+      "shape_rows": 3
+    },
+    "clock": 1800000190,
+    "decided": 20,
+    "detection_state": {
+      "cold_start": "no_state",
+      "cold_start_code": "state_absent",
+      "cold_starts_total": 1,
+      "corrupt_cold_starts_total": 0,
+      "generation": 1,
+      "last_save_error": null,
+      "max_save_micros": "<scrubbed>",
+      "max_state_bytes": 2143,
+      "quarantined": false,
+      "restore": null,
+      "restored": false,
+      "save_failures": 0,
+      "saves": 1,
+      "schema": "spudguard.detect-state.v2",
+      "total_save_micros": "<scrubbed>",
+      "unchanged_skips": 0,
+      "unsaved_events": 0
+    },
+    "device_renumbered": 0,
+    "event_time": {
+      "ahead_events": 0,
+      "asset_evictions": 0,
+      "burst_hold_seconds": 20,
+      "counting_span_seconds": 360,
+      "decided_beyond_position": 0,
+      "engine_errors": 0,
+      "forced_releases": 0,
+      "held": 0,
+      "ignored_results": 0,
+      "late_by_stream": {
+        "audit": 0,
+        "fim": 0,
+        "journal": 0,
+        "other": 0,
+        "tail": 0,
+        "unnamed": 0
+      },
+      "late_events": 0,
+      "merge_expired": 0,
+      "order_lost": 0,
+      "read_through": 20,
+      "released_early": 0,
+      "reorder_seconds": 20,
+      "stream_lag": null
+    },
+    "evidence_only_codes": {},
+    "fold": {
+      "attachable": 0,
+      "bounds": {
+        "burst_cap_seconds": 300,
+        "burst_seconds": 60,
+        "episode_cap_seconds": 600,
+        "hold_seconds": 90,
+        "late_seconds": 21600,
+        "no_pid_seconds": 5,
+        "open": 512,
+        "open_per_machine": 64,
+        "repeat_seconds": 600,
+        "repeat_span_seconds": 3600
+      },
+      "enabled": true,
+      "open_episodes": 0,
+      "since_start": {
+        "forced_closes": 0,
+        "keys_evicted": 0,
+        "load_errors": 0
+      },
+      "today": {
+        "alerting_records": 20,
+        "by_kind": {
+          "alone": {
+            "cases": 2,
+            "open": 0,
+            "records": 2
+          },
+          "files": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          },
+          "login": {
+            "cases": 18,
+            "open": 0,
+            "records": 18
+          },
+          "single": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          },
+          "sudo": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          }
+        },
+        "cases": 20,
+        "forced_closes": 0,
+        "late_members": 0,
+        "late_own_cases": 0,
+        "repeat_episodes": 0,
+        "repeat_records": 0,
+        "shutdown_closes": 0
+      }
+    },
+    "forced_records": 0,
+    "high_today": {
+      "count": 2,
+      "counted": "part",
+      "counted_from": 1800000260.0,
+      "counted_until": null,
+      "group_looks": [
+        {
+          "look": null,
+          "looks": 0,
+          "machine": "host1",
+          "mark": "e0-2-37ebbc0014529cc2",
+          "rule": "5763",
+          "unreadable": 0
+        }
+      ],
+      "groups": [
+        [
+          "host1",
+          "5763",
+          2
+        ]
+      ],
+      "more": 0,
+      "more_groups": 0,
+      "rule_words": {
+        "5763": "Many failed SSH passwords from one address quickly."
+      }
+    },
+    "history_key_losses": {
+      "counter_scope": "since_start",
+      "rules": {},
+      "rules_losing_keys": [],
+      "rules_losing_keys_count": 0,
+      "rules_with_losses": 0
+    },
+    "hold_reason": null,
+    "holding": false,
+    "holds_since_start": 0,
+    "last_error": null,
+    "late_records": 0,
+    "mode": "shadow",
+    "native": {
+      "errors": 0,
+      "findings": 0,
+      "named": 0,
+      "unreadable_lines": 0
+    },
+    "outcomes": {
+      "case": 0,
+      "evidence_only": 0,
+      "no_match": 0,
+      "routine": 0,
+      "unclassified": 0,
+      "would_be_case": 20
+    },
+    "position": 20,
+    "routine_bindings": {
+      "count": 11,
+      "unmatched_7_days": 11
+    },
+    "routine_bindings_today": {},
+    "row_looks": {
+      "forgotten": null
+    },
+    "session_state": "none",
+    "stored_through": 20,
+    "undecided": 0,
+    "unmapped_devices": 0,
+    "unmapped_records": 0
+  },
+  "agent_devices": {
+    "fault_clears_after_quiet_seconds": 86400,
+    "fault_detail_omitted": 0,
+    "health_records": {
+      "counter_scope": "since_start",
+      "detail_malformed": 0,
+      "last_error": null,
+      "malformed": 0,
+      "read": 0,
+      "scan_jumps": 0,
+      "scanned_through": 20
+    },
+    "id_check": {
+      "held_never_delivered": 0,
+      "named_never_delivered": 0,
+      "unnamed_devices": 0
+    },
+    "named": [
+      {
+        "agent_id": "002",
+        "delivered": true,
+        "health": {
+          "seen": false
+        },
+        "name": "host1",
+        "named_seconds": 240,
+        "silent_seconds": 240
+      }
+    ],
+    "named_total": 1,
+    "restart_announcements": {
+      "grace_seconds": 300,
+      "held": 0,
+      "live": 0,
+      "note_error": null
+    },
+    "silent_after_seconds": 900,
+    "unnamed": {
+      "devices": 0,
+      "silent": 0
+    },
+    "watch_holes": {
+      "folders_by_reason": {},
+      "groups": [],
+      "hole_detail_omitted": 0,
+      "root_readers_not_working": 0,
+      "roots_more": 0,
+      "sensors": 0,
+      "sensors_by_root": {},
+      "sensors_naming": 0,
+      "unnamed_holes": 0
+    }
+  },
+  "brief": {
+    "day_log": {
+      "build": null,
+      "last_error": null,
+      "loaded": "none",
+      "save_failures": 0
+    },
+    "writer": "<scrubbed>"
+  },
+  "closing": {
+    "caps": {
+      "closes_nothing": true,
+      "machines_over_today": [],
+      "max_per_machine_per_day": 20,
+      "max_per_pattern_per_day": 10,
+      "mode": "trial",
+      "over_today": {
+        "any": 0,
+        "machine": 0,
+        "pattern": 0
+      },
+      "rules_over_today": []
+    },
+    "case_facts": {
+      "bound": 12000,
+      "evicted_today": 0,
+      "rows": 0
+    },
+    "case_novelty": {
+      "bound": 12000,
+      "evicted_today": 0,
+      "rows": 20
+    },
+    "cases_with_new_part_today": 3,
+    "classes": {
+      "model_expected": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "repeat_of_closed": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "site_binding": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "unreviewed_after_a_day": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      }
+    },
+    "day": 20833,
+    "decided_today": 20,
+    "deferred": {
+      "decided_today": 0,
+      "dropped_today": 0,
+      "due_now": 0,
+      "errors_today": 0,
+      "evicted": 0,
+      "held_earlier_disputed": 0,
+      "postponed_today": 0,
+      "put_today": 16,
+      "refused_evicted": 0,
+      "refused_today": 0,
+      "unreadable": 0,
+      "waiting": 15
+    },
+    "errors": 0,
+    "first_appearances_today": 2,
+    "first_parts": {
+      "bound": 32768,
+      "evicted_today": 0,
+      "rows": 5
+    },
+    "first_seen": {
+      "bound": 4096,
+      "evicted_today": 0,
+      "pairs": 2
+    },
+    "go_live_min_would_close": 500,
+    "held_counted": "part",
+    "held_today": 4,
+    "history": {
+      "ending_rows": 3,
+      "evicted_today": 0,
+      "fill": {
+        "counted": 0,
+        "no_shape": 0,
+        "position": 0,
+        "state": "complete",
+        "until": 0
+      },
+      "keep_days": 90,
+      "link_rows": 20,
+      "max_ending_rows": 20000,
+      "max_link_rows": 65536,
+      "without_shape_today": 0
+    },
+    "last_error": null,
+    "ledger_bytes": 172032,
+    "ledger_size": {
+      "awaiting_check_rows": 0,
+      "facts_bytes": 0,
+      "keep_days": 35,
+      "never_again_rows": 0,
+      "rows": 0
+    },
+    "mode": "shadow",
+    "never_holds_today": {
+      "never_first_appearance": 3,
+      "never_high_or_critical": 2
+    },
+    "never_holds_today_by_basis": {
+      "never_first_appearance": {
+        "fact": 3,
+        "not_supplied": 0
+      },
+      "never_high_or_critical": {
+        "fact": 2,
+        "not_supplied": 0
+      }
+    },
+    "not_decided_today": {},
+    "refused_live": 0,
+    "samples": {
+      "answered_without_mark": 0,
+      "closes_nothing": true,
+      "draws": [],
+      "start_day": 20833,
+      "waiting": [],
+      "waiting_for_check": 0
+    },
+    "skipped_paused": 0,
+    "stays_open_no_class_today": 16,
+    "unreviewed_not_old_enough_today": 16
+  },
+  "cold": {
+    "archive_file_bytes": 12288,
+    "part_limit": 4096,
+    "sealed_bytes": 0,
+    "sealed_parts": 0,
+    "sealed_records": 0,
+    "waiting_records": 0
+  },
+  "counters": {},
+  "coverage_gaps": 0,
+  "detection_state": {
+    "cold_start": "no_state",
+    "cold_start_code": "state_absent",
+    "cold_starts_total": 1,
+    "corrupt_cold_starts_total": 0,
+    "generation": 0,
+    "last_save_error": null,
+    "max_save_micros": "<scrubbed>",
+    "max_state_bytes": 0,
+    "quarantined": false,
+    "restore": null,
+    "restored": false,
+    "save_failures": 0,
+    "saves": 0,
+    "schema": null,
+    "total_save_micros": "<scrubbed>",
+    "unchanged_skips": 0,
+    "unsaved_events": 0
+  },
+  "disk": {
+    "checked_at": "<scrubbed>",
+    "failures": 0,
+    "places": {}
+  },
+  "execution": "none",
+  "feeds": {
+    "agents": {
+      "ack": "<tmp>/manager-ack/consumer-ack.json",
+      "acknowledgement": {
+        "devices": 1,
+        "state": "written",
+        "writes": 1
+      },
+      "bytes_behind": 0,
+      "devices": 1,
+      "duplicates": 0,
+      "files_behind": 0,
+      "files_finished": 0,
+      "finished_file_removed": 0,
+      "gaps": 0,
+      "gaps_unrecorded": 0,
+      "last_error": null,
+      "lines_read": 20,
+      "offset": 23562,
+      "path": "<tmp>/gateway-export/export.jsonl",
+      "pause_reason": null,
+      "paused_polls": 0,
+      "rejected": {},
+      "sequence_gaps": 0,
+      "state": "following",
+      "store": {
+        "ageing": {
+          "abandoned_parts": 0,
+          "archive_bytes": 0,
+          "archive_fill": 0.0,
+          "archive_max_bytes": 8589934592,
+          "archive_state": "ok",
+          "duplicates_sealed": 0,
+          "expired_parts": 0,
+          "expired_today": 0,
+          "expiry_wait_reason": null,
+          "expiry_waits": 0,
+          "failures": 0,
+          "failures_in_a_row": 0,
+          "hot_days": 7,
+          "keep_ordinary_days": 90,
+          "last_error": null,
+          "last_part_at": null,
+          "parts": {
+            "kept": 0,
+            "ordinary": 0
+          },
+          "parts_today": 0,
+          "pressure": false,
+          "removed_today": 0,
+          "removed_total": 0,
+          "sealed_today": 0,
+          "sealed_total": 0,
+          "state": "waiting"
+        },
+        "bytes": 315392,
+        "fill": 0.0,
+        "max_bytes": 1073741824,
+        "max_records": 2000000,
+        "records": 20
+      },
+      "stored": 20
+    }
+  },
+  "freshness": {
+    "calendar": [],
+    "counts": {},
+    "inputs": {
+      "agents": "no_limit"
+    },
+    "jobs": {},
+    "lines": [],
+    "lines_more": 0,
+    "status": {}
+  },
+  "generated_at": 1800000500.0,
+  "history_key_losses": {
+    "counter_scope": "since_start",
+    "rules": {},
+    "rules_losing_keys": [],
+    "rules_losing_keys_count": 0,
+    "rules_with_losses": 0
+  },
+  "holding_batch": false,
+  "host_resources": {
+    "cpu_cores": 1.0,
+    "ingest_batch_limit": 1000,
+    "max_blocking_threads": 4,
+    "max_concurrent_ai_reviews": 1,
+    "memory_budget_mib": 256,
+    "multi_thread": false,
+    "preset": "lightweight",
+    "sqlite_cache_kib": 32768,
+    "threads": "single",
+    "worker_threads": 1
+  },
+  "hot_bytes": 667648,
+  "hot_capacity_events": 10000,
+  "hot_cases": {},
+  "hot_hold_seconds": 21600,
+  "hot_queue": {
+    "bookkeeping_worst_bytes": 389707648,
+    "bytes_by_part": {
+      "actions": 77824,
+      "cases": 65536,
+      "closing": 57344,
+      "feeds": 36864,
+      "history": 20480,
+      "line2": 114688,
+      "line3": 45056,
+      "other": 167936,
+      "playbooks": 69632
+    },
+    "bytes_by_part_at": 1800000340.0,
+    "bytes_by_part_failures": 0,
+    "capacity_bytes": 687865856,
+    "evicted": {},
+    "ordinary_byte_limit": 601882624,
+    "ordinary_room_bytes": 601214976,
+    "planned_case_bytes": 16384,
+    "used_bytes": 667648
+  },
+  "last_error": null,
+  "last_upkeep_error": null,
+  "mode": "shadow_live",
+  "model": "configured_models",
+  "notifications": {
+    "by_state": {},
+    "counter_scope": "since_start",
+    "failed": 0,
+    "rate_limited": 0,
+    "sent": 0,
+    "would_notify_batches_since_start": 0
+  },
+  "paused_polls": 0,
+  "playbooks": {
+    "carries_out": "nothing",
+    "catalogue": {
+      "built_in": 29,
+      "fault": null,
+      "open_services": 0,
+      "schedules": 0,
+      "sha256": "ac2a0ae151b88e1947f575d4842b4270a19d15c45a12048366331a255d9b107a",
+      "site_added": 0,
+      "site_stricter": 0
+    },
+    "day": 20833,
+    "errors": 0,
+    "last_error": null,
+    "mode": "shadow",
+    "outcomes": {
+      "bound": 4096,
+      "evicted": 0,
+      "rows": 20
+    },
+    "owner": {
+      "away": "no",
+      "away_note_error": null,
+      "away_until": null,
+      "facts": {
+        "key_only_machines": null,
+        "owner_keys": null,
+        "vpn_peers": null
+      }
+    },
+    "proposals": {
+      "bound": 2048,
+      "carried_out": 0,
+      "evicted": 0,
+      "rows": 0
+    },
+    "repeats": {
+      "bound": 16384,
+      "evicted": 0,
+      "evicted_through": 0.0,
+      "kept_since": 1800000260.0,
+      "rows": 20
+    },
+    "skipped_paused": 0,
+    "today": {
+      "by_outcome": {
+        "close_routine": 0,
+        "daily": 0,
+        "now": 20
+      },
+      "by_playbook": {
+        "ssh_password_guessing": {
+          "now": 20
+        }
+      },
+      "capped_to_daily": 0,
+      "closing_step_would_close_too": {},
+      "matched": 20,
+      "never_excused": {
+        "high_severity_sensor": 2
+      },
+      "proposals_folded": {},
+      "proposed": {},
+      "told_now_by_escalation": 20,
+      "unknown_checks": {
+        "repeats_within": 20
+      },
+      "unmatched": 0
+    }
+  },
+  "poll_failures": 0,
+  "poll_failures_in_a_row": 0,
+  "pressure": {
+    "enabled": false
+  },
+  "publication": "none",
+  "publication_role": "trial",
+  "review": {
+    "budget_per_hour": 20,
+    "call_running": false,
+    "call_seconds": 30,
+    "calls_last_hour": 4,
+    "calls_today": 3,
+    "cases_kept_waiting": 0,
+    "counter_scope": "since_start",
+    "counts": {
+      "budget_closed": 0,
+      "busy": 0,
+      "evidence_kind_not_built": 0,
+      "evidence_over_budget": 0,
+      "evidence_refused": 0,
+      "incomplete": 0,
+      "rate_limited": 0,
+      "reviewed": 3
+    },
+    "evidence_version": {
+      "asked": 2,
+      "now": 2
+    },
+    "failures_in_a_row": 0,
+    "fault": null,
+    "fault_detail": null,
+    "last_call_at": 1800000420.0,
+    "last_error": null,
+    "model_service_named": true,
+    "permit": {
+      "age_seconds": 0.0,
+      "checked_at": "<scrubbed>",
+      "quiet_for_seconds": 600.0,
+      "state": "granted"
+    },
+    "profile_sha256": null,
+    "skips_since_start": {
+      "action_round_running": 1
+    },
+    "standing_back_until": null,
+    "state": "active",
+    "state_since": 1800000340.0,
+    "today": {
+      "answer_ms_longest": "<scrubbed>",
+      "answer_ms_mean": "<scrubbed>",
+      "asked_in_evidence_version": {
+        "1": 0,
+        "2": 3
+      },
+      "asked_in_version": {
+        "1": 0,
+        "2": 3
+      },
+      "by_outcome": {
+        "contract_unsupported": 0,
+        "invalid_answer": 0,
+        "timeout": 0,
+        "transport_error": 0,
+        "verdict": 3
+      },
+      "not_asked": {
+        "evidence_over_budget": 0,
+        "evidence_refused": {
+          "appliance_projector_not_qualified": 0,
+          "event_size_limit": 0,
+          "invalid_case_evidence": 0,
+          "invalid_event": 0,
+          "invalid_event_fields": 0,
+          "invalid_severity": 0,
+          "invalid_timestamp": 0,
+          "kind_not_built": 0,
+          "other": 0
+        }
+      },
+      "proposed_actions": {
+        "block_address": 1,
+        "collect_evidence": 0,
+        "exact_undo_fix": 0,
+        "isolate_guest": 0,
+        "none": 2,
+        "restrict_guest": 0
+      },
+      "qualification_calls": 0,
+      "rule_assessments": {
+        "consistent": 3,
+        "inconsistent": 0,
+        "not_assessed": 0
+      },
+      "rules_could_close": 0,
+      "verdicts_by_disposition": {
+        "expected_activity": 0,
+        "insufficient_evidence": 0,
+        "needs_review": 2,
+        "suspicious": 1
+      },
+      "version_2_fallbacks": 0
+    },
+    "verdict_version": {
+      "asked": 2,
+      "fallback_today": false,
+      "now": 2,
+      "unsupported_in_a_row": 0
+    },
+    "would_be_waiting": 17
+  },
+  "review_action": {
+    "call_seconds": 600,
+    "failures_in_a_row": 0,
+    "fault": null,
+    "fault_detail": null,
+    "last_round_at": 1800000460.0,
+    "max_rounds_per_day": 6,
+    "mode": "trial",
+    "model": "defense-big",
+    "performs_nothing": true,
+    "permit": {
+      "checked_at": "<scrubbed>",
+      "state": "granted"
+    },
+    "profile_sha256": "31f2ad427ebcee892f8d31adee57bc5269ed3efee595a99f9a95d4a6a18d3b66",
+    "round_deadline_seconds": 900,
+    "round_running": false,
+    "rounds_today": 1,
+    "since_start": {
+      "by_agreement": {
+        "advice_only": 0,
+        "agreed": 0,
+        "disagreed": 1,
+        "no_second_line": 0,
+        "refused": 0,
+        "timed_out": 0
+      },
+      "rounds": 1
+    },
+    "skips_since_start": {},
+    "standing_back_until": null,
+    "state": "on",
+    "state_since": null,
+    "today": {
+      "by_agreement": {
+        "advice_only": 0,
+        "agreed": 0,
+        "disagreed": 1,
+        "no_second_line": 0,
+        "refused": 0,
+        "timed_out": 0
+      },
+      "by_outcome": {
+        "contract_unsupported": 0,
+        "invalid_answer": 0,
+        "timeout": 0,
+        "transport_error": 0,
+        "verdict": 1
+      },
+      "disagreed": {
+        "line2_expected": 0,
+        "line2_leans_harmless": 0,
+        "line2_not_for_it": 1,
+        "line2_other_class": 0,
+        "line3_expected": 0,
+        "line3_leans_harmless": 0,
+        "line3_not_for_it": 0,
+        "line3_other_class": 0,
+        "no_class_on_table": 0,
+        "not_same_evidence": 0
+      },
+      "late_answers": 0,
+      "not_asked": {},
+      "offer_errors": 0,
+      "offered": {
+        "actions": 1,
+        "line2": 0
+      },
+      "refused": {},
+      "results": {
+        "would_act": 0,
+        "would_not_act": 1
+      },
+      "rounds": 1,
+      "waiting_dropped": 0,
+      "waiting_too_old": 0
+    },
+    "two_models_check": "injected_not_checked",
+    "waiting": 0
+  },
+  "schema": "spudguard.shadow-live.health.v1",
+  "session_state": {
+    "loaded": "none",
+    "save_failures": 0
+  },
+  "settings": {
+    "count": 131,
+    "write_failures": 0,
+    "written_at": 1800000260.0
+  },
+  "skipped_after_wait": 0,
+  "source": {
+    "bytes_behind": 0,
+    "finishing_replaced_file": false,
+    "offset": 0
+  },
+  "started_at": 1800000260.0,
+  "state_adopted_by_new_build": 0,
+  "store_waits": 0,
+  "upkeep_failures": 0,
+  "upkeep_step_failures": 0
+}
+== no_line_3: store
+main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
+main.detection_checkpoint rows=1 sha256=70ddc2fe30aef5137fef15db87d9c5cf8e41c83dd2bfb03a3a2332ce346e9dda
+main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.detection_origin rows=1 sha256=ec604dd6b0d443de654c8b14d0d7ee78f35e489862849c2ebd501689c700d89d
+main.detection_refusals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.live_review_calls rows=4 sha256=6b9744878c2495f519f3008e1f3d42c8ae0af4c542462ca985981dd119d67e54
+main.manager_action_days rows=35 sha256=66067e6ad8dc23a204118d1c87f67a37356db66eaaa4c98f0088c4c126a346ba
+main.manager_action_decided rows=100 sha256=202291005ee266f5d546e275f26e6c9840d49c82c8089ab8016e498c92480aef
+main.manager_action_evidence rows=1 sha256=aa2f54f2c254321be0bde469966ea62828289108f8df03aa03d143b22441cfbe
+main.manager_action_logins rows=20 sha256=3f31a06f6b994405c725ac843a48002226f0440a2d9f17b76b4f8b699c7c238c
+main.manager_action_sessions rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_action_waits rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_days rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_endings rows=3 sha256=b9adfb12e5067ac6cf7ce18de24acdb8284dc1ab2eb0d1f07536d5ab8becb4d9
+main.manager_case_facts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_high_days rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_case_links rows=20 sha256=0ffe3ce0d8a1ff84839e600b46f57dee813d0e58697b91435ebd382cbea3cfee
+main.manager_case_novelty rows=20 sha256=b13dbb5369596dfe31ed9de1387c8e8e50a0ddf1f64731bab99ecf06a2ec998c
+main.manager_closing_counting rows=1 sha256=f745b23dbb762f1b9d1f53afbde87f5476f709bbcdd55e8cd275ee65c7b0437b
+main.manager_closing_days rows=14 sha256=9ea8acbdf0eb6e5299240db38de2d24100fe23a2dd3016e8bd6a7d674153d453
+main.manager_closing_sample_start rows=1 sha256=05c34297d1669af2a3f4a0eb84890d889f6182222ee422529305968770c76f17
+main.manager_closing_samples rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_day_counting rows=1 sha256=0dc9959155488f9564c8ab20ee9481161b1e682917b7ced5fe5a2141d42126e7
+main.manager_day_counting_spans rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_feed_admissions rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_feed_urgent rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_first_parts rows=5 sha256=2d7c966355b4c2b43d86907b72443125de3f201d4d40b414b64e8b11a82c7757
+main.manager_first_seen rows=2 sha256=72107bb162161e4fbb8b1dcdde7b5d16848d567ced8da3d9a2476d3801cee144
+main.manager_history_fill rows=1 sha256=6d7dab22823425b16d71089cc070195a232413f5b780d2490474f2d5d6e254d0
+main.manager_playbook_days rows=6 sha256=32b3fed9cdfb84f39fee6f402c52d6d5513eeec2071e6bdac1be5b7465edad6e
+main.manager_playbook_outcomes rows=20 sha256=74a04b8df7466e7378a1ebf22a1394df8af208c3f3e598400c17f0a1e60c90cd
+main.manager_playbook_proposals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_playbook_repeats rows=20 sha256=2679973888ed9eab9e62544e83ac0f21137c226ec9372223c13ba85438e9afb8
+main.manager_playbook_seen rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_playbook_state rows=2 sha256=d0603eb5bed86ad04fc87e77756bb84b9d16ab2e2b7f546c3bf4c9af0d02e61e
+main.manager_replay_sources rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_review_contract rows=1 sha256=0dec7c290309158171ab3eb0ddd6d13ec232bf9c81f5dffc13a0d5a4ef3f5b94
+main.manager_review_days rows=12 sha256=01e959424afd6e3758e2199d06924d13a1c5baae55625f3fbd43c3577801f233
+main.manager_review_sent rows=4 sha256=8301f1c3547708570ceb903d391152d85d51d59d9e00b1d2bf7a147504a6fa95
+main.manager_review_sent_v2 rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_review_state rows=1 sha256=ace400e720b773d4df32b93e52c0e378af5fe698ab07c9d299c575a78f58e84a
+main.manager_review_would_be rows=16 sha256=3054a4c015d7fa188c1c88906be72c429dd707a335613dd7d1d4eac973c222b2
+main.manager_reviews rows=4 sha256=710d781ac266f5d992be72f65544bc2d57662c73a77ff4bcb296624a92a92e74
+main.manager_wire_cursors rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_health rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_origin rows=1 sha256=303af2c8aabd10a0a2084eb83a14f3f815ece2d3ac764819afcc2bb1935967eb
+main.manager_wire_peers rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.manager_wire_records rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_attempts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_batches rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notification_counters rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.notifications rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+main.sqlite_sequence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.auto_class_modes rows=4 sha256=f32977940385b41ef83558c3b5a765877820e280cffd7efe19777be0bbc00794
+closings.auto_outcomes rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.deferred_counts rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.deferred_decisions rows=14 sha256=4e9a4a21677a07a0305e702171f6d6c0481fcc5f51499ff291d759cbb197ce2e
+closings.deferred_evicted rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.phone_high_cases rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+closings.phone_high_scan rows=2 sha256=48e3689552dc90d9da2a6870c5489aaf91253cdb44b59a4d423b922aa7e774e6
+closings.phone_shadow_events rows=16 sha256=abc8579d6fea36d9fb413195428c53b0c220f45f321e7169afbc7e194ae1ba5d
+closings.schema_version rows=2 sha256=e5c13589c2fb74ca612f751b2431ee23e8ee13fe87cc506b030d2fbfdccc4089
+actions.action_class_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+actions.action_class_modes rows=5 sha256=b16437fcf323c769b80b15231e24ec426c6da1b0003a822a494fd9bc120a4900
+actions.action_outcomes rows=1 sha256=910f792cf8b998efb460b7e3f28fd225061cee3535036d5bfc15d7fa4cb9742b
+actions.action_requests rows=1 sha256=020498e00b2cece88fe8ef3dcdc62be8e86a1458da6feadaa394c157c05d2c7f
+actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad73a7b0793d1d67652edeb6
+== no_line_3: health
+{
+  "actions": {
+    "classes": {
+      "block_address": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {},
+        "outcomes_today": {
+          "card": 19,
+          "would_act": 1
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 19,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 1,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 1,
+          "not_disputed_by_stance": {
+            "neither": 1
+          }
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 1,
+        "would_act_today": 1,
+        "would_not_act_today": {
+          "evidence_not_corroborated": 19
+        }
+      },
+      "collect_evidence": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 0,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {
+          "no_active_lease_known": 20
+        },
+        "not_supplied_today": {},
+        "outcomes_today": {},
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "starts_live",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "live",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {}
+      },
+      "exact_undo_fix": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 0,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {
+          "no_fix_proposed": 20
+        },
+        "not_supplied_today": {},
+        "outcomes_today": {},
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_only_in_this_build",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {}
+      },
+      "isolate_guest": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {
+          "contained": 20,
+          "eligible": 20,
+          "executor_lease_counts": 20,
+          "model_verdicts": 20,
+          "threat_ongoing": 20
+        },
+        "outcomes_today": {
+          "card": 20
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {
+          "cap_count_not_known": 20,
+          "case_not_critical": 20,
+          "contained_not_known": 20,
+          "eligible_not_known": 20,
+          "threat_not_known": 20,
+          "too_few_models_agree": 20
+        }
+      },
+      "restrict_guest": {
+        "cap_events_not_written_today": 0,
+        "days_in_shadow": 0,
+        "decided_today": 20,
+        "mode_in_force": "shadow",
+        "not_proposed_today": {},
+        "not_supplied_today": {
+          "contained": 20,
+          "eligible": 20,
+          "executor_lease_counts": 20,
+          "model_verdicts": 20,
+          "threat_ongoing": 20
+        },
+        "outcomes_today": {
+          "card": 20
+        },
+        "progress": {
+          "by_drills": {
+            "count_left": 20,
+            "days_left": 60,
+            "met": false
+          },
+          "by_outcomes": {
+            "count_left": 20,
+            "days_left": 30,
+            "met": false
+          },
+          "canary_failures": 0,
+          "caps_tripped": 0,
+          "cases_reopened": 0,
+          "clean_drills": 0,
+          "clean_drills_needed": 20,
+          "counts_met": false,
+          "days_needed": 30,
+          "disagreements": 0,
+          "drill_days_needed": 60,
+          "ledger_inconsistencies": 0,
+          "limit_stops": {},
+          "limit_stops_today": 0,
+          "models_proposed_other": 0,
+          "outside_conditions": 0,
+          "standing": "shadow_too_short",
+          "trouble": null,
+          "undo_failures": 0,
+          "would_act_needed": 20
+        },
+        "review_agreed_today": 0,
+        "review_disagreed_today": 0,
+        "review_today": {
+          "agreed": 0,
+          "disagreed": 0,
+          "not_disputed": 0,
+          "not_disputed_by_stance": {}
+        },
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_act_since_shadow_began": 0,
+        "would_act_today": 0,
+        "would_not_act_today": {
+          "cap_count_not_known": 20,
+          "contained_not_known": 20,
+          "eligible_not_known": 20,
+          "threat_not_known": 20,
+          "too_few_models_agree": 20
+        }
+      }
+    },
+    "day": 20833,
+    "errors": 0,
+    "go_live_min_would_act": 20,
+    "last_error": null,
+    "ledger_bytes": 73728,
+    "logins": {
+      "accepted_today": 0,
+      "bound": 20000,
+      "evicted_today": 0,
+      "failures_kept": 20,
+      "failures_today": 20,
+      "session_addresses": 0,
+      "session_bound": 4096,
+      "session_overflows_today": 0
+    },
+    "mode": "shadow",
+    "never_acted": {
+      "acted_rows": 0,
+      "dispatching_requests": 0
+    },
+    "not_decided_today": {},
+    "pruned_today": {},
+    "refused_live": 0,
+    "site_lists_supplied": {
+      "approved_machines": true,
+      "gateways": true,
+      "management": true,
+      "name_servers": true,
+      "notification_route": true,
+      "own_networks": true,
+      "owner_addresses": true,
+      "time_sources": true
+    },
+    "skipped_paused": 0,
+    "waits": {
+      "facts_lost_today": 0,
+      "open": 0,
+      "opened_today": 0,
+      "resolved_today": {}
+    }
+  },
+  "agent_cases": {
+    "admission": {
+      "admitted": 0,
+      "duplicates": 0,
+      "integrity_holds": 0,
+      "pending": 0,
+      "pending_legacy": 0,
+      "pending_snapshots": 0,
+      "refused": 0
+    },
+    "ahead_records": 0,
+    "announcements": {
+      "announced": 0,
+      "live": 0,
+      "mismatch": 0,
+      "mismatch_by_reason": {
+        "content_unchanged": 0,
+        "no_content_hash": 0,
+        "other_content": 0,
+        "outside_window": 0,
+        "removed": 0,
+        "still_being_written": 0
+      },
+      "mismatch_not_completed": 0,
+      "not_comparable": 0,
+      "note_error": null,
+      "removal_completed": 0,
+      "removals_completed": 0,
+      "unresolved": 0,
+      "unresolved_list": [],
+      "unresolved_looks": []
+    },
+    "baseline": {
+      "before_rows": 80,
+      "evicted": {
+        "before": 0,
+        "part": 0,
+        "shape": 0
+      },
+      "fill": {
+        "counted": 0,
+        "position": 0,
+        "skipped_not_kept": 0,
+        "state": "complete",
+        "until": 0
+      },
+      "fill_error": null,
+      "max_before_rows": 131072,
+      "max_rows": 65536,
+      "part_rows": 4,
+      "shape_rows": 3
+    },
+    "clock": 1800000190,
+    "decided": 20,
+    "detection_state": {
+      "cold_start": "no_state",
+      "cold_start_code": "state_absent",
+      "cold_starts_total": 1,
+      "corrupt_cold_starts_total": 0,
+      "generation": 1,
+      "last_save_error": null,
+      "max_save_micros": "<scrubbed>",
+      "max_state_bytes": 2143,
+      "quarantined": false,
+      "restore": null,
+      "restored": false,
+      "save_failures": 0,
+      "saves": 1,
+      "schema": "spudguard.detect-state.v2",
+      "total_save_micros": "<scrubbed>",
+      "unchanged_skips": 0,
+      "unsaved_events": 0
+    },
+    "device_renumbered": 0,
+    "event_time": {
+      "ahead_events": 0,
+      "asset_evictions": 0,
+      "burst_hold_seconds": 20,
+      "counting_span_seconds": 360,
+      "decided_beyond_position": 0,
+      "engine_errors": 0,
+      "forced_releases": 0,
+      "held": 0,
+      "ignored_results": 0,
+      "late_by_stream": {
+        "audit": 0,
+        "fim": 0,
+        "journal": 0,
+        "other": 0,
+        "tail": 0,
+        "unnamed": 0
+      },
+      "late_events": 0,
+      "merge_expired": 0,
+      "order_lost": 0,
+      "read_through": 20,
+      "released_early": 0,
+      "reorder_seconds": 20,
+      "stream_lag": null
+    },
+    "evidence_only_codes": {},
+    "fold": {
+      "attachable": 0,
+      "bounds": {
+        "burst_cap_seconds": 300,
+        "burst_seconds": 60,
+        "episode_cap_seconds": 600,
+        "hold_seconds": 90,
+        "late_seconds": 21600,
+        "no_pid_seconds": 5,
+        "open": 512,
+        "open_per_machine": 64,
+        "repeat_seconds": 600,
+        "repeat_span_seconds": 3600
+      },
+      "enabled": true,
+      "open_episodes": 0,
+      "since_start": {
+        "forced_closes": 0,
+        "keys_evicted": 0,
+        "load_errors": 0
+      },
+      "today": {
+        "alerting_records": 20,
+        "by_kind": {
+          "alone": {
+            "cases": 2,
+            "open": 0,
+            "records": 2
+          },
+          "files": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          },
+          "login": {
+            "cases": 18,
+            "open": 0,
+            "records": 18
+          },
+          "single": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          },
+          "sudo": {
+            "cases": 0,
+            "open": 0,
+            "records": 0
+          }
+        },
+        "cases": 20,
+        "forced_closes": 0,
+        "late_members": 0,
+        "late_own_cases": 0,
+        "repeat_episodes": 0,
+        "repeat_records": 0,
+        "shutdown_closes": 0
+      }
+    },
+    "forced_records": 0,
+    "high_today": {
+      "count": 2,
+      "counted": "part",
+      "counted_from": 1800000260.0,
+      "counted_until": null,
+      "group_looks": [
+        {
+          "look": null,
+          "looks": 0,
+          "machine": "host1",
+          "mark": "e0-2-37ebbc0014529cc2",
+          "rule": "5763",
+          "unreadable": 0
+        }
+      ],
+      "groups": [
+        [
+          "host1",
+          "5763",
+          2
+        ]
+      ],
+      "more": 0,
+      "more_groups": 0,
+      "rule_words": {
+        "5763": "Many failed SSH passwords from one address quickly."
+      }
+    },
+    "history_key_losses": {
+      "counter_scope": "since_start",
+      "rules": {},
+      "rules_losing_keys": [],
+      "rules_losing_keys_count": 0,
+      "rules_with_losses": 0
+    },
+    "hold_reason": null,
+    "holding": false,
+    "holds_since_start": 0,
+    "last_error": null,
+    "late_records": 0,
+    "mode": "shadow",
+    "native": {
+      "errors": 0,
+      "findings": 0,
+      "named": 0,
+      "unreadable_lines": 0
+    },
+    "outcomes": {
+      "case": 0,
+      "evidence_only": 0,
+      "no_match": 0,
+      "routine": 0,
+      "unclassified": 0,
+      "would_be_case": 20
+    },
+    "position": 20,
+    "routine_bindings": {
+      "count": 11,
+      "unmatched_7_days": 11
+    },
+    "routine_bindings_today": {},
+    "row_looks": {
+      "forgotten": null
+    },
+    "session_state": "none",
+    "stored_through": 20,
+    "undecided": 0,
+    "unmapped_devices": 0,
+    "unmapped_records": 0
+  },
+  "agent_devices": {
+    "fault_clears_after_quiet_seconds": 86400,
+    "fault_detail_omitted": 0,
+    "health_records": {
+      "counter_scope": "since_start",
+      "detail_malformed": 0,
+      "last_error": null,
+      "malformed": 0,
+      "read": 0,
+      "scan_jumps": 0,
+      "scanned_through": 20
+    },
+    "id_check": {
+      "held_never_delivered": 0,
+      "named_never_delivered": 0,
+      "unnamed_devices": 0
+    },
+    "named": [
+      {
+        "agent_id": "002",
+        "delivered": true,
+        "health": {
+          "seen": false
+        },
+        "name": "host1",
+        "named_seconds": 240,
+        "silent_seconds": 240
+      }
+    ],
+    "named_total": 1,
+    "restart_announcements": {
+      "grace_seconds": 300,
+      "held": 0,
+      "live": 0,
+      "note_error": null
+    },
+    "silent_after_seconds": 900,
+    "unnamed": {
+      "devices": 0,
+      "silent": 0
+    },
+    "watch_holes": {
+      "folders_by_reason": {},
+      "groups": [],
+      "hole_detail_omitted": 0,
+      "root_readers_not_working": 0,
+      "roots_more": 0,
+      "sensors": 0,
+      "sensors_by_root": {},
+      "sensors_naming": 0,
+      "unnamed_holes": 0
+    }
+  },
+  "brief": {
+    "day_log": {
+      "build": null,
+      "last_error": null,
+      "loaded": "none",
+      "save_failures": 0
+    },
+    "writer": "<scrubbed>"
+  },
+  "closing": {
+    "caps": {
+      "closes_nothing": true,
+      "machines_over_today": [],
+      "max_per_machine_per_day": 20,
+      "max_per_pattern_per_day": 10,
+      "mode": "trial",
+      "over_today": {
+        "any": 0,
+        "machine": 0,
+        "pattern": 0
+      },
+      "rules_over_today": []
+    },
+    "case_facts": {
+      "bound": 12000,
+      "evicted_today": 0,
+      "rows": 0
+    },
+    "case_novelty": {
+      "bound": 12000,
+      "evicted_today": 0,
+      "rows": 20
+    },
+    "cases_with_new_part_today": 3,
+    "classes": {
+      "model_expected": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "repeat_of_closed": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "site_binding": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      },
+      "unreviewed_after_a_day": {
+        "mode_in_force": "shadow",
+        "progress": {
+          "agreed": 0,
+          "agreed_needed": 10,
+          "counts_met": false,
+          "days_in_mode": 0,
+          "days_needed": 14,
+          "disputed": 0,
+          "would_close": 0,
+          "would_close_needed": 500
+        },
+        "shadow_anchor_would_close_today": 0,
+        "since_day": 20833,
+        "stored_mode": "shadow",
+        "would_close_today": 0
+      }
+    },
+    "day": 20833,
+    "decided_today": 20,
+    "deferred": {
+      "decided_today": 0,
+      "dropped_today": 0,
+      "due_now": 0,
+      "errors_today": 0,
+      "evicted": 0,
+      "held_earlier_disputed": 0,
+      "postponed_today": 0,
+      "put_today": 16,
+      "refused_evicted": 0,
+      "refused_today": 0,
+      "unreadable": 0,
+      "waiting": 14
+    },
+    "errors": 0,
+    "first_appearances_today": 2,
+    "first_parts": {
+      "bound": 32768,
+      "evicted_today": 0,
+      "rows": 5
+    },
+    "first_seen": {
+      "bound": 4096,
+      "evicted_today": 0,
+      "pairs": 2
+    },
+    "go_live_min_would_close": 500,
+    "held_counted": "part",
+    "held_today": 4,
+    "history": {
+      "ending_rows": 3,
+      "evicted_today": 0,
+      "fill": {
+        "counted": 0,
+        "no_shape": 0,
+        "position": 0,
+        "state": "complete",
+        "until": 0
+      },
+      "keep_days": 90,
+      "link_rows": 20,
+      "max_ending_rows": 20000,
+      "max_link_rows": 65536,
+      "without_shape_today": 0
+    },
+    "last_error": null,
+    "ledger_bytes": 172032,
+    "ledger_size": {
+      "awaiting_check_rows": 0,
+      "facts_bytes": 0,
+      "keep_days": 35,
+      "never_again_rows": 0,
+      "rows": 0
+    },
+    "mode": "shadow",
+    "never_holds_today": {
+      "never_first_appearance": 3,
+      "never_high_or_critical": 2
+    },
+    "never_holds_today_by_basis": {
+      "never_first_appearance": {
+        "fact": 3,
+        "not_supplied": 0
+      },
+      "never_high_or_critical": {
+        "fact": 2,
+        "not_supplied": 0
+      }
+    },
+    "not_decided_today": {},
+    "refused_live": 0,
+    "samples": {
+      "answered_without_mark": 0,
+      "closes_nothing": true,
+      "draws": [],
+      "start_day": 20833,
+      "waiting": [],
+      "waiting_for_check": 0
+    },
+    "skipped_paused": 0,
+    "stays_open_no_class_today": 16,
+    "unreviewed_not_old_enough_today": 16
+  },
+  "cold": {
+    "archive_file_bytes": 12288,
+    "part_limit": 4096,
+    "sealed_bytes": 0,
+    "sealed_parts": 0,
+    "sealed_records": 0,
+    "waiting_records": 0
+  },
+  "counters": {},
+  "coverage_gaps": 0,
+  "detection_state": {
+    "cold_start": "no_state",
+    "cold_start_code": "state_absent",
+    "cold_starts_total": 1,
+    "corrupt_cold_starts_total": 0,
+    "generation": 0,
+    "last_save_error": null,
+    "max_save_micros": "<scrubbed>",
+    "max_state_bytes": 0,
+    "quarantined": false,
+    "restore": null,
+    "restored": false,
+    "save_failures": 0,
+    "saves": 0,
+    "schema": null,
+    "total_save_micros": "<scrubbed>",
+    "unchanged_skips": 0,
+    "unsaved_events": 0
+  },
+  "disk": {
+    "checked_at": "<scrubbed>",
+    "failures": 0,
+    "places": {}
+  },
+  "execution": "none",
+  "feeds": {
+    "agents": {
+      "ack": "<tmp>/manager-ack/consumer-ack.json",
+      "acknowledgement": {
+        "devices": 1,
+        "state": "written",
+        "writes": 1
+      },
+      "bytes_behind": 0,
+      "devices": 1,
+      "duplicates": 0,
+      "files_behind": 0,
+      "files_finished": 0,
+      "finished_file_removed": 0,
+      "gaps": 0,
+      "gaps_unrecorded": 0,
+      "last_error": null,
+      "lines_read": 20,
+      "offset": 23562,
+      "path": "<tmp>/gateway-export/export.jsonl",
+      "pause_reason": null,
+      "paused_polls": 0,
+      "rejected": {},
+      "sequence_gaps": 0,
+      "state": "following",
+      "store": {
+        "ageing": {
+          "abandoned_parts": 0,
+          "archive_bytes": 0,
+          "archive_fill": 0.0,
+          "archive_max_bytes": 8589934592,
+          "archive_state": "ok",
+          "duplicates_sealed": 0,
+          "expired_parts": 0,
+          "expired_today": 0,
+          "expiry_wait_reason": null,
+          "expiry_waits": 0,
+          "failures": 0,
+          "failures_in_a_row": 0,
+          "hot_days": 7,
+          "keep_ordinary_days": 90,
+          "last_error": null,
+          "last_part_at": null,
+          "parts": {
+            "kept": 0,
+            "ordinary": 0
+          },
+          "parts_today": 0,
+          "pressure": false,
+          "removed_today": 0,
+          "removed_total": 0,
+          "sealed_today": 0,
+          "sealed_total": 0,
+          "state": "waiting"
+        },
+        "bytes": 315392,
+        "fill": 0.0,
+        "max_bytes": 1073741824,
+        "max_records": 2000000,
+        "records": 20
+      },
+      "stored": 20
+    }
+  },
+  "freshness": {
+    "calendar": [],
+    "counts": {},
+    "inputs": {
+      "agents": "no_limit"
+    },
+    "jobs": {},
+    "lines": [],
+    "lines_more": 0,
+    "status": {}
+  },
+  "generated_at": 1800000500.0,
+  "history_key_losses": {
+    "counter_scope": "since_start",
+    "rules": {},
+    "rules_losing_keys": [],
+    "rules_losing_keys_count": 0,
+    "rules_with_losses": 0
+  },
+  "holding_batch": false,
+  "host_resources": {
+    "cpu_cores": 1.0,
+    "ingest_batch_limit": 1000,
+    "max_blocking_threads": 4,
+    "max_concurrent_ai_reviews": 1,
+    "memory_budget_mib": 256,
+    "multi_thread": false,
+    "preset": "lightweight",
+    "sqlite_cache_kib": 32768,
+    "threads": "single",
+    "worker_threads": 1
+  },
+  "hot_bytes": 614400,
+  "hot_capacity_events": 10000,
+  "hot_cases": {},
+  "hot_hold_seconds": 21600,
+  "hot_queue": {
+    "bookkeeping_worst_bytes": 389707648,
+    "bytes_by_part": {
+      "actions": 77824,
+      "cases": 65536,
+      "closing": 57344,
+      "feeds": 36864,
+      "history": 20480,
+      "line2": 114688,
+      "other": 159744,
+      "playbooks": 69632
+    },
+    "bytes_by_part_at": 1800000340.0,
+    "bytes_by_part_failures": 0,
+    "capacity_bytes": 687865856,
+    "evicted": {},
+    "ordinary_byte_limit": 601882624,
+    "ordinary_room_bytes": 601268224,
+    "planned_case_bytes": 16384,
+    "used_bytes": 614400
+  },
+  "last_error": null,
+  "last_upkeep_error": null,
+  "mode": "shadow_live",
+  "model": "configured_models",
+  "notifications": {
+    "by_state": {},
+    "counter_scope": "since_start",
+    "failed": 0,
+    "rate_limited": 0,
+    "sent": 0,
+    "would_notify_batches_since_start": 0
+  },
+  "paused_polls": 0,
+  "playbooks": {
+    "carries_out": "nothing",
+    "catalogue": {
+      "built_in": 29,
+      "fault": null,
+      "open_services": 0,
+      "schedules": 0,
+      "sha256": "ac2a0ae151b88e1947f575d4842b4270a19d15c45a12048366331a255d9b107a",
+      "site_added": 0,
+      "site_stricter": 0
+    },
+    "day": 20833,
+    "errors": 0,
+    "last_error": null,
+    "mode": "shadow",
+    "outcomes": {
+      "bound": 4096,
+      "evicted": 0,
+      "rows": 20
+    },
+    "owner": {
+      "away": "no",
+      "away_note_error": null,
+      "away_until": null,
+      "facts": {
+        "key_only_machines": null,
+        "owner_keys": null,
+        "vpn_peers": null
+      }
+    },
+    "proposals": {
+      "bound": 2048,
+      "carried_out": 0,
+      "evicted": 0,
+      "rows": 0
+    },
+    "repeats": {
+      "bound": 16384,
+      "evicted": 0,
+      "evicted_through": 0.0,
+      "kept_since": 1800000260.0,
+      "rows": 20
+    },
+    "skipped_paused": 0,
+    "today": {
+      "by_outcome": {
+        "close_routine": 0,
+        "daily": 0,
+        "now": 20
+      },
+      "by_playbook": {
+        "ssh_password_guessing": {
+          "now": 20
+        }
+      },
+      "capped_to_daily": 0,
+      "closing_step_would_close_too": {},
+      "matched": 20,
+      "never_excused": {
+        "high_severity_sensor": 2
+      },
+      "proposals_folded": {},
+      "proposed": {},
+      "told_now_by_escalation": 20,
+      "unknown_checks": {
+        "repeats_within": 20
+      },
+      "unmatched": 0
+    }
+  },
+  "poll_failures": 0,
+  "poll_failures_in_a_row": 0,
+  "pressure": {
+    "enabled": false
+  },
+  "publication": "none",
+  "publication_role": "trial",
+  "review": {
+    "budget_per_hour": 20,
+    "call_running": false,
+    "call_seconds": 30,
+    "calls_last_hour": 4,
+    "calls_today": 4,
+    "cases_kept_waiting": 0,
+    "counter_scope": "since_start",
+    "counts": {
+      "budget_closed": 0,
+      "busy": 0,
+      "evidence_kind_not_built": 0,
+      "evidence_over_budget": 0,
+      "evidence_refused": 0,
+      "incomplete": 0,
+      "rate_limited": 0,
+      "reviewed": 4
+    },
+    "evidence_version": {
+      "asked": 2,
+      "now": 2
+    },
+    "failures_in_a_row": 0,
+    "fault": null,
+    "fault_detail": null,
+    "last_call_at": 1800000460.0,
+    "last_error": null,
+    "model_service_named": true,
+    "permit": {
+      "age_seconds": 0.0,
+      "checked_at": "<scrubbed>",
+      "quiet_for_seconds": 600.0,
+      "state": "granted"
+    },
+    "profile_sha256": null,
+    "skips_since_start": {},
+    "standing_back_until": null,
+    "state": "active",
+    "state_since": 1800000340.0,
+    "today": {
+      "answer_ms_longest": "<scrubbed>",
+      "answer_ms_mean": "<scrubbed>",
+      "asked_in_evidence_version": {
+        "1": 0,
+        "2": 4
+      },
+      "asked_in_version": {
+        "1": 0,
+        "2": 4
+      },
+      "by_outcome": {
+        "contract_unsupported": 0,
+        "invalid_answer": 0,
+        "timeout": 0,
+        "transport_error": 0,
+        "verdict": 4
+      },
+      "not_asked": {
+        "evidence_over_budget": 0,
+        "evidence_refused": {
+          "appliance_projector_not_qualified": 0,
+          "event_size_limit": 0,
+          "invalid_case_evidence": 0,
+          "invalid_event": 0,
+          "invalid_event_fields": 0,
+          "invalid_severity": 0,
+          "invalid_timestamp": 0,
+          "kind_not_built": 0,
+          "other": 0
+        }
+      },
+      "proposed_actions": {
+        "block_address": 1,
+        "collect_evidence": 0,
+        "exact_undo_fix": 0,
+        "isolate_guest": 0,
+        "none": 3,
+        "restrict_guest": 0
+      },
+      "qualification_calls": 0,
+      "rule_assessments": {
+        "consistent": 4,
+        "inconsistent": 0,
+        "not_assessed": 0
+      },
+      "rules_could_close": 0,
+      "verdicts_by_disposition": {
+        "expected_activity": 0,
+        "insufficient_evidence": 0,
+        "needs_review": 3,
+        "suspicious": 1
+      },
+      "version_2_fallbacks": 0
+    },
+    "verdict_version": {
+      "asked": 2,
+      "fallback_today": false,
+      "now": 2,
+      "unsupported_in_a_row": 0
+    },
+    "would_be_waiting": 16
+  },
+  "schema": "spudguard.shadow-live.health.v1",
+  "session_state": {
+    "loaded": "none",
+    "save_failures": 0
+  },
+  "settings": {
+    "count": 127,
+    "write_failures": 0,
+    "written_at": 1800000260.0
+  },
+  "skipped_after_wait": 0,
+  "source": {
+    "bytes_behind": 0,
+    "finishing_replaced_file": false,
+    "offset": 0
+  },
+  "started_at": 1800000260.0,
+  "state_adopted_by_new_build": 0,
+  "store_waits": 0,
+  "upkeep_failures": 0,
+  "upkeep_step_failures": 0
+}

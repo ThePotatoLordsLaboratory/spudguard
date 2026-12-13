@@ -1,0 +1,51 @@
+[Unit]
+Description=SpudGuard shadow health checker
+After=local-fs.target
+ConditionPathExists=/etc/spudguard-shadow/watch.json
+
+[Service]
+Type=oneshot
+User=spudguard-shadow
+Group=spudguard-shadow
+ExecStart=/usr/local/libexec/spudguard/spudd watch-health --health /var/lib/spudguard-shadow/shadow-manager-1/health.json --config /etc/spudguard-shadow/watch.json
+StateDirectory=spudguard-shadow-watch
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=45s
+ReadOnlyPaths=/var/lib/spudguard-shadow
+PrivateNetwork=no
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+# Operator must restrict egress to the notification host with IPAddressAllow=
+# in a drop-in (and permit the resolver if hostname resolution needs network).
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Ceilings, not expectations. Measure before relying on them.
+MemoryMax=256M
+CPUQuota=25%
+TasksMax=16
+Nice=10
+# Lowest ordinary disk priority, so the system it runs beside is served first.
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+

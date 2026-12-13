@@ -1,0 +1,67 @@
+[package]
+name = "spud-agent"
+description = "SpudGuard endpoint agent (U01 capability map): journal/FIM/inventory collectors, SQLite spool, uplink."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "spud-agent"
+path = "src/main.rs"
+
+# The root reader (docs/ROOT-READER.md): a separate, small program built from
+# src/rootwatch.rs and src/rootwatch_format.rs only (standard library, sha2, nix).
+# Its tests run in the library's suite.
+[[bin]]
+name = "spud-rootwatch"
+path = "src/rootwatch_main.rs"
+test = false
+
+[dependencies]
+spud-proto = { workspace = true, features = ["serde-json"] }
+spud-store.workspace = true
+spud-wire.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+bytes.workspace = true
+futures.workspace = true
+rustls.workspace = true
+tokio-rustls.workspace = true
+inotify.workspace = true
+nix.workspace = true
+regex.workspace = true
+globset.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+time.workspace = true
+uuid.workspace = true
+crc32fast.workspace = true
+flate2.workspace = true
+zeroize.workspace = true
+toml.workspace = true
+# Native journal reader (opt-in): the Zstandard decoder for compressed journal
+# fields. Pure Rust, MIT, no build script. LZ4 and XZ are decoded by our own code.
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+rcgen.workspace = true

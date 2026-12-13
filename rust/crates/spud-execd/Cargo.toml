@@ -1,0 +1,61 @@
+[package]
+name = "spud-execd"
+description = "SpudGuard node executors: sg-verify, sg-apply, sg-guardian (synchronous; no tokio/HTTP/SQLite/serde_json)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+authors.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "sg-verify"
+path = "src/bin/sg-verify.rs"
+
+[[bin]]
+name = "sg-apply"
+path = "src/bin/sg-apply.rs"
+
+[[bin]]
+name = "sg-guardian"
+path = "src/bin/sg-guardian.rs"
+
+[features]
+default = []
+# Optional: only if an executor ever needs spud-store's O_EXCL/fsync/rename helpers.
+# Off by default so executors never link SQLite (RUST-AND-REA-PROGRAM.md 3.4).
+store = ["dep:spud-store"]
+
+[dependencies]
+spud-sys = { path = "../spud-sys", version = "1.0.0" }
+spud-proto.workspace = true
+spud-response.workspace = true
+spud-store = { workspace = true, optional = true }
+thiserror.workspace = true
+sha2.workspace = true
+hmac.workspace = true
+sha1.workspace = true
+hex.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
+p256.workspace = true
+signature.workspace = true
+ssh-key.workspace = true
+subtle.workspace = true
+zeroize.workspace = true
+nix.workspace = true
+ipnet.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true
+
+[[bin]]
+name = "sg-approver"
+path = "src/bin/sg-approver.rs"

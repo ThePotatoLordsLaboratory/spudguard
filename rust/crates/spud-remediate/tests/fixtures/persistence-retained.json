@@ -1,0 +1,18 @@
+{
+  "case": {
+    "id": "evt-c0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de"
+  },
+  "alert": {
+    "rule_id": "100766",
+    "syscheck_path": "/etc/systemd/system/fixture-persistence-0001.service",
+    "source_digest": "5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d"
+  },
+  "attack": {
+    "path": "/etc/systemd/system/fixture-persistence-0001.service",
+    "device": 42,
+    "inode": 4242,
+    "mode": 420,
+    "bytes": 512,
+    "sha256": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+  }
+}
