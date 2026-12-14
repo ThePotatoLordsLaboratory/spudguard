@@ -256,7 +256,8 @@ fn a_disconnect_while_a_sign_in_waits_on_the_provider_is_never_undone() {
     assert_eq!(bridge.save_unless_disconnected(&id, seen, save).unwrap_err().code(), "oauth_disconnected");
     assert_eq!(saved.get(), 1);
     // Another provider's disconnect is not this one's.
-    if let Some(other) = bridge.providers.lock().unwrap().get(1).map(|p| p.id().to_owned()) {
+    let other = bridge.providers.lock().unwrap().get(1).map(|p| p.id().to_owned());
+    if let Some(other) = other {
         let seen = bridge.disconnects(&id).unwrap();
         oauth_disconnect(&bridge, &other).unwrap();
         bridge.save_unless_disconnected(&id, seen, save).unwrap();
