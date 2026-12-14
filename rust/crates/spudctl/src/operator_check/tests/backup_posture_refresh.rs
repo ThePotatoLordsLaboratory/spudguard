@@ -129,11 +129,18 @@ fn every_run_replaces_the_snapshot_and_a_refused_one_keeps_it() {
     let (code, ..) = lab.refresh(&[], Some(NOW));
     assert_eq!(code, 0);
     let first = (fs::read(lab.output()).unwrap(), fs::metadata(lab.output()).unwrap().ino());
+    // Hold an open reader on the previous snapshot: proves atomic rename leaves readers intact
+    // and prevents ext4 from reusing `first.1` across the two runs inside `lab.refresh`.
+    let mut first_reader = fs::File::open(lab.output()).unwrap();
     // The same evidence, later.
     let (code, v, ..) = lab.refresh(&[], Some(NOW + 100 * DAY));
     let second = (fs::read(lab.output()).unwrap(), fs::metadata(lab.output()).unwrap().ino());
     assert_eq!((code, &v["overall_state"]), (4, &json!("stale")));
     assert!(first.0 != second.0 && first.1 != second.1);
+    let mut pinned = Vec::new();
+    std::io::Read::read_to_end(&mut first_reader, &mut pinned).unwrap();
+    assert_eq!(pinned, first.0);
+    drop(first_reader);
     // One bad file, and the last answer stands.
     private_file(lab.0.at("evidence").join("two.json"), b"{}");
     let options = lab.options(&lab.output());
