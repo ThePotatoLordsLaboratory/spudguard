@@ -390,6 +390,10 @@ impl FrontLine {
                 front.attest_serving = false;
                 custom_gate(custom, choice).map(|gate| (gate, None)).map_err(|e| (Some(custom.model.clone()), e))
             }
+            (Selection::OAuth(oauth), _) => {
+                front.attest_serving = false;
+                oauth_gate(oauth, choice).map(|gate| (gate, None)).map_err(|e| (Some(oauth.model.clone()), e))
+            }
             (_, None) => return Some(front.faulted("no_model_service", None).recording_unscreened(manager)),
             (selection, Some(config)) => {
                 let selection = model_control::resolved(site, config, spud_console::model_control::Slot::Front, selection);
@@ -1492,6 +1496,18 @@ fn custom_gate(custom: &spud_console::model_control::CustomModel, choice: Choice
     profile.revision = None;
     let target = choice.target(spud_console::model_control::Slot::Front, custom)?;
     let http = spud_ai::inference::http::BlockingHttp::from_custom(target, &profile.id, profile.timeout_seconds)?;
+    let chat = spud_ai::inference::http::custom::FrontChat::new(http, &profile.id);
+    Ok(spud_ai::inference::ssh::ProfileGate::new(Dyn(Box::new(chat)), profile)?)
+}
+
+/// The transport of a model reached through a signed-in OAuth provider, as the gate's `screen`
+/// profile. Trial / advice only (`mode = "trial"`).
+fn oauth_gate(oauth: &spud_console::model_control::OAuthModel, choice: Choice<'_>) -> Result<Gate> {
+    let mut profile = screen_profile(&spud_ai::profiles::Config::parse(spud_ai::profiles::DEFAULTS)?)?;
+    profile.id = "oauth-front".to_owned();
+    profile.revision = None;
+    let (target, roots) = choice.oauth_target(oauth)?;
+    let http = spud_ai::inference::http::BlockingHttp::from_oauth(target, roots, &profile.id, profile.timeout_seconds)?;
     let chat = spud_ai::inference::http::custom::FrontChat::new(http, &profile.id);
     Ok(spud_ai::inference::ssh::ProfileGate::new(Dyn(Box::new(chat)), profile)?)
 }

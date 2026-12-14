@@ -54,6 +54,9 @@ pub const MAX_DEVICE_POLLS: u32 = 200;
 pub const REFRESH_SKEW_SECS: i64 = 120;
 /// Most providers of the operator's own.
 pub const MAX_CUSTOM_PROVIDERS: usize = 16;
+/// File inside `model_keys_dir` where console-saved public OAuth app entries live (`0600`).
+/// Never holds a client secret; merged over the read-only `oauth-providers.toml`.
+pub const CONSOLE_OAUTH_APPS_FILE: &str = "oauth-apps.toml";
 /// The built-in provider with the PKCE flow.
 pub const OPENROUTER_PKCE: &str = "openrouter_pkce";
 /// The built-in provider with the device code flow. It needs the operator's own client id.
@@ -73,7 +76,7 @@ const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const OPENROUTER_BODY: usize = MAX_CODE * 2 + 256;
 /// What a sign-in puts in the authorization URL itself. A URL that brings its own could undo it:
 /// of two, a provider may read the first.
-const RESERVED_PARAMETERS: [&str; 8] = [
+const RESERVED_PARAMETERS: [&str; 9] = [
     "response_type",
     "client_id",
     "redirect_uri",
@@ -82,6 +85,7 @@ const RESERVED_PARAMETERS: [&str; 8] = [
     "code_challenge",
     "code_challenge_method",
     "callback_url",
+    "resource",
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -143,8 +147,8 @@ pub enum OAuthFlow {
     Device,
 }
 
-/// `oauth-providers.toml`.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// `oauth-providers.toml` (or `oauth-apps.toml` in `model_keys_dir`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OAuthProvidersConfig {
     /// Settings for built-in providers, and providers of the operator's own.
@@ -154,33 +158,174 @@ pub struct OAuthProvidersConfig {
 
 /// One provider in `oauth-providers.toml`. For a built-in one, only `client_id`, `scopes`,
 /// `api_base` and `ca_file` may be set: its name and its addresses are fixed.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OAuthProviderConfig {
     /// `[a-z0-9_-]{1,48}`.
     pub id: String,
     /// Plain name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     /// How it signs the owner in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow: Option<OAuthFlow>,
     /// The operator's own client id. It is no secret; a client secret is never used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_id: Option<String>,
     /// Where the browser goes ([`OAuthFlow::Pkce`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub authorize_url: Option<String>,
     /// Where a device code comes from ([`OAuthFlow::Device`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_authorization_url: Option<String>,
     /// Where a token comes from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub token_url: Option<String>,
     /// Where the provider's models are asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_base: Option<String>,
+    /// Optional registered callback URL for [`OAuthFlow::Pkce`] (validated as a redirect URI).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirect_uri: Option<String>,
+    /// Optional RFC 8707 resource indicator (e.g. `https://api.openai.com/v1`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource: Option<String>,
     /// What is asked for.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scopes: Vec<String>,
     /// Additional exact HTTPS hosts for the verification links of a device flow.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub allowed_verification_hosts: Vec<String>,
     /// Certificates to trust besides the caller's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ca_file: Option<PathBuf>,
+}
+
+/// Official, published OAuth / OIDC defaults for a catalog provider preset.
+/// Never carries a client id or secret — the operator still supplies their own public client id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PresetOAuthDefaults {
+    pub flow: OAuthFlow,
+    pub start_url: &'static str,
+    pub token_url: &'static str,
+    pub api_base: &'static str,
+    pub resource: Option<&'static str>,
+    pub default_scopes: &'static [&'static str],
+    pub verification_hosts: &'static [&'static str],
+    /// When true, the provider's endpoints cannot be redirected elsewhere.
+    pub fixed_endpoints: bool,
+}
+
+/// Published OAuth / OIDC defaults for catalog presets that publish stable endpoints.
+pub fn preset_oauth_defaults(id: &str, flow: OAuthFlow) -> Option<PresetOAuthDefaults> {
+    match (id, flow) {
+        ("chatgpt", OAuthFlow::Pkce) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Pkce,
+            start_url: "https://auth.openai.com/api/accounts/authorize",
+            token_url: "https://auth.openai.com/api/accounts/oauth/token",
+            api_base: "https://api.openai.com/v1",
+            resource: Some("https://api.openai.com/v1"),
+            default_scopes: &[
+                "openid",
+                "profile",
+                "email",
+                "offline_access",
+                "chatgpt.tokens.use.direct",
+                "resource.invoke",
+            ],
+            verification_hosts: &[],
+            fixed_endpoints: false,
+        }),
+        ("vercel", OAuthFlow::Device) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Device,
+            start_url: "https://api.vercel.com/login/oauth/device-authorization",
+            token_url: "https://api.vercel.com/login/oauth/token",
+            api_base: "https://ai-gateway.vercel.sh/v1",
+            resource: None,
+            default_scopes: &[],
+            verification_hosts: &["vercel.com"],
+            fixed_endpoints: true,
+        }),
+        ("vercel", OAuthFlow::Pkce) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Pkce,
+            start_url: "https://vercel.com/oauth/authorize",
+            token_url: "https://api.vercel.com/login/oauth/token",
+            api_base: "https://ai-gateway.vercel.sh/v1",
+            resource: None,
+            default_scopes: &["openid", "profile", "email", "offline_access"],
+            verification_hosts: &[],
+            fixed_endpoints: true,
+        }),
+        ("huggingface", OAuthFlow::Pkce) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Pkce,
+            start_url: "https://huggingface.co/oauth/authorize",
+            token_url: "https://huggingface.co/oauth/token",
+            api_base: "https://router.huggingface.co/v1",
+            resource: None,
+            default_scopes: &["openid", "profile", "inference-api"],
+            verification_hosts: &[],
+            fixed_endpoints: false,
+        }),
+        ("huggingface", OAuthFlow::Device) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Device,
+            start_url: "https://huggingface.co/oauth/device",
+            token_url: "https://huggingface.co/oauth/token",
+            api_base: "https://router.huggingface.co/v1",
+            resource: None,
+            default_scopes: &["openid", "profile", "inference-api"],
+            verification_hosts: &[],
+            fixed_endpoints: false,
+        }),
+        ("orcarouter", OAuthFlow::Pkce) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Pkce,
+            start_url: "https://api.orcarouter.ai/auth",
+            token_url: "https://api.orcarouter.ai/api/v1/auth/keys",
+            api_base: "https://api.orcarouter.ai/v1",
+            resource: None,
+            default_scopes: &[],
+            verification_hosts: &[],
+            fixed_endpoints: false,
+        }),
+        ("gemini", OAuthFlow::Pkce) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Pkce,
+            start_url: "https://accounts.google.com/o/oauth2/v2/auth",
+            token_url: "https://oauth2.googleapis.com/token",
+            api_base: "https://generativelanguage.googleapis.com/v1beta/openai",
+            resource: None,
+            default_scopes: &["openid", "https://www.googleapis.com/auth/generative-language"],
+            verification_hosts: &[],
+            fixed_endpoints: false,
+        }),
+        ("gemini", OAuthFlow::Device) => Some(PresetOAuthDefaults {
+            flow: OAuthFlow::Device,
+            start_url: "https://oauth2.googleapis.com/device/code",
+            token_url: "https://oauth2.googleapis.com/token",
+            api_base: "https://generativelanguage.googleapis.com/v1beta/openai",
+            resource: None,
+            default_scopes: &["openid", "https://www.googleapis.com/auth/generative-language"],
+            verification_hosts: &["www.google.com", "google.com"],
+            fixed_endpoints: false,
+        }),
+        _ => None,
+    }
+}
+
+/// Default flow chosen for a catalog preset when `flow` is omitted in config.
+fn default_preset_flow(config: &OAuthProviderConfig) -> OAuthFlow {
+    if let Some(flow) = config.flow {
+        return flow;
+    }
+    if config.device_authorization_url.is_some() && config.authorize_url.is_none() {
+        return OAuthFlow::Device;
+    }
+    if config.authorize_url.is_some() && config.device_authorization_url.is_none() {
+        return OAuthFlow::Pkce;
+    }
+    match config.id.as_str() {
+        "vercel" => OAuthFlow::Device,
+        "chatgpt" | "huggingface" | "orcarouter" | "gemini" => OAuthFlow::Pkce,
+        _ => OAuthFlow::Device,
+    }
 }
 
 impl OAuthProvidersConfig {
@@ -188,6 +333,13 @@ impl OAuthProvidersConfig {
     pub fn parse(text: &str) -> AiResult<Self> {
         ensure(text.len() <= MAX_OAUTH_RESPONSE, "invalid_oauth_config")?;
         toml::from_str(text).map_err(|_| AiError::rejected("invalid_oauth_config"))
+    }
+
+    /// Serialize to bounded TOML. Never carries a secret because none is modeled here.
+    pub fn to_toml(&self) -> AiResult<String> {
+        let text = toml::to_string_pretty(self).map_err(|_| AiError::rejected("serialization_failed"))?;
+        ensure(text.len() <= MAX_OAUTH_RESPONSE, "invalid_oauth_config")?;
+        Ok(text)
     }
 
     /// Read the file. No file is no settings.
@@ -199,6 +351,90 @@ impl OAuthProvidersConfig {
             Err(spud_store::StoreError::Missing) => Ok(Self::default()),
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// Read the console-saved OAuth apps file (`oauth-apps.toml`) inside `model_keys_dir`.
+    /// Must be owner-only (`0600`) inside a private (`0700`) directory; missing is empty.
+    pub fn load_console_apps(keys_dir: &Path) -> AiResult<Self> {
+        ensure(keys_dir.is_absolute(), "invalid_model_keys_dir")?;
+        match store_fs::check_private_dir(keys_dir) {
+            Ok(_) => {}
+            Err(spud_store::StoreError::Missing) => return Ok(Self::default()),
+            Err(e) => return Err(e.into()),
+        }
+        let path = keys_dir.join(CONSOLE_OAUTH_APPS_FILE);
+        match store_fs::read_private_file_bounded(&path, MAX_OAUTH_RESPONSE as u64, store_fs::ModeRule::ExactlyOwnerRw)
+        {
+            Ok(bytes) => {
+                Self::parse(std::str::from_utf8(&bytes).map_err(|_| AiError::rejected("invalid_oauth_config"))?)
+            }
+            Err(spud_store::StoreError::Missing) => Ok(Self::default()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    fn merge_console_into(merged: &mut Self, console: &[OAuthProviderConfig]) -> AiResult<()> {
+        for item in console {
+            // Console-saved entries never supply a filesystem CA path.
+            ensure(item.ca_file.is_none(), "invalid_ca_file")?;
+            let mut item = item.clone();
+            if let Some(existing) = merged.providers.iter_mut().find(|p| p.id == item.id) {
+                item.ca_file = existing.ca_file.clone();
+                *existing = item;
+            } else {
+                merged.providers.push(item);
+            }
+        }
+        Ok(())
+    }
+
+    /// Merge read-only `static_file` (`oauth-providers.toml`) with console-saved apps in
+    /// `keys_dir/oauth-apps.toml`. Console entries replace static entries of the same `id`
+    /// while preserving any static `ca_file` (console UI never supplies filesystem CA paths).
+    pub fn load_merged(static_file: Option<&Path>, keys_dir: Option<&Path>) -> AiResult<Self> {
+        let mut merged = match static_file {
+            Some(path) => Self::load(path)?,
+            None => Self::default(),
+        };
+        let console = match keys_dir {
+            Some(dir) => Self::load_console_apps(dir)?,
+            None => Self::default(),
+        };
+        Self::merge_console_into(&mut merged, &console.providers)?;
+        Ok(merged)
+    }
+
+    /// Validate and atomically save one public OAuth app entry into `keys_dir/oauth-apps.toml`,
+    /// returning the refreshed full catalog. Fails closed before writing if anything is invalid.
+    pub fn save_console_app(
+        keys_dir: &Path,
+        static_file: Option<&Path>,
+        entry: OAuthProviderConfig,
+    ) -> AiResult<Vec<OAuthProvider>> {
+        ensure(keys_dir.is_absolute(), "invalid_model_keys_dir")?;
+        ensure(entry.id != OPENROUTER_PKCE, "oauth_built_in_provider_is_fixed")?;
+        ensure(entry.ca_file.is_none(), "invalid_ca_file")?;
+        ensure(entry.client_id.is_some(), "oauth_client_id_missing")?;
+        store_fs::ensure_private_dir(keys_dir)?;
+        let saved_id = entry.id.clone();
+        let mut console = Self::load_console_apps(keys_dir)?;
+        if let Some(existing) = console.providers.iter_mut().find(|p| p.id == entry.id) {
+            *existing = entry;
+        } else {
+            console.providers.push(entry);
+        }
+        // Validate the merged catalog before writing a single byte (including re-checking every
+        // existing console entry for forbidden `ca_file`).
+        let mut merged = match static_file {
+            Some(path) => Self::load(path)?,
+            None => Self::default(),
+        };
+        Self::merge_console_into(&mut merged, &console.providers)?;
+        let catalog = merged.catalog()?;
+        ensure(catalog.iter().any(|p| p.id() == saved_id && p.is_ready()), "oauth_endpoints_required")?;
+        let text = console.to_toml()?;
+        store_fs::write_private_file_atomic(&keys_dir.join(CONSOLE_OAUTH_APPS_FILE), text.as_bytes())?;
+        Ok(catalog)
     }
 
     /// Every provider: the built-in ones, then the operator's own in the file's order.
@@ -216,9 +452,22 @@ impl OAuthProvidersConfig {
                     {
                         // An unregistered preset has no usable OAuth client. It stays in
                         // the picker as disabled, with its key option still available.
-                        if config.client_id.is_none()
-                            || (spec.id != "vercel"
-                                && (config.device_authorization_url.is_none() || config.token_url.is_none()))
+                        if config.client_id.is_none() {
+                            continue;
+                        }
+                        let flow = default_preset_flow(config);
+                        let has_defaults = preset_oauth_defaults(&config.id, flow).is_some();
+                        let has_explicit = match flow {
+                            OAuthFlow::Pkce => config.authorize_url.is_some() && config.token_url.is_some(),
+                            OAuthFlow::Device => config.device_authorization_url.is_some() && config.token_url.is_some(),
+                        };
+                        let has_partial = config.authorize_url.is_some()
+                            || config.device_authorization_url.is_some()
+                            || config.token_url.is_some();
+                        if !has_defaults && !has_explicit && has_partial {
+                            return Err(AiError::rejected("invalid_oauth_provider"));
+                        }
+                        if (!has_defaults && !has_explicit)
                             || (spec.default_base_url.is_empty() && config.api_base.is_none())
                         {
                             continue;
@@ -260,6 +509,8 @@ pub struct OAuthProvider {
     start_url: String,
     token_url: String,
     api_base: Option<String>,
+    redirect_uri: Option<String>,
+    resource: Option<String>,
     scopes: Vec<String>,
     ca_file: Option<PathBuf>,
     endpoints: OAuthUrlUse,
@@ -276,6 +527,8 @@ fn built_in() -> Vec<OAuthProvider> {
             start_url: "https://openrouter.ai/auth".into(),
             token_url: "https://openrouter.ai/api/v1/auth/keys".into(),
             api_base: Some("https://openrouter.ai/api/v1".into()),
+            redirect_uri: None,
+            resource: None,
             scopes: Vec::new(),
             ca_file: None,
             endpoints: OAuthUrlUse::Endpoint,
@@ -289,6 +542,8 @@ fn built_in() -> Vec<OAuthProvider> {
             start_url: "https://github.com/login/device/code".into(),
             token_url: "https://github.com/login/oauth/access_token".into(),
             api_base: Some("https://models.github.ai/inference".into()),
+            redirect_uri: None,
+            resource: None,
             scopes: Vec::new(),
             ca_file: None,
             endpoints: OAuthUrlUse::Endpoint,
@@ -322,6 +577,36 @@ impl OAuthProvider {
         self.api_base.as_deref()
     }
 
+    /// Optional registered callback URL for PKCE sign-in.
+    pub fn redirect_uri(&self) -> Option<&str> {
+        self.redirect_uri.as_deref()
+    }
+
+    /// Optional RFC 8707 resource indicator.
+    pub fn resource(&self) -> Option<&str> {
+        self.resource.as_deref()
+    }
+
+    /// Configured scopes.
+    pub fn scopes(&self) -> &[String] {
+        &self.scopes
+    }
+
+    /// The authorization or device-authorization endpoint.
+    pub fn start_url(&self) -> &str {
+        &self.start_url
+    }
+
+    /// The token endpoint.
+    pub fn token_url(&self) -> &str {
+        &self.token_url
+    }
+
+    /// Public client id, when configured. Never a secret.
+    pub fn client_id_opt(&self) -> Option<&str> {
+        self.client_id.as_deref()
+    }
+
     /// The operator's settings for a built-in provider.
     fn configure(&mut self, config: &OAuthProviderConfig) -> AiResult<()> {
         ensure(
@@ -329,11 +614,15 @@ impl OAuthProvider {
                 && config.flow.is_none()
                 && config.authorize_url.is_none()
                 && config.device_authorization_url.is_none()
-                && config.token_url.is_none(),
+                && config.token_url.is_none()
+                && config.api_base.as_deref().is_none_or(|s| self.api_base.as_deref() == Some(s)),
             "oauth_built_in_provider_is_fixed",
         )?;
         // OpenRouter knows no client and no scope, and its keys work at its own address only.
-        let plain = config.client_id.is_none() && config.scopes.is_empty() && config.api_base.is_none();
+        let plain = config.client_id.is_none()
+            && config.scopes.is_empty()
+            && config.api_base.is_none()
+            && config.resource.is_none();
         ensure(plain || self.dialect == Dialect::Standard, "oauth_built_in_provider_is_fixed")?;
         self.set_rest(config)
     }
@@ -341,9 +630,15 @@ impl OAuthProvider {
     /// Extra account slots enter the existing OAuth catalog only when configured.
     /// Missing slots still appear as disabled in provider_catalog::sign_in_choices.
     fn configured(config: &OAuthProviderConfig, spec: &crate::provider_catalog::ProviderSpec) -> AiResult<Self> {
+        use crate::provider_catalog::AuthMethod;
         let mut entry = config.clone();
-        ensure(entry.flow.unwrap_or(OAuthFlow::Device) == OAuthFlow::Device, "oauth_wrong_flow")?;
-        entry.flow = Some(OAuthFlow::Device);
+        let flow = default_preset_flow(&entry);
+        let flow_ok = match flow {
+            OAuthFlow::Pkce => spec.auth_methods.contains(&AuthMethod::Pkce),
+            OAuthFlow::Device => spec.auth_methods.contains(&AuthMethod::DeviceCode),
+        };
+        ensure(flow_ok, "oauth_wrong_flow")?;
+        entry.flow = Some(flow);
         entry.label = Some(spec.display_name.to_owned());
         if !spec.default_base_url.is_empty() {
             ensure(
@@ -352,14 +647,48 @@ impl OAuthProvider {
             )?;
             entry.api_base = Some(spec.default_base_url.to_owned());
         }
-        if entry.id == "vercel" {
-            ensure(
-                entry.device_authorization_url.is_none() && entry.token_url.is_none(),
-                "oauth_built_in_provider_is_fixed",
-            )?;
-            entry.device_authorization_url = Some("https://api.vercel.com/login/oauth/device-authorization".into());
-            entry.token_url = Some("https://api.vercel.com/login/oauth/token".into());
-            entry.allowed_verification_hosts.push("vercel.com".into());
+        if let Some(defaults) = preset_oauth_defaults(&entry.id, flow) {
+            if defaults.fixed_endpoints {
+                ensure(
+                    entry.authorize_url.is_none()
+                        && entry.device_authorization_url.is_none()
+                        && entry.token_url.is_none(),
+                    "oauth_built_in_provider_is_fixed",
+                )?;
+            }
+            match flow {
+                OAuthFlow::Pkce => {
+                    ensure(entry.device_authorization_url.is_none(), "invalid_oauth_provider")?;
+                    ensure(entry.authorize_url.is_some() == entry.token_url.is_some(), "invalid_oauth_provider")?;
+                    if entry.authorize_url.is_none() {
+                        entry.authorize_url = Some(defaults.start_url.to_owned());
+                        entry.token_url = Some(defaults.token_url.to_owned());
+                    }
+                }
+                OAuthFlow::Device => {
+                    ensure(entry.authorize_url.is_none(), "invalid_oauth_provider")?;
+                    ensure(
+                        entry.device_authorization_url.is_some() == entry.token_url.is_some(),
+                        "invalid_oauth_provider",
+                    )?;
+                    if entry.device_authorization_url.is_none() {
+                        entry.device_authorization_url = Some(defaults.start_url.to_owned());
+                        entry.token_url = Some(defaults.token_url.to_owned());
+                    }
+                }
+            }
+            if entry.resource.is_none()
+                && let Some(res) = defaults.resource
+            {
+                entry.resource = Some(res.to_owned());
+            }
+            if entry.scopes.is_empty() && !defaults.default_scopes.is_empty() {
+                entry.scopes = defaults.default_scopes.iter().map(|s| (*s).to_owned()).collect();
+            }
+            if flow == OAuthFlow::Device && entry.allowed_verification_hosts.is_empty() {
+                entry.allowed_verification_hosts =
+                    defaults.verification_hosts.iter().map(|h| (*h).to_owned()).collect();
+            }
         }
         Self::custom(&entry)
     }
@@ -386,6 +715,8 @@ impl OAuthProvider {
             start_url,
             token_url,
             api_base: None,
+            redirect_uri: None,
+            resource: None,
             scopes: Vec::new(),
             ca_file: None,
             endpoints: OAuthUrlUse::Endpoint,
@@ -429,6 +760,17 @@ impl OAuthProvider {
             let url = validate_oauth_url(base, self.endpoints)?;
             ensure(url.query().is_none(), "invalid_oauth_url")?;
             self.api_base = Some(base.trim_end_matches('/').to_owned());
+        }
+        if let Some(redirect) = &config.redirect_uri {
+            ensure(self.flow == OAuthFlow::Pkce, "invalid_oauth_url")?;
+            let url = validate_oauth_url(redirect, OAuthUrlUse::RedirectUri)?;
+            ensure(url.query().is_none(), "invalid_oauth_url")?;
+            self.redirect_uri = Some(redirect.clone());
+        }
+        if let Some(res) = &config.resource {
+            let url = validate_oauth_url(res, self.endpoints)?;
+            ensure(url.query().is_none(), "invalid_oauth_url")?;
+            self.resource = Some(res.trim_end_matches('/').to_owned());
         }
         if let Some(path) = &config.ca_file {
             ensure(path.is_absolute(), "invalid_ca_file")?;
@@ -495,6 +837,8 @@ impl OAuthProvider {
             start_url: format!("{base}/start"),
             token_url: format!("{base}/token"),
             api_base: api_base.map(str::to_owned),
+            redirect_uri: None,
+            resource: None,
             scopes: Vec::new(),
             ca_file: None,
             endpoints: OAuthUrlUse::TestServer,
@@ -718,7 +1062,7 @@ impl OAuthTokenStore {
         let mut active = self.change()?;
         active.retain(|_, marker| marker.strong_count() != 0);
         ensure(
-            active.contains_key(provider.id()) || active.len() < MAX_CUSTOM_PROVIDERS + 7,
+            active.contains_key(provider.id()) || active.len() < MAX_CUSTOM_PROVIDERS + 8,
             "oauth_too_many_sign_ins",
         )?;
         let marker = Arc::new(());
@@ -943,6 +1287,9 @@ impl PkceSession {
                 if !provider.scopes.is_empty() {
                     url.query_pairs_mut().append_pair("scope", &provider.scopes.join(" "));
                 }
+                if let Some(resource) = &provider.resource {
+                    url.query_pairs_mut().append_pair("resource", resource);
+                }
             }
         }
         url.query_pairs_mut().append_pair("code_challenge", &challenge).append_pair("code_challenge_method", "S256");
@@ -980,7 +1327,7 @@ impl PkceSession {
     }
 
     /// Whether `returned` is this session's state. In constant time.
-    fn state_matches(&self, returned: &str) -> bool {
+    pub fn state_matches(&self, returned: &str) -> bool {
         self.state.as_bytes().ct_eq(returned.as_bytes()).into()
     }
 }
@@ -1202,6 +1549,11 @@ impl OAuthClient {
             match key.as_ref() {
                 "code" if code.is_none() => code = Some(Zeroizing::new(value.into_owned())),
                 "state" if state.is_none() => state = Some(Zeroizing::new(value.into_owned())),
+                // Standard OIDC / OAuth 2.0 callback metadata returned alongside `code` and
+                // `state` (RFC 9207 `iss`, OpenAI `client_id`, Google `scope`/`authuser`/`prompt`/`hd`,
+                // OIDC `session_state`). Never overrides `code`, `state`, or an `error` refusal.
+                "iss" | "scope" | "client_id" | "session_state" | "authuser" | "prompt" | "hd"
+                    if value.len() <= 512 && value.bytes().all(|b| b.is_ascii_graphic() || b == b' ') => {}
                 _ => return reject(BAD),
             }
         }
@@ -1237,13 +1589,19 @@ impl OAuthClient {
         let verifier = session.verifier.as_str();
         let body = match self.provider.dialect {
             Dialect::OpenRouter => Body::Json(openrouter_body(code, verifier)),
-            Dialect::Standard | Dialect::DeviceHosts(_) => Body::Form(form(&[
-                ("grant_type", "authorization_code"),
-                ("client_id", self.provider.client_id()?),
-                ("code", code),
-                ("code_verifier", verifier),
-                ("redirect_uri", &session.redirect_uri),
-            ])),
+            Dialect::Standard | Dialect::DeviceHosts(_) => {
+                let mut members = vec![
+                    ("grant_type", "authorization_code"),
+                    ("client_id", self.provider.client_id()?),
+                    ("code", code),
+                    ("code_verifier", verifier),
+                    ("redirect_uri", &session.redirect_uri),
+                ];
+                if let Some(resource) = self.provider.resource.as_deref() {
+                    members.push(("resource", resource));
+                }
+                Body::Form(form(&members))
+            }
         };
         self.token(body, now).await?.map_err(|_| AiError::rejected("oauth_refused"))
     }
@@ -1256,6 +1614,9 @@ impl OAuthClient {
         let mut members = vec![("client_id", self.provider.client_id()?)];
         if !scope.is_empty() {
             members.push(("scope", &scope));
+        }
+        if let Some(resource) = self.provider.resource.as_deref() {
+            members.push(("resource", resource));
         }
         let (status, bytes) = self.post(&self.provider.start_url, Body::Form(form(&members))).await?;
         ensure(status.is_success(), "oauth_refused")?;
@@ -1343,11 +1704,15 @@ impl OAuthClient {
         let Some(refresh) = &tokens.refresh_token else {
             return Ok(if now < ends { RefreshOutcome::Valid(tokens) } else { RefreshOutcome::SignInAgain });
         };
-        let body = form(&[
+        let mut members = vec![
             ("grant_type", "refresh_token"),
             ("client_id", self.provider.client_id()?),
             ("refresh_token", refresh),
-        ]);
+        ];
+        if let Some(resource) = self.provider.resource.as_deref() {
+            members.push(("resource", resource));
+        }
+        let body = form(&members);
         match self.token(Body::Form(body), now).await? {
             Ok(mut new) => {
                 // RFC 6749, 6: without a new one, the old one still works.

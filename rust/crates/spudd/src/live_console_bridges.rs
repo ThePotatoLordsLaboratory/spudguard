@@ -65,9 +65,11 @@ mod community;
 /// The sign-ins: the providers, their tokens' store, and the sign-ins under way, which stay here
 /// (a PKCE verifier and a device code never go to the console).
 pub struct OAuthBridge {
-    providers: Vec<OAuthProvider>,
+    providers: Mutex<Vec<OAuthProvider>>,
     store: Arc<OAuthTokenStore>,
     roots: rustls::RootCertStore,
+    static_file: Option<std::path::PathBuf>,
+    keys_dir: Option<std::path::PathBuf>,
     pkce: Mutex<Vec<PkceSession>>,
     device: Mutex<Vec<DeviceAuthStart>>,
     /// Each provider's disconnects, counted. A sign-in notes the count before it waits on the
@@ -78,7 +80,12 @@ pub struct OAuthBridge {
 
 impl std::fmt::Debug for OAuthBridge {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OAuthBridge").field("providers", &self.providers.iter().map(OAuthProvider::id).collect::<Vec<_>>()).finish_non_exhaustive()
+        let ids: Vec<String> = self
+            .providers
+            .lock()
+            .map(|list| list.iter().map(|p| p.id().to_owned()).collect())
+            .unwrap_or_default();
+        f.debug_struct("OAuthBridge").field("providers", &ids).finish_non_exhaustive()
     }
 }
 
@@ -136,15 +143,49 @@ impl OAuthBridge {
         gate(section.allow_external_models, "external_models_off")?;
         let dir = section.model_keys_dir.as_deref().ok_or(Error::new("model_keys_off"))?;
         let store = Arc::new(OAuthTokenStore::open(dir)?);
-        Ok(Self::with(providers.catalog()?, store, roots))
+        Ok(OAuthBridge {
+            providers: Mutex::new(providers.catalog()?),
+            store,
+            roots,
+            static_file: None,
+            keys_dir: Some(dir.to_owned()),
+            pkce: Mutex::new(Vec::new()),
+            device: Mutex::new(Vec::new()),
+            disconnects: Mutex::new(BTreeMap::new()),
+        })
+    }
+
+    /// Open from the merged static `oauth-providers.toml` (if any) and console-saved
+    /// `model_keys_dir/oauth-apps.toml`.
+    pub fn open_with_file(
+        section: &ConsoleChangesSection,
+        static_file: Option<&Path>,
+        roots: rustls::RootCertStore,
+    ) -> Result<Self> {
+        gate(section.allow_external_models, "external_models_off")?;
+        let dir = section.model_keys_dir.as_deref().ok_or(Error::new("model_keys_off"))?;
+        let merged = OAuthProvidersConfig::load_merged(static_file, Some(dir))?;
+        let store = Arc::new(OAuthTokenStore::open(dir)?);
+        Ok(OAuthBridge {
+            providers: Mutex::new(merged.catalog()?),
+            store,
+            roots,
+            static_file: static_file.map(Path::to_owned),
+            keys_dir: Some(dir.to_owned()),
+            pkce: Mutex::new(Vec::new()),
+            device: Mutex::new(Vec::new()),
+            disconnects: Mutex::new(BTreeMap::new()),
+        })
     }
 
     /// From what is checked already.
     pub fn with(providers: Vec<OAuthProvider>, store: Arc<OAuthTokenStore>, roots: rustls::RootCertStore) -> Self {
         OAuthBridge {
-            providers,
+            providers: Mutex::new(providers),
             store,
             roots,
+            static_file: None,
+            keys_dir: None,
             pkce: Mutex::new(Vec::new()),
             device: Mutex::new(Vec::new()),
             disconnects: Mutex::new(BTreeMap::new()),
@@ -154,6 +195,31 @@ impl OAuthBridge {
     /// The tokens' store, for a signed-in model ([`spud_ai::inference::http::OAuthChatTarget`]).
     pub fn store(&self) -> &Arc<OAuthTokenStore> {
         &self.store
+    }
+
+    /// The roots this bridge verifies provider certificates against.
+    pub fn roots(&self) -> &rustls::RootCertStore {
+        &self.roots
+    }
+
+    /// Save or update a public OAuth app configuration in `model_keys_dir/oauth-apps.toml`
+    /// (`0600`, atomic) and update this bridge's live provider list immediately.
+    /// Any pending sign-in for the updated provider is cleared so stale sessions cannot finish.
+    pub fn save_console_app(&self, entry: spud_ai::oauth::OAuthProviderConfig) -> Result<()> {
+        let dir = self.keys_dir.as_deref().ok_or(Error::new("model_keys_off"))?;
+        let id = entry.id.clone();
+        {
+            let mut list = self.providers.lock().map_err(|_| Error::new("oauth_sign_in_failed"))?;
+            let updated = OAuthProvidersConfig::save_console_app(dir, self.static_file.as_deref(), entry)?;
+            *list = updated;
+        }
+        // Invalidate any in-flight sign-in for the reconfigured provider without holding `providers`.
+        let mut counts = self.disconnects.lock().map_err(|_| Error::new("oauth_sign_in_failed"))?;
+        let count = counts.entry(id.clone()).or_insert(0);
+        *count = count.saturating_add(1);
+        let _ = take(&self.pkce, &id, PkceSession::provider_id);
+        let _ = take(&self.device, &id, DeviceAuthStart::provider_id);
+        Ok(())
     }
 
     /// The device sign-in under way for `id`, as the owner is shown it: the short code, where to
@@ -170,8 +236,37 @@ impl OAuthBridge {
         })
     }
 
-    fn provider(&self, id: &str) -> Result<&OAuthProvider> {
-        self.providers.iter().find(|p| p.id() == id).ok_or(Error::new("oauth_unknown_provider"))
+    /// The live PKCE sign-in under way for `id`: its authorize URL and expiry, if not expired.
+    pub fn pkce_pending(&self, id: &str, now: i64) -> Option<(String, i64)> {
+        let list = self.pkce.lock().ok()?;
+        list.iter()
+            .find(|s| s.provider_id() == id && s.expires_at() > now)
+            .map(|s| (s.authorize_url().to_owned(), s.expires_at()))
+    }
+
+    /// Constant-time match of a returned PKCE callback query string against any live pending PKCE
+    /// session. Returns only the matching provider id, never a verifier or state.
+    pub fn match_pkce_callback(&self, query: &str) -> Option<String> {
+        let state = extract_callback_state(query)?;
+        let now = unix_now();
+        let list = self.pkce.lock().ok()?;
+        let mut matched: Option<String> = None;
+        for session in list.iter() {
+            if session.expires_at() > now && session.state_matches(&state) && matched.is_none() {
+                matched = Some(session.provider_id().to_owned());
+            }
+        }
+        matched
+    }
+
+    fn providers_snapshot(&self) -> Result<Vec<OAuthProvider>> {
+        let list = self.providers.lock().map_err(|_| Error::new("oauth_sign_in_failed"))?;
+        Ok(list.clone())
+    }
+
+    fn provider(&self, id: &str) -> Result<OAuthProvider> {
+        let list = self.providers.lock().map_err(|_| Error::new("oauth_sign_in_failed"))?;
+        list.iter().find(|p| p.id() == id).cloned().ok_or(Error::new("oauth_unknown_provider"))
     }
 
     /// How many times a provider was disconnected so far.
@@ -217,7 +312,7 @@ impl OAuthBridge {
     }
 
     fn client(&self, id: &str) -> Result<OAuthClient> {
-        Ok(OAuthClient::new(self.provider(id)?.clone(), self.roots.clone())?)
+        Ok(OAuthClient::new(self.provider(id)?, self.roots.clone())?)
     }
 
     fn status(&self, provider: &OAuthProvider) -> Result<OAuthStatus> {
@@ -259,10 +354,12 @@ fn take<T>(list: &Mutex<Vec<T>>, id: &str, provider: impl Fn(&T) -> &str) -> Res
 
 /// Begin a browser sign-in: the URL to send the owner to. The verifier stays here.
 pub fn oauth_start_pkce(bridge: &OAuthBridge, provider_id: &str, redirect_uri: &str, now: i64) -> Result<PkceStarted> {
-    let session = PkceSession::start(bridge.provider(provider_id)?, redirect_uri, now)?;
+    let seen = bridge.disconnects(provider_id)?;
+    let provider = bridge.provider(provider_id)?;
+    let session = PkceSession::start(&provider, redirect_uri, now)?;
     let started =
         PkceStarted { provider_id: provider_id.to_owned(), authorize_url: session.authorize_url().to_owned(), expires_at: session.expires_at() };
-    keep(&bridge.pkce, session, PkceSession::provider_id, PkceSession::expires_at, now)?;
+    bridge.keep_unless_disconnected(&bridge.pkce, session, seen, PkceSession::provider_id, PkceSession::expires_at, now)?;
     Ok(started)
 }
 
@@ -342,7 +439,77 @@ pub fn oauth_disconnect(bridge: &OAuthBridge, provider_id: &str) -> Result<bool>
 
 /// Every provider, and whether the owner is signed in to it.
 pub fn oauth_status_list(bridge: &OAuthBridge) -> Result<Vec<OAuthStatus>> {
-    bridge.providers.iter().map(|p| bridge.status(p)).collect()
+    let list = bridge.providers_snapshot()?;
+    list.iter().map(|p| bridge.status(p)).collect()
+}
+
+fn percent_decode_form(raw: &str) -> Option<String> {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match *bytes.get(i)? {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' => {
+                let hi = (*bytes.get(i + 1)? as char).to_digit(16)?;
+                let lo = (*bytes.get(i + 2)? as char).to_digit(16)?;
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Extract a unique, non-empty `state` from a bounded PKCE callback query string that also carries
+/// a unique non-empty `code`, no `error`, and only standard benign OIDC metadata parameters
+/// (mirroring `spud_ai::oauth::OAuthClient::finish_pkce_paste`).
+fn extract_callback_state(query: &str) -> Option<String> {
+    const MAX_CODE_LEN: usize = 2048;
+    const MAX_OIDC_META_LEN: usize = 512;
+    if query.is_empty() || query.len() > 4096 || query.contains('#') {
+        return None;
+    }
+    let mut state: Option<String> = None;
+    let mut has_code = false;
+    let mut count = 0usize;
+    for pair in query.split('&') {
+        count += 1;
+        if count > 32 {
+            return None;
+        }
+        let (k, v) = pair.split_once('=')?;
+        let key = percent_decode_form(k)?;
+        let val = percent_decode_form(v)?;
+        match key.as_str() {
+            "code" => {
+                if has_code || val.is_empty() || val.len() > MAX_CODE_LEN || !val.bytes().all(|b| b.is_ascii_graphic()) {
+                    return None;
+                }
+                has_code = true;
+            }
+            "state" => {
+                if state.is_some() || val.is_empty() || val.len() > MAX_CODE_LEN || !val.bytes().all(|b| b.is_ascii_graphic()) {
+                    return None;
+                }
+                state = Some(val);
+            }
+            "iss" | "scope" | "client_id" | "session_state" | "authuser" | "prompt" | "hd" => {
+                if val.len() > MAX_OIDC_META_LEN || !val.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    has_code.then_some(state).flatten()
 }
 
 // ------------------------------------------------------------------ line 3's external agent
@@ -552,29 +719,18 @@ fn bridge_error(e: &Error) -> spud_console::bridges::BridgeError {
     spud_console::bridges::BridgeError(e.code())
 }
 
-/// Sign-in at model providers, for the console (`oauth_providers_file` with
-/// `allow_external_models`). The device flow only: the console has no page a provider could send
-/// a browser back to, so a provider that signs in by the browser is listed and not offered
-/// (`oauth_browser_flow_not_offered`).
+/// Sign-in at model providers, for the console (`oauth_providers_file` + console-saved
+/// `oauth-apps.toml` with `allow_external_models`). Supports both device-code and PKCE flows
+/// (with paste-back or console callback confirmation).
 pub struct UiOAuth {
-    bridge: OAuthBridge,
+    bridge: Arc<OAuthBridge>,
 }
 
 impl UiOAuth {
-    /// The providers of `providers_file`, their tokens kept in `model_keys_dir`.
-    pub(super) fn open(providers_file: &Path, section: &ConsoleChangesSection) -> Result<Self> {
-        gate(section.allow_external_models, "external_models_off")?;
-        let providers = OAuthProvidersConfig::load(providers_file)?;
-        let roots = spud_ai::inference::http::custom::system_roots()?;
-        Ok(UiOAuth { bridge: OAuthBridge::open(section, &providers, roots)? })
-    }
-
-    fn device_only(&self, provider: &str) -> std::result::Result<(), spud_console::bridges::BridgeError> {
-        match self.bridge.provider(provider).map(|p| p.flow()) {
-            Ok(OAuthFlow::Device) => Ok(()),
-            Ok(OAuthFlow::Pkce) => Err(spud_console::bridges::BridgeError("oauth_browser_flow_not_offered")),
-            Err(e) => Err(bridge_error(&e)),
-        }
+    /// Wrap a shared [`OAuthBridge`] (shared with [`UiProviderStudio`] so saved apps and pending
+    /// sign-ins stay consistent across both cards).
+    pub(super) fn from_bridge(bridge: Arc<OAuthBridge>) -> Self {
+        UiOAuth { bridge }
     }
 }
 
@@ -586,11 +742,21 @@ impl spud_console::bridges::OAuthUiBridge for UiOAuth {
             .unwrap_or_default()
             .into_iter()
             .map(|s| {
-                let pending = self.bridge.device_pending(&s.provider_id).map(|d| OAuthPending {
-                    verification_uri: d.verification_uri,
-                    user_code: Some(d.user_code),
-                    expires_in_secs: u64::try_from(d.expires_at.saturating_sub(now)).unwrap_or(0),
-                });
+                let pending = self
+                    .bridge
+                    .device_pending(&s.provider_id)
+                    .map(|d| OAuthPending {
+                        verification_uri: d.verification_uri,
+                        user_code: Some(d.user_code),
+                        expires_in_secs: u64::try_from(d.expires_at.saturating_sub(now)).unwrap_or(0),
+                    })
+                    .or_else(|| {
+                        self.bridge.pkce_pending(&s.provider_id, now).map(|(uri, exp)| OAuthPending {
+                            verification_uri: uri,
+                            user_code: None,
+                            expires_in_secs: u64::try_from(exp.saturating_sub(now)).unwrap_or(0),
+                        })
+                    });
                 Shown {
                     flow: if s.flow == "pkce" { Flow::Pkce } else { Flow::Device },
                     connected: s.signed_in,
@@ -604,21 +770,57 @@ impl spud_console::bridges::OAuthUiBridge for UiOAuth {
     }
 
     fn start(&self, provider: &str) -> std::result::Result<spud_console::bridges::OAuthPending, spud_console::bridges::BridgeError> {
-        self.device_only(provider)?;
+        let seen = self.bridge.disconnects(provider).map_err(|e| bridge_error(&e))?;
+        let app = self.bridge.provider(provider).map_err(|e| bridge_error(&e))?;
         let now = unix_now();
-        let started = on_own_thread(oauth_start_device(&self.bridge, provider, now))
+        match app.flow() {
+            OAuthFlow::Device => {
+                let started = on_own_thread(oauth_start_device(&self.bridge, provider, now))
+                    .ok_or(spud_console::bridges::BridgeError("oauth_timeout"))?
+                    .map_err(|e| bridge_error(&e))?;
+                Ok(spud_console::bridges::OAuthPending {
+                    verification_uri: started.verification_uri,
+                    user_code: Some(started.user_code),
+                    expires_in_secs: u64::try_from(started.expires_at.saturating_sub(now)).unwrap_or(0),
+                })
+            }
+            OAuthFlow::Pkce => {
+                let redirect = app.redirect_uri().unwrap_or(PASTE_REDIRECT);
+                let session = PkceSession::start_with_mode(&app, redirect, spud_ai::oauth::PkceMode::PasteCode, now)
+                    .map_err(|e| spud_console::bridges::BridgeError(e.code()))?;
+                let pending = spud_console::bridges::OAuthPending {
+                    verification_uri: session.authorize_url().to_owned(),
+                    user_code: None,
+                    expires_in_secs: u64::try_from(session.expires_at().saturating_sub(now)).unwrap_or(0),
+                };
+                self.bridge
+                    .keep_unless_disconnected(&self.bridge.pkce, session, seen, PkceSession::provider_id, PkceSession::expires_at, now)
+                    .map_err(|e| bridge_error(&e))?;
+                Ok(pending)
+            }
+        }
+    }
+
+    fn finish_paste(&self, provider: &str, pasted: &str) -> std::result::Result<spud_console::bridges::OAuthPoll, spud_console::bridges::BridgeError> {
+        let app = self.bridge.provider(provider).map_err(|e| bridge_error(&e))?;
+        if app.flow() != OAuthFlow::Pkce {
+            return Err(spud_console::bridges::BridgeError("oauth_wrong_flow"));
+        }
+        let (session, seen) = self.bridge.take_checked(&self.bridge.pkce, provider, PkceSession::provider_id).map_err(|e| bridge_error(&e))?;
+        let client = self.bridge.client(provider).map_err(|e| bridge_error(&e))?;
+        let tokens = on_own_thread(client.finish_pkce_paste(session, pasted, unix_now()))
             .ok_or(spud_console::bridges::BridgeError("oauth_timeout"))?
-            .map_err(|e| bridge_error(&e))?;
-        Ok(spud_console::bridges::OAuthPending {
-            verification_uri: started.verification_uri,
-            user_code: Some(started.user_code),
-            expires_in_secs: u64::try_from(started.expires_at.saturating_sub(now)).unwrap_or(0),
-        })
+            .map_err(|e| spud_console::bridges::BridgeError(e.code()))?;
+        self.bridge.save_unless_disconnected(provider, seen, || Ok(self.bridge.store.save(&tokens)?)).map_err(|e| bridge_error(&e))?;
+        Ok(spud_console::bridges::OAuthPoll::Connected)
     }
 
     fn poll(&self, provider: &str) -> std::result::Result<spud_console::bridges::OAuthPoll, spud_console::bridges::BridgeError> {
         use spud_console::bridges::OAuthPoll;
-        self.device_only(provider)?;
+        let app = self.bridge.provider(provider).map_err(|e| bridge_error(&e))?;
+        if app.flow() != OAuthFlow::Device {
+            return Err(spud_console::bridges::BridgeError("oauth_wrong_flow"));
+        }
         let polled = on_own_thread(oauth_poll_device(&self.bridge, provider, unix_now()))
             .ok_or(spud_console::bridges::BridgeError("oauth_timeout"))?
             .map_err(|e| bridge_error(&e))?;

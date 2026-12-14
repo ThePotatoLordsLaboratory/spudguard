@@ -126,6 +126,11 @@ pub struct ConsoleChangesSection {
     /// is refused (`model_keys_off`).
     #[serde(default)]
     pub model_keys_dir: Option<PathBuf>,
+    /// Optional static OAuth provider config file (`oauth-providers.toml`, absolute), merged with
+    /// console-saved apps in `model_keys_dir/oauth-apps.toml` so signed-in OAuth accounts can be
+    /// assigned directly to model lines.
+    #[serde(default)]
+    pub oauth_providers_file: Option<PathBuf>,
     /// Take a custom playbook pack (`playbooks.custom_pack`) made under an admin unlock: a file
     /// `playbook-<sha256>.toml` in `model_keys_dir`, checked again here, shadow only
     /// ([`extensions`]). Absent: refused (`playbook_packs_off`).
@@ -189,7 +194,14 @@ impl ConsoleChangesSection {
         if self.model_keys_dir.as_deref().is_some_and(|p| !plain_path(p)) {
             return Err("console_changes.model_keys_dir: not_absolute".into());
         }
-        let more = self.allow_model_changes || self.allow_ai_layer_toggles || self.allow_external_models || self.model_keys_dir.is_some();
+        if self.oauth_providers_file.as_deref().is_some_and(|p| !plain_path(p)) {
+            return Err("console_changes.oauth_providers_file: not_absolute".into());
+        }
+        let more = self.allow_model_changes
+            || self.allow_ai_layer_toggles
+            || self.allow_external_models
+            || self.model_keys_dir.is_some()
+            || self.oauth_providers_file.is_some();
         // Each of these is a request read from the inbox; exports and checks are asked directly.
         let taken = self.allow_playbook_packs
             || self.allow_quiet_hours
@@ -1268,6 +1280,7 @@ impl Changes {
         let chosen = |code: &Option<String>| {
             code.as_deref().and_then(Selection::parse).map(|s| match s {
                 Selection::Custom(_) => "custom".to_owned(),
+                Selection::OAuth(_) => "oauth".to_owned(),
                 other => other.code(),
             })
         };

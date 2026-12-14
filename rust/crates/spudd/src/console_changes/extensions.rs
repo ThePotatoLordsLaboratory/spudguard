@@ -902,6 +902,7 @@ pub fn line2_model(review: Option<&crate::live_review::ReviewConfig>, second: &s
     match second {
         Selection::Profile(id) => return Some(id.clone()),
         Selection::Custom(custom) => return Some(custom.model.clone()),
+        Selection::OAuth(oauth) => return Some(oauth.model.clone()),
         Selection::Default => {}
     }
     let config = spud_ai::profiles::Config::load(&review?.models).ok()?;

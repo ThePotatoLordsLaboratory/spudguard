@@ -56,7 +56,7 @@ pub const MAX_FORM_FIELDS: usize = 12;
 /// [`MAX_FORM_BYTES`] whatever the count.
 pub const MAX_WIDE_FORM_FIELDS: usize = 24;
 /// The forms that may carry up to [`MAX_WIDE_FORM_FIELDS`] fields.
-pub const WIDE_FORM_PATHS: [&str; 2] = ["/actions/allowlist/save", "/actions/network-host/save"];
+pub const WIDE_FORM_PATHS: [&str; 3] = ["/actions/allowlist/save", "/actions/network-host/save", "/models/studio/save-app"];
 
 /// The most fields a form sent to `path` may carry.
 pub fn max_form_fields(path: &str) -> usize {
@@ -79,10 +79,11 @@ pub const DESK_POST_PATHS: [&str; 1] = ["/machines/sensor-sheet"];
 /// them needs a live admin unlock. A test notification is among them: it changes nothing, but
 /// it sends a message out of the console. A case's routine draft is one more
 /// ([`routine_draft_case`]).
-pub const DESK_ADMIN_POST_PATHS: [&str; 22] = [
+pub const DESK_ADMIN_POST_PATHS: [&str; 24] = [
     "/playbooks/preview",
     "/playbooks/apply",
     "/models/oauth/start",
+    "/models/oauth/paste",
     "/models/oauth/poll",
     "/models/oauth/disconnect",
     "/models/line3/test",
@@ -94,6 +95,7 @@ pub const DESK_ADMIN_POST_PATHS: [&str; 22] = [
     "/models/studio/verify",
     "/models/studio/refresh",
     "/models/studio/teams",
+    "/models/studio/save-app",
     "/settings/resources",
     "/machines/blackbox-audit",
     "/machines/blackbox-pull",
@@ -638,7 +640,13 @@ pub fn new_request_id() -> Result<String> {
 /// sign-in page itself, never another site.
 pub fn back_target(back: Option<&str>) -> String {
     match back {
-        Some(b) if crate::display::same_origin_path(b) && !b.starts_with("/sign-") && !b.starts_with("/answers") && !b.starts_with("/settings/change") => {
+        Some(b)
+            if crate::display::same_origin_path(b)
+                && !b.starts_with("/sign-")
+                && !b.starts_with("/answers")
+                && !b.starts_with("/settings/change")
+                && !b.starts_with("/models/studio/callback") =>
+        {
             b.to_owned()
         }
         _ => "/".to_owned(),

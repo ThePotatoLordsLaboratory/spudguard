@@ -157,3 +157,168 @@ allowed_verification_hosts=["verify.example.org"]
         assert!(validate_oauth_url(url, OAuthUrlUse::RedirectUri).unwrap_err().is("invalid_oauth_url"), "{url}");
     }
 }
+
+#[tokio::test]
+async fn paste_accepts_standard_oidc_metadata_and_sends_resource_indicator() {
+    let server = Server::start(vec![
+        answer(200, r#"{"access_token":"ok-1","token_type":"Bearer","expires_in":60,"refresh_token":"ref-1"}"#),
+        answer(200, r#"{"access_token":"ok-2","token_type":"Bearer","expires_in":3600,"refresh_token":"ref-2"}"#),
+    ])
+    .await;
+    let mut p = OAuthProvider::for_test("chatgpt", &server.base, Some("https://api.openai.com/v1"));
+    p.flow = OAuthFlow::Pkce;
+    p.resource = Some("https://api.openai.com/v1".into());
+    p.scopes = vec!["openid".into(), "chatgpt.tokens.use.direct".into()];
+    let client = OAuthClient::new(p.clone(), some_roots()).unwrap();
+    let s = PkceSession::start_with_mode(client.provider(), CALLBACK, PkceMode::PasteCode, 1).unwrap();
+    assert!(s.authorize_url().contains("resource=https%3A%2F%2Fapi.openai.com%2Fv1"));
+    // OpenAI and Google return standard OIDC metadata beside code and state.
+    let pasted = format!(
+        "{CALLBACK}?code=oaicode&state={}&client_id=oaiapp_demo&iss=https%3A%2F%2Fauth.openai.com&scope=openid%20profile",
+        s.state.as_str()
+    );
+    let tokens = client.finish_pkce_paste(s, &pasted, 2).await.unwrap();
+    assert_eq!(server.asked()[0].form("resource").as_deref(), Some("https://api.openai.com/v1"));
+    // Unknown extra params and error params are still rejected.
+    let bad_s = PkceSession::start_with_mode(client.provider(), CALLBACK, PkceMode::PasteCode, 1).unwrap();
+    let bad = format!("{CALLBACK}?code=x&state={}&rogue=1", bad_s.state.as_str());
+    assert!(client.finish_pkce_paste(bad_s, &bad, 2).await.unwrap_err().is("invalid_oauth_callback"));
+    // Refresh also carries RFC 8707 resource.
+    let dir = tempfile::tempdir().unwrap();
+    let store = OAuthTokenStore::open(&dir.path().join("keys")).unwrap();
+    store.save(&tokens).unwrap();
+    let refreshed = client.refresh_token_if_needed(&store, 10).await.unwrap();
+    assert!(matches!(refreshed, RefreshOutcome::Refreshed(_)));
+    assert_eq!(server.asked()[1].form("resource").as_deref(), Some("https://api.openai.com/v1"));
+}
+
+#[test]
+fn console_saved_apps_merge_validate_and_write_atomically() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+    let keys = dir.path().join("keys");
+    let static_path = dir.path().join("oauth-providers.toml");
+    std::fs::write(&static_path, "[[providers]]\nid = \"github_device\"\nclient_id = \"gh-static\"\n").unwrap();
+    std::fs::set_permissions(&static_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+
+    // Save ChatGPT / OpenAI OAuth app with just a public client_id -> uses official OpenAI PKCE defaults.
+    let entry = OAuthProviderConfig {
+        id: "chatgpt".into(),
+        client_id: Some("oaiapp_example123".into()),
+        redirect_uri: Some("http://127.0.0.1:3000/spudguard/callback".into()),
+        ..Default::default()
+    };
+    let catalog = OAuthProvidersConfig::save_console_app(&keys, Some(&static_path), entry).unwrap();
+    let chatgpt = catalog.iter().find(|p| p.id() == "chatgpt").unwrap();
+    assert_eq!(chatgpt.flow(), OAuthFlow::Pkce);
+    assert_eq!(chatgpt.start_url(), "https://auth.openai.com/api/accounts/authorize");
+    assert_eq!(chatgpt.token_url(), "https://auth.openai.com/api/accounts/oauth/token");
+    assert_eq!(chatgpt.api_base(), Some("https://api.openai.com/v1"));
+    assert_eq!(chatgpt.resource(), Some("https://api.openai.com/v1"));
+    assert_eq!(chatgpt.redirect_uri(), Some("http://127.0.0.1:3000/spudguard/callback"));
+    assert!(chatgpt.scopes().iter().any(|s| s == "chatgpt.tokens.use.direct"));
+    // Static github_device is still present and merged.
+    assert!(catalog.iter().any(|p| p.id() == GITHUB_DEVICE && p.is_ready()));
+    // Saved file is strictly 0600.
+    let mode = std::fs::metadata(keys.join(CONSOLE_OAUTH_APPS_FILE)).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    // Rejects modifying openrouter_pkce or supplying a ca_file or private URL.
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &keys,
+            Some(&static_path),
+            OAuthProviderConfig { id: OPENROUTER_PKCE.into(), client_id: Some("x".into()), ..Default::default() }
+        )
+        .unwrap_err()
+        .code(),
+        "oauth_built_in_provider_is_fixed"
+    );
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &keys,
+            Some(&static_path),
+            OAuthProviderConfig {
+                id: "my_oidc".into(),
+                flow: Some(OAuthFlow::Pkce),
+                client_id: Some("cid".into()),
+                authorize_url: Some("https://127.0.0.1/auth".into()),
+                token_url: Some("https://id.example.org/token".into()),
+                api_base: Some("https://api.example.org/v1".into()),
+                ..Default::default()
+            }
+        )
+        .unwrap_err()
+        .code(),
+        "invalid_oauth_url"
+    );
+    // Rejects overriding github_device's pinned api_base.
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &keys,
+            Some(&static_path),
+            OAuthProviderConfig {
+                id: GITHUB_DEVICE.into(),
+                client_id: Some("gh-cid".into()),
+                api_base: Some("https://attacker.example/v1".into()),
+                ..Default::default()
+            }
+        )
+        .unwrap_err()
+        .code(),
+        "oauth_built_in_provider_is_fixed"
+    );
+    // Rejects saving an incomplete preset (no endpoints for requested flow) rather than silently dropping it.
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &keys,
+            Some(&static_path),
+            OAuthProviderConfig {
+                id: "chatgpt".into(),
+                flow: Some(OAuthFlow::Device),
+                client_id: Some("oaiapp_device_only".into()),
+                ..Default::default()
+            }
+        )
+        .unwrap_err()
+        .code(),
+        "oauth_endpoints_required"
+    );
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &keys,
+            Some(&static_path),
+            OAuthProviderConfig {
+                id: "grok".into(),
+                flow: Some(OAuthFlow::Pkce),
+                client_id: Some("grok_cid".into()),
+                authorize_url: Some("https://169.254.169.254/auth".into()),
+                ..Default::default()
+            }
+        )
+        .unwrap_err()
+        .code(),
+        "invalid_oauth_provider"
+    );
+    // Rejects any pre-existing ca_file smuggled into console-saved oauth-apps.toml.
+    let bad_dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+    let bad_keys = bad_dir.path().join("keys");
+    std::fs::create_dir(&bad_keys).unwrap();
+    std::fs::set_permissions(&bad_keys, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let bad_file = bad_keys.join(CONSOLE_OAUTH_APPS_FILE);
+    std::fs::write(
+        &bad_file,
+        "[[providers]]\nid = \"chatgpt\"\nclient_id = \"oaiapp_1\"\nca_file = \"/etc/ssl/custom.pem\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&bad_file, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(
+        OAuthProvidersConfig::save_console_app(
+            &bad_keys,
+            None,
+            OAuthProviderConfig { id: "gemini".into(), client_id: Some("g_cid".into()), ..Default::default() }
+        )
+        .unwrap_err()
+        .code(),
+        "invalid_ca_file"
+    );
+}

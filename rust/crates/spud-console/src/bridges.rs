@@ -104,6 +104,10 @@ pub trait OAuthUiBridge: Send + Sync {
     fn start(&self, provider: &str) -> Result<OAuthPending, BridgeError>;
     /// Ask whether the sign-in at `provider` finished.
     fn poll(&self, provider: &str) -> Result<OAuthPoll, BridgeError>;
+    /// Finish a PKCE sign-in with the address the browser came back to.
+    fn finish_paste(&self, _provider: &str, _pasted: &str) -> Result<OAuthPoll, BridgeError> {
+        Err(BridgeError("oauth_browser_flow_not_offered"))
+    }
     /// Forget the token held for `provider`.
     fn disconnect(&self, provider: &str) -> Result<(), BridgeError>;
 }
@@ -1403,6 +1407,34 @@ pub struct StudioTeam {
     pub name: String,
 }
 
+/// Public OAuth app configuration saved from Provider Studio (never holds a client secret).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StudioOAuthApp {
+    /// Catalog provider id (e.g. `chatgpt`, `github`, `vercel`, `huggingface`, `orcarouter`,
+    /// `gemini`, `grok`) or a custom `[a-z0-9_-]{1,48}` id.
+    pub provider: String,
+    /// Optional display label (used for custom OAuth / OIDC providers).
+    pub label: Option<String>,
+    /// `"pkce"` or `"device"`, or `None` for the preset default.
+    pub flow: Option<String>,
+    /// Public OAuth client id. Never a secret.
+    pub client_id: String,
+    /// Optional scopes. Presets use their verified defaults when empty.
+    pub scopes: Vec<String>,
+    /// Optional custom HTTPS authorize URL (PKCE).
+    pub authorize_url: Option<String>,
+    /// Optional custom HTTPS device authorization URL (Device flow).
+    pub device_authorization_url: Option<String>,
+    /// Optional custom HTTPS token URL.
+    pub token_url: Option<String>,
+    /// Optional custom HTTPS OpenAI-compatible API base URL.
+    pub api_base: Option<String>,
+    /// Optional registered PKCE redirect URI (`http://127.0.0.1:...`, `http://[::1]:...`, or `https://...`).
+    pub redirect_uri: Option<String>,
+    /// Optional RFC 8707 resource indicator.
+    pub resource: Option<String>,
+}
+
 /// The 38-provider studio: every provider of the manager's catalog, sign-in at those that take
 /// an account, a key or server check for every one, the models each lists, Vercel's teams and the
 /// reasoning effort a provider will honour. The bridge holds every token, verifier and key; the
@@ -1410,6 +1442,21 @@ pub struct StudioTeam {
 pub trait ProviderStudioUiBridge: Send + Sync {
     /// Every provider, in catalog order.
     fn tiles(&self) -> Vec<ProviderTile>;
+    /// Configured custom OAuth / OIDC providers from `oauth-providers.toml` / `oauth-apps.toml`
+    /// that are not one of the 38 fixed catalog tiles.
+    fn custom_providers(&self) -> Vec<ProviderTile> {
+        Vec::new()
+    }
+    /// Save a public OAuth app configuration (`client_id`, flow, scopes, optional endpoints /
+    /// redirect URI / resource) into `model_keys_dir/oauth-apps.toml` and hot-reload it.
+    fn save_app(&self, _app: &StudioOAuthApp) -> Result<(), BridgeError> {
+        Err(BridgeError("oauth_save_not_offered"))
+    }
+    /// Match a returned PKCE callback query string against any pending PKCE session in constant
+    /// time, returning only the matching provider id (never a verifier or state).
+    fn match_callback(&self, _query: &str) -> Option<String> {
+        None
+    }
     /// Start an account sign-in (device code, or PKCE with the address pasted back).
     fn begin_sign_in(&self, provider: &str) -> Result<StudioPending, BridgeError>;
     /// Finish a PKCE sign-in with the address the browser came back to.
@@ -2053,7 +2100,8 @@ pub mod catalog {
         ProviderMethods { device_code, pkce, pkce_paste: pkce, api_key, local_url, service_account }
     }
     const DEVICE: ProviderMethods = m(true, false, false, false, false);
-    const DEVICE_KEY: ProviderMethods = m(true, false, true, false, false);
+    const PKCE_DEVICE: ProviderMethods = m(true, true, false, false, false);
+    const PKCE_DEVICE_KEY: ProviderMethods = m(true, true, true, false, false);
     const PKCE_KEY: ProviderMethods = m(false, true, true, false, false);
     const KEY: ProviderMethods = m(false, false, true, false, false);
     const LOCAL: ProviderMethods = m(false, false, true, true, false);
@@ -2067,14 +2115,14 @@ pub mod catalog {
     pub const PROVIDERS: [Entry; 38] = [
         ("openrouter", "OpenRouter", AccountSignIn, PKCE_KEY, true, &[]),
         ("github", "GitHub Models", AccountSignIn, DEVICE, false, &[]),
-        ("vercel", "Vercel AI Gateway", AccountSignIn, DEVICE_KEY, true, &["team:Team ID"]),
-        ("huggingface", "Hugging Face", AccountSignIn, DEVICE_KEY, false, &[]),
-        ("orcarouter", "OrcaRouter", AccountSignIn, DEVICE_KEY, false, &[]),
-        ("chatgpt", "ChatGPT / OpenAI Account", AccountSignIn, DEVICE, true, &[]),
-        ("grok", "Grok / xAI Account", AccountSignIn, DEVICE, true, &[]),
+        ("vercel", "Vercel AI Gateway", AccountSignIn, PKCE_DEVICE_KEY, true, &["team:Team ID"]),
+        ("huggingface", "Hugging Face", AccountSignIn, PKCE_DEVICE_KEY, false, &[]),
+        ("orcarouter", "OrcaRouter", AccountSignIn, PKCE_DEVICE_KEY, false, &[]),
+        ("chatgpt", "ChatGPT / OpenAI Account", AccountSignIn, PKCE_DEVICE, true, &[]),
+        ("grok", "Grok / xAI Account", AccountSignIn, PKCE_DEVICE, true, &[]),
         ("openai", "OpenAI", CloudApiKey, KEY, true, &[]),
         ("anthropic", "Anthropic", CloudApiKey, KEY, false, &[]),
-        ("gemini", "Google Gemini", CloudApiKey, KEY, false, &[]),
+        ("gemini", "Google Gemini", CloudApiKey, PKCE_DEVICE_KEY, false, &[]),
         ("xai", "xAI", CloudApiKey, KEY, true, &[]),
         ("deepseek", "DeepSeek", CloudApiKey, KEY, false, &[]),
         ("gateway", "AI Gateway", CloudApiKey, KEY, true, &[]),

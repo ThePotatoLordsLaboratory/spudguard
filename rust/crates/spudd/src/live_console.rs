@@ -2855,7 +2855,7 @@ fn both_enabled(console: bool, site: bool) -> bool {
 
 /// Construct direct adapters only from the manager's trusted startup policy.
 pub fn ui_bridges(reader: &LiveReader, settings: &spud_console::server::Config) -> Result<spud_console::bridges::UiBridges> {
-    use bridges::{UiAgentLink, UiBackups, UiBlackboxAudit, UiCaseExport, UiHostResources, UiLine3AutoDecide, UiNotify, UiOAuth, UiProviderStudio};
+    use bridges::{OAuthBridge, UiAgentLink, UiBackups, UiBlackboxAudit, UiCaseExport, UiHostResources, UiLine3AutoDecide, UiNotify, UiOAuth, UiProviderStudio};
     if !reader.site_matches_manager() {
         if reader.site_sha256.is_some() {
             tracing::warn!("direct console actions disabled because the active manager site could not be verified");
@@ -2889,9 +2889,14 @@ pub fn ui_bridges(reader: &LiveReader, settings: &spud_console::server::Config) 
     }
     if oauth {
         let file = settings.oauth_providers_file.as_deref().ok_or_else(config)?;
-        wired.oauth = Some(Arc::new(UiOAuth::open(file, section)?));
+        if section.oauth_providers_file.is_some() && section.oauth_providers_file.as_deref() != Some(file) {
+            return Err(Error::new("console_oauth_providers_mismatch"));
+        }
+        let roots = spud_ai::inference::http::custom::system_roots()?;
+        let shared = Arc::new(OAuthBridge::open_with_file(section, Some(file), roots)?);
+        wired.oauth = Some(Arc::new(UiOAuth::from_bridge(Arc::clone(&shared))));
         if settings.allow_provider_studio {
-            wired.studio = Some(Arc::new(UiProviderStudio::open(file, section)?));
+            wired.studio = Some(Arc::new(UiProviderStudio::from_bridge(shared, section.allow_external_models)));
         }
     }
     if line3 {

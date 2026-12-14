@@ -525,12 +525,15 @@ fn the_opt_in_bridges_are_off_unless_the_settings_name_them_and_then_they_are_wi
     let on = spudd::live_console::ui_bridges(&w.reader(), &cfg).unwrap();
     let gateway = on.sensor_gateway.clone().unwrap();
     assert_eq!((gateway.host.as_str(), gateway.port, gateway.key_sha256.as_str()), ("gateway.example.test", 8443, pin.as_str()));
-    // The built-in providers, none signed in; a browser sign-in is not offered, and nothing is sent.
+    // The built-in providers, none signed in; PKCE now starts cleanly in paste mode with zero
+    // network traffic (and can be disconnected immediately).
     let oauth = on.oauth.clone().unwrap();
     let listed = oauth.providers();
     assert!(!listed.is_empty() && listed.iter().all(|p| !p.connected && p.pending.is_none()));
     if let Some(pkce) = listed.iter().find(|p| p.flow == spud_console::bridges::OAuthFlow::Pkce) {
-        assert_eq!(oauth.start(&pkce.id).unwrap_err().code(), "oauth_browser_flow_not_offered");
+        let pending = oauth.start(&pkce.id).unwrap();
+        assert!(pending.verification_uri.starts_with("https://") && pending.user_code.is_none());
+        oauth.disconnect(&pkce.id).unwrap();
     }
     // Nothing is in force of line 3: the site's own second model.
     assert_eq!(on.agent_link.as_ref().unwrap().current(), Some(Line3Target::SecondModel));

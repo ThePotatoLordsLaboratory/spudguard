@@ -519,8 +519,9 @@ pub(super) fn ai_models_page(app: &App, q: &crate::views::provider_studio::Studi
     let (ai_used, ai_budget) = ai_calls(&overview_of(app, now));
     let studio = bridges.studio.as_ref().map(|b| {
         let tiles = b.tiles();
+        let custom = b.custom_providers();
         let clamped = q.provider.as_deref().filter(|p| tiles.iter().any(|t| t.id == *p)).map(|p| b.clamp_effort(p, q.effort.as_deref().unwrap_or("default")));
-        crate::views::provider_studio::studio_card(&crate::views::provider_studio::StudioCard { desk, tiles: Some(&tiles), query: q, clamped: clamped.as_deref() })
+        crate::views::provider_studio::studio_card(&crate::views::provider_studio::StudioCard { desk, tiles: Some(&tiles), custom: &custom, query: q, clamped: clamped.as_deref() })
     });
     let limits = hour_limits(app, now);
     let body = admin_forms::with_admin_page(app, crate::views::admin::Home::Models, asked.as_deref(), now, |admin| {
@@ -674,6 +675,38 @@ pub(super) fn provider_visit(app: &App, path: &str) -> Response {
     }
 }
 
+/// CSRF-safe confirmation page for `GET /models/studio/callback?code=...&state=...`.
+/// Never mutates state on GET: verifies an active admin unlock, matches the returned state
+/// against a pending PKCE session inside the bridge, and renders a 1-click CSRF POST form.
+pub(super) fn studio_callback(app: &App, host: &str, query: Option<&str>) -> Response {
+    let Some(crate::views::desk::Draw::Form(csrf)) = desk_of(app, (app.api.clock)()).admin() else {
+        return console_error(ConsoleError::new(403, "admin_unlock_required"));
+    };
+    let Some(bridge) = app.views.bridges.studio.as_ref() else {
+        return console_error(ConsoleError::new(404, "not_found"));
+    };
+    let Some(raw_query) = query.filter(|q| !q.is_empty() && q.len() <= crate::views::provider_studio::MAX_PASTED && !q.contains('#') && q.bytes().all(|b| b.is_ascii_graphic())) else {
+        return console_error(ConsoleError::new(400, "invalid_oauth_callback"));
+    };
+    let Some(provider_id) = bridge.match_callback(raw_query) else {
+        return console_error(ConsoleError::new(404, "provider_sign_in_expired"));
+    };
+    if host.is_empty() || !host.bytes().all(|b| b.is_ascii_graphic() && !matches!(b, b'/' | b'?' | b'#' | b'@')) {
+        return console_error(ConsoleError::new(400, "invalid_oauth_callback"));
+    }
+    let scheme = if app.via == crate::phone::Via::Public { "https" } else { "http" };
+    let full_url = format!("{scheme}://{host}/models/studio/callback?{raw_query}");
+    let tiles = bridge.tiles();
+    let is_catalog = tiles.iter().any(|t| t.id == provider_id);
+    let back_id = if is_catalog { provider_id.as_str() } else { crate::views::provider_studio::CUSTOM_OAUTH };
+    let name = tiles
+        .into_iter()
+        .chain(bridge.custom_providers())
+        .find(|t| t.id == provider_id)
+        .map_or_else(|| provider_id.clone(), |t| t.name);
+    done(app, "Finish provider sign-in", "models", crate::views::provider_studio::callback_confirm(csrf, &provider_id, back_id, &name, &full_url))
+}
+
 fn pending_address(bridges: &crate::bridges::UiBridges, csrf: &str, path: &str) -> Option<String> {
     use crate::views::ai_models::{is_verification_uri, sign_in_path};
     let current = |source: &str, id: &str, uri: &str, remaining: u64| {
@@ -682,16 +715,17 @@ fn pending_address(bridges: &crate::bridges::UiBridges, csrf: &str, path: &str) 
     if let Some(bridge) = &bridges.oauth {
         for provider in bridge.providers() {
             if let Some(p) = provider.pending
-                && crate::validate::is_code(&provider.id)
+                && crate::model_control::is_oauth_provider_id(&provider.id)
                 && current("oauth", &provider.id, &p.verification_uri, p.expires_in_secs)
             {
                 return Some(p.verification_uri);
             }
         }
     }
-    for tile in bridges.studio.as_ref()?.tiles() {
+    let studio = bridges.studio.as_ref()?;
+    for tile in studio.tiles().into_iter().chain(studio.custom_providers()) {
         if let Some(p) = tile.pending
-            && crate::bridges::is_provider_id(&tile.id)
+            && crate::model_control::is_oauth_provider_id(&tile.id)
             && current("studio", &tile.id, &p.verification_uri, p.expires_in_secs)
         {
             return Some(p.verification_uri);
@@ -957,13 +991,18 @@ fn post_pack_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -> Resp
 fn post_oauth(app: &App, si: &SignInApp, form: &[(String, String)], step: &str) -> Response {
     let no = |r: DeskRefusal| refused(app, r, OAUTH_ANCHOR, "models");
     settle((|| {
-        let s = admin_session(app, si, form, &["provider"])?;
+        let keys: &[&str] = if step == "paste" { &["provider", "pasted"] } else { &["provider"] };
+        let s = admin_session(app, si, form, keys)?;
         let bridge = app.views.bridges.oauth.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
         // Only a provider the manager names, by its own id.
-        let id = field(form, "provider").filter(|id| crate::validate::is_code(id)).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
+        let id = field(form, "provider").filter(|id| crate::model_control::is_oauth_provider_id(id)).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
         if !bridge.providers().iter().any(|p| p.id == id) {
             return Err(no(DeskRefusal::BadValue));
         }
+        let pasted = match step {
+            "paste" => Some(field(form, "pasted").map(str::trim).filter(|p| !p.is_empty() && p.len() <= crate::views::provider_studio::MAX_PASTED && !p.chars().any(char::is_control)).ok_or_else(|| no(DeskRefusal::BadValue))?),
+            _ => None,
+        };
         if step != "disconnect" {
             si.desk_limits.oauth.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, OAUTH_ANCHOR, "models"))?;
         }
@@ -971,9 +1010,102 @@ fn post_oauth(app: &App, si: &SignInApp, form: &[(String, String)], step: &str) 
         let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
         match step {
             "start" => bridge.start(id).map(|_| see_other(OAUTH_ANCHOR, None)).map_err(failed),
+            "paste" => bridge.finish_paste(id, pasted.unwrap_or_default()).map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll))).map_err(failed),
             "poll" => bridge.poll(id).map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll))).map_err(failed),
             _ => bridge.disconnect(id).map(|()| see_other(OAUTH_ANCHOR, None)).map_err(failed),
         }
+    })())
+}
+
+/// Save a public OAuth app configuration from Provider Studio. Never accepts a client secret.
+fn post_studio_save_app(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
+    use crate::views::provider_studio as studio;
+    let no = |r: DeskRefusal| refused(app, r, studio::STUDIO_ANCHOR, "models");
+    settle((|| {
+        const SAVE_KEYS: [&str; 12] = [
+            "provider",
+            "custom_id",
+            "label",
+            "flow",
+            "client_id",
+            "scopes",
+            "authorize_url",
+            "device_authorization_url",
+            "token_url",
+            "api_base",
+            "redirect_uri",
+            "resource",
+        ];
+        let s = admin_session(app, si, form, &SAVE_KEYS)?;
+        let bridge = app.views.bridges.studio.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
+        let raw_provider = field(form, "provider").map(str::trim).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
+        let is_custom = raw_provider == studio::CUSTOM_OAUTH;
+        let tiles = bridge.tiles();
+        let target_id = if is_custom {
+            let id = field(form, "custom_id")
+                .map(str::trim)
+                .filter(|id| crate::model_control::is_oauth_provider_id(id))
+                .ok_or_else(|| no(DeskRefusal::BadValue))?;
+            // Reject collisions with any catalog provider id or built-in oauth_id.
+            let reserved = id == studio::CUSTOM_OAUTH
+                || matches!(id, "openrouter_pkce" | "github_device")
+                || tiles.iter().any(|t| t.id == id)
+                || crate::bridges::catalog::PROVIDERS.iter().any(|(cid, ..)| *cid == id);
+            if reserved {
+                return Err(no(DeskRefusal::BadValue));
+            }
+            id
+        } else {
+            if !crate::bridges::is_provider_id(raw_provider) || raw_provider == "openrouter" {
+                return Err(no(DeskRefusal::BadValue));
+            }
+            if !tiles.iter().any(|t| t.id == raw_provider && t.methods.signs_in()) {
+                return Err(no(DeskRefusal::BadValue));
+            }
+            raw_provider
+        };
+        let clean = |name: &str, max: usize| -> Outcome<Option<String>> {
+            match field(form, name).map(str::trim).filter(|v| !v.is_empty()) {
+                None => Ok(None),
+                Some(v) if v.len() <= max && !v.chars().any(char::is_control) => Ok(Some(v.to_owned())),
+                Some(_) => Err(no(DeskRefusal::BadValue)),
+            }
+        };
+        let client_id = clean("client_id", studio::MAX_CLIENT_ID)?.ok_or_else(|| no(DeskRefusal::BadValue))?;
+        let flow = match clean("flow", 16)? {
+            None => None,
+            Some(f) if matches!(f.as_str(), "pkce" | "device") => Some(f),
+            Some(_) => return Err(no(DeskRefusal::BadValue)),
+        };
+        let scopes: Vec<String> = match clean("scopes", studio::MAX_SCOPES)? {
+            None => Vec::new(),
+            Some(s) => s.split_whitespace().map(str::to_owned).collect(),
+        };
+        if scopes.len() > 16 {
+            return Err(no(DeskRefusal::BadValue));
+        }
+        let label = if is_custom { clean("label", studio::MAX_OAUTH_LABEL)? } else { None };
+        let api_base = clean("api_base", studio::MAX_OAUTH_URL)?;
+        if !is_custom && api_base.is_some() {
+            return Err(no(DeskRefusal::BadValue));
+        }
+        let oauth_app = crate::bridges::StudioOAuthApp {
+            provider: target_id.to_owned(),
+            label,
+            flow,
+            client_id,
+            scopes,
+            authorize_url: clean("authorize_url", studio::MAX_OAUTH_URL)?,
+            device_authorization_url: clean("device_authorization_url", studio::MAX_OAUTH_URL)?,
+            token_url: clean("token_url", studio::MAX_OAUTH_URL)?,
+            api_base,
+            redirect_uri: clean("redirect_uri", studio::MAX_OAUTH_URL)?,
+            resource: clean("resource", studio::MAX_OAUTH_URL)?,
+        };
+        si.desk_limits.studio.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, studio::STUDIO_ANCHOR, "models"))?;
+        audit(app, si, s, "admin_provider_studio", vec![("provider", spud_proto::Value::from(target_id)), ("step", spud_proto::Value::from("save_app"))])?;
+        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
+        bridge.save_app(&oauth_app).map(|()| done(app, "OAuth app saved", "models", studio::save_app_result(if is_custom { studio::CUSTOM_OAUTH } else { target_id }))).map_err(failed)
     })())
 }
 
@@ -989,7 +1121,7 @@ fn post_studio(app: &App, si: &SignInApp, form: &[(String, String)], step: &str)
         // The session, its token and the unlock come first, whatever else the form says. The
         // fields a check may carry are read from the compiled catalog, which reads no file and
         // takes no lock: the bridge is not asked for anything before the unlock is proven.
-        let named = field(form, "provider").filter(|id| crate::bridges::is_provider_id(id));
+        let named = field(form, "provider").filter(|id| crate::model_control::is_oauth_provider_id(id));
         let mut keys: Vec<&str> = vec!["provider"];
         match step {
             "paste" => keys.push("pasted"),
@@ -1007,10 +1139,12 @@ fn post_studio(app: &App, si: &SignInApp, form: &[(String, String)], step: &str)
         }
         let s = admin_session(app, si, form, &keys)?;
         let bridge = app.views.bridges.studio.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
-        // Only a provider the manager names, by its own id; its own fields beside the key.
+        // Only a provider the manager names, by its own id (catalog tile or configured custom OIDC).
         let id = named.ok_or_else(|| not_asked(app, Refusal::BadForm))?;
         let tiles = bridge.tiles();
-        let tile = tiles.iter().find(|t| t.id == id).ok_or_else(|| no(DeskRefusal::BadValue))?;
+        let custom = bridge.custom_providers();
+        let is_catalog = tiles.iter().any(|t| t.id == id);
+        let tile = tiles.iter().chain(custom.iter()).find(|t| t.id == id).ok_or_else(|| no(DeskRefusal::BadValue))?;
         let fits = match step {
             "start" | "paste" | "poll" => tile.methods.signs_in(),
             "refresh" => tile.connected,
@@ -1053,14 +1187,15 @@ fn post_studio(app: &App, si: &SignInApp, form: &[(String, String)], step: &str)
         }
         audit(app, si, s, "admin_provider_studio", vec![("provider", spud_proto::Value::from(id)), ("step", spud_proto::Value::from(step))])?;
         let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
-        let back = format!("/models?provider={id}#provider-drawer");
+        let back = if is_catalog { format!("/models?provider={id}#provider-drawer") } else { format!("/models?provider={}#provider-drawer", studio::CUSTOM_OAUTH) };
+        let back_id = if is_catalog { id } else { studio::CUSTOM_OAUTH };
         match step {
             "start" => bridge.begin_sign_in(id).map(|_| see_other(&back, None)).map_err(failed),
-            "paste" => bridge.finish_paste(id, pasted.unwrap_or_default()).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, id))).map_err(failed),
-            "poll" => bridge.poll(id).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, id))).map_err(failed),
+            "paste" => bridge.finish_paste(id, pasted.unwrap_or_default()).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id))).map_err(failed),
+            "poll" => bridge.poll(id).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id))).map_err(failed),
             "cancel" => bridge.cancel(id).map(|()| see_other(&back, None)).map_err(failed),
-            "verify" => bridge.verify(id, typed.as_ref()).map(|v| done(app, "Connection check", "models", studio::verify_result(&v, id))).map_err(failed),
-            "refresh" => bridge.refresh_models(id).map(|m| done(app, "Models", "models", studio::models_result(&m, id))).map_err(failed),
+            "verify" => bridge.verify(id, typed.as_ref()).map(|v| done(app, "Connection check", "models", studio::verify_result(&v, back_id))).map_err(failed),
+            "refresh" => bridge.refresh_models(id).map(|m| done(app, "Models", "models", studio::models_result(&m, back_id))).map_err(failed),
             _ => bridge.vercel_teams().map(|t| done(app, "Vercel teams", "models", studio::teams_result(&t))).map_err(failed),
         }
     })())
@@ -1253,6 +1388,7 @@ pub(super) fn post(app: &App, si: &SignInApp, path: &str, form: &[(String, Strin
         "/playbooks/preview" => post_pack_preview(app, si, form),
         "/playbooks/apply" => post_pack_apply(app, si, form),
         "/models/oauth/start" => post_oauth(app, si, form, "start"),
+        "/models/oauth/paste" => post_oauth(app, si, form, "paste"),
         "/models/oauth/poll" => post_oauth(app, si, form, "poll"),
         "/models/oauth/disconnect" => post_oauth(app, si, form, "disconnect"),
         "/models/line3/test" => post_line3_test(app, si, form),
@@ -1264,6 +1400,7 @@ pub(super) fn post(app: &App, si: &SignInApp, path: &str, form: &[(String, Strin
         "/models/studio/verify" => post_studio(app, si, form, "verify"),
         "/models/studio/refresh" => post_studio(app, si, form, "refresh"),
         "/models/studio/teams" => post_studio(app, si, form, "teams"),
+        "/models/studio/save-app" => post_studio_save_app(app, si, form),
         "/machines/blackbox-audit" => post_blackbox_audit(app, si, form),
         "/machines/blackbox-pull" => post_blackbox_pull(app, si, form),
         path => post_routine_draft(app, si, form, crate::phone::routine_draft_case(path)?),

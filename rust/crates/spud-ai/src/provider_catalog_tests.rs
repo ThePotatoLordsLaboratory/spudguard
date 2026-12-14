@@ -13,7 +13,7 @@ fn picker_preserves_every_id_and_separates_account_readiness_from_keys() {
     assert_eq!(PROVIDERS.len(), 38);
     let all = OAuthProvidersConfig::default().catalog().unwrap();
     let choices = sign_in_choices(&all);
-    assert_eq!(choices.len(), 7);
+    assert_eq!(choices.len(), 8);
     let without_id = OAuthProvidersConfig::parse("[[providers]]\nid = \"vercel\"").unwrap().catalog().unwrap();
     assert!(provider("vercel").unwrap().sign_in(&without_id).is_none());
     assert_eq!(choices.iter().filter(|p| p.ready).map(|p| p.id).collect::<Vec<_>>(), ["openrouter"]);
@@ -36,9 +36,9 @@ client_id="mine"
 [[providers]]
 id="chatgpt"
 client_id="mine"
-device_authorization_url="https://login.example.org/device"
-token_url="https://login.example.org/token"
-api_base="https://model.example.org/v1"
+[[providers]]
+id="gemini"
+client_id="mine"
 [[providers]]
 id="private_app"
 flow="pkce"
@@ -52,7 +52,9 @@ api_base="https://model.example.org/v1"
     .catalog()
     .unwrap();
     let choices = sign_in_choices(&configured);
-    assert_eq!(choices.iter().filter(|p| p.ready).count(), 5);
+    assert_eq!(choices.iter().filter(|p| p.ready).count(), 6);
+    assert_eq!(provider("chatgpt").unwrap().sign_in(&configured).unwrap().flow(), OAuthFlow::Pkce);
+    assert_eq!(provider("gemini").unwrap().sign_in(&configured).unwrap().flow(), OAuthFlow::Pkce);
     assert!(provider("vercel").unwrap().auth_methods.contains(&ApiKey));
     assert!(provider("vercel").unwrap().sign_in(&configured).is_some());
     assert!(provider("vercel").unwrap().resolve_base_url(&values(&[("team", "my team")])).is_err());
@@ -122,28 +124,44 @@ fn server_paths_and_context_windows_are_bounded() {
 }
 
 #[test]
-fn operator_endpoint_slots_are_disabled_until_complete() {
+fn presets_with_official_oidc_work_from_client_id_while_grok_requires_endpoints() {
+    let setup = |text: &str| OAuthProvidersConfig::parse(text).unwrap().catalog().unwrap();
+    for (id, expected_flow, expected_base) in [
+        ("chatgpt", OAuthFlow::Pkce, "https://api.openai.com/v1"),
+        ("huggingface", OAuthFlow::Pkce, "https://router.huggingface.co/v1"),
+        ("orcarouter", OAuthFlow::Pkce, "https://api.orcarouter.ai/v1"),
+        ("gemini", OAuthFlow::Pkce, "https://generativelanguage.googleapis.com/v1beta/openai"),
+        ("vercel", OAuthFlow::Device, "https://ai-gateway.vercel.sh/v1"),
+    ] {
+        let spec = provider(id).unwrap();
+        let skeleton = format!("[[providers]]\nid = \"{id}\"\nclient_id = \"operator\"\n");
+        let configured = setup(&skeleton);
+        let login = spec.sign_in(&configured).unwrap();
+        assert_eq!(login.flow(), expected_flow, "{id}");
+        assert_eq!(login.api_base(), Some(expected_base), "{id}");
+        let unregistered = format!("[[providers]]\nid = \"{id}\"\n");
+        assert!(spec.sign_in(&setup(&unregistered)).is_none(), "{id}");
+    }
+    // Explicit device override still works on presets that allow device flow.
     for id in ["grok", "chatgpt", "huggingface", "orcarouter"] {
         let spec = provider(id).unwrap();
         let skeleton = format!("[[providers]]\nid = \"{id}\"\nclient_id = \"operator\"\n");
-        let setup = |text: &str| OAuthProvidersConfig::parse(text).unwrap().catalog().unwrap();
-        assert!(spec.sign_in(&setup(&skeleton)).is_none());
-        let base =
-            if spec.default_base_url.is_empty() { "https://models.example.org/v1" } else { spec.default_base_url };
+        if id == "grok" {
+            assert!(spec.sign_in(&setup(&skeleton)).is_none());
+        }
         let full = format!(
             r#"{skeleton}
 device_authorization_url="https://sign.example.org/device"
 token_url="https://sign.example.org/token"
-api_base="{base}"
 allowed_verification_hosts=["verify.example.org"]
 "#
         );
         let configured = setup(&full);
         let login = spec.sign_in(&configured).unwrap();
-        assert_eq!(login.api_base(), Some(base));
-        assert_eq!(login.flow(), OAuthFlow::Device);
+        assert_eq!(login.api_base(), Some(spec.default_base_url), "{id}");
+        assert_eq!(login.flow(), OAuthFlow::Device, "{id}");
         let unregistered = full.replace("client_id = \"operator\"", "");
-        assert!(spec.sign_in(&setup(&unregistered)).is_none());
+        assert!(spec.sign_in(&setup(&unregistered)).is_none(), "{id}");
     }
 }
 

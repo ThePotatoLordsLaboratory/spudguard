@@ -135,6 +135,16 @@ impl OneModel {
         crate::error::ensure(action_call_seconds_allowed(call_seconds), "live_model_call_seconds")?;
         Ok(Self { client: Client::Http(super::http::BlockingHttp::from_custom(target, id, call_seconds)?) })
     }
+    /// One model reached through a signed-in OAuth provider (`OAuthTokenStore`). Advice only.
+    pub fn oauth(
+        target: super::http::OAuthChatTarget,
+        roots: rustls::RootCertStore,
+        id: &str,
+        call_seconds: u64,
+    ) -> AiResult<Self> {
+        crate::error::ensure(action_call_seconds_allowed(call_seconds), "live_model_call_seconds")?;
+        Ok(Self { client: Client::Http(super::http::BlockingHttp::from_oauth(target, roots, id, call_seconds)?) })
+    }
     /// The model the server named for the last answer ([`InferenceTransport::served_model`]).
     pub fn served_model(&self) -> Option<String> {
         self.client.served_model()

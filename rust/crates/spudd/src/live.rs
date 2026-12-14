@@ -823,7 +823,11 @@ impl<'a> Live<'a> {
     /// model unless that one is qualified too.
     fn put_model(&mut self, slot: spud_console::model_control::Slot, selection: &spud_console::model_control::Selection) -> Result<()> {
         use spud_console::model_control::Slot;
-        let choice = crate::console_changes::model_control::Choice { selection, keys_dir: self.site.console_changes().model_keys_dir.as_deref() };
+        let choice = crate::console_changes::model_control::Choice {
+            selection,
+            keys_dir: self.site.console_changes().model_keys_dir.as_deref(),
+            oauth_providers_file: self.site.console_changes().oauth_providers_file.as_deref(),
+        };
         let config = self.options.review.as_ref();
         match slot {
             Slot::Second => {

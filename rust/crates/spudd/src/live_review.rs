@@ -919,6 +919,24 @@ impl Reviewer {
             }
             return reviewer;
         }
+        if let Selection::OAuth(oauth) = choice.selection {
+            reviewer.settings.only_advice();
+            let pacing = config.map_or_else(Budget::default, |c| c.budget);
+            let budget = Budget { max_per_hour: section.max_per_hour, ..pacing };
+            match Self::oauth_client(oauth, choice, reviewer.settings.call_seconds) {
+                Ok((model, limit, guard)) => {
+                    reviewer.profile_sha256 = Some(choice.digest());
+                    reviewer.guard = guard;
+                    reviewer.time_limit_ms = Some(limit.saturating_mul(1000));
+                    reviewer.activate(manager, model, budget, permit);
+                }
+                Err(error) => {
+                    reviewer.mode = Mode::Fault("model_settings_invalid");
+                    reviewer.fault_detail = Some(error.code());
+                }
+            }
+            return reviewer;
+        }
         let Some(config) = config else {
             reviewer.mode = Mode::Fault("no_model_service");
             return reviewer;
@@ -1018,6 +1036,9 @@ impl Reviewer {
     /// site's own to be: the site asks for qualified models, the profile is active, and its own
     /// receipt holds for this set, these versions and this state's own qualification runs.
     pub(crate) fn holds(site: &crate::site::SiteConfig, config: &ReviewConfig, manager: &Manager, selection: &Selection) -> Result<bool> {
+        if matches!(selection, Selection::Custom(_) | Selection::OAuth(_)) {
+            return Ok(false);
+        }
         let settings = Settings::from_site(site);
         if settings.advice || Self::wrong_set(config, &settings).is_some() {
             return Ok(false);
@@ -1044,6 +1065,22 @@ impl Reviewer {
         let profile = spud_ai::inference::http::custom::custom_profile(id, call_seconds)?;
         let target = choice.target(spud_console::model_control::Slot::Second, custom)?;
         let model = spud_ai::inference::router::OneModel::custom(target, id, call_seconds)?;
+        let lease = u32::try_from(profile.timeout_seconds).unwrap_or(u32::MAX).saturating_add(120);
+        let client = AdviceModel { model, lease, adapter: "configured_http" };
+        Ok((Box::new(client), profile.timeout_seconds, profile.guard()))
+    }
+
+    /// The client of a model reached through a signed-in OAuth provider: asked for advice only,
+    /// with no receipt, no gate and no other model behind it.
+    fn oauth_client(
+        oauth: &spud_console::model_control::OAuthModel,
+        choice: Choice<'_>,
+        call_seconds: u64,
+    ) -> Result<(Model, u64, spud_ai::budget::PromptGuard<'static>)> {
+        let id = "oauth-second";
+        let profile = spud_ai::inference::http::oauth_profile(id, call_seconds)?;
+        let (target, roots) = choice.oauth_target(oauth)?;
+        let model = spud_ai::inference::router::OneModel::oauth(target, roots, id, call_seconds)?;
         let lease = u32::try_from(profile.timeout_seconds).unwrap_or(u32::MAX).saturating_add(120);
         let client = AdviceModel { model, lease, adapter: "configured_http" };
         Ok((Box::new(client), profile.timeout_seconds, profile.guard()))

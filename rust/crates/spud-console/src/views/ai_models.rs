@@ -96,7 +96,15 @@ fn provider(p: &OAuthCard<'_>, x: &OAuthProvider) -> Markup {
             @if let Some(d) = draw {
                 div.acts {
                     @if x.pending.is_some() {
-                        (d.post("/models/oauth/poll", html! { (d.hidden("provider", &x.id)) (d.button("I have signed in")) }))
+                        @if x.flow == OAuthFlow::Pkce {
+                            (d.post("/models/oauth/paste", html! {
+                                (d.hidden("provider", &x.id))
+                                (d.field(&Field::text(&format!("oauth-{}-pasted", x.id), "pasted", "The address your browser came back to", super::provider_studio::MAX_PASTED).required()))
+                                (d.main_button("Finish signing in"))
+                            }))
+                        } @else {
+                            (d.post("/models/oauth/poll", html! { (d.hidden("provider", &x.id)) (d.button("I have signed in")) }))
+                        }
                     } @else if !x.connected {
                         (d.post("/models/oauth/start", html! { (d.hidden("provider", &x.id)) (d.button("Connect")) }))
                     }
@@ -120,7 +128,7 @@ pub fn oauth_card(p: &OAuthCard<'_>) -> Markup {
                 Some([]) => p.small { (line_mark(Tone::Info)) "No provider is set up. They are named in the manager's " code { "oauth-providers.toml" } "." },
                 Some(list) => {
                     (p.desk.admin_note(OAUTH_ANCHOR))
-                    ul.providers { @for x in list.iter().filter(|x| crate::validate::is_code(&x.id)).take(MAX_PROVIDERS) { (provider(p, x)) } }
+                    ul.providers { @for x in list.iter().filter(|x| crate::model_control::is_oauth_provider_id(&x.id)).take(MAX_PROVIDERS) { (provider(p, x)) } }
                 }
             }
         }

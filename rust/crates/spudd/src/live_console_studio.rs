@@ -108,33 +108,38 @@ type Listed = (i64, Vec<String>, usize);
 /// The studio, live.
 pub struct UiProviderStudio {
     allow_external: bool,
-    oauth: OAuthBridge,
+    oauth: Arc<OAuthBridge>,
     roots: rustls::RootCertStore,
     /// Each provider's model ids as last listed.
     models: Mutex<BTreeMap<String, Listed>>,
 }
 
 impl UiProviderStudio {
-    /// The owner's OAuth apps from `providers_file`, tokens kept in `model_keys_dir`.
-    pub(in crate::live_console) fn open(providers_file: &Path, section: &ConsoleChangesSection) -> Result<Self> {
-        gate(section.allow_external_models, "external_models_off")?;
-        let providers = OAuthProvidersConfig::load(providers_file)?;
-        let roots = spud_ai::inference::http::custom::system_roots()?;
-        Ok(UiProviderStudio {
-            allow_external: section.allow_external_models,
-            oauth: OAuthBridge::open(section, &providers, roots.clone())?,
+    /// Wrap a shared [`OAuthBridge`] (shared with [`UiOAuth`]).
+    pub(in crate::live_console) fn from_bridge(oauth: Arc<OAuthBridge>, allow_external: bool) -> Self {
+        let roots = oauth.roots().clone();
+        UiProviderStudio {
+            allow_external,
+            oauth,
             roots,
             models: Mutex::new(BTreeMap::new()),
-        })
+        }
     }
 
     fn spec(id: &str) -> std::result::Result<&'static ProviderSpec, BridgeError> {
         spud_ai::provider_catalog::provider(id).map_err(|e| ai_error(&e))
     }
 
-    /// The owner's OAuth app a provider of the catalog signs in with, when it is set up.
-    fn signs_in_with(&self, spec: &ProviderSpec) -> Option<&OAuthProvider> {
-        spec.sign_in(&self.oauth.providers)
+    /// Resolve a catalog provider (by tile id) or a configured custom OAuth/OIDC provider (by its
+    /// configured id). Returns `(cache_key, OAuthProvider)`.
+    fn resolve_oauth_app(&self, provider: &str) -> std::result::Result<(String, OAuthProvider), BridgeError> {
+        let catalog = self.oauth.providers_snapshot().map_err(|e| bridge_error(&e))?;
+        if let Ok(spec) = Self::spec(provider) {
+            let app = spec.sign_in(&catalog).cloned().ok_or(ui_error("oauth_not_configured"))?;
+            return Ok((spec.id.to_owned(), app));
+        }
+        let app = catalog.into_iter().find(|p| p.id() == provider && p.is_ready()).ok_or(ui_error("oauth_not_configured"))?;
+        Ok((provider.to_owned(), app))
     }
 
     fn access(&self) -> NetworkAccess {
@@ -149,11 +154,10 @@ impl UiProviderStudio {
         if let Some(d) = self.oauth.device_pending(oauth_id) {
             return Some(StudioPending { verification_uri: d.verification_uri, user_code: Some(d.user_code), expires_in_secs: left(d.expires_at), paste: false });
         }
-        let list = self.oauth.pkce.lock().ok()?;
-        list.iter().find(|s| s.provider_id() == oauth_id && s.expires_at() > now).map(|s| StudioPending {
-            verification_uri: s.authorize_url().to_owned(),
+        self.oauth.pkce_pending(oauth_id, now).map(|(uri, exp)| StudioPending {
+            verification_uri: uri,
             user_code: None,
-            expires_in_secs: left(s.expires_at()),
+            expires_in_secs: left(exp),
             paste: true,
         })
     }
@@ -173,15 +177,22 @@ impl UiProviderStudio {
         StudioModels { ids, total: found.len(), stale: false }
     }
 
-    /// A signed-in connection to `spec`'s provider, from the tokens kept for it.
-    fn signed_in(&self, spec: &ProviderSpec, now: i64) -> std::result::Result<ProviderConnection, BridgeError> {
-        let app = self.signs_in_with(spec).ok_or(ui_error("oauth_not_configured"))?;
-        let tokens = self.oauth.store.load(app.id()).map_err(|e| ai_error(&e))?.ok_or(ui_error("oauth_sign_in_again"))?;
+    /// A signed-in connection to `app`, automatically refreshing its token when near expiry.
+    fn signed_in(&self, app: &OAuthProvider, now: i64) -> std::result::Result<ProviderConnection, BridgeError> {
+        let client = OAuthClient::new(app.clone(), self.roots.clone()).map_err(|e| ai_error(&e))?;
+        let outcome = on_own_thread(client.refresh_token_if_needed(self.oauth.store(), now))
+            .ok_or(ui_error("oauth_timeout"))?
+            .map_err(|e| ai_error(&e))?;
+        let tokens = match outcome {
+            spud_ai::oauth::RefreshOutcome::Valid(t) | spud_ai::oauth::RefreshOutcome::Refreshed(t) => t,
+            spud_ai::oauth::RefreshOutcome::NotSignedIn => return Err(ui_error("oauth_not_signed_in")),
+            spud_ai::oauth::RefreshOutcome::SignInAgain => return Err(ui_error("oauth_sign_in_again")),
+        };
         ProviderConnection::from_oauth(app, &tokens, &BTreeMap::new(), now, self.access(), self.roots.clone()).map_err(|e| ai_error(&e))
     }
 
-    fn tile(&self, spec: &ProviderSpec, now: i64) -> ProviderTile {
-        let app = self.signs_in_with(spec);
+    fn tile(&self, spec: &ProviderSpec, catalog: &[OAuthProvider], now: i64) -> ProviderTile {
+        let app = spec.sign_in(catalog);
         let connected = spec.oauth_id.is_some_and(|id| self.oauth.store.load(id).ok().flatten().is_some());
         ProviderTile {
             id: spec.id.to_owned(),
@@ -214,12 +225,97 @@ impl UiProviderStudio {
 impl ui::ProviderStudioUiBridge for UiProviderStudio {
     fn tiles(&self) -> Vec<ProviderTile> {
         let now = unix_now();
-        PROVIDERS.iter().map(|spec| self.tile(spec, now)).collect()
+        let catalog = self.oauth.providers_snapshot().unwrap_or_default();
+        PROVIDERS.iter().map(|spec| self.tile(spec, &catalog, now)).collect()
+    }
+
+    fn custom_providers(&self) -> Vec<ProviderTile> {
+        let now = unix_now();
+        let catalog = self.oauth.providers_snapshot().unwrap_or_default();
+        catalog
+            .into_iter()
+            .filter(|p| !PROVIDERS.iter().any(|s| s.oauth_id == Some(p.id())))
+            .map(|p| {
+                let connected = self.oauth.store.load(p.id()).ok().flatten().is_some();
+                let is_pkce = p.flow() == OAuthFlow::Pkce;
+                ProviderTile {
+                    id: p.id().to_owned(),
+                    name: p.label().to_owned(),
+                    group: ProviderGroup::LocalServer,
+                    methods: ProviderMethods {
+                        device_code: !is_pkce,
+                        pkce: is_pkce,
+                        pkce_paste: is_pkce,
+                        api_key: false,
+                        local_url: false,
+                        service_account: false,
+                    },
+                    sign_in_ready: p.is_ready(),
+                    needs_oauth_app: !p.is_ready(),
+                    connected,
+                    account: None,
+                    leaves_local_network: true,
+                    efforts: Vec::new(),
+                    help: "Custom OAuth / OIDC provider configured for advice-only models.".to_owned(),
+                    fields: Vec::new(),
+                    pending: self.pending(p.id(), now),
+                    models: self.models_of(p.id(), now),
+                }
+            })
+            .collect()
+    }
+
+    fn save_app(&self, app: &ui::StudioOAuthApp) -> std::result::Result<(), BridgeError> {
+        let target_id = if let Ok(spec) = Self::spec(&app.provider) {
+            spec.oauth_id.ok_or(ui_error("oauth_not_configured"))?.to_owned()
+        } else {
+            app.provider.clone()
+        };
+        if target_id == spud_ai::oauth::OPENROUTER_PKCE {
+            return Err(ui_error("oauth_built_in_provider_is_fixed"));
+        }
+        let flow = match app.flow.as_deref() {
+            None => None,
+            Some("pkce") => Some(OAuthFlow::Pkce),
+            Some("device") => Some(OAuthFlow::Device),
+            Some(_) => return Err(ui_error("oauth_wrong_flow")),
+        };
+        let entry = spud_ai::oauth::OAuthProviderConfig {
+            id: target_id,
+            label: app.label.clone(),
+            flow,
+            client_id: Some(app.client_id.clone()),
+            authorize_url: app.authorize_url.clone(),
+            device_authorization_url: app.device_authorization_url.clone(),
+            token_url: app.token_url.clone(),
+            scopes: app.scopes.clone(),
+            api_base: app.api_base.clone(),
+            redirect_uri: app.redirect_uri.clone(),
+            resource: app.resource.clone(),
+            allowed_verification_hosts: Vec::new(),
+            ca_file: None,
+        };
+        self.oauth.save_console_app(entry).map_err(|e| bridge_error(&e))
+    }
+
+    fn match_callback(&self, query: &str) -> Option<String> {
+        let oauth_id = self.oauth.match_pkce_callback(query)?;
+        Some(
+            PROVIDERS
+                .iter()
+                .find(|s| s.oauth_id == Some(oauth_id.as_str()))
+                .map_or(oauth_id, |s| s.id.to_owned()),
+        )
     }
 
     fn begin_sign_in(&self, provider: &str) -> std::result::Result<StudioPending, BridgeError> {
-        let spec = Self::spec(provider)?;
-        let app = self.signs_in_with(spec).ok_or(ui_error("oauth_not_configured"))?;
+        let oauth_id = if let Ok(spec) = Self::spec(provider) {
+            spec.oauth_id.ok_or(ui_error("oauth_not_configured"))?.to_owned()
+        } else {
+            provider.to_owned()
+        };
+        let seen = self.oauth.disconnects(&oauth_id).map_err(|e| bridge_error(&e))?;
+        let (_, app) = self.resolve_oauth_app(provider)?;
         let id = app.id().to_owned();
         let now = unix_now();
         match app.flow() {
@@ -233,22 +329,27 @@ impl ui::ProviderStudioUiBridge for UiProviderStudio {
                 })
             }
             OAuthFlow::Pkce => {
-                let session = PkceSession::start_with_mode(app, PASTE_REDIRECT, PkceMode::PasteCode, now).map_err(|e| ai_error(&e))?;
+                let redirect = app.redirect_uri().unwrap_or(PASTE_REDIRECT);
+                let session = PkceSession::start_with_mode(&app, redirect, PkceMode::PasteCode, now).map_err(|e| ai_error(&e))?;
                 let pending = StudioPending {
                     verification_uri: session.authorize_url().to_owned(),
                     user_code: None,
                     expires_in_secs: u64::try_from(session.expires_at().saturating_sub(now)).unwrap_or(0),
                     paste: true,
                 };
-                keep(&self.oauth.pkce, session, PkceSession::provider_id, PkceSession::expires_at, now).map_err(|e| bridge_error(&e))?;
+                self.oauth
+                    .keep_unless_disconnected(&self.oauth.pkce, session, seen, PkceSession::provider_id, PkceSession::expires_at, now)
+                    .map_err(|e| bridge_error(&e))?;
                 Ok(pending)
             }
         }
     }
 
     fn finish_paste(&self, provider: &str, pasted: &str) -> std::result::Result<OAuthPoll, BridgeError> {
-        let spec = Self::spec(provider)?;
-        let app = self.signs_in_with(spec).ok_or(ui_error("oauth_not_configured"))?;
+        let (_, app) = self.resolve_oauth_app(provider)?;
+        if app.flow() != OAuthFlow::Pkce {
+            return Err(ui_error("oauth_wrong_flow"));
+        }
         let id = app.id().to_owned();
         // The sign-in under way is used up, whatever comes of it.
         let (session, seen) = self.oauth.take_checked(&self.oauth.pkce, &id, PkceSession::provider_id).map_err(|e| bridge_error(&e))?;
@@ -259,8 +360,7 @@ impl ui::ProviderStudioUiBridge for UiProviderStudio {
     }
 
     fn poll(&self, provider: &str) -> std::result::Result<OAuthPoll, BridgeError> {
-        let spec = Self::spec(provider)?;
-        let app = self.signs_in_with(spec).ok_or(ui_error("oauth_not_configured"))?;
+        let (_, app) = self.resolve_oauth_app(provider)?;
         if app.flow() != OAuthFlow::Device {
             return Err(ui_error("oauth_wrong_flow"));
         }
@@ -274,24 +374,31 @@ impl ui::ProviderStudioUiBridge for UiProviderStudio {
     }
 
     fn cancel(&self, provider: &str) -> std::result::Result<(), BridgeError> {
-        let spec = Self::spec(provider)?;
-        let id = spec.oauth_id.ok_or(ui_error("oauth_not_configured"))?;
-        oauth_disconnect(&self.oauth, id).map(|_| ()).map_err(|e| bridge_error(&e))?;
+        let (cache_key, oauth_id) = if let Ok(spec) = Self::spec(provider) {
+            (spec.id.to_owned(), spec.oauth_id.ok_or(ui_error("oauth_not_configured"))?.to_owned())
+        } else {
+            (provider.to_owned(), provider.to_owned())
+        };
+        oauth_disconnect(&self.oauth, &oauth_id).map(|_| ()).map_err(|e| bridge_error(&e))?;
         if let Ok(mut list) = self.models.lock() {
-            list.remove(spec.id);
+            list.remove(&cache_key);
         }
         Ok(())
     }
 
     fn verify(&self, provider: &str, key: Option<&StudioKey>) -> std::result::Result<StudioVerify, BridgeError> {
-        let spec = Self::spec(provider)?;
         let now = unix_now();
-        let connection = match key {
+        let (cache_key, connection) = match key {
             Some(k) => {
+                let spec = Self::spec(provider)?;
                 let fields: BTreeMap<String, String> = k.fields.iter().cloned().collect();
-                ProviderConnection::new(spec.id, &fields, k.key.clone(), self.access(), self.roots.clone()).map_err(|e| ai_error(&e))?
+                let conn = ProviderConnection::new(spec.id, &fields, k.key.clone(), self.access(), self.roots.clone()).map_err(|e| ai_error(&e))?;
+                (spec.id.to_owned(), conn)
             }
-            None => self.signed_in(spec, now)?,
+            None => {
+                let (cache_key, app) = self.resolve_oauth_app(provider)?;
+                (cache_key, self.signed_in(&app, now)?)
+            }
         };
         let outcome = on_own_thread(spud_ai::inference::http::provider_verify::verify_provider_connection(&connection))
             .ok_or(ui_error("provider_timeout"))?
@@ -301,7 +408,7 @@ impl ui::ProviderStudioUiBridge for UiProviderStudio {
                 // Only a signed-in session's list is kept: a key typed for a check is not this
                 // provider's connection.
                 if key.is_none() {
-                    self.keep_models(spec.id, discovered_models, now);
+                    self.keep_models(&cache_key, discovered_models, now);
                 }
                 (Some(*latency_ms), Some(discovered_models.len()))
             }
@@ -312,16 +419,16 @@ impl ui::ProviderStudioUiBridge for UiProviderStudio {
     }
 
     fn refresh_models(&self, provider: &str) -> std::result::Result<StudioModels, BridgeError> {
-        let spec = Self::spec(provider)?;
+        let (cache_key, app) = self.resolve_oauth_app(provider)?;
         let now = unix_now();
-        let connection = self.signed_in(spec, now)?;
+        let connection = self.signed_in(&app, now)?;
         let found = on_own_thread(spud_ai::inference::http::discover_models(&connection)).ok_or(ui_error("provider_timeout"))?.map_err(|e| ai_error(&e))?;
-        Ok(self.keep_models(spec.id, &found, now))
+        Ok(self.keep_models(&cache_key, &found, now))
     }
 
     fn vercel_teams(&self) -> std::result::Result<Vec<StudioTeam>, BridgeError> {
-        let spec = Self::spec("vercel")?;
-        let connection = self.signed_in(spec, unix_now())?;
+        let (_, app) = self.resolve_oauth_app("vercel")?;
+        let connection = self.signed_in(&app, unix_now())?;
         let teams = on_own_thread(connection.vercel_teams()).ok_or(ui_error("provider_timeout"))?.map_err(|e| ai_error(&e))?;
         Ok(teams.into_iter().take(32).map(|t| StudioTeam { id: t.id, name: t.name }).collect())
     }
@@ -482,7 +589,7 @@ mod tests {
         let section = ConsoleChangesSection { model_keys_dir: Some(dir.path().join("keys")), allow_external_models: true, ..Default::default() };
         let studio = UiProviderStudio {
             allow_external: true,
-            oauth: OAuthBridge::open(&section, &OAuthProvidersConfig::default(), rustls::RootCertStore::empty()).unwrap(),
+            oauth: Arc::new(OAuthBridge::open(&section, &OAuthProvidersConfig::default(), rustls::RootCertStore::empty()).unwrap()),
             roots: rustls::RootCertStore::empty(),
             models: Mutex::new(BTreeMap::new()),
         };
@@ -509,5 +616,106 @@ mod tests {
         assert_eq!(effort_word(ReasoningEffort::High.clamp_to(efforts(openai))), "high");
         assert_eq!(effort_word(ReasoningEffort::High.clamp_to(efforts(anthropic))), "default");
         assert_eq!(effort_of("max"), None);
+    }
+
+    #[test]
+    fn saving_chatgpt_and_custom_oidc_apps_activates_pkce_and_matches_callbacks() {
+        use ui::ProviderStudioUiBridge;
+        let dir = tempfile::Builder::new().permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700)).tempdir().unwrap();
+        let keys = dir.path().join("keys");
+        let section = ConsoleChangesSection { model_keys_dir: Some(keys.clone()), allow_external_models: true, ..Default::default() };
+        let shared = Arc::new(OAuthBridge::open_with_file(&section, None, rustls::RootCertStore::empty()).unwrap());
+        let studio = UiProviderStudio::from_bridge(Arc::clone(&shared), true);
+
+        // Before saving: ChatGPT needs an OAuth client ID.
+        let before = studio.tiles().into_iter().find(|t| t.id == "chatgpt").unwrap();
+        assert!(!before.sign_in_ready && before.needs_oauth_app);
+
+        // Save ChatGPT client ID with custom console callback URI: immediately ready, no restart!
+        studio
+            .save_app(&ui::StudioOAuthApp {
+                provider: "chatgpt".into(),
+                label: None,
+                flow: Some("pkce".into()),
+                client_id: "oaiapp_example_public_id".into(),
+                scopes: Vec::new(),
+                authorize_url: None,
+                device_authorization_url: None,
+                token_url: None,
+                api_base: None,
+                redirect_uri: Some("http://127.0.0.1:8080/models/studio/callback".into()),
+                resource: None,
+            })
+            .unwrap();
+        let after = studio.tiles().into_iter().find(|t| t.id == "chatgpt").unwrap();
+        assert!(after.sign_in_ready && !after.needs_oauth_app);
+
+        // Starting PKCE targets OpenAI's official authorize endpoint with RFC 8707 resource and custom redirect_uri.
+        let pending = studio.begin_sign_in("chatgpt").unwrap();
+        assert!(pending.paste && pending.user_code.is_none());
+        assert!(pending.verification_uri.starts_with("https://auth.openai.com/api/accounts/authorize?"));
+        assert!(pending.verification_uri.contains("resource=https%3A%2F%2Fapi.openai.com%2Fv1"));
+        assert!(pending.verification_uri.contains("redirect_uri=http%3A%2F%2F127.0.0.1%3A8080%2Fmodels%2Fstudio%2Fcallback"));
+
+        // Extract state from authorize URL and confirm constant-time callback matching maps back to "chatgpt".
+        let state = pending
+            .verification_uri
+            .split('&')
+            .find_map(|p| p.strip_prefix("state="))
+            .unwrap();
+        assert_eq!(studio.match_callback(&format!("code=abc123&state={state}&iss=https%3A%2F%2Fauth.openai.com")), Some("chatgpt".into()));
+        assert_eq!(studio.match_callback("code=abc123&state=wrong-state"), None);
+        assert_eq!(studio.match_callback(&format!("error=access_denied&state={state}")), None);
+        // Unknown query params and oversized/control OIDC metadata values are strictly rejected.
+        assert_eq!(studio.match_callback(&format!("code=abc123&state={state}&rogue=1")), None);
+        assert_eq!(studio.match_callback(&format!("code=abc123&state={state}&scope=ok%0Anewline")), None);
+        let huge = "a".repeat(513);
+        assert_eq!(studio.match_callback(&format!("code=abc123&state={state}&iss={huge}")), None);
+
+        // Save a custom hyphenated OIDC provider: appears in custom_providers() and matches callbacks too.
+        studio
+            .save_app(&ui::StudioOAuthApp {
+                provider: "company-oidc".into(),
+                label: Some("Company OIDC".into()),
+                flow: Some("pkce".into()),
+                client_id: "corp-public-client".into(),
+                scopes: vec!["openid".into(), "models".into()],
+                authorize_url: Some("https://id.example.test/oauth/authorize".into()),
+                device_authorization_url: None,
+                token_url: Some("https://id.example.test/oauth/token".into()),
+                api_base: Some("https://ai.example.test/v1".into()),
+                redirect_uri: None,
+                resource: None,
+            })
+            .unwrap();
+        let custom = studio.custom_providers();
+        assert_eq!(custom.len(), 1);
+        assert_eq!(custom[0].id, "company-oidc");
+        assert_eq!(custom[0].name, "Company OIDC");
+        assert!(custom[0].sign_in_ready);
+        let custom_pending = studio.begin_sign_in("company-oidc").unwrap();
+        assert!(custom_pending.verification_uri.starts_with("https://id.example.test/oauth/authorize?"));
+
+        // Built-in openrouter cannot be overwritten via console save.
+        let fixed = studio.save_app(&ui::StudioOAuthApp {
+            provider: "openrouter".into(),
+            label: None,
+            flow: None,
+            client_id: "x".into(),
+            scopes: Vec::new(),
+            authorize_url: None,
+            device_authorization_url: None,
+            token_url: None,
+            api_base: None,
+            redirect_uri: None,
+            resource: None,
+        });
+        assert_eq!(fixed.unwrap_err().code(), "oauth_built_in_provider_is_fixed");
+
+        // Shared bridge: UiOAuth immediately sees both ChatGPT and company-oidc too.
+        let ui_oauth = UiOAuth::from_bridge(shared);
+        let listed = spud_console::bridges::OAuthUiBridge::providers(&ui_oauth);
+        assert!(listed.iter().any(|p| p.id == "chatgpt"));
+        assert!(listed.iter().any(|p| p.id == "company-oidc"));
     }
 }

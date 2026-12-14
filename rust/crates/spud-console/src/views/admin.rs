@@ -621,6 +621,50 @@ fn receipt_line(r: &Receipt) -> Markup {
     }
 }
 
+fn oauth_account_fold(home: Home, control: &ModelControl, s: &SlotNow, current: &Selection, draw: Draw<'_>) -> Markup {
+    if !control.takes.external_models || control.oauth_providers.is_empty() {
+        return html! {};
+    }
+    let id = s.slot.id();
+    let current_oauth = match current {
+        Selection::OAuth(o) => Some(o),
+        _ => None,
+    };
+    let chosen_provider = current_oauth
+        .map(|o| o.provider.as_str())
+        .unwrap_or_else(|| control.oauth_providers.first().map_or("", |p| p.id.as_str()));
+    let model = current_oauth.map(|o| o.model.as_str());
+    html! {
+        details.fold open[current_oauth.is_some()] {
+            summary { "Use a signed-in account" }
+            div.fold-body {
+                p { "Uses an account you signed in to under Model providers below (tokens stay with the manager and refresh automatically). A model named here only gives advice: it can close no case and back no action." }
+                (draw.apply(home, s, "oauth", html! {
+                    @match draw {
+                        Draw::Form(_) => {
+                            fieldset.choices {
+                                legend { "Signed-in account" }
+                                @for prov in &control.oauth_providers {
+                                    label.choice {
+                                        input type="radio" name="oauth_provider" value=(prov.id) checked[prov.id == chosen_provider];
+                                        (plain(&prov.label, 64)) " (" (prov.id) ")"
+                                    }
+                                }
+                            }
+                        }
+                        Draw::Preview => {
+                            p.preview-label { "Signed-in account" }
+                            @for prov in &control.oauth_providers { p.preview-field { (plain(&prov.label, 64)) " (" (prov.id) ")" } }
+                        }
+                    }
+                    (draw.field(&Field { id: &format!("{id}-oauth-model"), name: "model", label: "Model ID", kind: "text", value: model, max: MODEL_CHARS, required: true, keys: None, help: "Exact model ID offered by that provider (for example gpt-4.1-mini, openai/gpt-4o-mini, or gemini-2.5-flash)." }))
+                    (draw.button("Use this account"))
+                }))
+            }
+        }
+    }
+}
+
 fn slot_forms(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, receipt: Option<&Receipt>, draw: Draw<'_>) -> Markup {
     let id = s.slot.id();
     let current = Selection::parse(&s.selection).unwrap_or_default();
@@ -654,6 +698,7 @@ fn slot_forms(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, receipt: O
                 }
             }
         }
+        (oauth_account_fold(p.home, control, s, &current, draw))
         details.fold open[receipt.is_some()] {
             summary { "Use another model, local or OpenAI-compatible" }
             div.fold-body {
@@ -775,7 +820,11 @@ fn line_part(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, draw: Optio
                     p.ln-now { (s.model.as_deref().map_or_else(|| "not known".to_owned(), |m| plain(m, MODEL_CHARS))) " " (mode_badge(&s.mode)) }
                     p.small {
                         @if let Some(e) = &s.endpoint { code { (plain(&endpoint_words(e), ENDPOINT_CHARS)) } " \u{b7} " }
-                        "API key: " (key_words(s))
+                        @if let Selection::OAuth(o) = &current {
+                            "Account: " code { (plain(&o.provider, 48)) }
+                        } @else {
+                            "API key: " (key_words(s))
+                        }
                         @if let Some(n) = s.per_hour { " \u{b7} " (crate::changes::value_words(s.slot.per_hour(), &n.to_string())) }
                     }
                     (outcome(s.slot.selection(), s.last.as_ref(), p.asked))
@@ -805,6 +854,7 @@ fn line_part(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, draw: Optio
                         @if s.key_set && p.settings.model_keys_dir.is_some() { (d.apply(p.home, s, "clear_key", d.button("Clear the saved key"))) }
                     }
                 }
+                (oauth_account_fold(p.home, control, s, &current, d))
                 details.fold open[receipt.is_some()] {
                     summary { "Other server" }
                     div.fold-body {

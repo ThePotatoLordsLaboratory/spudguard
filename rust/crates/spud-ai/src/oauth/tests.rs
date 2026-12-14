@@ -19,6 +19,8 @@ fn provider(base: &str, flow: OAuthFlow, dialect: Dialect) -> OAuthProvider {
         start_url: format!("{base}/start"),
         token_url: format!("{base}/token"),
         api_base: Some("https://models.example.org/v1".into()),
+        redirect_uri: None,
+        resource: None,
         scopes: vec!["models:read".into(), "openid".into()],
         ca_file: None,
         endpoints: OAuthUrlUse::TestServer,

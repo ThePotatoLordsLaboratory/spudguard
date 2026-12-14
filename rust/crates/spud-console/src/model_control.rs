@@ -102,6 +102,16 @@ pub struct CustomModel {
     pub allow_external: bool,
 }
 
+/// A model reached through a signed-in OAuth provider (`oauth-providers.toml` / `oauth-apps.toml`
+/// + `OAuthTokenStore`). Advice only, always.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OAuthModel {
+    /// The token-store provider id (`[a-z0-9_-]{1,48}`).
+    pub provider: String,
+    /// The model name at that provider.
+    pub model: String,
+}
+
 /// What fills a slot.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Selection {
@@ -112,6 +122,13 @@ pub enum Selection {
     Profile(String),
     /// A model named by its address: advice only, always.
     Custom(CustomModel),
+    /// A model reached through a signed-in OAuth account: advice only, always.
+    OAuth(OAuthModel),
+}
+
+/// Whether `id` may be an OAuth token-store provider id (`[a-z0-9_-]{1,48}`).
+pub fn is_oauth_provider_id(id: &str) -> bool {
+    (1..=48).contains(&id.len()) && id.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'_' | b'-'))
 }
 
 /// Whether `id` may be a profile's.
@@ -163,6 +180,12 @@ impl Selection {
                 m.insert("plain_http".into(), Value::from(c.plain_http));
                 format!("custom:{}", spud_proto::canonical::to_string(&Value::Object(m)))
             }
+            Selection::OAuth(o) => {
+                let mut m = Map::new();
+                m.insert("model".into(), Value::from(o.model.as_str()));
+                m.insert("provider".into(), Value::from(o.provider.as_str()));
+                format!("oauth:{}", spud_proto::canonical::to_string(&Value::Object(m)))
+            }
         }
     }
 
@@ -175,6 +198,14 @@ impl Selection {
             Selection::Default
         } else if let Some(id) = code.strip_prefix("profile:") {
             Selection::Profile(Some(id).filter(|id| is_profile_id(id))?.to_owned())
+        } else if let Some(body) = code.strip_prefix("oauth:") {
+            let body = spud_proto::strict::parse(body.as_bytes(), &Limits::with_max_bytes(SELECTION_CHARS)).ok()?;
+            let o = body.as_object()?;
+            let text = |k: &str| o.get(k)?.as_str().map(str::to_owned);
+            Selection::OAuth(OAuthModel {
+                provider: text("provider").filter(|p| is_oauth_provider_id(p))?,
+                model: text("model").filter(|m| is_model_name(m))?,
+            })
         } else {
             let body = code.strip_prefix("custom:")?;
             let body = spud_proto::strict::parse(body.as_bytes(), &Limits::with_max_bytes(SELECTION_CHARS)).ok()?;
@@ -202,6 +233,7 @@ impl Selection {
             Selection::Default => "the site's own model".to_owned(),
             Selection::Profile(id) => format!("the profile {id}"),
             Selection::Custom(c) => format!("{} at {} (advice only)", c.model, endpoint_words(&c.endpoint)),
+            Selection::OAuth(o) => format!("{} via {} account (advice only)", o.model, o.provider),
         }
     }
 
@@ -324,6 +356,15 @@ impl SlotNow {
     }
 }
 
+/// One signed-in OAuth provider currently holding tokens on the manager.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SignedInProvider {
+    /// Token-store provider id (`[a-z0-9_-]{1,48}`).
+    pub id: String,
+    /// Display name.
+    pub label: String,
+}
+
 /// Everything the manager says about its models and layers for the console to offer.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelControl {
@@ -339,6 +380,9 @@ pub struct ModelControl {
     pub profiles: Vec<Profile>,
     /// The slots, in order.
     pub slots: Vec<SlotNow>,
+    /// Signed-in OAuth providers available for advice-only selection.
+    #[serde(default)]
+    pub oauth_providers: Vec<SignedInProvider>,
 }
 
 impl ModelControl {
@@ -369,6 +413,8 @@ impl ModelControl {
         let words = |s: &str, max: usize| s.len() <= max && !s.chars().any(char::is_control);
         let fits = found.profiles.len() <= 64
             && found.profiles.iter().all(|p| is_profile_id(&p.id))
+            && found.oauth_providers.len() <= 32
+            && found.oauth_providers.iter().all(|p| is_oauth_provider_id(&p.id) && words(&p.label, 64))
             && found.slots.len() <= Slot::ALL.len()
             && found.slots.iter().all(|s| {
                 Selection::parse(&s.selection).is_some()
@@ -395,8 +441,18 @@ mod tests {
             plain_http: false,
             allow_external: true,
         });
-        for s in [Selection::Default, Selection::Profile("second-1".into()), custom.clone()] {
+        let oauth = Selection::OAuth(OAuthModel { provider: "chatgpt".into(), model: "gpt-4.1-mini".into() });
+        for s in [Selection::Default, Selection::Profile("second-1".into()), custom.clone(), oauth.clone()] {
             assert_eq!(Selection::parse(&s.code()), Some(s));
+        }
+        assert_eq!(oauth.code(), r#"oauth:{"model":"gpt-4.1-mini","provider":"chatgpt"}"#);
+        for bad_oauth in [
+            "oauth:{}",
+            r#"oauth:{"model":"gpt-4.1-mini","provider":"../up"}"#,
+            r#"oauth:{"model":"gpt-4.1-mini","provider":"chatgpt","extra":1}"#,
+            r#"oauth:{"provider":"chatgpt","model":"gpt-4.1-mini"}"#,
+        ] {
+            assert_eq!(Selection::parse(bad_oauth), None, "{bad_oauth}");
         }
         let code = custom.code();
         assert_eq!(code, format!("custom:{{\"allow_external\":true,\"endpoint\":\"https://api.example.com/v1\",\"key_sha256\":\"{sha}\",\"model\":\"org/model-1\",\"plain_http\":false}}"));

@@ -1037,3 +1037,86 @@ fn line3_stays_of_another_family_than_the_model_line2_is_switched_to() {
     assert_eq!(health["console_changes"]["extensions"]["line3_agent"], "distinct_family_model");
     assert_eq!(health["console_changes"]["extensions"]["ignored_at_start"], serde_json::json!([]));
 }
+
+/// Signed-in OAuth accounts saved via console-managed `oauth-apps.toml` appear in `model_control`
+/// and can be selected for review lines in advice-only mode; unsigned-in or disabled sites fail
+/// closed.
+#[test]
+fn signed_in_oauth_provider_can_be_selected_for_review_lines_as_advice_only() {
+    let oauth_code = spud_console::model_control::Selection::OAuth(spud_console::model_control::OAuthModel {
+        provider: "chatgpt".into(),
+        model: "gpt-5".into(),
+    })
+    .code();
+
+    // Without allow_external_models, OAuth selection is refused fail-closed.
+    let mut off = Rig::new(&[], "", "allow_model_changes = true\nmodel_keys_dir = \"KEYS\"\n");
+    let mut live_off = off.open(0);
+    let t = off.pass(&mut live_off, 1, 1);
+    off.ask(SECOND_MODEL, "default", &oauth_code);
+    off.pass(&mut live_off, t, 1);
+    assert_eq!(off.outcomes(), ["refused:external_models_off"]);
+    assert!(off.control().oauth_providers.is_empty());
+    live_off.close(at(t + 2)).unwrap();
+
+    // With allow_external_models + model_keys_dir: unconfigured -> oauth_not_configured;
+    // configured without token -> oauth_not_signed_in; signed in -> listed and opens advice-only.
+    let mut rig = Rig::new(&[], "", &format!("{ALL}allow_external_models = true\nmodel_keys_dir = \"KEYS\"\n"));
+    let mut live = rig.open(0);
+    let t = rig.pass(&mut live, 1, 1);
+    rig.ask(SECOND_MODEL, "default", &oauth_code);
+    let t = rig.pass(&mut live, t, 1);
+    assert_eq!(rig.outcomes(), ["refused:oauth_not_configured"]);
+
+    spud_ai::oauth::OAuthProvidersConfig::save_console_app(
+        &rig.keys,
+        None,
+        spud_ai::oauth::OAuthProviderConfig {
+            id: "chatgpt".into(),
+            label: None,
+            flow: Some(spud_ai::oauth::OAuthFlow::Pkce),
+            client_id: Some("oaiapp_example_public_id".into()),
+            authorize_url: None,
+            device_authorization_url: None,
+            token_url: None,
+            scopes: Vec::new(),
+            api_base: None,
+            redirect_uri: None,
+            resource: None,
+            allowed_verification_hosts: Vec::new(),
+            ca_file: None,
+        },
+    )
+    .unwrap();
+    rig.ask(SECOND_MODEL, "default", &oauth_code);
+    let t = rig.pass(&mut live, t, 1);
+    assert_eq!(rig.outcomes().last().unwrap(), "refused:oauth_not_signed_in");
+    assert!(rig.control().oauth_providers.is_empty());
+
+    // Write a private 0600 token file (as OAuthTokenStore::save does after PKCE finishes).
+    let token_path = rig.keys.join("chatgpt.oauth.json");
+    let token_json = serde_json::json!({
+        "schema": "spudguard.oauth-token.v1",
+        "provider_id": "chatgpt",
+        "access_token": "tok_example_value",
+        "refresh_token": "ref_example_value",
+        "expires_at": T0 + 3600,
+        "obtained_at": T0
+    });
+    fs::write(&token_path, token_json.to_string()).unwrap();
+    fs::set_permissions(&token_path, fs::Permissions::from_mode(0o600)).unwrap();
+
+    // Snapshot now surfaces the signed-in provider, and selecting it switches line 2 to advice-only.
+    let t = rig.pass(&mut live, t, 1);
+    let signed_in = rig.control().oauth_providers;
+    assert!(signed_in.iter().any(|p| p.id == "chatgpt"), "{signed_in:?}");
+    rig.ask(SECOND_MODEL, "default", &oauth_code);
+    let t = rig.pass(&mut live, t, 2);
+    assert_eq!(rig.outcomes().last().unwrap(), "checking");
+    let second = rig.slot(Slot::Second);
+    assert_eq!(second.selection, oauth_code);
+    assert_eq!(second.mode, "advice");
+    assert_eq!(second.model.as_deref(), Some("gpt-5"));
+    assert_eq!(second.endpoint.as_deref(), Some("https://api.openai.com/v1"));
+    live.close(at(t + 1)).unwrap();
+}

@@ -8,7 +8,7 @@
 use super::*;
 use crate::admin::{self, AdminAuth, AdminDesk, AdminState, Attempt, ModelTest, Receipt};
 use crate::changes::{ChangeInbox, NewChange};
-use crate::model_control::{CustomModel, ModelControl, Selection, Slot, SlotNow};
+use crate::model_control::{CustomModel, ModelControl, OAuthModel, Selection, Slot, SlotNow};
 use crate::phone::{SignedIn, field};
 use crate::views::admin::{AdminPage, AdminRefusal, Home, Who};
 use crate::views::phone::Refusal;
@@ -144,7 +144,7 @@ pub(super) fn post_lock(app: &App, si: &SignInApp, form: &[(String, String)]) ->
     })())
 }
 
-const MODEL_KEYS: [&str; 11] = ["request_id", "slot", "kind", "old", "profile", "endpoint", "model", "api_key", "plain_http", "allow_external", "back"];
+const MODEL_KEYS: [&str; 12] = ["request_id", "slot", "kind", "old", "profile", "endpoint", "model", "api_key", "plain_http", "allow_external", "back", "oauth_provider"];
 
 /// A custom model as a form gave it.
 struct Given<'a> {
@@ -320,6 +320,20 @@ pub(super) fn post_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -
                     return Err(refuse(app, AdminRefusal::NotTaken));
                 }
                 Selection::Profile(id.to_owned())
+            }
+            "oauth" => {
+                if !control.takes.external_models {
+                    return Err(refuse(app, AdminRefusal::NotTaken));
+                }
+                let provider = field(form, "oauth_provider").map(str::trim_ascii).unwrap_or("");
+                let model = field(form, "model").map(str::trim_ascii).unwrap_or("");
+                if !crate::model_control::is_oauth_provider_id(provider) || !crate::model_control::is_model_name(model) {
+                    return Err(refuse(app, AdminRefusal::BadModel));
+                }
+                if seen.is_none() && !control.oauth_providers.iter().any(|p| p.id == provider) {
+                    return Err(refuse(app, AdminRefusal::NotTaken));
+                }
+                Selection::OAuth(OAuthModel { provider: provider.to_owned(), model: model.to_owned() })
             }
             "custom" => {
                 let g = given(app, desk, &control, form)?;

@@ -73,6 +73,11 @@ impl StudioQuery {
     }
 }
 
+/// The longest URL accepted in OAuth app settings.
+pub const MAX_OAUTH_URL: usize = 512;
+/// The longest display label for a custom OAuth provider.
+pub const MAX_OAUTH_LABEL: usize = 64;
+
 /// What the studio is drawn from.
 #[derive(Clone, Copy, Debug)]
 pub struct StudioCard<'a> {
@@ -80,6 +85,8 @@ pub struct StudioCard<'a> {
     pub desk: Desk<'a>,
     /// The providers; `None` when the manager offers no studio to the console.
     pub tiles: Option<&'a [ProviderTile]>,
+    /// Configured custom OAuth / OIDC providers from `oauth-providers.toml` / `oauth-apps.toml`.
+    pub custom: &'a [ProviderTile],
     /// What the query chose.
     pub query: &'a StudioQuery,
     /// The effort a request would carry to the chosen provider, as the bridge clamped it.
@@ -212,18 +219,84 @@ pub fn oauth_block(id: &str, flow: &str, q: &StudioQuery) -> String {
     block
 }
 
-/// The fold with the owner's own OAuth app: a GET form for the public client id and scopes, and
-/// the block it makes. It writes nothing anywhere: the owner pastes the block into the manager's
-/// `oauth-providers.toml` themselves.
-fn oauth_app(id: &str, flow: &str, c: &StudioCard<'_>, open: bool) -> Markup {
+/// Whether a catalog preset already ships verified official OAuth / OIDC endpoints.
+fn has_official_endpoints(id: &str) -> bool {
+    matches!(id, "github" | "vercel" | "huggingface" | "orcarouter" | "chatgpt" | "gemini")
+}
+
+/// Interactive save form for a public OAuth app (client ID + flow + optional scopes/callback/endpoints).
+/// Never asks for or keeps a client secret; saved owner-only (`0600`) in `model_keys_dir/oauth-apps.toml`
+/// and active immediately with no restart.
+fn save_app_form(d: Draw<'_>, id: &str, methods: crate::bridges::ProviderMethods, is_custom: bool) -> Markup {
+    // Only offer both flow radios when official endpoints exist for both flows OR the form
+    // includes explicit endpoint URL inputs (grok / custom-oauth).
+    let both_flows = is_custom || matches!(id, "vercel" | "huggingface" | "gemini" | "grok");
+    let default_pkce = is_custom || id != "vercel";
+    let needs_endpoints = is_custom || !has_official_endpoints(id);
+    html! {
+        (d.post("/models/studio/save-app", html! {
+            (d.hidden("provider", id))
+            div.fields {
+                @if is_custom {
+                    (d.field(&Field::text("custom-oauth-id", "custom_id", "Provider id", 48).required().help("Lowercase letters, digits, - or _ (for example company-oidc).")))
+                    (d.field(&Field::text("custom-oauth-label", "label", "Display name (optional)", MAX_OAUTH_LABEL)))
+                }
+                (d.field(&Field::text(&format!("{id}-save-client"), "client_id", "OAuth client ID (public)", MAX_CLIENT_ID).required().help("Public OAuth client ID from the provider's app console. Never a client secret.")))
+                @if both_flows {
+                    fieldset.choices {
+                        legend { "Sign-in flow" }
+                        @match d {
+                            Draw::Form(_) => {
+                                label.choice { input type="radio" name="flow" value="pkce" checked[default_pkce]; "Browser (PKCE)" }
+                                label.choice { input type="radio" name="flow" value="device" checked[!default_pkce]; "Device code (RFC 8628)" }
+                            }
+                            Draw::Preview => {
+                                p.preview-field { "Browser (PKCE) / Device code (RFC 8628)" }
+                            }
+                        }
+                    }
+                }
+                @if needs_endpoints {
+                    (d.field(&Field::text(&format!("{id}-auth-url"), "authorize_url", "Authorization URL (PKCE)", MAX_OAUTH_URL).help("Provider's full HTTPS authorization endpoint when using PKCE.")))
+                    (d.field(&Field::text(&format!("{id}-device-url"), "device_authorization_url", "Device authorization URL (Device flow)", MAX_OAUTH_URL).help("Provider's full HTTPS device-authorization endpoint when using device code.")))
+                    (d.field(&Field::text(&format!("{id}-token-url"), "token_url", "Token URL", MAX_OAUTH_URL).required().help("Provider's full HTTPS token endpoint.")))
+                    @if is_custom {
+                        (d.field(&Field::text(&format!("{id}-api-base"), "api_base", "Model API base URL", MAX_OAUTH_URL).required().help("OpenAI-compatible HTTPS API base (for example ending in /v1).")))
+                    }
+                }
+                (d.field(&Field::text(&format!("{id}-save-scopes"), "scopes", "Scopes (optional)", MAX_SCOPES).help(if has_official_endpoints(id) { "Leave blank to use this provider's verified default scopes." } else { "Space-separated scopes requested from the provider." })))
+                @if is_custom || methods.pkce {
+                    (d.field(&Field::text(&format!("{id}-redirect-uri"), "redirect_uri", "Registered callback URL (optional, PKCE)", MAX_OAUTH_URL).help("Leave blank for 127.0.0.1:3000/spudguard/callback, or enter your app's exact registered loopback or HTTPS callback (such as this console's /models/studio/callback).")))
+                    (d.field(&Field::text(&format!("{id}-resource"), "resource", "Resource indicator (optional, RFC 8707)", MAX_OAUTH_URL).help("Leave blank to use the provider default (for ChatGPT / OpenAI this targets api.openai.com/v1 automatically).")))
+                }
+            }
+            (d.main_button("Save OAuth app"))
+        }))
+    }
+}
+
+/// The fold with the owner's own OAuth app: an interactive save form when admin is unlocked, plus
+/// a GET form that makes a ready-to-paste `oauth-providers.toml` block for manual installs.
+fn oauth_app(id: &str, flow: &str, methods: crate::bridges::ProviderMethods, c: &StudioCard<'_>, open: bool) -> Markup {
     let back = format!("/models?provider={}", if id == "openrouter_pkce" { "openrouter" } else { id });
+    let is_custom = id == "my-provider";
     html! {
         details.fold.oauth-app open[open || c.query.client_id.is_some()] {
             summary { "OAuth app settings (optional)" }
             div.fold-body {
-                p.small { "A sign-in uses an OAuth app registered at the provider by you: its client id is public, and no client secret is ever asked for or kept here. Type the id to make the block, then paste it into the manager's " code { "oauth-providers.toml" } " after replacing the endpoint placeholders with the provider’s full HTTPS addresses." }
+                @if let Some(d) = c.desk.admin() && id != "openrouter" && id != "openrouter_pkce" {
+                    p.small {
+                        @if has_official_endpoints(id) {
+                            "Official OAuth endpoints and default scopes for this provider are built in. Save your public client ID below to activate sign-in immediately — no TOML editing or restart needed. No client secret is ever asked for or kept."
+                        } @else {
+                            "Save your registered public OAuth app below (active immediately, stored owner-only in model_keys_dir/oauth-apps.toml). No client secret is ever asked for or kept."
+                        }
+                    }
+                    (save_app_form(d, if is_custom { CUSTOM_OAUTH } else { id }, methods, is_custom))
+                }
+                p.small { "Or generate a static block for the manager's " code { "oauth-providers.toml" } " (public client id and scopes only; no client secret is ever asked for or kept here)." }
                 form.studio-get method="get" action="/models#provider-drawer" {
-                    input type="hidden" name="provider" value=(back.trim_start_matches("/models?provider="));
+                    input type="hidden" name="provider" value=(if is_custom { CUSTOM_OAUTH } else { back.trim_start_matches("/models?provider=") });
                     div.fields {
                         div {
                             label for=(format!("{id}-client")) { "Client id" }
@@ -320,6 +393,12 @@ fn drawer(c: &StudioCard<'_>, t: &ProviderTile) -> Markup {
                 (badge(tone, word))
             }
             p.small { (safe_text(&t.help, 300)) }
+            @if t.id == "openai" {
+                p.small { (line_mark(Tone::Info)) "Using a ChatGPT Plus or Pro subscription? " a href=(tile_href("chatgpt")) { "Sign in with ChatGPT / OpenAI Account" } " instead." }
+            }
+            @if t.id == "xai" {
+                p.small { (line_mark(Tone::Info)) "Using a Grok / xAI OAuth app? " a href=(tile_href("grok")) { "Open Grok / xAI Account" } "." }
+            }
             @if let Some(a) = &account { p.small { "Account: " (a) "." } }
             @if t.leaves_local_network { p.small { (line_mark(Tone::Warn)) "Case details leave your network when this provider answers." } }
             @if t.methods.signs_in() {
@@ -351,13 +430,13 @@ fn drawer(c: &StudioCard<'_>, t: &ProviderTile) -> Markup {
                             }
                         }
                         p.small {
-                            @if t.methods.pkce { "Your browser goes to " (name) " and comes back to an address you paste here (PKCE). " }
-                            @if t.methods.device_code { "A short code is shown here to type at " (name) "'s page on any device (RFC 8628). " }
-                            @if !t.sign_in_ready && t.needs_oauth_app { "It needs your own OAuth app first: see the settings below." }
+                            @if t.methods.pkce { "Your browser goes to " (name) " and returns to your callback URL (or paste the returned address here) using PKCE. " }
+                            @if t.methods.device_code { "Supports RFC 8628 device code sign-in on any device. " }
+                            @if !t.sign_in_ready && t.needs_oauth_app { "Save your public OAuth client ID in the settings below to enable sign-in right away." }
                         }
                     }
-                    @if t.needs_oauth_app || t.methods.pkce {
-                        (oauth_app(&t.id, flow, c, !t.sign_in_ready && t.needs_oauth_app))
+                    @if t.needs_oauth_app || t.methods.pkce || t.methods.device_code {
+                        (oauth_app(&t.id, flow, t.methods, c, !t.sign_in_ready && t.needs_oauth_app))
                     }
                 }
             }
@@ -408,8 +487,54 @@ fn drawer(c: &StudioCard<'_>, t: &ProviderTile) -> Markup {
     }
 }
 
+/// One configured custom OAuth / OIDC provider rendered inside the Custom OAuth / OIDC drawer.
+fn custom_entry(c: &StudioCard<'_>, t: &ProviderTile) -> Markup {
+    let draw = c.desk.admin();
+    let name = safe_text(&t.name, 48);
+    let (tone, word) = state(t);
+    let pending = t.pending.as_ref().filter(|p| p.expires_in_secs > 0 && super::ai_models::is_verification_uri(&p.verification_uri));
+    html! {
+        div.drawer-part {
+            div.ch {
+                h4 { (name) " " code { (safe_text(&t.id, 48)) } }
+                (badge(tone, word))
+            }
+            @if let (Some(p), Some(d)) = (pending, draw) {
+                p { "A sign-in is under way. " @if let Draw::Form(csrf) = d { (super::ai_models::sign_in_link(csrf, "studio", &t.id, &p.verification_uri)) } @else { "In a live session, open the provider's sign-in page." } }
+                @if let Some(code) = p.user_code.as_deref().and_then(crate::bridges::label) {
+                    p { "Type this code there: " span.user-code { (code) } }
+                }
+                p.small.countdown { "It lapses in about " ((p.expires_in_secs / 60).max(1)) " minutes." }
+                @if p.paste {
+                    (d.post("/models/studio/paste", html! {
+                        (d.hidden("provider", &t.id))
+                        (d.field(&Field::text(&format!("{}-pasted", t.id), "pasted", "The address your browser came back to", MAX_PASTED).required()))
+                        (d.main_button("Finish signing in"))
+                    }))
+                } @else {
+                    (d.post("/models/studio/poll", html! { (d.hidden("provider", &t.id)) (d.main_button("I have signed in")) }))
+                }
+                (d.post("/models/studio/cancel", html! { (d.hidden("provider", &t.id)) (d.button("Cancel")) }))
+            } @else if let Some(d) = draw {
+                div.acts {
+                    @if t.connected {
+                        (d.post("/models/studio/start", html! { (d.hidden("provider", &t.id)) (d.button("Reconnect")) }))
+                        (d.post("/models/studio/verify", html! { (d.hidden("provider", &t.id)) (d.button("Verify connection")) }))
+                        (d.post("/models/studio/refresh", html! { (d.hidden("provider", &t.id)) (d.button("Refresh models")) }))
+                        (d.post("/models/studio/cancel", html! { (d.hidden("provider", &t.id)) (d.button("Disconnect")) }))
+                    } @else {
+                        (d.post("/models/studio/start", html! { (d.hidden("provider", &t.id)) (d.main_button(&format!("Sign in with {name}"))) }))
+                    }
+                }
+            }
+            @if let Some(m) = &t.models { (models_list(m)) }
+        }
+    }
+}
+
 /// The drawer of the owner's own OAuth or OIDC provider.
 fn custom_drawer(c: &StudioCard<'_>) -> Markup {
+    let custom_methods = crate::bridges::ProviderMethods { device_code: true, pkce: true, pkce_paste: true, ..Default::default() };
     html! {
         section.drawer id="provider-drawer" aria-labelledby="provider-drawer-h" tabindex="-1" {
             div.ch.drawer-heading {
@@ -417,11 +542,42 @@ fn custom_drawer(c: &StudioCard<'_>) -> Markup {
                 h3 id="provider-drawer-h" { "Custom OAuth / OIDC" }
                 (badge(Tone::Info, "Your own app"))
             }
-            p.small { "The tiles here are the manager's fixed catalog of 38 providers; no file adds a tile. The manager's " code { "oauth-providers.toml" } " holds your own registered app (its client id and scopes) for a catalog provider that signs in by the device code flow or by PKCE, and that tile then offers its sign-in." }
-            p.small { "A provider of your own that signs in the same way and answers OpenAI's model API can be listed in that file too. It is signed in from \u{201c}Sign in at a model provider\u{201d} on this page, not as a tile here. A server reached by its address and a key uses the Custom tile." }
-            (oauth_app("my-provider", "device", c, true))
+            p.small { "The tiles here are the manager's fixed catalog of 38 providers; no file adds a tile. The manager's " code { "oauth-providers.toml" } " (or apps saved below in " code { "oauth-apps.toml" } ") holds your own registered app (its public client id and scopes) for a catalog provider that signs in by the device code flow or by PKCE, and that tile then offers its sign-in." }
+            p.small { "A provider of your own that signs in the same way and answers OpenAI's model API can be saved below or listed in that file too — it appears right here (and under \u{201c}Sign in at a model provider\u{201d}), not as a tile here. A server reached by its address and a key uses the Custom tile." }
+            @for entry in c.custom.iter().filter(|e| crate::model_control::is_oauth_provider_id(&e.id)).take(16) {
+                (custom_entry(c, entry))
+            }
+            (oauth_app("my-provider", "pkce", custom_methods, c, true))
             p.fine { a href=(STUDIO_ANCHOR) { "Close" } }
         }
+    }
+}
+
+/// CSRF-safe confirmation page rendered on `GET /models/studio/callback` when a PKCE sign-in
+/// returns directly to this console. GET never mutates state; the owner presses once to POST the
+/// callback URL with the session's CSRF token.
+pub fn callback_confirm(csrf: &str, provider: &str, back_provider: &str, provider_name: &str, pasted_url: &str) -> Markup {
+    let name = safe_text(provider_name, 48);
+    let back = tile_href(back_provider);
+    html! {
+        (notice(Tone::Info, "Sign-in returned.", "Confirm below to finish exchanging this authorization code for a token held by the manager."))
+        p { "Provider: " strong { (name) } }
+        form.desk-form method="post" action="/models/studio/paste" autocomplete="off" {
+            input type="hidden" name="csrf" value=(csrf);
+            input type="hidden" name="provider" value=(provider);
+            input type="hidden" name="pasted" value=(pasted_url);
+            button.button.wide.main type="submit" { "Finish signing in with " (name) }
+        }
+        p.fine { a href=(back) { "Cancel and return" } }
+    }
+}
+
+/// What saving a public OAuth app gave.
+pub fn save_app_result(provider: &str) -> Markup {
+    let back = if crate::bridges::is_provider_id(provider) { tile_href(provider) } else { tile_href(CUSTOM_OAUTH) };
+    html! {
+        (notice(Tone::Ok, "OAuth app saved.", "The public client settings were validated and saved owner-only. You can sign in right away."))
+        p.fine { a href=(back) { "Continue to sign in" } }
     }
 }
 
@@ -495,7 +651,7 @@ mod tests {
     fn card(desk: Desk<'_>, q: &StudioQuery) -> String {
         let tiles = tiles();
         let clamped = q.provider.as_deref().map(|p| crate::bridges::demo::Studio.clamp_effort(p, q.effort.as_deref().unwrap_or("default")));
-        studio_card(&StudioCard { desk, tiles: Some(&tiles), query: q, clamped: clamped.as_deref() }).into_string()
+        studio_card(&StudioCard { desk, tiles: Some(&tiles), custom: &[], query: q, clamped: clamped.as_deref() }).into_string()
     }
 
     #[test]
@@ -602,7 +758,7 @@ mod tests {
         }
         let demo = card(Desk::PREVIEW, &q);
         assert!(!demo.contains("<form class=\"desk-form\"") && !demo.contains("<button class=\"button wide") && demo.contains("WDJB-MJHT"));
-        let none = studio_card(&StudioCard { desk: Desk::PREVIEW, tiles: None, query: &q, clamped: None }).into_string();
+        let none = studio_card(&StudioCard { desk: Desk::PREVIEW, tiles: None, custom: &[], query: &q, clamped: None }).into_string();
         assert!(none.contains("does not offer its model providers"));
     }
 
@@ -613,7 +769,7 @@ mod tests {
         list[0].account = Some("<b>me</b>".into());
         list[0].models = Some(StudioModels { ids: vec!["<script>x</script>".into()], total: 1, stale: false });
         let q = StudioQuery { provider: Some("openrouter".into()), ..Default::default() };
-        let html = studio_card(&StudioCard { desk: Desk::PREVIEW, tiles: Some(&list), query: &q, clamped: None }).into_string();
+        let html = studio_card(&StudioCard { desk: Desk::PREVIEW, tiles: Some(&list), custom: &[], query: &q, clamped: None }).into_string();
         assert!(!html.contains("<img") && !html.contains("<b>me") && !html.contains("<script>x") && html.contains("&lt;script&gt;x"));
         let v = verify_result(&StudioVerify { outcome: "<b>".into(), latency_ms: Some(12), models: Some(3) }, "openrouter").into_string();
         assert!(v.contains("could not be read") && !v.contains("<b>"));

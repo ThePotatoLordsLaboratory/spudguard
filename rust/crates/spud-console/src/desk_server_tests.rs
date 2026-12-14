@@ -290,7 +290,11 @@ impl Lab {
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
-        self.send_to(&self.app, "GET", uri, &[("cookie", cookie)], "").await
+        self.get_from(&self.app, uri, cookie).await
+    }
+
+    async fn get_from(&self, app: &Router, uri: &str, cookie: &str) -> Reply {
+        self.send_to(app, "GET", uri, &[("cookie", cookie)], "").await
     }
 
     async fn post(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
@@ -545,6 +549,7 @@ async fn the_admin_forms_wait_for_the_unlock_and_without_admin_settings_are_no_f
         ("/playbooks/preview".into(), vec![("format", "toml"), ("pack", TIGHTER)]),
         ("/playbooks/apply".into(), vec![("request_id", &id), ("action", "apply"), ("format", "toml"), ("pack", TIGHTER)]),
         ("/models/oauth/start".into(), vec![("provider", "github")]),
+        ("/models/oauth/paste".into(), vec![("provider", "openrouter"), ("pasted", "http://127.0.0.1:3000/spudguard/callback?code=abc&state=def")]),
         ("/models/oauth/poll".into(), vec![("provider", "github")]),
         ("/models/oauth/disconnect".into(), vec![("provider", "openrouter")]),
         ("/models/line3/test".into(), agent("", &id, &[("csrf", "\u{0}"), ("secret", SECRET)])),
@@ -556,6 +561,7 @@ async fn the_admin_forms_wait_for_the_unlock_and_without_admin_settings_are_no_f
         ("/models/studio/verify".into(), vec![("provider", "openai"), ("with", "key"), ("key", SECRET)]),
         ("/models/studio/refresh".into(), vec![("provider", "openrouter")]),
         ("/models/studio/teams".into(), vec![("provider", "vercel")]),
+        ("/models/studio/save-app".into(), vec![("provider", "chatgpt"), ("client_id", "oaiapp_demo123"), ("flow", "pkce")]),
         ("/settings/resources".into(), vec![("scope", "preset"), ("preset", "balanced")]),
         ("/machines/blackbox-audit".into(), vec![]),
         ("/machines/blackbox-pull".into(), vec![("device", PIN), ("window", "900")]),
@@ -1428,6 +1434,81 @@ async fn a_studio_check_reads_nothing_of_the_bridge_before_the_unlock() {
     assert_eq!(r.status, 200, "{}", r.body);
     assert_eq!((studio.tiles.load(Ordering::SeqCst), studio.verified.load(Ordering::SeqCst)), (1, 1));
     assert!(!r.body.contains(SECRET) && lab.holding(SECRET).is_empty());
+}
+
+#[tokio::test]
+async fn studio_save_app_rejects_client_secret_and_callback_requires_unlock_and_csrf_post() {
+    struct SaveAndCallbackStudio {
+        saved: Mutex<Vec<crate::bridges::StudioOAuthApp>>,
+    }
+    impl crate::bridges::ProviderStudioUiBridge for SaveAndCallbackStudio {
+        fn tiles(&self) -> Vec<crate::bridges::ProviderTile> { crate::bridges::demo::Studio.tiles() }
+        fn save_app(&self, app: &crate::bridges::StudioOAuthApp) -> Result<(), BridgeError> {
+            self.saved.lock().unwrap().push(app.clone());
+            Ok(())
+        }
+        fn match_callback(&self, query: &str) -> Option<String> {
+            if query.contains("state=matched-state") {
+                Some("chatgpt".to_owned())
+            } else if query.contains("state=custom-oidc-state") {
+                Some("company-oidc".to_owned())
+            } else {
+                None
+            }
+        }
+        fn begin_sign_in(&self, p: &str) -> Result<crate::bridges::StudioPending, BridgeError> { crate::bridges::demo::Studio.begin_sign_in(p) }
+        fn finish_paste(&self, p: &str, pasted: &str) -> Result<OAuthPoll, BridgeError> { crate::bridges::demo::Studio.finish_paste(p, pasted) }
+        fn poll(&self, p: &str) -> Result<OAuthPoll, BridgeError> { crate::bridges::demo::Studio.poll(p) }
+        fn cancel(&self, p: &str) -> Result<(), BridgeError> { crate::bridges::demo::Studio.cancel(p) }
+        fn verify(&self, p: &str, key: Option<&crate::bridges::StudioKey>) -> Result<crate::bridges::StudioVerify, BridgeError> { crate::bridges::demo::Studio.verify(p, key) }
+        fn refresh_models(&self, p: &str) -> Result<crate::bridges::StudioModels, BridgeError> { crate::bridges::demo::Studio.refresh_models(p) }
+        fn vercel_teams(&self) -> Result<Vec<crate::bridges::StudioTeam>, BridgeError> { crate::bridges::demo::Studio.vercel_teams() }
+        fn clamp_effort(&self, p: &str, wanted: &str) -> String { crate::bridges::demo::Studio.clamp_effort(p, wanted) }
+    }
+    let lab = Lab::new();
+    let studio = Arc::new(SaveAndCallbackStudio { saved: Mutex::new(Vec::new()) });
+    let wired = lab.router_with(UiBridges { studio: Some(studio.clone()), ..UiBridges::default() });
+    // Unauthenticated / cross-site SameSite=Strict callback MUST NOT leak code or state into /sign-in?back=...
+    let anon_cb = lab.send_to(&wired, "GET", "/models/studio/callback?code=SECRET_CODE&state=SECRET_STATE", &[], "").await;
+    assert_eq!(anon_cb.status, 303);
+    assert_eq!(anon_cb.header("location"), "/sign-in?back=%2Fmodels");
+    assert!(!anon_cb.header("location").contains("SECRET_CODE") && !anon_cb.header("location").contains("SECRET_STATE"));
+    assert_eq!(crate::phone::back_target(Some("/models/studio/callback?code=SECRET_CODE&state=SECRET_STATE")), "/");
+    let (cookie, csrf) = lab.sign_in().await;
+    // Locked callback is refused (403).
+    let locked_cb = lab.get_from(&wired, "/models/studio/callback?code=abc&state=matched-state", &cookie).await;
+    assert_eq!(locked_cb.status, 403);
+    // Unlock admin.
+    assert_eq!(lab.post("/settings/unlock", &cookie, &[("csrf", &csrf), ("method", "admin_key"), ("key", KEY), ("back", "models")]).await.status, 303);
+    // Any form carrying client_secret is refused as a bad form (400).
+    let bad = lab.post_to(&wired, "/models/studio/save-app", &cookie, &[("csrf", &csrf), ("provider", "chatgpt"), ("client_id", "oaiapp_1"), ("client_secret", "never")]).await;
+    assert_eq!(bad.status, 400);
+    // Non-custom presets refuse api_base override, and custom_id cannot collide with built-in/catalog ids.
+    let hijack = lab.post_to(&wired, "/models/studio/save-app", &cookie, &[("csrf", &csrf), ("provider", "github"), ("client_id", "gh_1"), ("api_base", "https://attacker.example/v1")]).await;
+    assert_eq!(hijack.status, 400);
+    for reserved in ["github_device", "openrouter_pkce", "chatgpt", "github", "custom-oauth"] {
+        let collide = lab.post_to(&wired, "/models/studio/save-app", &cookie, &[("csrf", &csrf), ("provider", "custom-oauth"), ("custom_id", reserved), ("client_id", "cid_1")]).await;
+        assert_eq!(collide.status, 400, "reserved custom_id {reserved}");
+    }
+    assert!(studio.saved.lock().unwrap().is_empty());
+    // Valid save-app succeeds and records public client_id only.
+    let ok = lab.post_to(&wired, "/models/studio/save-app", &cookie, &[("csrf", &csrf), ("provider", "chatgpt"), ("client_id", "oaiapp_1"), ("flow", "pkce")]).await;
+    assert_eq!(ok.status, 200, "{}", ok.body);
+    assert!(ok.body.contains("OAuth app saved."));
+    assert_eq!(studio.saved.lock().unwrap().len(), 1);
+    assert_eq!(studio.saved.lock().unwrap()[0].provider, "chatgpt");
+    // Unmatched state on callback returns 404.
+    let miss = lab.get_from(&wired, "/models/studio/callback?code=abc&state=wrong", &cookie).await;
+    assert_eq!(miss.status, 404);
+    // Matched state on callback renders CSRF POST confirmation form (no GET mutation).
+    let hit = lab.get_from(&wired, "/models/studio/callback?code=abc&state=matched-state&client_id=oaiapp_1", &cookie).await;
+    assert_eq!(hit.status, 200, "{}", hit.body);
+    assert!(hit.body.contains("action=\"/models/studio/paste\"") && hit.body.contains("name=\"csrf\"") && hit.body.contains("name=\"provider\" value=\"chatgpt\""), "{}", hit.body);
+    assert!(hit.body.contains("href=\"/models?provider=chatgpt#provider-drawer\""), "{}", hit.body);
+    // Custom hyphenated OIDC callback links Cancel back to custom-oauth drawer.
+    let custom_hit = lab.get_from(&wired, "/models/studio/callback?code=abc&state=custom-oidc-state", &cookie).await;
+    assert_eq!(custom_hit.status, 200, "{}", custom_hit.body);
+    assert!(custom_hit.body.contains("href=\"/models?provider=custom-oauth#provider-drawer\""), "{}", custom_hit.body);
 }
 
 // ------------------------------------------------------------------ Wave 30A

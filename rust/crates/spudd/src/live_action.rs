@@ -385,6 +385,7 @@ impl ActionLine {
         }
         let made = match (choice.selection, config) {
             (Selection::Custom(custom), _) => custom_client(custom, choice, section.call_seconds),
+            (Selection::OAuth(oauth), _) => oauth_client(oauth, choice, section.call_seconds),
             (_, None) => return Some(line.faulted("no_model_service", None)),
             (selection, Some(config)) => {
                 let selection = model_control::resolved(site, config, spud_console::model_control::Slot::Big, selection);
@@ -395,7 +396,7 @@ impl ActionLine {
             Ok((model, profile, line2, gate_files)) => {
                 line.model_name.clone_from(&profile.id);
                 line.profile_sha256 = match choice.selection {
-                    Selection::Custom(_) => Some(choice.digest()),
+                    Selection::Custom(_) | Selection::OAuth(_) => Some(choice.digest()),
                     _ => profile.hash().ok(),
                 };
                 line.guard = profile.guard();
@@ -1104,6 +1105,20 @@ fn custom_client(
     let profile = spud_ai::inference::http::custom::custom_profile(id, call_seconds)?;
     let target = choice.target(spud_console::model_control::Slot::Big, custom)?;
     let model = spud_ai::inference::router::OneModel::custom(target, id, call_seconds)?;
+    Ok((Box::new(OneCall { model }), profile, None, None))
+}
+
+/// The client of a model reached through a signed-in OAuth provider: advice only, no gate, and
+/// no line 2 it could agree with.
+fn oauth_client(
+    oauth: &spud_console::model_control::OAuthModel,
+    choice: Choice<'_>,
+    call_seconds: u64,
+) -> Result<Client> {
+    let id = "oauth-big";
+    let profile = spud_ai::inference::http::oauth_profile(id, call_seconds)?;
+    let (target, roots) = choice.oauth_target(oauth)?;
+    let model = spud_ai::inference::router::OneModel::oauth(target, roots, id, call_seconds)?;
     Ok((Box::new(OneCall { model }), profile, None, None))
 }
 

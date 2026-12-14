@@ -33,10 +33,12 @@ use crate::{
     site::SiteConfig,
 };
 use spud_ai::inference::http;
+use spud_ai::oauth::{OAuthProvidersConfig, OAuthTokenStore};
 use spud_ai::profiles::{Config, PromptFormat, Role, Transport};
 use spud_console::changes::{ChainedChange, LINE1_GUARD, MODELS_PAUSED, PLAYBOOKS};
-use spud_console::model_control::{CustomModel, Last, ModelControl, Profile, Selection, Slot, SlotNow, Switch, Takes};
+use spud_console::model_control::{CustomModel, Last, ModelControl, OAuthModel, Profile, Selection, SignedInProvider, Slot, SlotNow, Switch, Takes};
 use std::path::Path;
+use std::sync::Arc;
 
 /// Why no model is asked while the owner has them paused.
 pub(crate) const PAUSED: &str = "ai_paused";
@@ -51,16 +53,17 @@ const MAX_PROFILES: usize = 64;
 /// The selection of a site that chose nothing from the console.
 static SITE: Selection = Selection::Default;
 
-/// What is to fill a place, and the directory its key is kept in.
+/// What is to fill a place, and the directory its key/OAuth tokens are kept in.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Choice<'a> {
     pub selection: &'a Selection,
     pub keys_dir: Option<&'a Path>,
+    pub oauth_providers_file: Option<&'a Path>,
 }
 
 impl Choice<'static> {
     /// What the site's own files say.
-    pub const SITE: Choice<'static> = Choice { selection: &SITE, keys_dir: None };
+    pub const SITE: Choice<'static> = Choice { selection: &SITE, keys_dir: None, oauth_providers_file: None };
 }
 
 impl Choice<'_> {
@@ -82,6 +85,49 @@ impl Choice<'_> {
         };
         Ok(http::CustomModel { endpoint, model: custom.model.clone(), key })
     }
+
+    /// A model backed by a signed-in OAuth provider from `oauth_providers_file` +
+    /// `keys_dir/oauth-apps.toml` and tokens in `OAuthTokenStore`. Advice only.
+    pub fn oauth_target(&self, oauth: &OAuthModel) -> Result<(http::OAuthChatTarget, rustls::RootCertStore)> {
+        let dir = self.keys_dir.ok_or(Error::new("model_keys_off"))?;
+        let merged = OAuthProvidersConfig::load_merged(self.oauth_providers_file, Some(dir))?;
+        let catalog = merged.catalog()?;
+        let provider = catalog
+            .into_iter()
+            .find(|p| p.id() == oauth.provider && p.is_ready() && p.api_base().is_some())
+            .ok_or(Error::new("oauth_not_configured"))?;
+        let store = Arc::new(OAuthTokenStore::open(dir)?);
+        if store.load(provider.id())?.is_none() {
+            return Err(Error::new("oauth_not_signed_in"));
+        }
+        let roots = http::custom::system_roots()?;
+        Ok((http::OAuthChatTarget { provider, store, model: oauth.model.clone() }, roots))
+    }
+}
+
+/// Every OAuth provider currently configured, ready, and holding tokens on this manager.
+pub(crate) fn signed_in_providers(site: &SiteConfig) -> Vec<SignedInProvider> {
+    let section = site.console_changes();
+    if !section.allow_external_models {
+        return Vec::new();
+    }
+    let Some(dir) = section.model_keys_dir.as_deref() else { return Vec::new() };
+    let Ok(merged) = OAuthProvidersConfig::load_merged(section.oauth_providers_file.as_deref(), Some(dir)) else { return Vec::new() };
+    let Ok(catalog) = merged.catalog() else { return Vec::new() };
+    let Ok(store) = OAuthTokenStore::open(dir) else { return Vec::new() };
+    catalog
+        .into_iter()
+        .filter(|p| p.is_ready() && p.api_base().is_some() && store.load(p.id()).ok().flatten().is_some())
+        .take(32)
+        .map(|p| SignedInProvider { id: p.id().to_owned(), label: p.label().to_owned() })
+        .collect()
+}
+
+fn oauth_endpoint(site: &SiteConfig, provider_id: &str) -> Option<String> {
+    let section = site.console_changes();
+    let merged = OAuthProvidersConfig::load_merged(section.oauth_providers_file.as_deref(), section.model_keys_dir.as_deref()).ok()?;
+    let catalog = merged.catalog().ok()?;
+    catalog.into_iter().find(|p| p.id() == provider_id).and_then(|p| p.api_base().map(str::to_owned))
 }
 
 /// The models file, with the profile a selection names as the only one of its role.
@@ -221,6 +267,7 @@ pub(crate) fn within_site(site: &SiteConfig, overlay: &Overlay, out: &mut Overla
                 Some(Selection::Custom(c)) => {
                     (takes.external_models || !c.allow_external) && (takes.model_keys || c.key_sha256.is_none())
                 }
+                Some(Selection::OAuth(_)) => takes.external_models && takes.model_keys,
                 Some(_) => true,
             };
         if !allowed {
@@ -315,13 +362,36 @@ fn check(site: &SiteConfig, config: Option<&ReviewConfig>, takes: Takes, slot: S
             if custom.key_sha256.is_some() && !takes.model_keys {
                 return Err("model_keys_off");
             }
-            let choice = Choice { selection: chosen, keys_dir: site.console_changes().model_keys_dir.as_deref() };
+            let choice = Choice {
+                selection: chosen,
+                keys_dir: site.console_changes().model_keys_dir.as_deref(),
+                oauth_providers_file: site.console_changes().oauth_providers_file.as_deref(),
+            };
             let target = choice.target(slot, custom).map_err(|e| match e.code() {
                 "model_key_mismatch" | "model_key_unreadable" => "key_mismatch",
                 _ => "endpoint_refused",
             })?;
             // As it will be made: its name, its key and the link it would go over.
             http::LocalModel::from_custom(target, "custom-check", 30).map(|_| ()).map_err(|_| "endpoint_refused")
+        }
+        Selection::OAuth(oauth) => {
+            if !takes.external_models {
+                return Err("external_models_off");
+            }
+            if !takes.model_keys {
+                return Err("model_keys_off");
+            }
+            let choice = Choice {
+                selection: chosen,
+                keys_dir: site.console_changes().model_keys_dir.as_deref(),
+                oauth_providers_file: site.console_changes().oauth_providers_file.as_deref(),
+            };
+            let (target, roots) = choice.oauth_target(oauth).map_err(|e| match e.code() {
+                "oauth_not_signed_in" => "oauth_not_signed_in",
+                "oauth_not_configured" => "oauth_not_configured",
+                _ => "endpoint_refused",
+            })?;
+            http::LocalModel::from_oauth(target, roots, "oauth-check", 30).map(|_| ()).map_err(|_| "endpoint_refused")
         }
     }
 }
@@ -406,6 +476,7 @@ impl Places {
     fn model(&self, slot: Slot, selection: &Selection) -> (Option<String>, Option<String>) {
         let id = match selection {
             Selection::Custom(c) => return (Some(c.model.clone()), Some(c.endpoint.clone())),
+            Selection::OAuth(o) => return (Some(o.model.clone()), None),
             Selection::Profile(id) => id.clone(),
             Selection::Default => match self.file.as_ref().and_then(|f| f.fallback.get(&role(slot))).map(Vec::as_slice) {
                 // The only one, or the first of several ([`resolved`]).
@@ -470,7 +541,16 @@ pub(crate) fn snapshot(site: &SiteConfig, changes: &Changes, manager: &Manager, 
         .map(|slot| {
             let chosen = selection(overlay, slot);
             let available = has_slot(site, slot);
-            let (model, endpoint) = if available { places.model(slot, &chosen) } else { (None, None) };
+            let (model, endpoint) = if available {
+                let (m, e) = places.model(slot, &chosen);
+                let e = e.or_else(|| match &chosen {
+                    Selection::OAuth(o) => oauth_endpoint(site, &o.provider),
+                    _ => None,
+                });
+                (m, e)
+            } else {
+                (None, None)
+            };
             let digest = match &chosen {
                 Selection::Custom(c) => c.key_sha256.as_deref(),
                 _ => None,
@@ -501,5 +581,6 @@ pub(crate) fn snapshot(site: &SiteConfig, changes: &Changes, manager: &Manager, 
         playbooks: shown(PLAYBOOKS),
         profiles: places.profiles.clone(),
         slots,
+        oauth_providers: signed_in_providers(site),
     }
 }

@@ -261,8 +261,8 @@ const fn local(id: &'static str, name: &'static str, url: &'static str, mode: Ke
         )
     }
 }
-const ACCOUNT_HELP: &str = "In oauth-providers.toml set your registered client ID, device authorization URL, token URL and model API base. Use only endpoints approved by the provider.";
-const DEVICE_HELP: &str = "Use an API key or configure your client ID and the provider’s public device authorization and token URLs in oauth-providers.toml.";
+const ACCOUNT_HELP: &str = "Save your registered public client ID below (or in oauth-providers.toml) with provider-approved PKCE or device-code endpoints.";
+const DEVICE_HELP: &str = "Sign in with your public OAuth client ID (official provider endpoints are built in) or use an API key.";
 
 pub static PROVIDERS: &[ProviderSpec] = &[
     ProviderSpec {
@@ -293,44 +293,49 @@ pub static PROVIDERS: &[ProviderSpec] = &[
     ProviderSpec {
         category: AccountSignIn,
         oauth_id: Some("vercel"),
-        auth_methods: &[DeviceCode, ApiKey],
+        auth_methods: &[DeviceCode, Pkce, PkcePasteCode, ApiKey],
         supports_reasoning_effort: true,
         fields: &[field("team", "Team ID", "[A-Za-z0-9_-]{1,64}", false)],
         ..cloud(
             "vercel",
             "Vercel AI Gateway",
             "https://ai-gateway.vercel.sh/v1",
-            "Set your Vercel client ID in oauth-providers.toml or use a Gateway key. Select a team if needed.",
+            "Save your Vercel OAuth client ID below (device code or browser PKCE, endpoints built in) or use a Gateway key. Select a team if needed.",
         )
     },
     ProviderSpec {
         category: AccountSignIn,
         oauth_id: Some("huggingface"),
-        auth_methods: &[DeviceCode, ApiKey],
+        auth_methods: &[Pkce, PkcePasteCode, DeviceCode, ApiKey],
         verify_url: Some("https://huggingface.co/api/whoami-v2"),
         ..cloud("huggingface", "Hugging Face", "https://router.huggingface.co/v1", DEVICE_HELP)
     },
     ProviderSpec {
         category: AccountSignIn,
         oauth_id: Some("orcarouter"),
-        auth_methods: &[DeviceCode, ApiKey],
+        auth_methods: &[Pkce, PkcePasteCode, DeviceCode, ApiKey],
         ..cloud("orcarouter", "OrcaRouter", "https://api.orcarouter.ai/v1", DEVICE_HELP)
     },
     ProviderSpec {
         category: AccountSignIn,
         oauth_id: Some("chatgpt"),
-        auth_methods: &[DeviceCode],
+        auth_methods: &[Pkce, PkcePasteCode, DeviceCode],
         verify_mode: OAuthSession,
         supports_reasoning_effort: true,
-        ..cloud("chatgpt", "ChatGPT / OpenAI Account", "", ACCOUNT_HELP)
+        ..cloud(
+            "chatgpt",
+            "ChatGPT / OpenAI Account",
+            "https://api.openai.com/v1",
+            "Sign in with ChatGPT (OpenAI OAuth PKCE endpoints and plan-usage scopes are built in). Save your OpenAI OAuth app client ID below to connect your ChatGPT Plus or Pro subscription.",
+        )
     },
     ProviderSpec {
         category: AccountSignIn,
         oauth_id: Some("grok"),
-        auth_methods: &[DeviceCode],
+        auth_methods: &[Pkce, PkcePasteCode, DeviceCode],
         verify_mode: OAuthSession,
         supports_reasoning_effort: true,
-        ..cloud("grok", "Grok / xAI Account", "", ACCOUNT_HELP)
+        ..cloud("grok", "Grok / xAI Account", "https://api.x.ai/v1", ACCOUNT_HELP)
     },
     ProviderSpec {
         supports_reasoning_effort: true,
@@ -338,17 +343,24 @@ pub static PROVIDERS: &[ProviderSpec] = &[
             "openai",
             "OpenAI",
             "https://api.openai.com/v1",
-            "Use a project API key with access to the selected model.",
+            "Use an OpenAI project API key, or open ChatGPT / OpenAI Account above to sign in with your ChatGPT subscription.",
         )
     },
-    cloud("anthropic", "Anthropic", "https://api.anthropic.com/v1", "Use a Claude API key with model access."),
+    cloud(
+        "anthropic",
+        "Anthropic",
+        "https://api.anthropic.com/v1",
+        "Use a Claude API key from the Claude Console (Anthropic restricts consumer Claude Pro/Max OAuth to its own apps; official Platform OAuth can be added under Custom OAuth / OIDC).",
+    ),
     ProviderSpec {
+        oauth_id: Some("gemini"),
+        auth_methods: &[Pkce, PkcePasteCode, DeviceCode, ApiKey],
         verify_mode: ModelsEndpointReject400,
         ..cloud(
             "gemini",
             "Google Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
-            "Use a Gemini API key from AI Studio.",
+            "Sign in with your Google OAuth client ID (official PKCE and device-code endpoints built in) or use a Gemini API key from AI Studio.",
         )
     },
     ProviderSpec {

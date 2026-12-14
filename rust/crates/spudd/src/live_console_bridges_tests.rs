@@ -240,7 +240,7 @@ fn a_disconnect_while_a_sign_in_waits_on_the_provider_is_never_undone() {
     let dir = private_tempdir();
     let keys = dir.path().join("keys");
     let bridge = OAuthBridge::open(&on(Some(&keys)), &OAuthProvidersConfig::default(), rustls::RootCertStore::empty()).unwrap();
-    let id = bridge.providers.first().unwrap().id().to_owned();
+    let id = bridge.providers.lock().unwrap().first().unwrap().id().to_owned();
     let saved = std::cell::Cell::new(0);
     let save = || {
         saved.set(saved.get() + 1);
@@ -256,7 +256,7 @@ fn a_disconnect_while_a_sign_in_waits_on_the_provider_is_never_undone() {
     assert_eq!(bridge.save_unless_disconnected(&id, seen, save).unwrap_err().code(), "oauth_disconnected");
     assert_eq!(saved.get(), 1);
     // Another provider's disconnect is not this one's.
-    if let Some(other) = bridge.providers.get(1).map(|p| p.id().to_owned()) {
+    if let Some(other) = bridge.providers.lock().unwrap().get(1).map(|p| p.id().to_owned()) {
         let seen = bridge.disconnects(&id).unwrap();
         oauth_disconnect(&bridge, &other).unwrap();
         bridge.save_unless_disconnected(&id, seen, save).unwrap();

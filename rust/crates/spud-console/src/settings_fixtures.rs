@@ -249,6 +249,7 @@ pub fn demo_model_control() -> crate::model_control::ModelControl {
             slot(Slot::Second, Selection::Default, "qualified", "example-second"),
             SlotNow { available: false, model: None, per_hour: None, ..slot(Slot::Big, Selection::Default, "off", "") },
         ],
+        oauth_providers: Vec::new(),
     }
 }
 

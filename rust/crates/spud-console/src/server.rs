@@ -130,6 +130,8 @@ enum PageTarget {
     Backups,
     /// Local, session-bound continuation of a provider sign-in already under way.
     ProviderVisit(String),
+    /// Local, CSRF-safe confirmation page for a PKCE browser redirect returning to this console.
+    StudioCallback(Option<String>),
     /// One case as a document to keep: a page when set, else JSON.
     CaseExport(String, bool),
     /// The Settings page of either console: what to look for and which group to open.
@@ -222,6 +224,7 @@ impl PageTarget {
         match path {
             // The studio's choice is read leniently: what it does not know is left out.
             "/models" => return Ok(Some(Self::AiModels(crate::views::provider_studio::StudioQuery::parse(uri.query())))),
+            "/models/studio/callback" => return Ok(Some(Self::StudioCallback(uri.query().map(str::to_owned)))),
             "/playbooks" => return Ok(Some(Self::Playbooks)),
             "/backups" => return Ok(Some(Self::Backups)),
             "/playbooks/export.toml" => return file(Self::PlaybooksExport(PackFormat::Toml)),
@@ -1542,8 +1545,15 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
             access = Some(Access::Visitor);
         }
         if access.is_none() {
-            // Not signed in: the sign-in page, then back here.
-            let back = if read { crate::display::here(req.uri().path(), req.uri().query()) } else { "/".to_owned() };
+            // Not signed in: the sign-in page, then back here. Never echo OAuth callback query
+            // strings (`code`/`state`) into `/sign-in?back=...`.
+            let back = if !read {
+                "/".to_owned()
+            } else if req.uri().path() == "/models/studio/callback" {
+                "/models".to_owned()
+            } else {
+                crate::display::here(req.uri().path(), req.uri().query())
+            };
             let location = format!("/sign-in?back={}", crate::display::percent_encode(&crate::phone::back_target(Some(&back))));
             return see_other(&location, had_cookie.then(|| via.clear_cookie()).as_deref());
         }
@@ -1618,7 +1628,12 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
             _ => console_error(ConsoleError::new(400, "invalid_back")),
         };
     }
-    app.here = Arc::new(crate::display::here(req.uri().path(), req.uri().query()));
+    app.here = Arc::new(if matches!(target, PageTarget::StudioCallback(_)) {
+        "/models".to_owned()
+    } else {
+        crate::display::here(req.uri().path(), req.uri().query())
+    });
+    let host_header = req.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
     if let PageTarget::Network(day, live) = target {
         return network_response(app, day, live).await;
     }
@@ -1630,7 +1645,7 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
     // even if its request future is cancelled. Busy admission does not queue.
     let result = tokio::task::spawn_blocking(move || {
         let _job_permit = job_permit;
-        if matches!(target, PageTarget::AiModels(_) | PageTarget::ProviderVisit(_) | PageTarget::Backups
+        if matches!(target, PageTarget::AiModels(_) | PageTarget::ProviderVisit(_) | PageTarget::StudioCallback(_) | PageTarget::Backups
             | PageTarget::CaseExport(_, _) | PageTarget::Brief(_) | PageTarget::Machines(_) | PageTarget::Settings(_)
             | PageTarget::Playbooks | PageTarget::PlaybooksExport(_) | PageTarget::BlackboxPulls(_)
             | PageTarget::LiveCase(_) | PageTarget::OfflineCase(_) | PageTarget::LiveNeedsYou(_) | PageTarget::NeedsYou)
@@ -1654,6 +1669,7 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
             PageTarget::PlaybooksExport(format) => return desk_forms::playbooks_export(&app, format),
             PageTarget::Backups => return Html(desk_forms::backups_page(&app)).into_response(),
             PageTarget::ProviderVisit(path) => return desk_forms::provider_visit(&app, &path),
+            PageTarget::StudioCallback(query) => return desk_forms::studio_callback(&app, &host_header, query.as_deref()),
             PageTarget::CaseExport(id, html) => return desk_forms::case_export(&app, &id, html),
             PageTarget::BlackboxPulls(q) => return desk_forms::blackbox_page(&app, &q),
             PageTarget::Traffic(filter, format, live) => return traffic_response(&app, &filter, format, live),
@@ -2053,7 +2069,7 @@ async fn form_post(mut app: App, req: Request) -> Response {
     let (jobs, busy) = match path.as_str() {
         "/settings/models/test" => (&app.model_test_job, "Another model is being tried. Nothing was asked. Try again in a moment."),
         "/backups/verify" => (&app.verify_job, "The backups are being checked already. Nothing was started. Try again in a moment."),
-        "/models/line3/test" | "/models/oauth/start" | "/models/oauth/poll" | "/models/oauth/disconnect" | "/settings/notify-test" | "/machines/blackbox-audit"
+        "/models/line3/test" | "/models/oauth/start" | "/models/oauth/paste" | "/models/oauth/poll" | "/models/oauth/disconnect" | "/settings/notify-test" | "/machines/blackbox-audit"
         | "/machines/blackbox-pull" => {
             (&app.probe_job, "Another request is on its way out of the console. Nothing was sent. Try again in a moment.")
         }
