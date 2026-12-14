@@ -803,7 +803,17 @@ impl std::fmt::Debug for SegmentStore {
 }
 
 struct WriterLock {
-    _file: spud_store::fs::PrivateAppend,
+    file: spud_store::fs::PrivateAppend,
+}
+
+impl Drop for WriterLock {
+    fn drop(&mut self) {
+        // Explicit `flock(LOCK_UN)` before closing the descriptor: in a multi-threaded process,
+        // a concurrently forked child briefly inherits this `O_CLOEXEC` descriptor until `execve`
+        // finishes. Relying on `close` alone leaves the open file description's flock held until
+        // exec, causing an immediate next `try_lock` to fail with `WouldBlock` (`lock_busy`).
+        let _ = self.file.unlock();
+    }
 }
 
 impl SegmentStore {
@@ -911,7 +921,7 @@ impl SegmentStore {
         let path = self.cat.directory.join("writer.lock");
         let file = pfs::open_private_append(&path).map_err(|e| store_check_code(e, "segment_permissions"))?;
         match file.try_lock() {
-            Ok(()) => Ok(WriterLock { _file: file }),
+            Ok(()) => Ok(WriterLock { file }),
             Err(std::fs::TryLockError::WouldBlock) => Err(CasesError::Busy),
             Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
         }
@@ -1444,4 +1454,26 @@ impl crate::cases::CaseSource for PartQueue {
 /// Values for map projections of archived records.
 pub fn record_map(row: &SqlRow) -> Result<Map> {
     sql::row_to_map(row)
+}
+
+#[cfg(test)]
+mod writer_lock_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn writer_lock_drop_unlocks_even_with_duplicate_fd() {
+        let d = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let store = SegmentStore::open(&d.path().join("parts")).unwrap();
+        let lock = store.lock().unwrap();
+        // Contention still fails immediately while the lock is held.
+        assert_eq!(store.lock().err().unwrap().code(), "lock_busy");
+        // Duplicate FD shares the same open file description, matching a pre-exec forked child.
+        let inherited = lock.file.try_clone().unwrap();
+        drop(lock);
+        // Explicit `flock(LOCK_UN)` in `Drop` releases the lock even before `inherited` closes.
+        let again = store.lock().unwrap();
+        drop(again);
+        drop(inherited);
+    }
 }

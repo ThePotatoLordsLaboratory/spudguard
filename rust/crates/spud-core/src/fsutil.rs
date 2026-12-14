@@ -148,9 +148,17 @@ pub fn bounded_writer<T>(
 }
 
 /// An exclusive, non-blocking `flock` on an owner-only lock file (never a
-/// database). Released on drop.
+/// database). Released explicitly via `flock(LOCK_UN)` on drop.
 pub struct FileLock {
-    _lock: spud_store::fs::PrivateAppend,
+    lock: spud_store::fs::PrivateAppend,
+}
+
+impl Drop for FileLock {
+    fn drop(&mut self) {
+        // Explicit `LOCK_UN` releases the flock even if a concurrently forked child still holds
+        // a pre-exec `O_CLOEXEC` duplicate of this open file description.
+        let _ = self.lock.unlock();
+    }
 }
 
 impl std::fmt::Debug for FileLock {
@@ -165,7 +173,7 @@ impl FileLock {
     pub fn acquire(path: &Path, busy_code: &'static str) -> CoreResult<FileLock> {
         let file = spud_store::fs::open_private_append(path)?;
         match file.try_lock() {
-            Ok(()) => Ok(FileLock { _lock: file }),
+            Ok(()) => Ok(FileLock { lock: file }),
             Err(std::fs::TryLockError::WouldBlock) => reject(busy_code),
             Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
         }
@@ -213,6 +221,20 @@ mod tests {
             drop(lock);
         });
         drop(FileLock::acquire(&path, "test_busy").unwrap());
+    }
+
+    #[test]
+    fn file_lock_drop_unlocks_even_with_duplicate_fd() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let path = d.path().join("writer.lock");
+        let lock = FileLock::acquire(&path, "test_busy").unwrap();
+        assert_eq!(FileLock::acquire(&path, "test_busy").unwrap_err().code(), "test_busy");
+        let inherited = lock.lock.try_clone().unwrap();
+        drop(lock);
+        let again = FileLock::acquire(&path, "test_busy").unwrap();
+        drop(again);
+        drop(inherited);
     }
     #[test]
     fn random_names_use_python_alphabet() {

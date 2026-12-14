@@ -882,9 +882,15 @@ pub fn read_manifest(snapshot: &Path) -> Result<Manifest> {
     Ok(manifest)
 }
 
-/// Exclusive use of a destination for one backup or prune. Released when dropped.
+/// Exclusive use of a destination for one backup or prune. Released explicitly via `flock(LOCK_UN)`
+/// when dropped.
 pub struct BackupDestinationGuard {
-    _file: spud_store::fs::LeasedFile,
+    file: spud_store::fs::LeasedFile,
+}
+impl Drop for BackupDestinationGuard {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 pub fn guard_destination(out: &Path) -> Result<BackupDestinationGuard> {
     lock_destination(out)
@@ -898,7 +904,7 @@ fn lock_destination(out: &Path) -> Result<BackupDestinationGuard> {
     }
     let file = spud_store::fs::open_regular_reader(&path)?;
     match file.try_lock() {
-        Ok(()) => Ok(BackupDestinationGuard { _file: file }),
+        Ok(()) => Ok(BackupDestinationGuard { file }),
         Err(std::fs::TryLockError::WouldBlock) => Err(Error::new(BUSY)),
         Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
     }
