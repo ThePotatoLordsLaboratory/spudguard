@@ -225,6 +225,16 @@ fn the_shape_check_names_each_problem() {
         .collect();
     let problems = check_shape(&counting.document());
     assert!(problems.contains(&"not_shown_reason:baseline_context:being_counted".to_owned()), "{problems:?}");
+    // `explain_context` may be left out for the prompt budget (`layout::STEPS[0]`), never for an
+    // unrelated reason.
+    let mut explain_budget = find("explain-gateway-late-reply");
+    explain_budget.context.retain(|x| !matches!(x, Context::Explain(_)));
+    explain_budget.not_shown.push(NotShown::new(crate::evidence_v2::Layer::ExplainContext, Why::Budget));
+    assert!(check_shape(&explain_budget.document()).is_empty(), "{:?}", check_shape(&explain_budget.document()));
+    let mut explain_wrong = explain_budget;
+    explain_wrong.not_shown.retain(|n| n.layer != crate::evidence_v2::Layer::ExplainContext);
+    explain_wrong.not_shown.push(NotShown::new(crate::evidence_v2::Layer::ExplainContext, Why::BeingCounted));
+    assert!(check_shape(&explain_wrong.document()).contains(&"not_shown_reason:explain_context:being_counted".to_owned()));
 }
 
 #[test]

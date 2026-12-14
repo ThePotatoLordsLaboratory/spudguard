@@ -1,7 +1,7 @@
 == round: store
 main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
-main.detection_checkpoint rows=1 sha256=70ddc2fe30aef5137fef15db87d9c5cf8e41c83dd2bfb03a3a2332ce346e9dda
+main.detection_checkpoint rows=1 sha256=16cf74d436d8f7091d5632ad03ee0e6fd5272bb052b625fb46a6ab88aa9c89d9
 main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -17,7 +17,7 @@ main.manager_action_round_cases rows=20 sha256=dc6c223d70f2b1606478e3f2b4eec1c8d
 main.manager_action_round_days rows=7 sha256=26a7662aae4172ae61206d17c7496c3c8cf1c01fb4f0d46492de2e42d87f300d
 main.manager_action_round_state rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_action_round_waiting rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-main.manager_action_rounds rows=1 sha256=9e1f325af5f60e394f89c8874220c2939e2278feb8a289d052c5a2f16d4c8faf
+main.manager_action_rounds rows=1 sha256=13ea1ca3ced2cb321226c27ac525821a690cf693387cd5aa7df5199269e92345
 main.manager_action_sessions rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_action_waits rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_case_days rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -46,7 +46,7 @@ main.manager_playbook_state rows=2 sha256=d0603eb5bed86ad04fc87e77756bb84b9d16ab
 main.manager_replay_sources rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_review_contract rows=1 sha256=0dec7c290309158171ab3eb0ddd6d13ec232bf9c81f5dffc13a0d5a4ef3f5b94
 main.manager_review_days rows=12 sha256=529a9cd207e6025a14f4384700e12852d10dc91d80f0bcf49cfc0e53d9db6ed3
-main.manager_review_sent rows=3 sha256=bf42429a616744b800c0ec72b8d2b2ac4655d447dd554a3e1116a90b157ed9b6
+main.manager_review_sent rows=3 sha256=eb9a26c8e3e00a4d228a468c18f267607fe341917adb0eaf56ec26d59d701b40
 main.manager_review_sent_v2 rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_review_state rows=1 sha256=421c66672646d6851fe5eb329f0865b14fa70c2fcabad86de174ee8087a1b1b9
 main.manager_review_would_be rows=17 sha256=17be8cc3e12c2abed0c45f01db84c1623839c0d96c84d440c769fe4ee1ae9983
@@ -1332,7 +1332,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "save_failures": 0
   },
   "settings": {
-    "count": 131,
+    "count": 132,
     "write_failures": 0,
     "written_at": 1800000260.0
   },
@@ -1351,7 +1351,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
 == no_line_3: store
 main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
-main.detection_checkpoint rows=1 sha256=70ddc2fe30aef5137fef15db87d9c5cf8e41c83dd2bfb03a3a2332ce346e9dda
+main.detection_checkpoint rows=1 sha256=16cf74d436d8f7091d5632ad03ee0e6fd5272bb052b625fb46a6ab88aa9c89d9
 main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -1391,7 +1391,7 @@ main.manager_playbook_state rows=2 sha256=d0603eb5bed86ad04fc87e77756bb84b9d16ab
 main.manager_replay_sources rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_review_contract rows=1 sha256=0dec7c290309158171ab3eb0ddd6d13ec232bf9c81f5dffc13a0d5a4ef3f5b94
 main.manager_review_days rows=12 sha256=01e959424afd6e3758e2199d06924d13a1c5baae55625f3fbd43c3577801f233
-main.manager_review_sent rows=4 sha256=8301f1c3547708570ceb903d391152d85d51d59d9e00b1d2bf7a147504a6fa95
+main.manager_review_sent rows=4 sha256=bdab635acd447dc21c16134d46e062bebde5b156c1714efdb6d8782519e896c9
 main.manager_review_sent_v2 rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_review_state rows=1 sha256=ace400e720b773d4df32b93e52c0e378af5fe698ab07c9d299c575a78f58e84a
 main.manager_review_would_be rows=16 sha256=3054a4c015d7fa188c1c88906be72c429dd707a335613dd7d1d4eac973c222b2
@@ -2594,7 +2594,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "save_failures": 0
   },
   "settings": {
-    "count": 127,
+    "count": 128,
     "write_failures": 0,
     "written_at": 1800000260.0
   },

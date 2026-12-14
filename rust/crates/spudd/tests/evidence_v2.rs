@@ -2064,8 +2064,8 @@ fn gateway_and_storage_cases_are_asked_with_their_own_seeds_and_line_2_s_other_r
     let before = seeds(&plain.model);
     assert_eq!(before.len(), 2);
     live.close(at(400)).unwrap();
-    // With them: the same sensor cases first, in the same order, then the gateway and the
-    // storage case, each in its own kind; the flow alert is never asked (as before).
+    // With them: the same sensor cases first, in the same order, then the flow, gateway and
+    // storage cases, each in its own kind (Wave 39D reviews flow alerts with full network telemetry).
     let rig = rig_site(&records, V2, Model::default(), false, ("002", "host1"), "shadow", &three_inputs);
     let mut live = rig.open();
     rig.review(&mut live, 26, 10);
@@ -2073,9 +2073,19 @@ fn gateway_and_storage_cases_are_asked_with_their_own_seeds_and_line_2_s_other_r
     assert_eq!(after.get(..2), Some(before.as_slice()), "{after:?}");
     let mut rest: Vec<&str> = after[2..].iter().map(|(_, k)| k.as_str()).collect();
     rest.sort_unstable();
-    assert_eq!(rest, ["gateway_event", "storage_audit"], "{after:?}");
+    assert_eq!(rest, ["flow_alert", "gateway_event", "storage_audit"], "{after:?}");
     let requests = rig.model.requests();
     let by_kind = |kind: &str| requests.iter().find(|r| r["evidence"]["items"][0]["kind"] == kind).unwrap().clone();
+    let flow = by_kind("flow_alert");
+    let f = seed(&flow);
+    assert_eq!(f["what"]["type"], "threat_intel_contact");
+    assert_eq!(f["what"]["source_address"], "192.0.2.10");
+    assert_eq!(f["what"]["destination_address"], "203.0.113.9");
+    assert_eq!(f["what"]["port"], 445);
+    assert!(f.get("untrusted").is_none(), "{f}");
+    assert_eq!(flow["evidence"]["machine"]["name"], "network");
+    let flow_peers = item(&flow["evidence"], "explain_context").unwrap()["network_peers"].as_array().unwrap().clone();
+    assert_eq!(flow_peers.len(), 2, "{flow_peers:?}");
     let gateway = by_kind("gateway_event");
     let g = seed(&gateway);
     assert_eq!(g["what"]["class"], "0");
@@ -2086,8 +2096,8 @@ fn gateway_and_storage_cases_are_asked_with_their_own_seeds_and_line_2_s_other_r
     assert_eq!(gateway["evidence"]["machine"]["protected"], true);
     let storage = by_kind("storage_audit");
     assert_eq!(seed(&storage)["what"], serde_json::json!({"endpoint":"nas-a.example.test","event":"ESCALATION","service":"SYSTEM","success":false}));
-    for request in [&gateway, &storage] {
-        no_free_text_outside_untrusted(request, &["TrueNAS", "limitations", "Source-filtered", "unauthenticated"]);
+    for request in [&flow, &gateway, &storage] {
+        no_free_text_outside_untrusted(request, &["TrueNAS", "limitations", "Source-filtered", "unauthenticated", "drop_network"]);
     }
     // The sensor cases now see the flow input: one alert names the accepted login's source.
     let login = requests.iter().find(|r| seed(r)["what"]["outcome"] == "accepted").unwrap();
@@ -2508,6 +2518,18 @@ fn produce(review: &str) -> shape::Produced {
     produced.requests(&rig.model);
     produced.export(&rig.export_all("history.json", t + 2 * DAY + 300));
 
+    // A program start with an audit SOCKADDR peer on its own (Wave 39D): fits inside the 4k
+    // budget with `explain_context` intact even under instruction version 2.
+    let mut sock_exec: serde_json::Value =
+        serde_json::from_str(&spud_proto::canonical::to_string(&audit_exec(1, &["curl", "https://example.invalid"], 0))).unwrap();
+    sock_exec["data"]["sockaddr"] = serde_json::json!({"addr_family": "ipv4", "remote_ip": "198.51.100.20", "remote_port": 443});
+    let rig = rig_like_a_site_in(review, &[strict(&sock_exec)], Model::default(), false, "shadow", &|_| String::new());
+    let mut live = rig.open();
+    let t = rig.review(&mut live, 26, 4);
+    produced.requests(&rig.model);
+    produced.export(&rig.export_all("program-sockaddr.json", t));
+    live.close(at(t + 10)).unwrap();
+
     produced
 }
 
@@ -2529,15 +2551,41 @@ fn an_exported_case_carries_the_explanation_the_reviewer_is_shown() {
     let file = rig.export_all("explained.json", t);
     let explained = |doc: &serde_json::Value| item(doc, "explain_context").is_some();
     let mut seen = std::collections::BTreeSet::new();
+    let mut file_parts = std::collections::BTreeSet::new();
     for request in &requests {
         let doc = &request["evidence"];
         let case = exported(&file).iter().find(|c| c["seed"] == doc["items"][0]["event_id"]).unwrap_or_else(|| panic!("not exported: {doc}"));
         assert_eq!(masked(&case["evidence"]), masked(doc), "the export holds what the reviewer is sent");
-        seen.insert((doc["items"][0]["kind"].as_str().unwrap().to_owned(), explained(doc)));
+        let kind = doc["items"][0]["kind"].as_str().unwrap().to_owned();
+        seen.insert((kind.clone(), explained(doc)));
+        if kind == "file_change" {
+            let ex = item(doc, "explain_context").unwrap();
+            file_parts.insert((ex.get("package_database").is_some(), ex.get("network_peers").is_some()));
+        }
     }
-    for want in [("file_change", true), ("file_change", false), ("storage_audit", true), ("gateway_event", true)] {
+    for want in [("file_change", true), ("flow_alert", true), ("storage_audit", true), ("gateway_event", true)] {
         assert!(seen.contains(&(want.0.to_owned(), want.1)), "{want:?} in {seen:?}");
     }
+    // With network peers present (Wave 39D), both file changes carry `network_peers`, while only
+    // the package-owned one carries `package_database`.
+    assert_eq!(file_parts, std::collections::BTreeSet::from([(true, true), (false, true)]), "{file_parts:?}");
+    // Without package database or network peers, an unexplained file change has no `explain_context`
+    // in either review or export.
+    let bare = rig_like_a_site(
+        &[file_changed(2, "systemd", "/etc/systemd/system", "update-helper.service", NEW_SHA, 1_700_000_002_000)],
+        Model::default(),
+        false,
+        "shadow",
+        &|_| String::new(),
+    );
+    let mut bare_live = bare.open();
+    let bt = bare.review(&mut bare_live, 26, 4);
+    bare_live.close(at(bt)).unwrap();
+    let bare_req = bare.model.requests();
+    assert_eq!(bare_req.len(), 1);
+    assert!(!explained(&bare_req[0]["evidence"]));
+    let bare_exp = bare.export_all("bare.json", bt);
+    assert_eq!(masked(&exported(&bare_exp)[0]["evidence"]), masked(&bare_req[0]["evidence"]));
 
     // The storage and gateway context store unreadable: the export names the layer not available,
     // as review does (the same read and the same rule, `review_gather::add_explain`), and keeps

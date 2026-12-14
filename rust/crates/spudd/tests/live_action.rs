@@ -1001,6 +1001,8 @@ const GOLDEN_BOOKKEEPING_WORST_BYTES: u64 = 389_707_648;
 /// tables of the not-screened and staged case receipts. Since 2026-12-10 a row of line 1's answers
 /// is planned at 1,408 bytes, where the golden copy's plan has 1,248: the five columns added to it
 /// on 2026-12-08 (`front_store::ADDED_COLUMNS`). It is in `receipt_bytes`, with that table's receipts.
+/// Since Wave 34B (2026-12-13) `live_review_calls` plans for 7,200 rows (3,600 calls/hr each for
+/// lines 2 and 3) instead of 240 rows (+222,720 bytes).
 fn bookkeeping_worst_bytes_now() -> u64 {
     use spudd::queue_budget::{PARTS, bookkeeping_worst_bytes};
     let door: u64 = PARTS.iter().filter(|p| p.table.starts_with("manager_loop_")).map(|p| p.worst_bytes()).sum();
@@ -1018,16 +1020,19 @@ fn bookkeeping_worst_bytes_now() -> u64 {
         })
         .map(|p| p.worst_bytes())
         .sum();
+    let calls = PARTS.iter().find(|p| p.table == "live_review_calls").unwrap();
+    let calls_extra = calls.worst_bytes() - 240 * 32;
     let now = GOLDEN_BOOKKEEPING_WORST_BYTES + door + rounds.worst_bytes() - before
         + sent_v2
         + inputs.worst_bytes()
         + receipt_bytes
         + urgent
-        + staged;
+        + staged
+        + calls_extra;
     assert_eq!(
         now,
         bookkeeping_worst_bytes(),
-        "the plan changed by more than the door's tables, the documents' limit, K6's table, the urgent ledger, the staged receipts and line 1's wider answers"
+        "the plan changed by more than the door's tables, the documents' limit, K6's table, the urgent ledger, the staged receipts, line 1's wider answers and Wave 34B's call limit"
     );
     now
 }

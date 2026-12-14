@@ -379,6 +379,26 @@ fn the_console_shows_a_short_summary_for_a_case_of_the_machine_inside_the_window
                 "Network endpoints".to_owned(),
                 "198.51.100.7 3, 203.0.113.10 1, 203.0.113.11 1, 203.0.113.12 1, 203.0.113.13 1, 5 more".to_owned()
             ),
+            (
+                "Network peer".to_owned(),
+                "198.51.100.7 (Documentation range), outbound, tcp, ports 443/tcp (https, common)×3, records 3 (conn 2, tls 1), bytes out 200 in 4000, packets out 8 in 10, longest 1500 ms, cipher:TLS_AES_128_GCM_SHA256 service:ssl tls:TLSv13".to_owned()
+            ),
+            (
+                "Network peer".to_owned(),
+                "203.0.113.10 (Documentation range), outbound, tcp, ports 443/tcp (https, common)×1, records 1 (conn 1), bytes out 100 in 2000, packets out 4 in 5, longest 1500 ms, service:ssl".to_owned()
+            ),
+            (
+                "Network peer".to_owned(),
+                "203.0.113.11 (Documentation range), outbound, tcp, ports 443/tcp (https, common)×1, records 1 (conn 1), bytes out 100 in 2000, packets out 4 in 5, longest 1500 ms, service:ssl".to_owned()
+            ),
+            (
+                "Network peer".to_owned(),
+                "203.0.113.12 (Documentation range), outbound, tcp, ports 443/tcp (https, common)×1, records 1 (conn 1), bytes out 100 in 2000, packets out 4 in 5, longest 1500 ms, service:ssl".to_owned()
+            ),
+            (
+                "Network peer".to_owned(),
+                "203.0.113.13 (Documentation range), outbound, tcp, ports 443/tcp (https, common)×1, records 1 (conn 1), bytes out 100 in 2000, packets out 4 in 5, longest 1500 ms, service:ssl".to_owned()
+            ),
         ]
     );
     let later = with.iter().find(|(observed, _)| observed == &(T0 + 7200).to_string()).unwrap();

@@ -263,7 +263,9 @@ fn recorded(rig: &Rig) -> Vec<String> {
         let rows: Vec<String> = s
             .query_map([], |r| {
                 Ok((0..n)
-                    .filter(|i| !names[*i].contains("elapsed"))
+                    // `manager_front_answers.seconds` is wall-clock duration rounded to ms
+                    // (`gate_seconds` stays compared: it is fixed by the injected gate).
+                    .filter(|i| !names[*i].contains("elapsed") && !(table == "manager_front_answers" && names[*i] == "seconds"))
                     .map(|i| format!("{:?}", r.get_ref(i).unwrap()))
                     .collect::<Vec<_>>()
                     .join("|"))

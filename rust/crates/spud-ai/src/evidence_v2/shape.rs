@@ -37,7 +37,7 @@ pub struct KindShape {
     /// `explain_context`: each list is one combination the manager sends.
     pub combinations: &'static [&'static [&'static str]],
     /// The manager may add `explain_context` to any of the combinations (and name it
-    /// `not_available` when it could not be read).
+    /// `not_available` when it could not be read, or `budget` when the prompt budget left it out).
     pub explained: bool,
     /// The members of the seed's `what`.
     pub what: &'static [&'static str],
@@ -300,8 +300,8 @@ pub fn check_shape(doc: &EvidenceV2) -> Vec<String> {
         out.push(format!("layers_not_known:{seed_kind}:{joined}"));
     }
     // not_shown: exactly the context layers not shown, each not available (the network of a
-    // gateway event or a flow alert may be not kept); `explain_context` not available only where
-    // the manager adds it; the line only when the sensor did not send it.
+    // gateway event or a flow alert may be not kept); `explain_context` not available or budget
+    // only where the manager adds it; the line only when the sensor did not send it.
     let what = seed.get("what");
     let omitted = what.and_then(|w| w.get("text_omitted")) == Some(&Value::Bool(true));
     let mut line = None;
@@ -316,7 +316,7 @@ pub fn check_shape(doc: &EvidenceV2) -> Vec<String> {
         if layer == "explain_context" {
             if !shape.explained || explained {
                 out.push(format!("not_shown_extra:{layer}"));
-            } else if why != "not_available" {
+            } else if !matches!(why, "not_available" | "budget") {
                 out.push(format!("not_shown_reason:{layer}:{why}"));
             }
             continue;
