@@ -272,6 +272,24 @@ impl Track {
     }
 }
 
+struct SkippedFile {
+    dev: u64,
+    ino: u64,
+    tried: (u64, i64, i64),
+    path: std::path::PathBuf,
+    active: bool,
+}
+
+impl SkippedFile {
+    /// Same unreadable file across rescans: identical `(dev, ino)` at the same path, or a live
+    /// file (`active == true`) rotated by `journald` into an archived name (`active == false`).
+    /// An archived file removed and followed by another file at a different path can reuse
+    /// `(dev, ino)` on ext4/tmpfs because no open descriptor pins the inode; that is a new file.
+    fn same_entry(&self, dev: u64, ino: u64, path: &std::path::Path, active: bool) -> bool {
+        (self.dev, self.ino) == (dev, ino) && (self.path == path || (self.active && !active))
+    }
+}
+
 /// Every journal file of the selection, merged.
 pub struct Journal {
     sel: FileSelection,
@@ -284,11 +302,11 @@ pub struct Journal {
     next_serial: u64,
     /// The first listing is done: files opened later are new (a rotation, a new user).
     listed_once: bool,
-    /// Files left out as unreadable (device, inode, and size and change time when
-    /// tried): counted once per inode, tried again when the size or change time moves
+    /// Files left out as unreadable (device, inode, path, live flag, and size/ctime when
+    /// tried): counted once per file, tried again when the size or change time moves
     /// (a file journald was still creating, a permission fixed), forgotten once no
     /// longer listed.
-    skipped: Vec<(u64, u64, (u64, i64, i64))>,
+    skipped: Vec<SkippedFile>,
     items: Vec<u64>,
     raw: Vec<u8>,
     val: Vec<u8>,
@@ -392,7 +410,7 @@ impl Journal {
                 continue;
             }
             let key = (meta.dev(), meta.ino());
-            listed.push(key);
+            listed.push((key.0, key.1, path.clone()));
             if let Some(t) = self.tracks.iter_mut().find(|t| (t.f.dev, t.f.ino) == key) {
                 t.listed = true;
                 t.active = active;
@@ -403,15 +421,19 @@ impl Journal {
                 return Err(Fault::Unsupported("journal_native_too_many_files"));
             }
             let tried = (meta.len(), meta.ctime(), meta.ctime_nsec());
-            let seen = self.skipped.iter().position(|s| (s.0, s.1) == key);
-            if seen.and_then(|k| self.skipped.get(k)).is_some_and(|s| s.2 == tried) {
+            let seen = self.skipped.iter().position(|s| s.same_entry(key.0, key.1, &path, active));
+            if let Some(s) = seen.and_then(|k| self.skipped.get_mut(k))
+                && s.tried == tried
+            {
+                s.path = path;
+                s.active = active;
                 continue;
             }
             let serial = self.next_serial;
             self.next_serial += 1;
             match JFile::open(&path, serial) {
                 Ok(f) => {
-                    self.skipped.retain(|s| (s.0, s.1) != key);
+                    self.skipped.retain(|s| (s.dev, s.ino) != key);
                     self.tracks.push(Track {
                         f,
                         active,
@@ -433,16 +455,22 @@ impl Journal {
                 Err(Fault::Unsupported(why)) => return Err(Fault::Unsupported(why)),
                 // journalctl leaves out a file it cannot open or read.
                 Err(_) => match seen.and_then(|k| self.skipped.get_mut(k)) {
-                    Some(s) => s.2 = tried,
+                    Some(s) => {
+                        s.tried = tried;
+                        s.path = path;
+                        s.active = active;
+                    }
                     None => {
-                        self.skipped.push((key.0, key.1, tried));
+                        self.skipped.push(SkippedFile { dev: key.0, ino: key.1, tried, path, active });
                         bump(&mut self.counters, "journal_native_files_skipped");
                     }
                 },
             }
         }
-        listed.sort_unstable();
-        self.skipped.retain(|s| listed.binary_search(&(s.0, s.1)).is_ok());
+        listed.sort_unstable_by(|a, b| (a.0, a.1, a.2.as_path()).cmp(&(b.0, b.1, b.2.as_path())));
+        self.skipped.retain(|s| {
+            listed.binary_search_by(|(d, i, p)| (*d, *i, p.as_path()).cmp(&(s.dev, s.ino, s.path.as_path()))).is_ok()
+        });
         // A file gone from the directories is kept while it may hold unread entries.
         self.tracks.retain(|t| t.listed || (!t.broken && t.eof_n != Some(t.f.head.n_entries)));
         self.tracks.sort_by(|a, b| a.f.path.cmp(&b.f.path));
@@ -1157,5 +1185,54 @@ mod tests {
         let l = Fields::of(&e(5, 1, 9, 9), id_a);
         assert_eq!(compare_with(&e(5, 1, 9, 9), &id_a, &l, true), Ordering::Equal);
         assert_eq!(compare_with(&e(6, 1, 9, 9), &id_a, &l, true), Ordering::Greater);
+    }
+
+    #[test]
+    fn skipped_entry_distinguishes_reused_inode_archived_files() {
+        let live = SkippedFile {
+            dev: 2049,
+            ino: 55555,
+            tried: (20, 100, 0),
+            path: std::path::PathBuf::from("/var/log/journal/x/user-1000.journal"),
+            active: true,
+        };
+        // Same growing live file is the same skipped entry.
+        assert!(live.same_entry(2049, 55555, std::path::Path::new("/var/log/journal/x/user-1000.journal"), true));
+        // Live file rotated by journald into an archived name keeps the same entry.
+        assert!(live.same_entry(
+            2049,
+            55555,
+            std::path::Path::new("/var/log/journal/x/user-1000@5eed-0001.journal"),
+            false
+        ));
+
+        let archived = SkippedFile {
+            dev: 2049,
+            ino: 55555,
+            tried: (25, 100, 0),
+            path: std::path::PathBuf::from("/var/log/journal/x/user-1000@5eed-0000.journal"),
+            active: false,
+        };
+        // Same archived file stays deduplicated.
+        assert!(archived.same_entry(
+            2049,
+            55555,
+            std::path::Path::new("/var/log/journal/x/user-1000@5eed-0000.journal"),
+            false
+        ));
+        // A different archived file that reused the freed inode is a distinct skipped file.
+        assert!(!archived.same_entry(
+            2049,
+            55555,
+            std::path::Path::new("/var/log/journal/x/user-1000@5eed-0001.journal"),
+            false
+        ));
+        // A new live file that reused an archived file's freed inode is also distinct.
+        assert!(!archived.same_entry(
+            2049,
+            55555,
+            std::path::Path::new("/var/log/journal/x/user-1000.journal"),
+            true
+        ));
     }
 }
