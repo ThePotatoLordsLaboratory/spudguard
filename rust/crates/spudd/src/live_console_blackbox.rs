@@ -160,24 +160,22 @@ fn holds_url_credential(text: &str) -> bool {
     })
 }
 
-/// The forms of a value a credential is looked for in: as it is; with every control character a
-/// space and every run of blanks one space; and with every blank, control character and quote
-/// taken out (so `pass\nword=` and `"pass" "word":` are still a password).
-fn forms(value: &str) -> [String; 3] {
-    let spaced: String = value.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    let normal = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
-    let compact: String = value.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(c, '"' | '\'' | '`')).collect();
-    [value.to_owned(), normal, compact]
-}
-
 /// Whether one form of a value looks like it carries a credential.
 fn form_looks_secret(value: &str) -> bool {
-    const MARKERS: [&str; 20] = [
+    const PLAIN_MARKERS: [&str; 10] = [
         "-----begin",
         "private key",
         "privatekey",
-        "authorization:",
         "bearer ",
+        "client_secret",
+        "xoxb-",
+        "xoxp-",
+        "xoxa-",
+        "xoxr-",
+        "xoxs-",
+    ];
+    const PAIR_MARKERS: [&str; 10] = [
+        "authorization:",
         "password=",
         "password:",
         "passwd=",
@@ -187,19 +185,23 @@ fn form_looks_secret(value: &str) -> bool {
         "api_key=",
         "apikey=",
         "access_key=",
-        "client_secret",
-        "xoxb-",
-        "xoxp-",
-        "xoxa-",
-        "xoxr-",
-        "xoxs-",
     ];
-    let lower = value.to_ascii_lowercase();
-    MARKERS.iter().any(|m| lower.contains(m))
-        || SECRET_KEYS.iter().any(|k| holds_pair(&lower, k))
+    let lower_owned;
+    let lower = if value.bytes().any(|b| b.is_ascii_uppercase()) {
+        lower_owned = value.to_ascii_lowercase();
+        lower_owned.as_str()
+    } else {
+        value
+    };
+    let has_pair_sep = lower.contains(['=', ':']);
+    PLAIN_MARKERS.iter().any(|m| lower.contains(m))
+        || (has_pair_sep
+            && (PAIR_MARKERS.iter().any(|m| lower.contains(m))
+                || SECRET_KEYS.iter().any(|k| holds_pair(lower, k))
+                || holds_url_credential(value)))
         || word_token(value, "Basic ", 8)
-        || word_token(&lower, "basic ", 16)
-        || word_token(&lower, "bearer", 8)
+        || word_token(lower, "basic ", 16)
+        || word_token(lower, "bearer", 8)
         || word_token(value, "sk-", 8)
         || word_token(value, "ghp_", 8)
         || word_token(value, "gho_", 8)
@@ -211,16 +213,37 @@ fn form_looks_secret(value: &str) -> bool {
         || word_token(value, "AKIA", 12)
         || word_token(value, "ASIA", 12)
         || word_token(value, "AIza", 16)
-        || holds_url_credential(value)
         || holds_jwt(value)
 }
 
 /// Whether a value looks like it carries a credential: a PEM block, a JWT, an authorization
 /// header, a known token prefix, a URL with a password, or a `password=`, `"token": "..."`,
 /// `secret: ...` pair and the like. The whole value is judged, never a cut of it, as it is and
-/// with its control characters and blanks made plain ([`forms`]).
+/// with its control characters and blanks made plain (avoiding duplicate allocations when the
+/// normalized or compact form equals the input).
 pub(crate) fn looks_secret(value: &str) -> bool {
-    forms(value).iter().any(|f| form_looks_secret(f))
+    if form_looks_secret(value) {
+        return true;
+    }
+    let needs_normal = value.chars().any(|c| c.is_control() || (c.is_whitespace() && c != ' '))
+        || value.starts_with(' ')
+        || value.ends_with(' ')
+        || value.contains("  ");
+    if needs_normal {
+        let spaced: String = value.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let normal = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+        if normal != value && form_looks_secret(&normal) {
+            return true;
+        }
+    }
+    let needs_compact = value.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '`'));
+    if needs_compact {
+        let compact: String = value.chars().filter(|c| !c.is_whitespace() && !c.is_control() && !matches!(c, '"' | '\'' | '`')).collect();
+        if compact != value && form_looks_secret(&compact) {
+            return true;
+        }
+    }
+    false
 }
 
 /// A token of a record shown as a token: [`REDACTED`] when the whole of it (or what a token
@@ -230,7 +253,7 @@ fn shown_token(text: &str, max: usize) -> String {
         return REDACTED.to_owned();
     }
     let kept = token(text, max);
-    if looks_secret(&kept) { REDACTED.to_owned() } else { kept }
+    if kept != text && looks_secret(&kept) { REDACTED.to_owned() } else { kept }
 }
 
 /// One field's value as a summary shows it: a scalar only, no control characters, at most
@@ -278,26 +301,38 @@ pub(crate) fn summary_of(original: &Map) -> String {
     cut
 }
 
-/// What one pulled copy shows: its source, kind and summary; `None` for a record that is not a
-/// pulled copy.
-pub(crate) fn copy_of(blob: &[u8]) -> Option<(String, String, String, Option<i64>)> {
+fn decode_copy(blob: &[u8]) -> Option<(spud_wire::msg::EventRecord, &'static str)> {
     let record = crate::agent_feed::decode_record(blob).ok()?;
     let data = record.body.get("data")?.as_object()?;
     if data.get("kind").and_then(Value::as_str) != Some("blackbox_pull_copy") {
         return None;
     }
     let original = data.get("original").and_then(Value::as_object);
-    let allowed = |s: &&str| BLACKBOX_SOURCES.contains(s);
-    let source = data
+    let source_str = data
         .get("original_source")
         .and_then(Value::as_str)
-        .filter(allowed)
-        .or_else(|| original.and_then(|o| o.get("source")).and_then(Value::as_str).filter(allowed))
+        .and_then(|s| BLACKBOX_SOURCES.iter().copied().find(|a| *a == s))
+        .or_else(|| {
+            original
+                .and_then(|o| o.get("source"))
+                .and_then(Value::as_str)
+                .and_then(|s| BLACKBOX_SOURCES.iter().copied().find(|a| *a == s))
+        })
         .unwrap_or("unknown");
+    Some((record, source_str))
+}
+
+fn summarize_copy(record: &spud_wire::msg::EventRecord, source: &str) -> (String, String, Option<i64>) {
+    let original = record
+        .body
+        .get("data")
+        .and_then(Value::as_object)
+        .and_then(|d| d.get("original"))
+        .and_then(Value::as_object);
     // The kind is judged whole before it is cut or matched, as every summary field is.
     let kind = original.and_then(|o| o.get("kind")).and_then(Value::as_str).map_or_else(|| source.to_owned(), |k| shown_token(k, 48));
     let summary = original.map(summary_of).unwrap_or_default();
-    Some((source.to_owned(), kind, summary, Some(record.received_ms)))
+    (kind, summary, Some(record.received_ms))
 }
 
 fn has_table(conn: &Connection, name: &str) -> Result<bool> {
@@ -404,10 +439,19 @@ fn search_copies(conn: &Connection, devices: &BTreeMap<String, DeviceName>, quer
         }
         scanned += 1;
         let blob: Vec<u8> = row.get(4)?;
-        let Some((source, kind, summary, received)) = copy_of(&blob) else { continue };
+        let Some((record, source)) = decode_copy(&blob) else { continue };
         if query.source.as_deref().is_some_and(|s| s != source) {
             continue;
         }
+        // Without a keyword filter, rows outside the requested page still count toward
+        // `total_matched` and `has_more`, without spending time building redacted summaries.
+        if needle.is_none() {
+            matched += 1;
+            if matched <= query.offset || page.rows.len() >= query.limit {
+                continue;
+            }
+        }
+        let (kind, summary, received) = summarize_copy(&record, source);
         let device: String = row.get(1)?;
         let stored: f64 = row.get(5)?;
         let found = BlackboxRecordRow {
@@ -419,7 +463,7 @@ fn search_copies(conn: &Connection, devices: &BTreeMap<String, DeviceName>, quer
             pull_id: token(&row.get::<_, String>(2)?, 72),
             // Named by the sensor: judged whole before it is cut, shown or matched.
             original_event_id: shown_token(&row.get::<_, String>(3)?, 96),
-            source,
+            source: source.to_owned(),
             kind,
             summary,
         };
@@ -429,8 +473,8 @@ fn search_copies(conn: &Connection, devices: &BTreeMap<String, DeviceName>, quer
             if !fields.iter().any(|f| f.to_lowercase().contains(needle.as_str())) {
                 continue;
             }
+            matched += 1;
         }
-        matched += 1;
         if matched > query.offset && page.rows.len() < query.limit {
             page.rows.push(found);
         }
