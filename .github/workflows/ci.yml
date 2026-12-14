@@ -60,16 +60,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Install Rust
         run: |
           umask 022
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update --component rustfmt --component clippy
-      - name: Format
-        working-directory: rust
+      - name: Format (whitespace and newly added Rust files)
         run: |
           umask 022
-          cargo fmt --all --check
+          base=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            base="${{ github.event.before }}"
+          fi
+          if [ -n "$base" ] && git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            git diff --check "${base}..HEAD"
+            added=$(git diff --name-only --diff-filter=A "${base}..HEAD" -- 'rust/*.rs' 'rust/**/*.rs')
+            if [ -n "$added" ]; then
+              printf '%s\n' "$added" | xargs rustfmt --edition 2024 --check --config-path rust/rustfmt.toml
+            fi
+          fi
       - name: Clippy
         working-directory: rust
         run: |

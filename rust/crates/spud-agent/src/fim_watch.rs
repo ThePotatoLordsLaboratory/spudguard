@@ -3662,6 +3662,7 @@ impl FimPack {
             | Observed::Deferred
             | Observed::Pending => return Ok(None),
         };
+        let unlinked_and_recreated = ctx.removed && matches!(ctx.arrival, Arrival::Created);
         let (change, changed): (&'static str, Vec<&'static str>) = match (&old, &new) {
             (None, None) => return Ok(None),
             (None, Some(n)) => {
@@ -3681,7 +3682,8 @@ impl FimPack {
             // This is what a root that moves between the reader and the sensor's own reads
             // looks like; the change time a program cannot set says the content is the same.
             (Some((o, _)), Some(n))
-                if n.sha256.is_none()
+                if !unlinked_and_recreated
+                    && n.sha256.is_none()
                     && o.sha256.is_some()
                     && o.kind == n.kind
                     && o.stat == n.stat
@@ -3699,11 +3701,15 @@ impl FimPack {
                 // The inode number, and the device number only when either side is an anonymous
                 // device: a block filesystem that comes back under another device number after
                 // a restart has replaced nothing ([`real_block_device`]).
-                let same_object = o.stat.ino == n.stat.ino && same_device_or_renumbered(o.stat.dev, n.stat.dev);
-                if !same_object {
+                // An unlink followed immediately by a create on ext4/tmpfs can reuse the exact
+                // same inode number; inotify (`ctx.removed && Arrival::Created`) proves the path
+                // was replaced even when `o.stat.ino == n.stat.ino`.
+                let same_inode = o.stat.ino == n.stat.ino && same_device_or_renumbered(o.stat.dev, n.stat.dev);
+                let same_object = !unlinked_and_recreated && same_inode;
+                if !same_inode {
                     c.push("inode");
                 }
-                let renumbered = same_object && o.stat.dev != n.stat.dev;
+                let renumbered = same_inode && o.stat.dev != n.stat.dev;
                 if o.stat.nlink != n.stat.nlink {
                     c.push("nlink");
                 }
@@ -3751,7 +3757,7 @@ impl FimPack {
                 if o.hash_status != n.hash_status && c.is_empty() {
                     c.push("hash_status");
                 }
-                if c.is_empty() {
+                if c.is_empty() && !unlinked_and_recreated {
                     if o.stat.mutation_triple() == n.stat.mutation_triple() && o == n {
                         return Ok(None);
                     }
@@ -3795,7 +3801,7 @@ impl FimPack {
                 }
                 let label = if c.contains(&"kind") {
                     "type_changed"
-                } else if c.contains(&"inode") {
+                } else if c.contains(&"inode") || unlinked_and_recreated {
                     "replaced"
                 } else if n.hash_status == "unstable" {
                     "unstable"
@@ -3811,7 +3817,9 @@ impl FimPack {
         let removal = self.removals.get(&(ri, rel.to_vec())).filter(|r| now.saturating_sub(r.at) <= self.cfg.replace_window_ms);
         let replaces = match (&old, &new) {
             (Some((o, _)), Some(n))
-                if o.stat.ino != n.stat.ino || !same_device_or_renumbered(o.stat.dev, n.stat.dev) =>
+                if o.stat.ino != n.stat.ino
+                    || !same_device_or_renumbered(o.stat.dev, n.stat.dev)
+                    || unlinked_and_recreated =>
             {
                 let how = match (ctx.arrival, ctx.removed) {
                     (Arrival::Renamed, _) => Some("rename"),
@@ -5625,5 +5633,110 @@ mod tests {
         assert_eq!(rel_join(b"", b"x"), b"x");
         assert_eq!(rel_join(b"a", b"x"), b"a/x");
         assert_eq!((depth_of(b""), depth_of(b"a"), depth_of(b"a/b")), (0, 1, 2));
+    }
+
+    #[test]
+    fn remove_then_add_with_reused_inode_is_still_a_replacement() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let db = crate::state::open_state(dir.path(), 0).unwrap();
+        let watched = dir.path().join("w");
+        std::fs::create_dir(&watched).unwrap();
+        let mut pack = FimPack::new(
+            PackConfig::new(&"ab".repeat(32)),
+            vec![RootSpec {
+                id: "w".into(),
+                group: "test",
+                path: watched,
+                kind: RootKind::Dir { max_depth: 1 },
+                hash: true,
+                account: false,
+            }],
+        )
+        .unwrap();
+        pack.roots[0].baselined = true;
+
+        let old_sha = spud_proto::digest::sha256_hex(b"old c").to_string();
+        let new_sha = spud_proto::digest::sha256_hex(b"new c").to_string();
+        db.execute(
+            "INSERT INTO fim_baseline (root_id, path, kind, device, inode, mode, uid, gid, nlink, size, mtime_ns, ctime_ns, sha256, hash_status, link_sha256, version, policy_digest, updated_ms)
+             VALUES (?1, ?2, 'file', 2049, 77777, 33188, 1000, 1000, 1, 5, 1000, 1000, ?3, 'hashed', NULL, 1, ?4, 1000)",
+            params!["w", &b"c"[..], &old_sha, "ab".repeat(32)],
+        )
+        .unwrap();
+
+        let make_entry = |sha: &str, mtime: i64| Entry {
+            kind: FileKind::Regular,
+            stat: Stat {
+                dev: 2049,
+                ino: 77777,
+                mode: 0o100644,
+                nlink: 1,
+                uid: 1000,
+                gid: 1000,
+                size: 5,
+                mtime_ns: mtime,
+                ctime_ns: mtime,
+            },
+            sha256: Some(sha.to_string()),
+            link_sha256: None,
+            hash_status: "hashed",
+        };
+        let replace_ctx = Ctx {
+            settled: "closed",
+            arrival: Arrival::Created,
+            removed: true,
+            attempts: 0,
+            mark: None,
+            keep_saved: false,
+        };
+
+        // 1. Delete + create reusing the exact same inode with new bytes.
+        let out = pack
+            .judge(&db, 0, b"c", Observed::Present(make_entry(&new_sha, 2000)), replace_ctx, 2000)
+            .unwrap()
+            .expect("replacement event emitted");
+        let doc = out.event.expect("event payload").to_value().unwrap();
+        let data = doc.get("data").unwrap();
+        assert_eq!(data.get("change").and_then(Value::as_str), Some("replaced"));
+        assert_eq!(
+            data.get("replaces").and_then(|v| v.get("how")).and_then(Value::as_str),
+            Some("remove_then_add")
+        );
+        assert_eq!(
+            data.get("replaces").and_then(|v| v.get("sha256")).and_then(Value::as_str),
+            Some(old_sha.as_str())
+        );
+
+        // 2. Delete + create reusing the exact same inode even with identical bytes.
+        let out_same = pack
+            .judge(&db, 0, b"c", Observed::Present(make_entry(&old_sha, 3000)), replace_ctx, 3000)
+            .unwrap()
+            .expect("same-content replacement event emitted");
+        let doc_same = out_same.event.expect("same-content event payload").to_value().unwrap();
+        let data_same = doc_same.get("data").unwrap();
+        assert_eq!(data_same.get("change").and_then(Value::as_str), Some("replaced"));
+        assert_eq!(
+            data_same.get("replaces").and_then(|v| v.get("how")).and_then(Value::as_str),
+            Some("remove_then_add")
+        );
+
+        // 3. Ordinary in-place modification on the same inode remains `modified` with null `replaces`.
+        let modify_ctx = Ctx {
+            settled: "closed",
+            arrival: Arrival::Unknown,
+            removed: false,
+            attempts: 0,
+            mark: None,
+            keep_saved: false,
+        };
+        let out_mod = pack
+            .judge(&db, 0, b"c", Observed::Present(make_entry(&new_sha, 4000)), modify_ctx, 4000)
+            .unwrap()
+            .expect("modify event emitted");
+        let doc_mod = out_mod.event.expect("modify event payload").to_value().unwrap();
+        let data_mod = doc_mod.get("data").unwrap();
+        assert_eq!(data_mod.get("change").and_then(Value::as_str), Some("modified"));
+        assert!(data_mod.get("replaces").unwrap().is_null());
     }
 }
