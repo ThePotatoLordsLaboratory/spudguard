@@ -445,13 +445,14 @@ mod adapter_tests {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
         if std::env::var_os("SG_SUPERVISION_PUBLICATION_CHILD").is_none() {
             let status = std::process::Command::new("/usr/bin/unshare")
-                .args(["-Urm"])
+                .args(["-Urnm"])
                 .arg(std::env::current_exe().unwrap())
                 .args([
                     "--exact",
                     "supervision::adapter_tests::publication_replacement_and_revocation_in_user_mount_namespace",
                 ])
                 .env("SG_SUPERVISION_PUBLICATION_CHILD", "1")
+                .env("SPUDGUARD_NETNS_TEST", "1")
                 .status()
                 .unwrap();
             assert!(status.success());
