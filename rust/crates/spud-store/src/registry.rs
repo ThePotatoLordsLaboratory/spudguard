@@ -15,7 +15,7 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-const CLOSE_WAIT_LIMIT: Duration = Duration::from_millis(250);
+const CLOSE_WAIT_LIMIT: Duration = Duration::from_millis(2_000);
 
 struct CloseBarrier {
     active: Mutex<usize>,

@@ -138,13 +138,13 @@ impl World {
     }
     /// Past the hold: archive everything, seal full parts of three, leave the rest waiting.
     fn age_and_seal(&mut self) {
-        self.upkeep(HOLD_SECONDS + 60);
-        assert_eq!(self.hot(), 0);
+        self.now = HOLD_SECONDS + 60;
+        let report = self.live.upkeep(at(HOLD_SECONDS + 60)).unwrap();
+        assert_eq!(self.hot(), 0, "{report:?}");
         let cold = self.live.manager().cold_usage().unwrap();
         assert!(
             cold.sealed_parts >= 2 && cold.waiting_records >= 1,
-            "{cold:?} health={}",
-            self.health()
+            "{cold:?} report={report:?}",
         );
     }
     /// `count` new cases from the extra inputs (the manager takes at most ten per five minutes).
