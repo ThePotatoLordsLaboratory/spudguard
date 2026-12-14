@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.1-beta - 2026-12-14
+
+Beta pre-release focused on OAuth model sign-in across providers and live log-rotation reliability.
+
+### AI and model sign-in
+
+- **ChatGPT / OpenAI Account sign-in:** Ships OpenAI's official verified PKCE endpoints, RFC 8707 resource indicator (`https://api.openai.com/v1`), and subscription-usage scopes built in. The OpenAI API-key drawer links directly to ChatGPT / OpenAI Account for subscription sign-in.
+- **Built-in official OAuth/OIDC defaults:** Adds verified official endpoints for Vercel AI Gateway (Device and PKCE), Hugging Face (PKCE and Device), OrcaRouter (PKCE), and Google Gemini (PKCE and Device), alongside built-in OpenRouter and GitHub Models.
+- **In-console OAuth app saving:** Provider Studio now includes an interactive **Save OAuth app** form (`POST /models/studio/save-app`) for presets and **Custom OAuth / OIDC** providers. Only public client IDs are accepted (no client secret is ever requested or stored), saved owner-only (`0600`) in `model_keys_dir/oauth-apps.toml` and active immediately with no restart.
+- **Browser PKCE everywhere:** Accepts standard benign OIDC callback metadata (`iss`, `scope`, `client_id`, `session_state`, `authuser`, `prompt`, `hd`), adds a CSRF-safe console return route (`GET /models/studio/callback` to 1-click POST confirmation), and enables PKCE paste mode on both Provider Studio and the main OAuth card.
+- **Signed-in accounts on Lines 1, 2, and 3:** Signed-in OAuth accounts can be selected directly in **Use a signed-in account** on Line 1, Line 2, and Line 3 with automatic token refresh. OAuth-backed models remain strictly advice-only (`execution_authority = "none"`) and never act or close cases.
+
+### Sensor reliability
+
+- **`spud-agent` live rotation follower:** Hardened `find_previous` against a concurrent rotation race during directory scans so intermediate numbered rotated files are verified atomically and never silently skipped, and fixed ext4 inode-reuse tracking in the live rotation test suite.
+
 ## 1.0.0 - 2026-12-13
 
 This entry describes the source for the first release. Check the [release gates](docs/ROADMAP-TO-RELEASE.md) before relying on an integration or installing binaries.

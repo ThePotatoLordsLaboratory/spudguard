@@ -886,76 +886,137 @@ fn find_previous(
         fsutil::open_parent(&source.path).map(|(d, n)| (d, n, None))
     };
     let Ok((dir, name, ancestry)) = walked else { return Ok(None) };
-    let Ok((names, _)) = fsutil::list_dir(dir.as_fd(), MAX_LISTED_NAMES) else { return Ok(None) };
     let base = name.as_bytes();
-    let candidates: Vec<_> = names
-        .into_iter()
-        .filter(|n| {
-            let b = n.as_bytes();
-            b.len() > base.len() && b.starts_with(base) && matches!(b.get(base.len()), Some(b'.' | b'-'))
-        })
-        .take(MAX_ROTATED_CANDIDATES)
-        .collect();
-    let stats: Vec<_> = candidates.iter().map(|n| fsutil::stat_at(dir.as_fd(), n).ok()).collect();
-    for (n, st) in candidates.iter().zip(&stats) {
-        let Some(st) = *st else { continue };
-        let fits = st.kind() == fsutil::FileKind::Regular
-            && source.accepts(&st)
-            && st.size >= offset
-            && st.identity() != current.identity();
-        let same = st.identity() == (dev, ino);
-        if !fits || (!same && !truncated_in_place) {
-            continue;
-        }
-        let Ok((file, info)) = fsutil::open_regular_at(dir.as_fd(), n) else { continue };
-        // Checked again on the opened descriptor: the file's mode or owner may have
-        // changed between the stat and the open.
-        if info.identity() == st.identity() && source.accepts(&info) && anchor_digest(&file, offset)? == *digest {
-            // A compressed copy is made from an older file after the rotation (so it is
-            // newer than that file) and could never be read as lines: not counted.
-            let compressed = |n: &std::ffi::OsString| {
-                [".gz", ".xz", ".bz2", ".zst", ".lz4", ".lzma", ".Z", ".zip"].iter().any(|x| n.as_bytes().ends_with(x.as_bytes()))
-            };
+    const MAX_SCAN_ATTEMPTS: usize = 4;
+    // A compressed copy is made from an older file after the rotation (so it is
+    // newer than that file) and could never be read as lines: not counted.
+    let compressed = |n: &std::ffi::OsString| {
+        [".gz", ".xz", ".bz2", ".zst", ".lz4", ".lzma", ".Z", ".zip"]
+            .iter()
+            .any(|x| n.as_bytes().ends_with(x.as_bytes()))
+    };
+    let numbered_name = |j: u32| -> std::ffi::OsString {
+        use std::os::unix::ffi::OsStringExt;
+        let mut bytes = base.to_vec();
+        bytes.push(b'.');
+        bytes.extend_from_slice(j.to_string().as_bytes());
+        std::ffi::OsString::from_vec(bytes)
+    };
+    let mut last_matched = None;
+    'scan: for _attempt in 0..MAX_SCAN_ATTEMPTS {
+        let Ok((names, _)) = fsutil::list_dir(dir.as_fd(), MAX_LISTED_NAMES) else { return Ok(None) };
+        let candidates: Vec<_> = names
+            .into_iter()
+            .filter(|n| {
+                let b = n.as_bytes();
+                b.len() > base.len() && b.starts_with(base) && matches!(b.get(base.len()), Some(b'.' | b'-'))
+            })
+            .take(MAX_ROTATED_CANDIDATES)
+            .collect();
+        let stats: Vec<_> = candidates.iter().map(|n| fsutil::stat_at(dir.as_fd(), n).ok()).collect();
+        for (n, st) in candidates.iter().zip(&stats) {
+            let Some(st) = *st else { continue };
+            let fits = st.kind() == fsutil::FileKind::Regular
+                && source.accepts(&st)
+                && st.size >= offset
+                && st.identity() != current.identity();
+            let same = st.identity() == (dev, ino);
+            if !fits || (!same && !truncated_in_place) {
+                continue;
+            }
+            let Ok((file, info)) = fsutil::open_regular_at(dir.as_fd(), n) else { continue };
+            // Checked again on the opened descriptor: the file's mode or owner may have
+            // changed between the stat and the open.
+            if !(info.identity() == st.identity() && source.accepts(&info) && anchor_digest(&file, offset)? == *digest) {
+                continue;
+            }
             let number = rotation_number(n, base);
-            let between: Vec<(&std::ffi::OsString, Stat)> = candidates
-                .iter()
-                .zip(&stats)
-                .filter(|(o_name, _)| !compressed(o_name))
-                .filter_map(|(o_name, o)| o.map(|o| (o_name, o)))
-                .filter(|(o_name, o)| {
-                    o.kind() == fsutil::FileKind::Regular
-                        && o.uid == source.expected_uid
-                        && o.identity() != info.identity()
-                        && o.identity() != current.identity()
-                        && match (rotation_number(o_name, base), number) {
-                            (Some(a), Some(b)) => a < b,
-                            _ => o.mtime_ns >= info.mtime_ns,
-                        }
-                })
-                .collect();
-            let mut numbered: Vec<(u32, &std::ffi::OsString, Stat)> =
-                between.iter().filter_map(|(o_name, o)| Some((rotation_number(o_name, base)?, *o_name, *o))).collect();
-            numbered.sort_by_key(|n| std::cmp::Reverse(n.0));
+            let Some(b) = number else {
+                let between_any = candidates.iter().zip(&stats).any(|(o_name, o)| {
+                    !compressed(o_name)
+                        && o.is_some_and(|o| {
+                            o.kind() == fsutil::FileKind::Regular
+                                && o.uid == source.expected_uid
+                                && o.identity() != info.identity()
+                                && o.identity() != current.identity()
+                                && o.mtime_ns >= info.mtime_ns
+                        })
+                });
+                return Ok(Some(Previous { file, info, between: Vec::new(), skipped: between_any, ancestry }));
+            };
+            // Numbered rotation (`<base>.<b>`): locate where `current` sits right now (0 = `<base>`,
+            // or `k < b` = `<base>.<k>`), open every consecutive file `(k + 1)..b`, and re-verify
+            // both endpoints stayed put so a rotation mid-scan can never silently skip a file.
+            let (cur_k, cur_name) = if fsutil::stat_at(dir.as_fd(), &name).ok().is_some_and(|s| s.identity() == current.identity()) {
+                (0u32, name.clone())
+            } else {
+                let found = (1..b).find_map(|k| {
+                    let cand = numbered_name(k);
+                    fsutil::stat_at(dir.as_fd(), &cand)
+                        .ok()
+                        .filter(|s| s.identity() == current.identity())
+                        .map(|_| (k, cand))
+                });
+                match found {
+                    Some(pair) => pair,
+                    None => {
+                        last_matched = Some((file, info));
+                        continue 'scan;
+                    }
+                }
+            };
+            if fsutil::stat_at(dir.as_fd(), n).ok().is_none_or(|s| s.identity() != info.identity()) {
+                last_matched = Some((file, info));
+                continue 'scan;
+            }
+            let expected = usize::try_from(b.saturating_sub(cur_k).saturating_sub(1)).unwrap_or(usize::MAX);
+            let extra_unnumbered = candidates.iter().zip(&stats).any(|(o_name, o)| {
+                !compressed(o_name)
+                    && rotation_number(o_name, base).is_none()
+                    && o.is_some_and(|o| {
+                        o.kind() == fsutil::FileKind::Regular
+                            && o.uid == source.expected_uid
+                            && o.identity() != info.identity()
+                            && o.identity() != current.identity()
+                            && o.mtime_ns >= info.mtime_ns
+                    })
+            });
             let mut opened = Vec::new();
-            let readable = number.is_some() && numbered.len() == between.len() && between.len() <= MAX_BETWEEN;
-            if readable {
-                for (_, o_name, o) in &numbered {
-                    match fsutil::open_regular_at(dir.as_fd(), o_name) {
-                        Ok((f, i)) if i.identity() == o.identity() && source.accepts(&i) => {
+            let mut complete = !extra_unnumbered && expected <= MAX_BETWEEN;
+            if complete {
+                for j in ((cur_k + 1)..b).rev() {
+                    let mid_name = numbered_name(j);
+                    match fsutil::open_regular_at(dir.as_fd(), &mid_name) {
+                        Ok((f, i))
+                            if source.accepts(&i)
+                                && i.identity() != info.identity()
+                                && i.identity() != current.identity()
+                                && !opened.iter().any(|(_, prev): &(_, Stat)| prev.identity() == i.identity()) =>
+                        {
                             opened.push((f, i));
                         }
-                        _ => break,
+                        _ => {
+                            complete = false;
+                            break;
+                        }
                     }
                 }
             }
-            if opened.len() != between.len() {
+            let stable = fsutil::stat_at(dir.as_fd(), n).ok().is_some_and(|s| s.identity() == info.identity())
+                && fsutil::stat_at(dir.as_fd(), &cur_name).ok().is_some_and(|s| s.identity() == current.identity());
+            if !stable {
+                last_matched = Some((file, info));
+                continue 'scan;
+            }
+            if !complete {
                 opened.clear();
             }
-            let skipped = !between.is_empty() && opened.is_empty();
+            let skipped = (expected > 0 || extra_unnumbered) && opened.is_empty();
             return Ok(Some(Previous { file, info, between: opened, skipped, ancestry }));
         }
+        break;
     }
-    Ok(None)
+    Ok(last_matched.map(|(file, info)| Previous { file, info, between: Vec::new(), skipped: true, ancestry }))
 }
 
 /// The epoch of a file started after `epoch`: the next one, or the one after the

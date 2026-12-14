@@ -379,6 +379,7 @@ fn live(slow: bool) -> Run {
     let mut got = Received::default();
     let mut gaps: BTreeMap<i64, Gap> = BTreeMap::new();
     let (mut now, mut ticks, mut behind_turns, mut gap_turns, mut not_ok) = (0i64, 0u64, 0u64, 0u64, Vec::new());
+    let mut cursor_file: usize = 0;
     let mut collect = |s: &mut Supervisor, now: i64, got: &mut Received, ticks: &mut u64| {
         let t = s.tick(now, &cancel).unwrap();
         *ticks += 1;
@@ -404,14 +405,23 @@ fn live(slow: bool) -> Run {
             }
             new_gap = true;
             // The writer notes a new file just after making it: wait for that note.
+            // Resolve forward from `cursor_file` so a recycled ext4 inode after `old` never
+            // shrinks the covered range.
             let resolved = (0..1000).find_map(|_| {
                 let files = shared.files.lock().unwrap();
-                let new = files.iter().rposition(|i| *i as i64 == new)?;
-                let old = files[..new].iter().rposition(|i| *i as i64 == old)?;
-                Some((old, new))
+                let new_idx = files.get(cursor_file + 1..)?.iter().rposition(|i| *i as i64 == new).map(|k| cursor_file + 1 + k)?;
+                let old_idx = files[cursor_file..new_idx].iter().position(|i| *i as i64 == old).map(|k| cursor_file + k)?;
+                Some((old_idx, new_idx))
             });
             let (old, new) = resolved.unwrap_or_else(|| panic!("the files of gap {id} ({reason})"));
+            cursor_file = new;
             gaps.insert(id, Gap { reason, old, new });
+        }
+        if let Ok(Some(cur_ino)) = s.db().query_row("SELECT inode FROM tail_cursors WHERE collector_id=?1", [SOURCE], |r| r.get::<_, Option<i64>>(0)) {
+            let files = shared.files.lock().unwrap();
+            if let Some(rel) = files[cursor_file..].iter().position(|i| *i as i64 == cur_ino) {
+                cursor_file += rel;
+            }
         }
         if new_gap {
             gap_turns += 1;

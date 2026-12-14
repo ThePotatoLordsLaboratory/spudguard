@@ -33,7 +33,7 @@ default = []
 store = ["dep:spud-store"]
 
 [dependencies]
-spud-sys = { path = "../spud-sys", version = "1.0.0" }
+spud-sys = { path = "../spud-sys", version = "1.0.1-beta" }
 spud-proto.workspace = true
 spud-response.workspace = true
 spud-store = { workspace = true, optional = true }
