@@ -70,13 +70,14 @@ fn distinct(template: &str, n: u64, nas: bool) -> String {
 
 /// A live state, built the way the manager builds it, and kept open.
 struct World {
-    _dir: tempfile::TempDir,
     root: PathBuf,
     state: PathBuf,
     live: Live<'static>,
     /// Latest manager time used.
     now: i64,
     next_native: u64,
+    // Dropped last so `live` closes its SQLite databases before the directory unlinks them.
+    _dir: tempfile::TempDir,
 }
 
 impl World {
@@ -140,7 +141,11 @@ impl World {
         self.upkeep(HOLD_SECONDS + 60);
         assert_eq!(self.hot(), 0);
         let cold = self.live.manager().cold_usage().unwrap();
-        assert!(cold.sealed_parts >= 2 && cold.waiting_records >= 1, "{cold:?}");
+        assert!(
+            cold.sealed_parts >= 2 && cold.waiting_records >= 1,
+            "{cold:?} health={}",
+            self.health()
+        );
     }
     /// `count` new cases from the extra inputs (the manager takes at most ten per five minutes).
     fn add_native(&mut self, count: u64) {

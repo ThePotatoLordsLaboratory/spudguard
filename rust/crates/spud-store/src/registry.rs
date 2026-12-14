@@ -9,7 +9,78 @@ use crate::StoreError;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{
+    Condvar, Mutex, MutexGuard,
+    atomic::{AtomicU64, Ordering},
+};
+use std::time::{Duration, Instant};
+
+const CLOSE_WAIT_LIMIT: Duration = Duration::from_millis(250);
+
+struct CloseBarrier {
+    active: Mutex<usize>,
+    done: Condvar,
+    completed: AtomicU64,
+}
+
+impl CloseBarrier {
+    const fn new() -> Self {
+        Self { active: Mutex::new(0), done: Condvar::new(), completed: AtomicU64::new(0) }
+    }
+
+    fn epoch(&self) -> u64 {
+        self.completed.load(Ordering::Acquire)
+    }
+
+    fn begin(&'static self) -> CloseGuard {
+        let mut active = self.active.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        *active += 1;
+        CloseGuard(self)
+    }
+
+    fn wait_if_closing(&self, seen_epoch: u64, deadline: Instant) -> bool {
+        let mut active = self.active.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        loop {
+            if self.completed.load(Ordering::Acquire) != seen_epoch {
+                return true;
+            }
+            if *active == 0 {
+                return false;
+            }
+            let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                return false;
+            };
+            let (guard, timeout) =
+                self.done.wait_timeout(active, remaining).unwrap_or_else(std::sync::PoisonError::into_inner);
+            active = guard;
+            if timeout.timed_out() {
+                return self.completed.load(Ordering::Acquire) != seen_epoch;
+            }
+        }
+    }
+}
+
+pub(crate) struct CloseGuard(&'static CloseBarrier);
+
+impl Drop for CloseGuard {
+    fn drop(&mut self) {
+        let mut active = self.0.active.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        *active = active.saturating_sub(1);
+        self.0.completed.fetch_add(1, Ordering::Release);
+        self.0.done.notify_all();
+    }
+}
+
+static DB_CLOSING: CloseBarrier = CloseBarrier::new();
+static RAW_CLOSING: CloseBarrier = CloseBarrier::new();
+
+pub(crate) fn closing_db() -> CloseGuard {
+    DB_CLOSING.begin()
+}
+
+pub(crate) fn closing_raw() -> CloseGuard {
+    RAW_CLOSING.begin()
+}
 
 /// `(st_dev, st_ino)`.
 pub type Inode = (u64, u64);
@@ -82,28 +153,39 @@ impl Operation {
     }
 
     fn raw_check_name(&self, key: Name, inode: Option<Inode>) -> Result<(), StoreError> {
-        // Companions may be created after SQLite registration. Resolve their
-        // current identities without opening regular-file descriptors. No I/O
-        // runs under STATE. The lifecycle gate prevents supported open/close
-        // changes; database transactions may create companions independently.
-        if let Some(i) = inode {
-            let paths = with(|s| s.db_paths.keys().cloned().collect::<Vec<_>>());
-            for p in paths {
-                match std::fs::symlink_metadata(p) {
-                    Ok(m) if crate::fs::inode_of(&m) == i => return Err(StoreError::OpenDbInode),
-                    Ok(_) => {}
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => return Err(e.into()),
+        let mut deadline = None;
+        loop {
+            let epoch = DB_CLOSING.epoch();
+            let mut conflict = false;
+            // Companions may be created after SQLite registration. Resolve their
+            // current identities without opening regular-file descriptors. No I/O
+            // runs under STATE. The lifecycle gate prevents supported open/close
+            // changes; database transactions may create companions independently.
+            if let Some(i) = inode {
+                let paths = with(|s| s.db_paths.keys().cloned().collect::<Vec<_>>());
+                for p in paths {
+                    match std::fs::symlink_metadata(p) {
+                        Ok(m) if crate::fs::inode_of(&m) == i => {
+                            conflict = true;
+                            break;
+                        }
+                        Ok(_) => {}
+                        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(e) => return Err(e.into()),
+                    }
                 }
             }
-        }
-        with(|s| {
-            if s.db_names.contains_key(&key) || inode.is_some_and(|i| s.db.contains_key(&i)) {
-                Err(StoreError::OpenDbInode)
-            } else {
-                Ok(())
+            if !conflict {
+                conflict = with(|s| s.db_names.contains_key(&key) || inode.is_some_and(|i| s.db.contains_key(&i)));
             }
-        })
+            if !conflict {
+                return Ok(());
+            }
+            let until = *deadline.get_or_insert_with(|| Instant::now() + CLOSE_WAIT_LIMIT);
+            if !DB_CLOSING.wait_if_closing(epoch, until) {
+                return Err(StoreError::OpenDbInode);
+            }
+        }
     }
 
     pub(crate) fn raw_lease(&self, path: &Path, inode: Inode) -> Result<RawGuard, StoreError> {
@@ -158,21 +240,32 @@ impl Operation {
                 }
             }
         }
-        with(|s| {
-            if names.iter().any(|n| s.raw_names.contains_key(n)) || present.iter().any(|i| s.raw.contains_key(i)) {
+        let mut deadline = None;
+        loop {
+            let epoch = RAW_CLOSING.epoch();
+            let inserted = with(|s| {
+                if names.iter().any(|n| s.raw_names.contains_key(n)) || present.iter().any(|i| s.raw.contains_key(i)) {
+                    return None;
+                }
+                for i in &inodes {
+                    *s.db.entry(*i).or_default() += 1;
+                }
+                for p in &paths {
+                    *s.db_paths.entry(p.clone()).or_default() += 1;
+                }
+                for n in &names {
+                    *s.db_names.entry(n.clone()).or_default() += 1;
+                }
+                Some(())
+            });
+            if inserted.is_some() {
+                return Ok(InodeGuard { inode, inodes, names, paths });
+            }
+            let until = *deadline.get_or_insert_with(|| Instant::now() + CLOSE_WAIT_LIMIT);
+            if !RAW_CLOSING.wait_if_closing(epoch, until) {
                 return Err(StoreError::RawFileInUse);
             }
-            for i in &inodes {
-                *s.db.entry(*i).or_default() += 1;
-            }
-            for p in &paths {
-                *s.db_paths.entry(p.clone()).or_default() += 1;
-            }
-            for n in &names {
-                *s.db_names.entry(n.clone()).or_default() += 1;
-            }
-            Ok(InodeGuard { inode, inodes, names, paths })
-        })
+        }
     }
 }
 

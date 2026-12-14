@@ -85,8 +85,9 @@ impl spud_agent::event::EventSink for Take {
 
 /// An agent's own state, to make its health records with its own report function.
 struct Agent {
-    _dir: tempfile::TempDir,
     db: spud_store::Db,
+    // Dropped last so `db` closes before the temporary directory unlinks it.
+    _dir: tempfile::TempDir,
 }
 
 impl Agent {

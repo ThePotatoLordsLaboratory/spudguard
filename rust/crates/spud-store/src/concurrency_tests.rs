@@ -1205,3 +1205,69 @@ fn companions_coming_and_going_are_never_taken_for_hard_links() {
     replacer.join().unwrap();
     assert_eq!((usage, open, file), (0, 0, 0), "spurious refusals (usage, open, file)");
 }
+
+#[test]
+fn db_close_in_flight_does_not_spuriously_reject_reused_inode() {
+    // Between sqlite3_close() releasing an unlinked database (or WAL -shm) inode and
+    // InodeGuard::drop() clearing STATE.db, another thread reusing that inode must wait
+    // briefly for the finishing close instead of failing with a spurious OpenDbInode.
+    let d = temp();
+    let path = DbPath::new(d.path().join("closing.sqlite")).unwrap();
+    let alias = d.path().join("alias.bin");
+    let db = open_rw(&path, &OpenOptions::python_shared()).unwrap();
+    // Hard-link models an immediate inode reuse onto another path once `closing.sqlite` is unlinked.
+    std::fs::hard_link(path.as_path(), &alias).unwrap();
+    // While the database is genuinely open (no close in flight), raw access is still refused immediately.
+    assert_eq!(crate::fs::open_regular_reader(&alias).unwrap_err().code(), "open_database_inode");
+    let (closed_tx, closed_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let closer = std::thread::spawn(move || {
+        install(move |point| {
+            if point == "db_closed_before_guard" {
+                closed_tx.send(()).unwrap();
+                release_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            }
+        });
+        db.close().unwrap();
+    });
+    closed_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    // Start a raw opener on the same inode while `closer` is paused between sqlite3_close and guard drop.
+    let alias_for_reader = alias.clone();
+    let reader = std::thread::spawn(move || crate::fs::open_regular_reader(&alias_for_reader).map(drop));
+    // Give `reader` time to enter the close barrier before letting `closer` release its InodeGuard.
+    std::thread::sleep(Duration::from_millis(20));
+    release_tx.send(()).unwrap();
+    closer.join().unwrap();
+    reader.join().unwrap().unwrap();
+}
+
+#[test]
+fn raw_close_in_flight_does_not_spuriously_reject_reopened_database() {
+    // Between LeasedFile closing its fd and RawGuard::drop() clearing STATE.raw,
+    // an incoming SQLite open on that path/inode waits for the finishing close instead
+    // of failing with a spurious RawFileInUse.
+    let d = temp();
+    let path = DbPath::new(d.path().join("reopened.sqlite")).unwrap();
+    drop(open_rw(&path, &OpenOptions::python_shared()).unwrap());
+    let raw = crate::fs::open_regular_reader(path.as_path()).unwrap();
+    // While held open (not dropping), SQLite open is refused immediately.
+    assert_eq!(open_rw(&path, &OpenOptions::python_shared()).unwrap_err().code(), "raw_file_in_use");
+    let (closed_tx, closed_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let closer = std::thread::spawn(move || {
+        install(move |point| {
+            if point == "raw_closed_before_lease" {
+                closed_tx.send(()).unwrap();
+                release_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+            }
+        });
+        drop(raw);
+    });
+    closed_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let p = path.clone();
+    let opener = std::thread::spawn(move || open_rw(&p, &OpenOptions::python_shared()).map(drop));
+    std::thread::sleep(Duration::from_millis(20));
+    release_tx.send(()).unwrap();
+    closer.join().unwrap();
+    opener.join().unwrap().unwrap();
+}

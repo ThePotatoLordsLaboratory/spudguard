@@ -352,7 +352,7 @@ pub fn open_private_append(path: &Path) -> Result<PrivateAppend, StoreError> {
     if inode_of(&opened) != before {
         return Err(StoreError::PathChanged);
     }
-    Ok(LeasedFile { file, lease })
+    Ok(LeasedFile { file: Some(file), lease: Some(lease) })
 }
 
 /// Compatibility name for append-only handles returned by [`open_private_append`].
@@ -375,105 +375,127 @@ pub type PrivateAppend = LeasedFile;
 /// ```
 #[derive(Debug)]
 pub struct LeasedFile {
-    file: File,
-    lease: Arc<registry::RawGuard>,
+    file: Option<File>,
+    lease: Option<Arc<registry::RawGuard>>,
+}
+
+impl Drop for LeasedFile {
+    fn drop(&mut self) {
+        let _closing = registry::closing_raw();
+        drop(self.file.take());
+        #[cfg(test)]
+        crate::concurrency_tests::hook("raw_closed_before_lease");
+        drop(self.lease.take());
+    }
 }
 
 impl LeasedFile {
+    #[expect(clippy::expect_used, reason = "file is taken only by Drop")]
+    fn file(&self) -> &File {
+        self.file.as_ref().expect("live LeasedFile")
+    }
+    #[expect(clippy::expect_used, reason = "file is taken only by Drop")]
+    fn file_mut(&mut self) -> &mut File {
+        self.file.as_mut().expect("live LeasedFile")
+    }
+    #[expect(clippy::expect_used, reason = "lease is taken only by Drop")]
+    fn lease(&self) -> &Arc<registry::RawGuard> {
+        self.lease.as_ref().expect("live LeasedFile")
+    }
     /// Duplicate the descriptor, retaining its lease.
     pub fn try_clone(&self) -> io::Result<Self> {
-        Ok(Self { file: self.file.try_clone()?, lease: self.lease.clone() })
+        Ok(Self { file: Some(self.file().try_clone()?), lease: Some(self.lease().clone()) })
     }
     /// File metadata.
     pub fn metadata(&self) -> io::Result<Metadata> {
-        self.file.metadata()
+        self.file().metadata()
     }
     /// Flush data and metadata to disk.
     pub fn sync_all(&self) -> io::Result<()> {
-        self.file.sync_all()
+        self.file().sync_all()
     }
     /// Flush file data to disk.
     pub fn sync_data(&self) -> io::Result<()> {
-        self.file.sync_data()
+        self.file().sync_data()
     }
     /// Resize the file (the same semantics as `File::set_len`).
     pub fn set_len(&self, size: u64) -> io::Result<()> {
-        self.file.set_len(size)
+        self.file().set_len(size)
     }
     /// Set file permissions.
     pub fn set_permissions(&self, perm: fs::Permissions) -> io::Result<()> {
-        self.file.set_permissions(perm)
+        self.file().set_permissions(perm)
     }
     /// Take a blocking exclusive file lock.
     pub fn lock(&self) -> io::Result<()> {
-        self.file.lock()
+        self.file().lock()
     }
     /// Try an exclusive file lock without blocking.
     pub fn try_lock(&self) -> Result<(), fs::TryLockError> {
-        self.file.try_lock()
+        self.file().try_lock()
     }
     /// Take a blocking shared file lock.
     pub fn lock_shared(&self) -> io::Result<()> {
-        self.file.lock_shared()
+        self.file().lock_shared()
     }
     /// Try a shared file lock without blocking.
     pub fn try_lock_shared(&self) -> Result<(), fs::TryLockError> {
-        self.file.try_lock_shared()
+        self.file().try_lock_shared()
     }
     /// Release a file lock.
     pub fn unlock(&self) -> io::Result<()> {
-        self.file.unlock()
+        self.file().unlock()
     }
 }
 
 impl Read for LeasedFile {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.file.read(buf)
+        self.file_mut().read(buf)
     }
     fn read_vectored(&mut self, bufs: &mut [io::IoSliceMut<'_>]) -> io::Result<usize> {
-        self.file.read_vectored(bufs)
+        self.file_mut().read_vectored(bufs)
     }
 }
 impl Write for LeasedFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.file.write(buf)
+        self.file_mut().write(buf)
     }
     fn flush(&mut self) -> io::Result<()> {
-        self.file.flush()
+        self.file_mut().flush()
     }
     fn write_vectored(&mut self, bufs: &[io::IoSlice<'_>]) -> io::Result<usize> {
-        self.file.write_vectored(bufs)
+        self.file_mut().write_vectored(bufs)
     }
 }
 impl Seek for LeasedFile {
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
-        self.file.seek(pos)
+        self.file_mut().seek(pos)
     }
 }
 impl Read for &LeasedFile {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        (&self.file).read(buf)
+        self.file().read(buf)
     }
 }
 impl Write for &LeasedFile {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        (&self.file).write(buf)
+        self.file().write(buf)
     }
     fn flush(&mut self) -> io::Result<()> {
-        (&self.file).flush()
+        self.file().flush()
     }
 }
 impl Seek for &LeasedFile {
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
-        (&self.file).seek(pos)
+        self.file().seek(pos)
     }
 }
 impl std::os::unix::fs::FileExt for LeasedFile {
     fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
-        std::os::unix::fs::FileExt::read_at(&self.file, buf, offset)
+        std::os::unix::fs::FileExt::read_at(self.file(), buf, offset)
     }
     fn write_at(&self, buf: &[u8], offset: u64) -> io::Result<usize> {
-        std::os::unix::fs::FileExt::write_at(&self.file, buf, offset)
+        std::os::unix::fs::FileExt::write_at(self.file(), buf, offset)
     }
 }
 
@@ -702,7 +724,7 @@ pub fn open_regular_reader_at(
     crate::concurrency_tests::hook("reader_open");
     #[cfg(test)]
     crate::concurrency_tests::raw_fault()?;
-    Ok(LeasedFile { file, lease })
+    Ok(LeasedFile { file: Some(file), lease: Some(lease) })
 }
 
 fn errno_io(e: nix::errno::Errno) -> StoreError {
@@ -737,7 +759,7 @@ pub fn create_new_leased(path: &Path) -> Result<LeasedFile, StoreError> {
     #[cfg(test)]
     crate::concurrency_tests::raw_fault()?;
     file.set_permissions(fs::Permissions::from_mode(0o600))?;
-    Ok(LeasedFile { file, lease })
+    Ok(LeasedFile { file: Some(file), lease: Some(lease) })
 }
 
 // A path may have been replaced with a live database after its pre-open check.

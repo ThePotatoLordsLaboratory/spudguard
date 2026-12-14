@@ -2543,12 +2543,13 @@ async fn known_peer_hello_writes_nothing_and_foreign_changes_still_refuse() {
 struct Kept {
     p: Pki,
     e: Enrollment,
-    _d: tempfile::TempDir,
     path: PathBuf,
     g: Gateway,
     r: Arc<Registry>,
-    _ad: tempfile::TempDir,
     adb: Db,
+    // Dropped last so `g` and `adb` close their SQLite databases before the directories unlink them.
+    _d: tempfile::TempDir,
+    _ad: tempfile::TempDir,
 }
 fn kept(name: &str, b: Budgets) -> Kept {
     let p = pki();

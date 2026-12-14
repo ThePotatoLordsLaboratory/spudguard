@@ -209,7 +209,8 @@ pub struct Db {
     // retains both the connection and leases permanently (fail closed).
     conn: Option<Connection>,
     attached: Vec<(&'static str, InodeGuard)>,
-    guard: Arc<InodeGuard>,
+    guard: Option<Arc<InodeGuard>>,
+    inode: Inode,
     path: DbPath,
     read_only: bool,
 }
@@ -398,7 +399,7 @@ pub fn open_rw(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     };
     conn.pragma_update(None, "synchronous", sync)?;
     apply_budget(&conn, opts.max_bytes)?;
-    Ok(Db { conn: Some(conn), attached: Vec::new(), guard, path: path.clone(), read_only: false })
+    Ok(Db { conn: Some(conn), attached: Vec::new(), inode: guard.inode(), guard: Some(guard), path: path.clone(), read_only: false })
 }
 
 /// Open an existing database read-only (`query_only=ON`). Never creates and
@@ -417,7 +418,7 @@ pub fn open_ro(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     verify_identity(path, identity)?;
     harden(&conn, opts)?;
     conn.pragma_update(None, "query_only", true)?;
-    Ok(Db { conn: Some(conn), attached: Vec::new(), guard, path: path.clone(), read_only: true })
+    Ok(Db { conn: Some(conn), attached: Vec::new(), inode: guard.inode(), guard: Some(guard), path: path.clone(), read_only: true })
 }
 
 fn valid_alias(alias: &str) -> bool {
@@ -440,7 +441,7 @@ impl Db {
 
     /// The main file's `(dev, ino)`.
     pub fn inode(&self) -> Inode {
-        self.guard.inode()
+        self.inode
     }
 
     /// The underlying connection.
@@ -518,6 +519,7 @@ impl Db {
     /// Detach an alias attached with [`Db::attach`].
     pub fn detach(&mut self, alias: &'static str) -> Result<(), StoreError> {
         let idx = self.attached.iter().position(|(a, _)| *a == alias).ok_or(StoreError::InvalidAlias)?;
+        let _closing = crate::registry::closing_db();
         self.conn().execute(&format!("DETACH DATABASE {alias}"), [])?;
         self.attached.remove(idx);
         Ok(())
@@ -532,15 +534,24 @@ impl Db {
 
     fn close_inner(&mut self) -> Result<(), StoreError> {
         let Some(conn) = self.conn.take() else { return Ok(()) };
+        let _closing = crate::registry::closing_db();
         match conn.close() {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                #[cfg(test)]
+                crate::concurrency_tests::hook("db_closed_before_guard");
+                self.attached.clear();
+                self.guard = None;
+                Ok(())
+            }
             Err((conn, error)) => {
                 // sqlite3_close can fail even in safe Rust if a statement was
                 // mem::forgotten. No safe retry owner remains after this API
                 // consumes Db. Fail closed: neither descriptors nor leases may
                 // escape. This exceptional leak lasts until process exit.
                 std::mem::forget(conn);
-                std::mem::forget(self.guard.clone());
+                if let Some(guard) = self.guard.take() {
+                    std::mem::forget(guard);
+                }
                 for (_, guard) in self.attached.drain(..) {
                     std::mem::forget(guard);
                 }
