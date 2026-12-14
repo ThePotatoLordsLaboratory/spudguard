@@ -2074,7 +2074,7 @@ fn stalled_network_open_keeps_live_health_and_cases_available() {
     // from the offline Cargo sandbox so the test driver can call its loopback listener.
     let child = Command::new("bwrap")
         .args(["--unshare-user", "--unshare-pid", "--die-with-parent", "--ro-bind", "/usr", "/usr",
-               "--symlink", "usr/lib", "/lib64", "--symlink", "usr/lib", "/lib", "--dev", "/dev",
+               "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/lib", "/lib", "--dev", "/dev",
                "--proc", "/proc", "--tmpfs", "/tmp", "--dir", "/etc", "--ro-bind"])
         .arg(&preload).arg("/etc/ld.so.preload").arg("--ro-bind").arg(&shim).arg("/stall.so")
         .arg("--bind").arg(&w.root).arg("/fixture")

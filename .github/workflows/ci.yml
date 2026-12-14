@@ -100,6 +100,12 @@ jobs:
         run: |
           umask 022
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+      - name: Prepare test environment
+        run: |
+          umask 022
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap openssh-server
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Test
         working-directory: rust
         run: |
