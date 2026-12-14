@@ -289,7 +289,10 @@ fn without_the_shell_drawings(page: &str) -> String {
     // from fixed shapes and counts, held to the same rules (only drawing elements, and none of a
     // link, a style or a handler among their attributes) and then set aside. A drawing inside
     // another is checked with it.
-    const CLASSES: [&str; 13] = ["ic", "defs", "hero-field", "viz", "week", "sq", "bullet", "keyfig", "plot", "seg", "tip", "gl", "free"];
+    const CLASSES: [&str; 23] = [
+        "ic", "defs", "hero-field", "viz", "week", "sq", "bullet", "keyfig", "plot", "seg", "tip", "gl", "free",
+        "dial", "leds", "vspark", "wave", "hbars", "flow-shield", "flow-wires", "shield", "pipe", "provider-glyph",
+    ];
     const ELEMENTS: [&str; 12] = ["svg", "g", "path", "circle", "rect", "line", "text", "tspan", "title", "defs", "linearGradient", "stop"];
     const KEYS: [&str; 27] = [
         "class", "viewBox", "preserveAspectRatio", "aria-hidden", "aria-label", "role", "focusable", "width", "height", "x", "y", "x1", "x2", "y1",
