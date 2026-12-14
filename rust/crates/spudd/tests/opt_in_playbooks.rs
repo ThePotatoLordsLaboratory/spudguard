@@ -255,8 +255,12 @@ fn recorded(rig: &Rig) -> Vec<String> {
         let schema: String = db
             .query_row("SELECT sql FROM sqlite_master WHERE type='table' AND name=?1", [&table], |r| r.get(0))
             .unwrap();
-        // The measured milliseconds of a call are wall-clock time.
-        let filter = if table == "manager_review_days" { " WHERE name NOT LIKE 'answer_ms%'" } else { "" };
+        // The measured milliseconds of a call are wall-clock time (`bump` skips 0 ms).
+        let filter = if matches!(table.as_str(), "manager_review_days" | "manager_action_round_days") {
+            " WHERE name NOT LIKE 'answer_ms%'"
+        } else {
+            ""
+        };
         let mut s = db.prepare(&format!("SELECT * FROM \"{table}\"{filter} ORDER BY 1")).unwrap();
         let n = s.column_count();
         let names: Vec<String> = s.column_names().map(str::to_owned).collect();
@@ -1063,7 +1067,14 @@ fn models_that_agree_on_an_action_change_nothing_but_the_record() {
                 let counts: Vec<String> = schema
                     .iter()
                     .map(|t| {
-                        let n: i64 = db.query_row(&format!("SELECT count(*) FROM \"{t}\""), [], |r| r.get(0)).unwrap();
+                        // The measured milliseconds of a call are wall-clock time (`bump` only
+                        // writes `answer_ms_sum` when a call takes >= 1 ms).
+                        let filter = if matches!(t.as_str(), "manager_review_days" | "manager_action_round_days") {
+                            " WHERE name NOT LIKE 'answer_ms%'"
+                        } else {
+                            ""
+                        };
+                        let n: i64 = db.query_row(&format!("SELECT count(*) FROM \"{t}\"{filter}"), [], |r| r.get(0)).unwrap();
                         format!("{t}={n}")
                     })
                     .collect();
