@@ -44,6 +44,20 @@ fn writer_lock_survives_replacement_without_creating_a_lock_file() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+#[test]
+fn writer_lock_drop_unlocks_even_with_duplicate_fd() {
+    let (_dir, path) = fixture();
+    let guard = lock_host_resources(&path).unwrap();
+    assert!(matches!(lock_host_resources(&path), Err(StoreError::Busy)));
+    // Duplicate FD shares the same open file description, matching a pre-exec forked child.
+    let inherited = guard.0.try_clone().unwrap();
+    drop(guard);
+    // Explicit `flock(LOCK_UN)` in `Drop` releases the lock even before `inherited` closes.
+    let again = lock_host_resources(&path).unwrap();
+    drop(again);
+    drop(inherited);
+}
+
 /// L1: the writer lock is taken only in a private directory, as a read is: a folder others can
 /// read or write in is refused before its lock is taken, and nothing is created in it.
 #[test]

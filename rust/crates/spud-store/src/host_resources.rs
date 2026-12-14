@@ -35,10 +35,22 @@ pub fn save_host_resources(path: &Path, cfg: &HostResourcesConfig) -> Result<(),
     PinnedPrivateFile::at(path)?.write_atomic(&bytes)
 }
 
+/// Exclusive `flock` guard on the private directory holding `host-resources.json`.
+/// Explicitly calls `unlock()` (`flock(LOCK_UN)`) on drop so a concurrently forked
+/// pre-exec child holding an inherited `O_CLOEXEC` descriptor cannot keep the lock held.
+#[derive(Debug)]
+pub struct HostResourcesLock(std::fs::File);
+
+impl Drop for HostResourcesLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// Serialize a resource plan read/modify/write across the CLI and console. Hold
 /// this guard through the fresh load and atomic save. No lock file is created.
-pub fn lock_host_resources(path: &Path) -> Result<std::fs::File, StoreError> {
-    PinnedPrivateFile::at(path)?.try_lock_parent()
+pub fn lock_host_resources(path: &Path) -> Result<HostResourcesLock, StoreError> {
+    PinnedPrivateFile::at(path)?.try_lock_parent().map(HostResourcesLock)
 }
 
 #[cfg(test)]
