@@ -495,26 +495,91 @@ impl NetFeed {
         let saved = cursor(self.db.conn())?;
         let mut counters: Vec<(&str, u64)> = Vec::new();
         let (target, resume) = match &saved {
-            None => (oldest, None),
+            None => (oldest.clone(), None),
             Some(p) => match files.iter().find(|f| f.dev == p.dev && f.ino == p.ino) {
                 Some(found) => (found.clone(), Some(p.clone())),
                 None => {
                     // The sensor deletes its oldest file whether or not it was read.
                     counters.push(("files_lost", 1));
-                    (oldest, None)
+                    (oldest.clone(), None)
                 }
             },
         };
-        let (follower, gaps) = Follower::open(&target.path, resume.as_ref(), Start::Beginning)?;
-        let position = follower.position();
+        let (mut follower, mut gaps) = Follower::open(&target.path, resume.as_ref(), Start::Beginning)?;
+        let mut position = follower.position();
         if position.dev != target.dev || position.ino != target.ino {
             return Ok(false);
+        }
+        // On filesystems that recycle unlinked inodes immediately (such as ext4), a deleted
+        // rotated file's inode can be assigned to a newer file while the manager was stopped.
+        // That makes `Follower::open` report `Truncated` or `Rewritten` on the newer file even
+        // though the older rotated files before it were never read. When any older rotated file
+        // (or a recycled rotated file itself) holds a valid unread record, treat the saved file
+        // as lost and resume from `oldest` instead of skipping the rotated chain.
+        if !gaps.is_empty() && self.inode_reused_across_rotation(&files, target.index, oldest.index, now)? {
+            let (reopened, reopened_gaps) = Follower::open(&oldest.path, None, Start::Beginning)?;
+            let reopened_pos = reopened.position();
+            if reopened_pos.dev != oldest.dev || reopened_pos.ino != oldest.ino {
+                return Ok(false);
+            }
+            counters.push(("files_lost", 1));
+            follower = reopened;
+            gaps = reopened_gaps;
+            position = reopened_pos;
         }
         if saved.as_ref() != Some(&position) || !gaps.is_empty() || !counters.is_empty() {
             self.save_position(&position, &gaps, &counters, now)?;
         }
         self.follower = Some(follower);
         Ok(true)
+    }
+
+    /// True when a `Truncated`/`Rewritten` match on `target_index` is actually an unlinked rotated
+    /// file whose inode was recycled by the filesystem while the manager was stopped: an older
+    /// rotated file (or a rotated `oldest` file itself) carries a valid record that was never
+    /// stored here.
+    fn inode_reused_across_rotation(&self, files: &[ChainFile], target_index: usize, oldest_index: usize, now: f64) -> Result<bool> {
+        if target_index == 0 && oldest_index == 0 {
+            return Ok(false);
+        }
+        let min_at: Option<f64> = self
+            .db
+            .conn()
+            .query_row("SELECT min(at) FROM net_records WHERE agent=?1", [&self.input.agent_id], |r| r.get(0))?;
+        let candidates = files.iter().filter(|f| {
+            if target_index < oldest_index {
+                f.index > target_index
+            } else {
+                // `target_index > 0 && target_index == oldest_index`: rotated files are never
+                // truncated in place; check whether this file holds unread records.
+                f.index == oldest_index
+            }
+        });
+        for file in candidates {
+            let Ok((mut reader, _)) = Follower::open(&file.path, None, Start::Beginning) else {
+                continue;
+            };
+            let Ok(batch) = reader.poll_limited(4) else {
+                continue;
+            };
+            for line in &batch.lines {
+                let Ok(k) = check_line(line, now) else {
+                    continue;
+                };
+                if min_at.is_some_and(|m| k.at < m) {
+                    continue;
+                }
+                let seen: bool = self.db.conn().query_row(
+                    "SELECT EXISTS(SELECT 1 FROM net_records WHERE agent=?1 AND at=?2 AND record=?3)",
+                    params![self.input.agent_id, k.at, line.as_slice()],
+                    |r| r.get(0),
+                )?;
+                if !seen {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Nothing new in the file being read. If the sensor rotated it away, finish it and move to

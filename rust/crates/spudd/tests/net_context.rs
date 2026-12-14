@@ -282,6 +282,47 @@ fn rotations_while_running_and_while_stopped_lose_and_double_nothing_and_a_trunc
 }
 
 #[test]
+fn recycled_inode_after_rotation_recovers_unread_chain_while_in_place_truncation_stays_a_gap() {
+    let w = World::new();
+    let site = w.site("");
+    let t = T0 as f64;
+    let batch = |from: u64, n: u64| -> Vec<String> { (from..from + n).map(|i| record("conn", "198.51.100.7", t - 1000.0 + i as f64, i)).collect() };
+    let mut live = w.open(&site, 0);
+    append(&w.records, &batch(0, 5));
+    poll(&mut live, 1, 2);
+    assert_eq!(net(&live, 1)["kept"].as_u64(), Some(5));
+    drop(live);
+    // Simulate ext4 immediately recycling the deleted .4 inode for the new live file: rotated
+    // files .1..=.4 hold unread records while `records.jsonl` keeps the saved inode with shorter
+    // new content.
+    for idx in 1..=4usize {
+        let sibling = PathBuf::from(format!("{}.{idx}", w.records.display()));
+        append(&sibling, &batch(100 + (4 - idx as u64), 1));
+    }
+    fs::write(&w.records, format!("{}\n", batch(104, 1)[0])).unwrap();
+    let mut live = w.open(&site, 2);
+    poll(&mut live, 2, 8);
+    let h = net(&live, 2);
+    assert_eq!((h["files_lost"].as_u64(), h["gaps"].as_u64(), h["kept"].as_u64()), (Some(1), Some(0), Some(10)), "{h}");
+    append(&w.records, &batch(105, 1));
+    poll(&mut live, 2, 2);
+    assert_eq!(net(&live, 2)["kept"].as_u64(), Some(11));
+    drop(live);
+    // Negative control: every rotated file (.1..=.4) is already read, then the live file is
+    // truncated in place while stopped — stays a genuine truncation gap, no files lost, no
+    // duplicate re-reads of the rotated chain.
+    fs::write(&w.records, format!("{}\n", batch(200, 1)[0])).unwrap();
+    let mut live = w.open(&site, 3);
+    poll(&mut live, 3, 4);
+    let h = net(&live, 3);
+    assert_eq!(
+        (h["files_lost"].as_u64(), h["gaps"].as_u64(), h["gaps_by_reason"]["truncated"].as_u64(), h["kept"].as_u64()),
+        (Some(1), Some(1), Some(1), Some(12)),
+        "{h}"
+    );
+}
+
+#[test]
 fn a_restart_in_the_middle_of_a_long_file_keeps_every_record_once() {
     let w = World::new();
     let site = w.site("");
