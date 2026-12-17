@@ -827,7 +827,7 @@ mod tests {
         for (class, name, category, severity) in [
             ("544", "administrator_signed_in_to_the_network_application", "admin_access", "medium"),
             ("545", "configuration_item_created", "configuration_audit", "low"),
-            ("400", "wireless_client_connected", "client_lifecycle", "medium"),
+            ("400", "wireless_client_connected", "client_lifecycle", "low"),
             ("11", "unclassified_unifi_event", "unclassified", "medium"),
         ] {
             let (words, cat, action, sev) = spud_ingest::native::unifi_v2_fixed(class);

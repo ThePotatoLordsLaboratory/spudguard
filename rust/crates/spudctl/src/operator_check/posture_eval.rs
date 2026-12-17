@@ -99,11 +99,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
     check_output_target(&output)?;
 
     let (now, clock_qualified) = if o.flag("untrusted-clock") {
-        let wall = clock
-            .read_trusted()
-            .ok()
-            .map(|t| t.wall_ms.div_euclid(1000))
-            .unwrap_or_else(crate::pki::now_unix);
+        let wall = clock.read_trusted().ok().map(|t| t.wall_ms.div_euclid(1000)).unwrap_or_else(crate::pki::now_unix);
         (wall, false)
     } else {
         let tp = clock.read_trusted().map_err(|e| rej(e.code()))?;

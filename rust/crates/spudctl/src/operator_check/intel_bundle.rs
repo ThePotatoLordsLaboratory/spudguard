@@ -200,13 +200,9 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
 
     let metadata: BundleMetadata = doc.metadata.into();
     let records: Vec<BundleRecord> = doc.records.into_iter().map(Into::into).collect();
-    let now = clock
-        .read_trusted()
-        .map(|t| t.wall_ms.div_euclid(1000))
-        .unwrap_or_else(|_| crate::pki::now_unix());
+    let now = clock.read_trusted().map(|t| t.wall_ms.div_euclid(1000)).unwrap_or_else(|_| crate::pki::now_unix());
 
-    let written =
-        write_threat_brief_bundle(&out_dir, stem, &metadata, &records, now).map_err(|e| rej(e.code()))?;
+    let written = write_threat_brief_bundle(&out_dir, stem, &metadata, &records, now).map_err(|e| rej(e.code()))?;
 
     let summary = summarize(stem, &metadata, &written)?;
     let json = canonical::to_string_serialize(&summary)?;

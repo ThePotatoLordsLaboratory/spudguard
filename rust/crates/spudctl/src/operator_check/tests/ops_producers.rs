@@ -32,10 +32,8 @@ fn make_live_backup_dir(root: &Path, snap_name: &str, created: i64, written_at: 
 
     let mut files = BTreeMap::new();
     for (i, member) in ["SHADOW-LIVE", "shadow-queue.sqlite", "follow.sqlite"].into_iter().enumerate() {
-        files.insert(
-            member.to_owned(),
-            FileFact { size: 4096 + (i as u64) * 1024, sha256: format!("{:064x}", i + 10) },
-        );
+        files
+            .insert(member.to_owned(), FileFact { size: 4096 + (i as u64) * 1024, sha256: format!("{:064x}", i + 10) });
     }
     let counts = Counts {
         hot_cases: 3,
@@ -204,11 +202,7 @@ fn backup_evidence_record_combines_cleanly_with_restore_drill_both_ways() {
     let raw_drill_file = drills_dir.join("bundle-drill.json");
     let drill_args = args(
         &["--expected-digest", &bundle_digest, "--json"],
-        &[
-            ("--source", &bundle_path),
-            ("--target-dir", &drill_target),
-            ("--output-evidence", &raw_drill_file),
-        ],
+        &[("--source", &bundle_path), ("--target-dir", &drill_target), ("--output-evidence", &raw_drill_file)],
     );
     let (d_code, d_out) = run("backup-restore-drill", &drill_args, &At(Some(NOW - 60)));
     assert_eq!(d_code, 0, "{d_out}");
@@ -256,11 +250,7 @@ fn backup_evidence_record_combines_cleanly_with_restore_drill_both_ways() {
             "yes",
             "--json",
         ],
-        &[
-            ("--backup-dir", &backup_dir),
-            ("--restore-evidence", &raw_drill_file),
-            ("--output", &live_ev),
-        ],
+        &[("--backup-dir", &backup_dir), ("--restore-evidence", &raw_drill_file), ("--output", &live_ev)],
     );
     let (m_code, m_out) = run("backup-evidence-record", &mismatch_args, &At(Some(NOW)));
     assert_eq!(m_code, 2, "{m_out}");
@@ -273,10 +263,8 @@ fn backup_evidence_record_combines_cleanly_with_restore_drill_both_ways() {
     matching_drill = with(matching_drill, "/targets/0/points/0/verification/archive", json!(live_digest));
     matching_drill = with(matching_drill, "/targets/0/points/0/restore/archive", json!(live_digest));
     let matching_parsed = BackupEvidence::parse(matching_drill.to_string().as_bytes()).unwrap();
-    let matching_drill_file = private_file(
-        drills_dir.join("live-drill.json"),
-        spud_proto::canonical(&matching_parsed).unwrap().as_bytes(),
-    );
+    let matching_drill_file =
+        private_file(drills_dir.join("live-drill.json"), spud_proto::canonical(&matching_parsed).unwrap().as_bytes());
 
     let merged_args = args(
         &[
@@ -294,11 +282,7 @@ fn backup_evidence_record_combines_cleanly_with_restore_drill_both_ways() {
             "yes",
             "--json",
         ],
-        &[
-            ("--backup-dir", &backup_dir),
-            ("--restore-evidence", &matching_drill_file),
-            ("--output", &live_ev),
-        ],
+        &[("--backup-dir", &backup_dir), ("--restore-evidence", &matching_drill_file), ("--output", &live_ev)],
     );
     let (code, out) = run("backup-evidence-record", &merged_args, &At(Some(NOW)));
     assert_eq!(code, 0, "{out}");
@@ -352,10 +336,7 @@ fn backup_evidence_record_refuses_missing_manifest_corrupt_digest_symlinks_and_m
         if let Some(pos) = words.iter().position(|w| *w == omit) {
             words.drain(pos..pos + 2);
         }
-        expect_refused(
-            &args(&words, &[("--backup-dir", &backup_dir), ("--output", &output)]),
-            "missing_custody_flags",
-        );
+        expect_refused(&args(&words, &[("--backup-dir", &backup_dir), ("--output", &output)]), "missing_custody_flags");
     }
 
     // 2. Invalid custody value, unstated placeholders, zero digest, output inside backup dir.
@@ -448,11 +429,17 @@ fn backup_evidence_record_refuses_missing_manifest_corrupt_digest_symlinks_and_m
     ];
     let backup_link = d.at("backup-link");
     symlink(&backup_dir, &backup_link).unwrap();
-    expect_refused(&args(&valid_flags, &[("--backup-dir", &backup_link), ("--output", &output)]), "symbolic_path_refused");
+    expect_refused(
+        &args(&valid_flags, &[("--backup-dir", &backup_link), ("--output", &output)]),
+        "symbolic_path_refused",
+    );
 
     let out_link = out_dir.join("link.json");
     symlink(d.at("nowhere"), &out_link).unwrap();
-    expect_refused(&args(&valid_flags, &[("--backup-dir", &backup_dir), ("--output", &out_link)]), "symbolic_path_refused");
+    expect_refused(
+        &args(&valid_flags, &[("--backup-dir", &backup_dir), ("--output", &out_link)]),
+        "symbolic_path_refused",
+    );
 
     let out_dir_link = d.at("out-dir-link");
     symlink(&out_dir, &out_dir_link).unwrap();
@@ -554,11 +541,8 @@ fn posture_eval_clean_drift_and_clock_discipline_write_valid_canonical_reports()
     let report_path = out_dir.join("posture-report.json");
 
     // 1. Untrusted clock without `--untrusted-clock` is refused (exit 2) and writes nothing.
-    let clean_paths = [
-        ("--pack", pack_path.as_path()),
-        ("--snapshot", clean_snap.as_path()),
-        ("--output", report_path.as_path()),
-    ];
+    let clean_paths =
+        [("--pack", pack_path.as_path()), ("--snapshot", clean_snap.as_path()), ("--output", report_path.as_path())];
     let (code, v, text) = both("posture-eval", &clean_paths, None);
     assert_eq!((code, v["status"].as_str(), v["reason"].as_str()), (2, Some("refused"), Some("time_untrusted")), "{v}");
     assert!(text.contains("REFUSED: time_untrusted") && !report_path.exists());
@@ -606,11 +590,8 @@ fn posture_eval_clean_drift_and_clock_discipline_write_valid_canonical_reports()
     drift_doc = with(drift_doc, "/configs/0/sha256", json!("b".repeat(64)));
     drift_doc = with(drift_doc, "/listeners/0/address", json!("0.0.0.0"));
     let drift_snap = private_file(in_dir.join("snap-drift.json"), drift_doc.to_string().as_bytes());
-    let drift_paths = [
-        ("--pack", pack_path.as_path()),
-        ("--snapshot", drift_snap.as_path()),
-        ("--output", report_path.as_path()),
-    ];
+    let drift_paths =
+        [("--pack", pack_path.as_path()), ("--snapshot", drift_snap.as_path()), ("--output", report_path.as_path())];
     let (code, v, text) = both("posture-eval", &drift_paths, Some(NOW));
     assert_eq!((code, v["outcome"].as_str()), (3, Some("violation")), "{v}");
     assert!(v["finding_count"].as_u64().unwrap() >= 2, "{v}");
@@ -760,14 +741,10 @@ fn intel_bundle_writes_0600_pair_and_hot_reloads_through_spud_intel() {
             review_receipt: "owner-review-01".into(),
         }],
     };
-    let mut reloadable =
-        ReloadableIntel::new(&config, vec![FeedFiles::beside("brief-main", &manifest_path)]).unwrap();
+    let mut reloadable = ReloadableIntel::new(&config, vec![FeedFiles::beside("brief-main", &manifest_path)]).unwrap();
     let first = reloadable.maybe_reload(NOW);
     assert_eq!(first.authority, Authority::None);
-    assert_eq!(
-        first.feed("brief-main").unwrap().outcome,
-        ReloadOutcome::Loaded { generation: 1, records: 2 }
-    );
+    assert_eq!(first.feed("brief-main").unwrap().outcome, ReloadOutcome::Loaded { generation: 1, records: 2 });
     let ctx = AlertContext::default().with_product_family("examplehttpd").unwrap();
     let hits = reloadable.engine().advisories(&ctx, NOW);
     assert_eq!((hits.hits.len(), hits.hits[0].record_id.as_str(), hits.authority), (1, "TB-KEV-1", Authority::None));
@@ -781,10 +758,7 @@ fn intel_bundle_writes_0600_pair_and_hot_reloads_through_spud_intel() {
     let (code, _) = run("intel-bundle", &cmd, &At(Some(NOW + 120)));
     assert_eq!(code, 0);
     let second = reloadable.maybe_reload(NOW + 120);
-    assert_eq!(
-        second.feed("brief-main").unwrap().outcome,
-        ReloadOutcome::Reloaded { generation: 2, records: 1 }
-    );
+    assert_eq!(second.feed("brief-main").unwrap().outcome, ReloadOutcome::Reloaded { generation: 2, records: 1 });
 }
 
 #[test]
@@ -798,7 +772,11 @@ fn intel_bundle_refuses_bad_stems_symlinks_and_invalid_json_without_touching_exi
         let cmd = args(&["--name", stem, "--json"], &[("--input", in_p), ("--out-dir", out_p)]);
         let (code, raw) = run("intel-bundle", &cmd, &At(Some(NOW)));
         let v: Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!((code, v["status"].as_str(), v["reason"].as_str()), (2, Some("refused"), Some(reason)), "{stem}: {v}");
+        assert_eq!(
+            (code, v["status"].as_str(), v["reason"].as_str()),
+            (2, Some("refused"), Some(reason)),
+            "{stem}: {v}"
+        );
     };
 
     // Bad stems: traversal, slash, dot, leading hyphen/underscore, >64 chars.
@@ -930,11 +908,7 @@ fn backup_evidence_record_untrusted_clock_invalid_verify_and_failed_restore_summ
             "yes",
             "--json",
         ],
-        &[
-            ("--backup-dir", &backup_dir),
-            ("--restore-evidence", &fail_file),
-            ("--output", &out_file),
-        ],
+        &[("--backup-dir", &backup_dir), ("--restore-evidence", &fail_file), ("--output", &out_file)],
     );
     let (f_code, f_out) = run("backup-evidence-record", &merged_fail, &At(Some(NOW)));
     assert_eq!(f_code, 0, "{f_out}");

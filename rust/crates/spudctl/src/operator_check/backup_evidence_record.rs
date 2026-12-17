@@ -13,9 +13,9 @@ use crate::error::{CtlError, Result, ensure, rej};
 use crate::ops_cli::{Opts, parse_bounded};
 use serde::{Deserialize, Serialize};
 use spud_backup::posture::{
-    Answer as PostureAnswer, BackupEvidence, BackupPosture, EVIDENCE_SCHEMA, EvaluationClock, Hold,
-    MAX_EVIDENCE_BYTES, MAX_TIME_S, MaxAges, Outcome, PointEvidence, RestoreEvidence, TargetEvidence, TrustDomain,
-    VaultEvidence, VerificationEvidence,
+    Answer as PostureAnswer, BackupEvidence, BackupPosture, EVIDENCE_SCHEMA, EvaluationClock, Hold, MAX_EVIDENCE_BYTES,
+    MAX_TIME_S, MaxAges, Outcome, PointEvidence, RestoreEvidence, TargetEvidence, TrustDomain, VaultEvidence,
+    VerificationEvidence,
 };
 use spud_backup::posture_writer::{EvidenceSource, collect_and_evaluate_posture, owner_only_dir, owner_only_member};
 use spud_proto::digest::sha256_hex;
@@ -23,7 +23,9 @@ use spud_proto::strict::Limits;
 use spud_proto::{Sha256Hex, canonical};
 use spud_response::deadline::AuthorityClock;
 use spud_store::StoreError;
-use spud_store::fs::{ModeRule, check_private_dir, check_private_file, read_private_file_bounded, write_private_file_atomic};
+use spud_store::fs::{
+    ModeRule, check_private_dir, check_private_file, read_private_file_bounded, write_private_file_atomic,
+};
 use spudd::live_backup::{Counts, LAST_BACKUP_FILE, LAST_BACKUP_SCHEMA, MANIFEST_FILE, SNAPSHOTS_DIR, read_manifest};
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
@@ -331,10 +333,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
         None => (None, None),
     };
 
-    if verified == PostureAnswer::Unknown
-        && drill_verif.is_none()
-        && verified_independent == PostureAnswer::Yes
-    {
+    if verified == PostureAnswer::Unknown && drill_verif.is_none() && verified_independent == PostureAnswer::Yes {
         return Err(rej("invalid_verification_flag"));
     }
 
@@ -373,8 +372,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
         },
     };
 
-    let vault_evidence =
-        VaultEvidence { vault: vault.clone(), writable_by_target, shares_root_key, distinct_custody };
+    let vault_evidence = VaultEvidence { vault: vault.clone(), writable_by_target, shares_root_key, distinct_custody };
     let point = PointEvidence {
         vault: vault.clone(),
         archive: Some(archive.clone()),
@@ -386,11 +384,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
     };
     let evidence = BackupEvidence {
         schema: EVIDENCE_SCHEMA.to_owned(),
-        targets: vec![TargetEvidence {
-            target: target.clone(),
-            vaults: vec![vault_evidence],
-            points: vec![point],
-        }],
+        targets: vec![TargetEvidence { target: target.clone(), vaults: vec![vault_evidence], points: vec![point] }],
     };
     let canonical_json = spud_proto::canonical(&evidence)?;
     let parsed_back = BackupEvidence::parse(canonical_json.as_bytes()).map_err(|e| rej(e.code()))?;
@@ -399,20 +393,13 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
     write_private_file_atomic(&output, canonical_json.as_bytes())?;
 
     let eval_clock = now.map_or(EvaluationClock::Unqualified, EvaluationClock::Qualified);
-    let ages = MaxAges {
-        backup: VALIDATION_AGE_SECS,
-        verification: VALIDATION_AGE_SECS,
-        restore: VALIDATION_AGE_SECS,
-    };
+    let ages = MaxAges { backup: VALIDATION_AGE_SECS, verification: VALIDATION_AGE_SECS, restore: VALIDATION_AGE_SECS };
     let posture = collect_and_evaluate_posture(EvidenceSource::Files(std::slice::from_ref(&output)), ages, eval_clock)
         .map_err(|e| rej(e.code()))?;
     let posture_bytes = posture.to_canonical_json().map_err(|e| rej(e.code()))?;
     BackupPosture::parse(posture_bytes.as_bytes()).map_err(|e| rej(e.code()))?;
-    let trust_domain = posture
-        .targets()
-        .first()
-        .and_then(|t| t.vaults.first())
-        .map_or(TrustDomain::Unknown, |v| v.trust_domain);
+    let trust_domain =
+        posture.targets().first().and_then(|t| t.vaults.first()).map_or(TrustDomain::Unknown, |v| v.trust_domain);
 
     let summary = Summary {
         status: "recorded",
@@ -427,9 +414,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
         verification: verification_label,
         restore_attested: evidence.targets.first().and_then(|t| t.points.first()).is_some_and(|p| {
             p.restore.as_ref().is_some_and(|r| {
-                r.disposable == PostureAnswer::Yes
-                    && r.integrity == Outcome::Passed
-                    && r.application == Outcome::Passed
+                r.disposable == PostureAnswer::Yes && r.integrity == Outcome::Passed && r.application == Outcome::Passed
             })
         }),
         evidence_sha256: sha256_hex(canonical_json.as_bytes()),
@@ -442,12 +427,7 @@ pub(super) fn check(args: &[String], clock: &dyn AuthorityClock) -> Result<Answe
 fn describe(s: &Summary) -> Result<String> {
     let mut out = format!("BACKUP EVIDENCE RECORDED: {}\n", s.snapshot);
     out.push_str(&format!("archive: {}\n", s.archive));
-    out.push_str(&format!(
-        "target: {} | vault: {} | trust_domain: {}\n",
-        s.target,
-        s.vault,
-        word(s.trust_domain)?
-    ));
+    out.push_str(&format!("target: {} | vault: {} | trust_domain: {}\n", s.target, s.vault, word(s.trust_domain)?));
     let written = s.written_at.map_or_else(|| "untrusted clock (null)".to_owned(), when);
     out.push_str(&format!(
         "written_at: {written} | verification: {} | restore_attested: {}\n",

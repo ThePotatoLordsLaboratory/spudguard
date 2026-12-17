@@ -13,8 +13,12 @@ use spud_execd::quarantine_host::{
 use spud_proto::digest::sha256_hex;
 use spud_proto::types::Severity;
 use spud_response::action_playbooks::AttackEvidence;
-use spud_response::allowlist::{AllowedActionHost, HostActionAllowlist, HostActionPermission, ProtectedInfrastructure, SiteOperatingMode};
-use spud_response::network_host::{NETWORK_HOSTS_SCHEMA, NetworkHostAuth, NetworkHostConfig, NetworkHostKind, NetworkHostsConfig};
+use spud_response::allowlist::{
+    AllowedActionHost, HostActionAllowlist, HostActionPermission, ProtectedInfrastructure, SiteOperatingMode,
+};
+use spud_response::network_host::{
+    NETWORK_HOSTS_SCHEMA, NetworkHostAuth, NetworkHostConfig, NetworkHostKind, NetworkHostsConfig,
+};
 use spudd::quarantine_engine::drivers::{NFT_HOST_LOCAL_GROUP, SSH_HELPER_SCHEMA, SSH_KNOWN_HOSTS_FILE};
 use spudd::quarantine_engine::store::{save_action_allowlist, save_network_hosts, save_operating_mode};
 use spudd::quarantine_engine::{
@@ -329,7 +333,10 @@ fn repair_door_ssh_executor_line3_round_trip_and_refusals() {
     for (bad_cmd, expected_code) in [
         (format!("spudguard-network-host line3 {LEASE_A} exec_shell /bin/sh"), "unknown_verb"),
         (
-            format!("spudguard-network-host line3 {LEASE_A} check_file_sha256 /opt/evil/dropper.sh;touch {}", pwn_marker.display()),
+            format!(
+                "spudguard-network-host line3 {LEASE_A} check_file_sha256 /opt/evil/dropper.sh;touch {}",
+                pwn_marker.display()
+            ),
             "command_shell_metacharacter",
         ),
         (
@@ -386,7 +393,9 @@ async fn repair_door_nft_driver_round_trip_and_tamper_refusals() {
     let shim_nft = write_ssh_shim(&lab, "ssh-nft-enabled-shim", true, Some(&mock_nft));
     let driver = UniversalNetworkHostDriver::new(lab.keys.clone()).with_ssh_program(shim_nft);
 
-    for (group, placement) in [(None, NftPlacement::GatewayForward), (Some(NFT_HOST_LOCAL_GROUP), NftPlacement::HostLocal)] {
+    for (group, placement) in
+        [(None, NftPlacement::GatewayForward), (Some(NFT_HOST_LOCAL_GROUP), NftPlacement::HostLocal)]
+    {
         host.quarantine_vlan_or_group = group.map(str::to_owned);
 
         let before = driver.status(&host, &target, None, T0).await.unwrap();
@@ -450,7 +459,11 @@ async fn repair_door_nft_driver_round_trip_and_tamper_refusals() {
     assert_eq!(tamper_exit, 2);
     let tamper_json: serde_json::Value = serde_json::from_str(&tamper_out).unwrap();
     assert_eq!((tamper_json["ok"].as_bool(), tamper_json["code"].as_str()), (Some(false), Some("nft_script_mismatch")));
-    assert_eq!(fs::read_to_string(&call_log).unwrap().lines().count(), calls_before, "mock nft must not run on tampered script");
+    assert_eq!(
+        fs::read_to_string(&call_log).unwrap().lines().count(),
+        calls_before,
+        "mock nft must not run on tampered script"
+    );
 
     // 4. A mock `--nft-program` that exits 0 on `-f -` without populating the set leaves quarantine
     //    empirically unconfirmed (`confirmed: false, applied: false`).
@@ -510,11 +523,8 @@ async fn repair_door_full_coordinator_ssh_nft_quarantine_line3_repair_undo_and_r
         tls_pin_sha256: None,
         enabled: true,
     };
-    save_network_hosts(
-        &lab.state,
-        &NetworkHostsConfig { schema: NETWORK_HOSTS_SCHEMA.to_owned(), hosts: vec![nh] },
-    )
-    .unwrap();
+    save_network_hosts(&lab.state, &NetworkHostsConfig { schema: NETWORK_HOSTS_SCHEMA.to_owned(), hosts: vec![nh] })
+        .unwrap();
     let allow = HostActionAllowlist {
         max_quarantines_per_hour: 5,
         hosts: vec![AllowedActionHost {
@@ -541,10 +551,8 @@ async fn repair_door_full_coordinator_ssh_nft_quarantine_line3_repair_undo_and_r
     save_operating_mode(&lab.state, SiteOperatingMode::Live).unwrap();
 
     let driver = UniversalNetworkHostDriver::new(lab.keys.clone()).with_ssh_program(ssh_shim.clone());
-    let site_settings = QuarantineSiteSettings {
-        manager_ip: MANAGER_IP.parse().unwrap(),
-        manager_allowed_ports: vec![8443],
-    };
+    let site_settings =
+        QuarantineSiteSettings { manager_ip: MANAGER_IP.parse().unwrap(), manager_allowed_ports: vec![8443] };
     let coordinator = QuarantineCoordinator::with_backend(&lab.state, Arc::new(driver), site_settings).unwrap();
 
     let ssh_exec = SshForcedCommandToolExecutor::new(&endpoint, lab.key_path.clone(), lab.known_hosts.clone())
@@ -604,9 +612,8 @@ async fn repair_door_full_coordinator_ssh_nft_quarantine_line3_repair_undo_and_r
     let undo_exec = SshForcedCommandToolExecutor::new(&endpoint, lab.key_path.clone(), lab.known_hosts.clone())
         .unwrap()
         .with_ssh_program(ssh_shim);
-    let undo_res = coordinator
-        .undo_repair(&lease_id, &repair.undo_snapshot_ids[0], &undo_exec, "owner", T0 + 30)
-        .unwrap();
+    let undo_res =
+        coordinator.undo_repair(&lease_id, &repair.undo_snapshot_ids[0], &undo_exec, "owner", T0 + 30).unwrap();
     assert!(undo_res.ok);
     assert_eq!(fs::read(&dropper).unwrap(), implant_bytes);
 

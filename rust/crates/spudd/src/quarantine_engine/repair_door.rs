@@ -352,7 +352,26 @@ fn validate_nft_program(nft_program: &Path, allow_nft: bool) -> Result<(), &'sta
 fn is_forbidden_shell_meta(c: char) -> bool {
     matches!(
         c,
-        ';' | '|' | '&' | '$' | '`' | '<' | '>' | '(' | ')' | '\\' | '\'' | '"' | '*' | '?' | '{' | '}' | '!' | '[' | ']' | '~' | '#'
+        ';' | '|'
+            | '&'
+            | '$'
+            | '`'
+            | '<'
+            | '>'
+            | '('
+            | ')'
+            | '\\'
+            | '\''
+            | '"'
+            | '*'
+            | '?'
+            | '{'
+            | '}'
+            | '!'
+            | '['
+            | ']'
+            | '~'
+            | '#'
     )
 }
 
@@ -464,7 +483,12 @@ fn run_bounded_with_stdin(
 /// When `allow_absent_table` is `true` (`status` before any quarantine table has ever been
 /// created), a failed `list set` falls back to `nft list tables` and returns `Ok(false)` only if
 /// `list tables` succeeds and confirms `spud_quarantine` is absent.
-fn nft_empirically_lists_ip(nft_program: &Path, ip: IpAddr, allow_absent_table: bool, timeout: Duration) -> Result<bool, &'static str> {
+fn nft_empirically_lists_ip(
+    nft_program: &Path,
+    ip: IpAddr,
+    allow_absent_table: bool,
+    timeout: Duration,
+) -> Result<bool, &'static str> {
     let ip = ip.to_canonical();
     let set = if ip.is_ipv4() { NFT_SET_V4 } else { NFT_SET_V6 };
     let list_set: Vec<String> =
@@ -474,7 +498,9 @@ fn nft_empirically_lists_ip(nft_program: &Path, ip: IpAddr, allow_absent_table: 
         (false, _) if allow_absent_table => {
             let list_tables = vec!["list".to_owned(), "tables".to_owned()];
             match run_bounded_with_stdin(nft_program, &list_tables, b"", timeout)? {
-                (true, out) if !String::from_utf8_lossy(&out).split_whitespace().any(|w| w == NFT_QUARANTINE_TABLE) => Ok(false),
+                (true, out) if !String::from_utf8_lossy(&out).split_whitespace().any(|w| w == NFT_QUARANTINE_TABLE) => {
+                    Ok(false)
+                }
                 _ => Err("nft_status_failed"),
             }
         }
@@ -485,7 +511,9 @@ fn nft_empirically_lists_ip(nft_program: &Path, ip: IpAddr, allow_absent_table: 
 fn line3_target_fenced(config: &RepairDoorConfig, verb: RepairToolVerb, target: Option<&str>) -> bool {
     if !matches!(
         verb,
-        RepairToolVerb::CheckFileSha256 | RepairToolVerb::InspectRecentFileChanges | RepairToolVerb::QuarantineFileWithBackup
+        RepairToolVerb::CheckFileSha256
+            | RepairToolVerb::InspectRecentFileChanges
+            | RepairToolVerb::QuarantineFileWithBackup
     ) {
         return false;
     }
@@ -604,7 +632,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
         _ => return nft_refuse("unknown_nft_action", None, None, None, "unsupported nft action"),
     };
     if !config.allow_nft {
-        return nft_refuse("nft_mode_disabled", Some(action_token), None, None, "nft mode is disabled without --allow-nft");
+        return nft_refuse(
+            "nft_mode_disabled",
+            Some(action_token),
+            None,
+            None,
+            "nft mode is disabled without --allow-nft",
+        );
     }
 
     let raw_stdin = match read_bounded_stdin(stdin) {
@@ -613,7 +647,15 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
     };
     let req: NftSshRequest = match serde_json::from_slice(&raw_stdin) {
         Ok(parsed) => parsed,
-        Err(_) => return nft_refuse("stdin_invalid_json", Some(action_token), None, None, "invalid spudguard.network-host-ssh.v1 JSON"),
+        Err(_) => {
+            return nft_refuse(
+                "stdin_invalid_json",
+                Some(action_token),
+                None,
+                None,
+                "invalid spudguard.network-host-ssh.v1 JSON",
+            );
+        }
     };
 
     if req.schema != SSH_HELPER_SCHEMA {
@@ -623,7 +665,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
         return nft_refuse("invalid_kind", Some(action_token), None, None, "expected kind linux_nftables");
     }
     if req.action != action_token {
-        return nft_refuse("nft_action_mismatch", Some(action_token), None, None, "stdin action does not match SSH command action");
+        return nft_refuse(
+            "nft_action_mismatch",
+            Some(action_token),
+            None,
+            None,
+            "stdin action does not match SSH command action",
+        );
     }
     let placement = match parse_nft_placement(&req.placement) {
         Ok(p) => p,
@@ -645,7 +693,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
     let mut protected_ips = Vec::with_capacity(req.protected_ips.len());
     for raw_ip in &req.protected_ips {
         let Ok(parsed) = raw_ip.parse::<IpAddr>().map(|ip| ip.to_canonical()) else {
-            return nft_refuse("protected_ip_invalid", Some(action_token), None, None, "invalid entry in protected_ips");
+            return nft_refuse(
+                "protected_ip_invalid",
+                Some(action_token),
+                None,
+                None,
+                "invalid entry in protected_ips",
+            );
         };
         protected_ips.push(parsed);
     }
@@ -712,7 +766,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
             let expected_script = match build_nft_quarantine_script(&target, placement) {
                 Ok(script) => script,
                 Err(code) => {
-                    return nft_refuse(code, Some("quarantine"), Some(&target.lease_id), Some(&target_ip_str), "failed building quarantine script");
+                    return nft_refuse(
+                        code,
+                        Some("quarantine"),
+                        Some(&target.lease_id),
+                        Some(&target_ip_str),
+                        "failed building quarantine script",
+                    );
                 }
             };
             if let Some(sent_script) = &req.script
@@ -739,7 +799,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
                     );
                 }
                 Err(code) => {
-                    return nft_refuse(code, Some("quarantine"), Some(&target.lease_id), Some(&target_ip_str), "nft -f - execution failed");
+                    return nft_refuse(
+                        code,
+                        Some("quarantine"),
+                        Some(&target.lease_id),
+                        Some(&target_ip_str),
+                        "nft -f - execution failed",
+                    );
                 }
             }
             let present = matches!(nft_empirically_lists_ip(&config.nft_program, target_ip, false, timeout), Ok(true));
@@ -779,7 +845,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
             let expected_script = match build_nft_release_script(&target) {
                 Ok(script) => script,
                 Err(code) => {
-                    return nft_refuse(code, Some("release"), Some(&target.lease_id), Some(&target_ip_str), "failed building release script");
+                    return nft_refuse(
+                        code,
+                        Some("release"),
+                        Some(&target.lease_id),
+                        Some(&target_ip_str),
+                        "failed building release script",
+                    );
                 }
             };
             if let Some(sent_script) = &req.script
@@ -806,7 +878,13 @@ fn handle_nft(config: &RepairDoorConfig, tokens: &[&str], stdin: &mut dyn Read) 
                     );
                 }
                 Err(code) => {
-                    return nft_refuse(code, Some("release"), Some(&target.lease_id), Some(&target_ip_str), "nft -f - execution failed");
+                    return nft_refuse(
+                        code,
+                        Some("release"),
+                        Some(&target.lease_id),
+                        Some(&target_ip_str),
+                        "nft -f - execution failed",
+                    );
                 }
             }
             let absent = matches!(nft_empirically_lists_ip(&config.nft_program, target_ip, false, timeout), Ok(false));
@@ -999,7 +1077,8 @@ mod tests {
     fn vault_and_root_reject_traversal_symlinks_and_wide_permissions() {
         let h = harness();
         // Relative vault path.
-        let mut cfg = base_config(&h, &format!("spudguard-network-host line3 {LEASE_A} inspect_recent_file_changes /opt"));
+        let mut cfg =
+            base_config(&h, &format!("spudguard-network-host line3 {LEASE_A} inspect_recent_file_changes /opt"));
         cfg.vault = PathBuf::from("relative/vault");
         let out = run_repair_door(&cfg, &mut Cursor::new(b""));
         assert!(!out.ok);
@@ -1079,7 +1158,10 @@ mod tests {
 
         // 3. Quarantine file with backup.
         let out = run_repair_door(
-            &base_config(&h, &format!("spudguard-network-host line3 {LEASE_A} quarantine_file_with_backup /opt/evil/dropper.sh")),
+            &base_config(
+                &h,
+                &format!("spudguard-network-host line3 {LEASE_A} quarantine_file_with_backup /opt/evil/dropper.sh"),
+            ),
             &mut Cursor::new(b""),
         );
         assert!(out.ok, "{}", out.json);
@@ -1113,7 +1195,10 @@ mod tests {
         // 6. Unknown verb, extra token, and leading-dash target refusals.
         for (cmd, want) in [
             (format!("spudguard-network-host line3 {LEASE_A} run_arbitrary_shell /opt/evil"), "unknown_verb"),
-            (format!("spudguard-network-host line3 {LEASE_A} check_file_sha256 /opt/a /opt/b"), "invalid_line3_arguments"),
+            (
+                format!("spudguard-network-host line3 {LEASE_A} check_file_sha256 /opt/a /opt/b"),
+                "invalid_line3_arguments",
+            ),
             (format!("spudguard-network-host line3 {LEASE_A}"), "invalid_line3_arguments"),
             ("spudguard-network-host line3 BAD_LEASE check_file_sha256 /opt/a".to_owned(), "lease_id_invalid"),
             (format!("spudguard-network-host line3 {LEASE_A} check_file_sha256 -rf"), "invalid_target"),
@@ -1291,7 +1376,11 @@ mod tests {
         assert_eq!(parse_json(&run_repair_door(&dbl_slash, &mut Cursor::new(b"")))["code"], "vault_path_invalid");
 
         let real_nft = h.base.join("real-nft-ok");
-        fs::write(&real_nft, "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'nftables v1.0.9'; exit 0; fi\nexit 0\n").unwrap();
+        fs::write(
+            &real_nft,
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'nftables v1.0.9'; exit 0; fi\nexit 0\n",
+        )
+        .unwrap();
         fs::set_permissions(&real_nft, fs::Permissions::from_mode(0o700)).unwrap();
         let sym_nft = h.base.join("sym-nft");
         std::os::unix::fs::symlink(&real_nft, &sym_nft).unwrap();
@@ -1325,7 +1414,9 @@ mod tests {
             root: h.root.clone(),
             allow_nft: false,
             nft_program: h.root.join("opt/custom-nft"),
-            command: Some(format!("spudguard-network-host line3 {LEASE_A} quarantine_file_with_backup /srv/normal.txt")),
+            command: Some(format!(
+                "spudguard-network-host line3 {LEASE_A} quarantine_file_with_backup /srv/normal.txt"
+            )),
         };
         fs::write(&fenced_cfg.nft_program, b"#!/bin/sh\nexit 0\n").unwrap();
         fs::set_permissions(&fenced_cfg.nft_program, fs::Permissions::from_mode(0o700)).unwrap();
@@ -1338,10 +1429,18 @@ mod tests {
         let recent_out = parse_json(&recent)["output"].as_str().unwrap_or("").to_owned();
         assert!(!recent_out.contains("repair-vault") && !recent_out.contains("undo-"), "vault leaked: {recent_out}");
         // Direct targeting of `--vault` and `--nft-program` is refused.
-        fenced_cfg.command = Some(format!("spudguard-network-host line3 {LEASE_B} inspect_recent_file_changes /srv/repair-vault"));
-        assert_eq!(parse_json(&run_repair_door(&fenced_cfg, &mut Cursor::new(b"")))["code"], "refused_protected_target");
-        fenced_cfg.command = Some(format!("spudguard-network-host line3 {LEASE_B} quarantine_file_with_backup /opt/custom-nft"));
-        assert_eq!(parse_json(&run_repair_door(&fenced_cfg, &mut Cursor::new(b"")))["code"], "refused_protected_target");
+        fenced_cfg.command =
+            Some(format!("spudguard-network-host line3 {LEASE_B} inspect_recent_file_changes /srv/repair-vault"));
+        assert_eq!(
+            parse_json(&run_repair_door(&fenced_cfg, &mut Cursor::new(b"")))["code"],
+            "refused_protected_target"
+        );
+        fenced_cfg.command =
+            Some(format!("spudguard-network-host line3 {LEASE_B} quarantine_file_with_backup /opt/custom-nft"));
+        assert_eq!(
+            parse_json(&run_repair_door(&fenced_cfg, &mut Cursor::new(b"")))["code"],
+            "refused_protected_target"
+        );
 
         // 4. P1 #1: >64 KiB `nft list set` output fails closed (`program_output_too_large`), never confirms release/status.
         let huge_nft = h.base.join("nft-huge");
