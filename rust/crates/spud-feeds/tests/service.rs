@@ -504,19 +504,23 @@ fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
     };
     let (events, device, h, d) = run(true);
     let (plain, none, h_plain, d_plain) = run(false);
-    // The event file is the same bytes with or without the device file, and no event carries a device key.
+    // The event file is the same bytes with or without the device file, no event carries a device
+    // key, and routine client lifecycle classes (403, 401, 400) stay out of `unifi.jsonl`.
     assert_eq!(events, plain);
     assert_eq!(std::fs::read(d.out.join("unifi.jsonl")).unwrap(), std::fs::read(d_plain.out.join("unifi.jsonl")).unwrap());
-    assert_eq!(events.len(), 6);
+    assert_eq!(events.len(), 3);
     assert!(events.iter().all(|l| !l.contains("client_mac") && !l.contains("UNIFIclientMac")));
     // Off: no file at all, and no new member in the health record.
     assert!(none.is_none() && !d_plain.out.join("unifi-device.jsonl").exists());
     let file_plain = h_plain.get("inputs").unwrap().get("unifi:recorded").unwrap();
+    assert_eq!(file_plain.get("events_written").and_then(Value::as_i64), Some(3));
+    assert_eq!(file_plain.get("retention_only_not_written").and_then(Value::as_i64), Some(3));
     for k in ["device_records", "device_values_cleaned", "device_class_unmapped", "device_keys", "device_classes"] {
         assert!(file_plain.get(k).is_none(), "{k}");
     }
     assert!(h_plain.get("device_output").is_none());
-    // On: a record for each of the three events that named something usable, joined by event id.
+    // On: a record for each of the three messages that named something usable, including the
+    // retention-only lifecycle messages (403, 401) and the written firewall block (203).
     let records: Vec<_> = split(&device.unwrap())
         .iter()
         .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap())
@@ -527,17 +531,19 @@ fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
         .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap().get("event_id").unwrap().as_str().unwrap().to_owned())
         .collect();
     let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
-    assert_eq!(text(&records[0], "event_id"), Some(ids[0].clone()));
+    assert_eq!(text(&records[0], "class").as_deref(), Some("403"));
+    assert!(text(&records[0], "event_id").is_some_and(|id| id.starts_with("evt-") && !ids.contains(&id)));
     assert_eq!(text(&records[0], "client_mac").as_deref(), Some("02:00:00:aa:bb:0c"));
     assert_eq!((text(&records[0], "attached_now_name").as_deref(), text(&records[0], "attached_now_port").as_deref()), (Some("Switch-A"), Some("7")));
     assert_eq!((text(&records[0], "network").as_deref(), text(&records[0], "vlan").as_deref()), (Some("Guests"), Some("20")));
     // The alias (display text) is never carried, and "now" and "was" are never mixed.
     assert!(records[0].get("was_attached_name").is_none() && !canonical_text(&records[0]).contains("UNIFIclientAlias"));
-    assert_eq!(text(&records[1], "event_id"), Some(ids[1].clone()));
+    assert_eq!(text(&records[1], "class").as_deref(), Some("401"));
+    assert!(text(&records[1], "event_id").is_some_and(|id| id.starts_with("evt-") && !ids.contains(&id)));
     assert_eq!((text(&records[1], "was_attached_name").as_deref(), text(&records[1], "was_radio_band").as_deref()), (Some("AP-Hall-A"), Some("5GHz")));
     assert!(records[1].get("attached_now_name").is_none());
     assert_eq!(text(&records[1], "network").as_deref(), Some("Guest\u{FFFD}s"));
-    assert_eq!(text(&records[2], "event_id"), Some(ids[2].clone()));
+    assert_eq!(text(&records[2], "event_id"), Some(ids[0].clone()));
     assert_eq!(text(&records[2], "client_mac").as_deref(), Some("02:00:00:aa:bb:0e"));
     assert!(records[2].get("attached_now_mac").is_none() && !canonical_text(&records[2]).contains("02:00:00:00:00:b2") && !canonical_text(&records[2]).contains("02:00:00:00:00:b3"));
     // Health: per key, how often it was present, absent or refused, and the unmapped class.
@@ -985,7 +991,9 @@ fn with_both_device_settings_absent_every_output_is_the_bytes_an_independent_pro
     for (i, (raw, at)) in raws.iter().zip(&stamps).enumerate() {
         let row = unifi::Received { sequence: i as i64 + 1, received_at: at, source_ip: "192.0.2.10", raw, sha256: None, canonical_json: None };
         let event = unifi::project_as(&row, &site, unifi::Mapping::DEFAULT).unwrap().event;
-        expected.extend(spud_feeds::service::event_line(&event).unwrap());
+        if !unifi::retention_only(event.get("signature_id").and_then(Value::as_str).unwrap()) {
+            expected.extend(spud_feeds::service::event_line(&event).unwrap());
+        }
     }
     assert_eq!(std::fs::read(d.out.join("unifi.jsonl")).unwrap(), expected);
     // No other file is made for the gateway: no device file, no context file (not asked for).
@@ -997,7 +1005,76 @@ fn with_both_device_settings_absent_every_output_is_the_bytes_an_independent_pro
     let h = health(&d);
     assert!(h.get("device_output").is_none());
     let f = h.get("inputs").unwrap().get("unifi:recorded").unwrap();
+    assert_eq!(f.get("events_written").and_then(Value::as_i64), Some(2));
+    assert_eq!(f.get("retention_only_not_written").and_then(Value::as_i64), Some(2));
     for k in ["device_records", "device_values_cleaned", "device_class_unmapped", "device_keys", "device_classes"] {
         assert!(f.get(k).is_none(), "{k}");
     }
+}
+
+#[test]
+fn lifecycle_400_to_404_skip_unifi_jsonl_by_default_and_emit_device_records_while_200_and_203_write_both() {
+    use spud_feeds::unifi;
+    let raw = |n: usize, text: &str| {
+        record::encode_recorded(
+            &format!("2026-01-01T00:00:{n:02}+00:00"),
+            "192.0.2.10",
+            format!("CEF:0|Ubiquiti|UniFi Network|1|{text}").as_bytes(),
+        )
+    };
+    let lines = [
+        raw(1, "400|WiFi Client Connected|5|src=192.0.2.1 UNIFIclientMac=02:00:00:aa:bb:00 UNIFIconnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz"),
+        raw(2, "401|WiFi Client Disconnected|5|src=192.0.2.2 UNIFIclientMac=02:00:00:aa:bb:01 UNIFIlastConnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz"),
+        raw(3, "402|WiFi Client Roamed|5|src=192.0.2.3 UNIFIclientMac=02:00:00:aa:bb:02 UNIFIconnectedToDeviceName=AP-B UNIFIlastConnectedToDeviceName=AP-A UNIFIwifiBand=6GHz UNIFIlastConnectedToWiFiBand=5GHz"),
+        raw(4, "403|Wired Client Connected|5|src=192.0.2.4 UNIFIclientMac=02:00:00:aa:bb:03 UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10"),
+        raw(5, "404|Wired Client Disconnected|5|src=192.0.2.5 UNIFIclientMac=02:00:00:aa:bb:04 UNIFIlastConnectedToDeviceName=Switch-A UNIFIlastConnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10"),
+        raw(6, "200|Threat Detected|7|src=192.0.2.6 dst=198.51.100.2 spt=41000 dpt=443 proto=TCP UNIFIipsSignatureId=2009967 UNIFIsrcClientMac=02:00:00:aa:bb:06"),
+        raw(7, "203|Blocked by Firewall|5|src=192.0.2.7 spt=22 dst=198.51.100.7 dpt=50514 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:07"),
+    ];
+    let d = dirs();
+    append(&d.input.join("unifi.rec"), &lines);
+    let extra = r#""device_output": "unifi-device.jsonl", "context_output": "unifi-context.jsonl", "#;
+    let unifi_cfg = unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
+    let mut svc = Service::open(config(&d, &unifi_cfg)).unwrap();
+    drain(&mut svc);
+    assert!(svc.settle_device_output(std::time::Duration::from_secs(5)));
+    svc.write_health("running").unwrap();
+
+    // Only 200 and 203 enter `unifi.jsonl`; 400..=404 stay out.
+    let events: Vec<Value> = read_events(&d.out, "unifi.jsonl")
+        .iter()
+        .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap())
+        .collect();
+    let event_classes: Vec<&str> = events.iter().map(|e| e.get("signature_id").and_then(Value::as_str).unwrap()).collect();
+    assert_eq!(event_classes, ["200", "203"]);
+
+    // Context records are emitted only for written events that carry context (here 203 firewall block).
+    let ctx: Vec<_> = split(&std::fs::read(d.out.join("unifi-context.jsonl")).unwrap())
+        .iter()
+        .map(|l| spud_ingest::event_context::check_gateway_context(l.as_bytes()).unwrap())
+        .collect();
+    assert_eq!(ctx.len(), 1);
+    assert_eq!(ctx[0].class, "203");
+
+    // Device inventory still receives all seven records (`400..=404`, `200`, `203`).
+    let dev: Vec<spud_proto::Map> = split(&std::fs::read(d.out.join("unifi-device.jsonl")).unwrap())
+        .iter()
+        .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap().as_object().unwrap().clone())
+        .collect();
+    assert_eq!(dev.len(), 7);
+    for rec in &dev {
+        assert!(unifi::device_record_ok(rec), "{rec:?}");
+    }
+    let dev_classes: Vec<&str> = dev.iter().map(|r| r.get("class").and_then(Value::as_str).unwrap()).collect();
+    assert_eq!(dev_classes, ["400", "401", "402", "403", "404", "200", "203"]);
+
+    let h = health(&d);
+    let file = h.get("inputs").unwrap().get("unifi:recorded").unwrap();
+    assert_eq!(file.get("lines").and_then(Value::as_i64), Some(7));
+    assert_eq!(file.get("events_written").and_then(Value::as_i64), Some(2));
+    assert_eq!(file.get("retention_only_not_written").and_then(Value::as_i64), Some(5));
+    assert_eq!(file.get("context_records").and_then(Value::as_i64), Some(1));
+    assert_eq!(file.get("device_records").and_then(Value::as_i64), Some(7));
+    let side = h.get("device_output").unwrap();
+    assert_eq!((side.get("queued").and_then(Value::as_i64), side.get("synced").and_then(Value::as_i64)), (Some(7), Some(7)));
 }

@@ -18,9 +18,17 @@
 //! Proxmox VMID below 100, above 999 999 999 or in `protected_vmids`; a lease outside
 //! 60..=3600 s; an empty, oversized, zero or duplicated manager port list.
 //!
-//! **Management escape hatch.** Every ruleset accepts the target's TCP traffic to the
-//! manager's listed ports, and the manager's established/related replies, *before* any drop,
-//! so a quarantined sensor can still report and be repaired.
+//! **Management escape hatch.** Every ruleset accepts bidirectional TCP traffic between the
+//! target and the manager on the listed ports — outbound sensor uplink (`daddr manager tcp
+//! dport`), inbound manager repair-door/release (`saddr manager tcp dport`), stateful
+//! `established,related` replies, and non-SYN `ACK` replies (`tcp sport { ports } tcp flags &
+//! (syn|ack) == ack`) so pre-existing SSH and sensor sessions survive when Linux attaches
+//! `nf_conntrack` hooks lazily mid-stream — *before* any drop. Under [`NftPlacement::HostLocal`],
+//! RFC 4861 on-link IPv6 Neighbor Discovery (`ip6 hoplimit 255`, `icmpv6 code 0`) is also kept
+//! open (`NS`/`NA`/`RA` inbound; kernel-only `NS`/`NA` outbound after dropping any userspace
+//! `meta skuid 0-4294967294` packets sourced from `@quarantined_v6`, and never outbound `RA`)
+//! so dual-stack or IPv6 hosts survive neighbor unreachability detection (NUD) across a lease
+//! without permitting raw-socket ICMPv6 exfiltration.
 //!
 //! **Zero injection.** Every value placed into a script, argv element, path or body is a typed
 //! address, a number or a string that passed a closed character-class check; JSON bodies are
@@ -355,11 +363,19 @@ pub fn build_nft_quarantine_script(target: &QuarantineTarget, placement: NftPlac
         target.lease_id, target.host_id, target.reason_code
     ));
     nft_table_and_sets(&mut s);
-    let chains: &[(&str, Option<&str>)] = match placement {
-        NftPlacement::GatewayForward => &[("forward", None)],
-        NftPlacement::HostLocal => &[("input", Some("iifname \"lo\" accept")), ("output", Some("oifname \"lo\" accept"))],
+    enum EscapeDir {
+        Forward,
+        Input,
+        Output,
+    }
+    let chains: &[(&str, Option<&str>, EscapeDir)] = match placement {
+        NftPlacement::GatewayForward => &[("forward", None, EscapeDir::Forward)],
+        NftPlacement::HostLocal => &[
+            ("input", Some("iifname \"lo\" accept"), EscapeDir::Input),
+            ("output", Some("oifname \"lo\" accept"), EscapeDir::Output),
+        ],
     };
-    for (chain, loopback) in chains {
+    for (chain, loopback, dir) in chains {
         s.push_str(&format!(
             "add chain inet {t} {chain} {{ type filter hook {chain} priority filter - 5; policy accept; }}\n"
         ));
@@ -367,9 +383,53 @@ pub fn build_nft_quarantine_script(target: &QuarantineTarget, placement: NftPlac
         if let Some(lo) = loopback {
             s.push_str(&format!("add rule inet {t} {chain} {lo}\n"));
         }
-        // Management escape hatch: before any drop.
-        s.push_str(&format!("add rule inet {t} {chain} {mfam} daddr {manager} tcp dport {{ {ports} }} accept\n"));
-        s.push_str(&format!("add rule inet {t} {chain} {mfam} saddr {manager} ct state established,related accept\n"));
+        // Management escape hatch: before any drop. Keep both outbound sensor uplink
+        // (target -> manager:{ports}) and inbound manager repair-door/release
+        // (manager -> target:{ports}) open, with both stateful replies and non-SYN ACK
+        // replies (for pre-existing TCP sessions when Linux attaches nf_conntrack lazily
+        // mid-stream on a host with no prior ct rules).
+        match dir {
+            EscapeDir::Forward => {
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} daddr {manager} tcp dport {{ {ports} }} accept\n"));
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} {mfam} saddr {manager} tcp sport {{ {ports} }} tcp flags & (syn|ack) == ack accept\n"
+                ));
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} saddr {manager} ct state established,related accept\n"));
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} saddr {manager} tcp dport {{ {ports} }} accept\n"));
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} {mfam} daddr {manager} tcp sport {{ {ports} }} tcp flags & (syn|ack) == ack accept\n"
+                ));
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} daddr {manager} ct state established,related accept\n"));
+            }
+            EscapeDir::Input => {
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} saddr {manager} tcp dport {{ {ports} }} accept\n"));
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} {mfam} saddr {manager} tcp sport {{ {ports} }} tcp flags & (syn|ack) == ack accept\n"
+                ));
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} saddr {manager} ct state established,related accept\n"));
+                // RFC 4861 on-link IPv6 Neighbor Discovery (hop limit 255, code 0) so unicast NUD
+                // and router advertisements survive a HostLocal lease.
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert }} icmpv6 code 0 accept\n"
+                ));
+            }
+            EscapeDir::Output => {
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} daddr {manager} tcp dport {{ {ports} }} accept\n"));
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} {mfam} daddr {manager} tcp sport {{ {ports} }} tcp flags & (syn|ack) == ack accept\n"
+                ));
+                s.push_str(&format!("add rule inet {t} {chain} {mfam} daddr {manager} ct state established,related accept\n"));
+                // Drop userspace-socket traffic from @quarantined_v6 before kernel-only outbound
+                // NS/NA (hoplimit 255 on output is a full routing budget, so raw CAP_NET_RAW
+                // sockets must be blocked while Linux ndisc kernel sockets have no skuid).
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} ip6 saddr @{NFT_SET_V6} meta skuid 0-4294967294 drop\n"
+                ));
+                s.push_str(&format!(
+                    "add rule inet {t} {chain} ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert }} icmpv6 code 0 accept\n"
+                ));
+            }
+        }
         // Drops.
         for (fam, set) in [("ip", NFT_SET_V4), ("ip6", NFT_SET_V6)] {
             s.push_str(&format!("add rule inet {t} {chain} {fam} saddr @{set} drop\n"));

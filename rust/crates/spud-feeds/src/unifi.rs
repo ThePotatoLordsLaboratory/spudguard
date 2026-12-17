@@ -99,9 +99,10 @@ fn severity_ok(s: &str) -> bool {
     matches!(s, "Unknown" | "Low" | "Medium" | "High" | "Very-High" | "10") || (s.len() == 1 && s.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Retention-only classes: the old system kept them out of the queue.
+/// Retention-only classes kept out of `unifi.jsonl` by default: routine client lifecycle
+/// (`400`–`404`) and configuration audit (`545`, `546`, `548`, `549`).
 pub fn retention_only(signature_id: &str) -> bool {
-    matches!(signature_id, "404" | "545" | "546" | "548" | "549")
+    matches!(signature_id, "400" | "401" | "402" | "403" | "404" | "545" | "546" | "548" | "549")
 }
 
 /// The one class-200 wire key whose mapping is confirmed so far, and its bound.
@@ -312,7 +313,8 @@ fn fixed(class: &str, ips: Option<&str>, m: &mut Map) {
     m.insert("signature_id".into(), class.into());
     m.insert("signature".into(), name.into());
     m.insert("category".into(), category.into());
-    m.insert("detector_severity".into(), if retention_only(class) { "low" } else { "medium" }.into());
+    // Must match `spud_ingest::native::validate_unifi`, which checks every projected V1/V2 event.
+    m.insert("detector_severity".into(), native::unifi_v2_fixed(class).3.into());
     m.insert("signature_revision".into(), Value::Null);
     let action = match class {
         "200" => "detected",
@@ -1019,5 +1021,47 @@ mod tests {
         assert!(!mutate(&|m| { m.insert("class".into(), "510".into()); }));
         assert!(!mutate(&|m| { for k in ["client_mac", "attached_now_name", "was_attached_name"] { m.remove(k); } }));
         assert!(!mutate(&|m| { m.insert("schema".into(), "other".into()); }));
+    }
+
+    #[test]
+    fn routine_client_lifecycle_classes_are_retention_only_and_security_classes_are_not() {
+        for class in ["400", "401", "402", "403", "404", "545", "546", "548", "549"] {
+            assert!(retention_only(class), "{class}");
+        }
+        for class in ["107", "200", "203", "510", "520", "521", "544", "547", "575", "576", "578", "999"] {
+            assert!(!retention_only(class), "{class}");
+        }
+        for (class, extra) in [
+            ("400", "UNIFIclientMac=02:00:00:aa:bb:01 UNIFIconnectedToDeviceName=AP-A UNIFIwifiBand=5GHz"),
+            ("401", "UNIFIclientMac=02:00:00:aa:bb:02 UNIFIlastConnectedToDeviceName=AP-A UNIFIwifiBand=5GHz"),
+            ("402", "UNIFIclientMac=02:00:00:aa:bb:03 UNIFIconnectedToDeviceName=AP-B UNIFIlastConnectedToDeviceName=AP-A"),
+            ("403", "UNIFIclientMac=02:00:00:aa:bb:04 UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=4"),
+            ("404", "UNIFIclientMac=02:00:00:aa:bb:05 UNIFIlastConnectedToDeviceName=Switch-A UNIFIlastConnectedToDevicePort=4"),
+        ] {
+            for mapping in [Mapping::V1, Mapping::V2] {
+                let p = project_raw(&raw(class, extra), mapping, true);
+                assert_eq!(
+                    p.event.get("detector_severity").and_then(Value::as_str),
+                    Some(native::unifi_v2_fixed(class).3),
+                    "{class} {mapping:?}"
+                );
+                let rec = device_record(&p.event, &p.device.identity).unwrap();
+                assert!(device_record_ok(&rec), "{class} {mapping:?}");
+                assert_eq!(rec.get("class").and_then(Value::as_str), Some(class));
+                assert_eq!(rec.get("event_id"), p.event.get("event_id"));
+            }
+            assert_eq!(
+                project_raw(&raw(class, extra), Mapping::V2, false).event.get("detector_severity").and_then(Value::as_str),
+                Some(native::unifi_v2_fixed(class).3)
+            );
+        }
+        for class in ["200", "203"] {
+            for mapping in [Mapping::V1, Mapping::V2] {
+                let p = project_raw(&raw(class, "UNIFIsrcClientMac=02:00:00:aa:bb:09"), mapping, true);
+                assert_eq!(p.event.get("detector_severity").and_then(Value::as_str), Some("medium"), "{class}");
+                let rec = device_record(&p.event, &p.device.identity).unwrap();
+                assert!(device_record_ok(&rec), "{class}");
+            }
+        }
     }
 }

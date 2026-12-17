@@ -37,10 +37,10 @@ The full bytes are `canonical_v2` in `tests/fixtures/unifi-class-200.json`.
 | 107 | Internet connection restored | wan_status | medium |
 | 200 | Gateway IPS signature detected (unchanged) | ips_detection | medium |
 | 203 | Firewall traffic blocked (unchanged) | firewall_policy | medium |
-| 400 | Wireless client connected | client_lifecycle | medium |
-| 401 | Wireless client disconnected | client_lifecycle | medium |
-| 402 | Wireless client roamed | client_lifecycle | medium |
-| 403 | Wired client connected | client_lifecycle | medium |
+| 400 | Wireless client connected | client_lifecycle | low, retention-only |
+| 401 | Wireless client disconnected | client_lifecycle | low, retention-only |
+| 402 | Wireless client roamed | client_lifecycle | low, retention-only |
+| 403 | Wired client connected | client_lifecycle | low, retention-only |
 | 404 | Wired client disconnected (unchanged) | client_lifecycle | low, retention-only |
 | 510 | Network device firmware updated | software_update | medium |
 | 520 | VPN client connected | vpn_session | medium |

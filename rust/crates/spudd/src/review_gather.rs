@@ -1476,8 +1476,9 @@ fn login_outcome(decoder: &str, message: Option<&str>, pam_text: Option<&str>, r
             }
         }
         "sshd" => {
-            let m = message?;
-            let m = m.strip_suffix(" [preauth]").unwrap_or(m);
+            let raw = message?;
+            let preauth = raw.ends_with(" [preauth]");
+            let m = raw.strip_suffix(" [preauth]").unwrap_or(raw);
             if m.starts_with("Accepted ") {
                 Some("accepted")
             } else if let Some(rest) = m.strip_prefix("Failed ") {
@@ -1497,6 +1498,8 @@ fn login_outcome(decoder: &str, message: Option<&str>, pam_text: Option<&str>, r
                 Some("failed")
             } else if m.starts_with("Disconnected from user ") {
                 Some("session_closed")
+            } else if m.starts_with("Connection reset by ") || m.starts_with("Disconnected from ") {
+                Some(if preauth { "failed" } else { "session_closed" })
             } else {
                 None
             }
@@ -1555,9 +1558,9 @@ fn from_rule(rule: Option<u32>) -> Option<(Kind, &'static str)> {
     match id {
         5715 => login("accepted"),
         5710 | 5712 | 5504 | 5523 => login("invalid_user"),
-        5716 | 5718 | 5719 | 5720 | 5503 | 5551 | 5557 => login("failed"),
+        5716 | 5718 | 5719 | 5720 | 5762 | 5503 | 5551 | 5557 => login("failed"),
         5501 | 5521 => login("session_opened"),
-        5502 | 5522 => login("session_closed"),
+        5502 | 5522 | 5745 => login("session_closed"),
         5401 | 5404 => Some((Kind::Privilege("sudo"), "wrong_password")),
         5405 | 5406 => Some((Kind::Privilege("sudo"), "not_allowed")),
         5402 | 5403 | 5407 => Some((Kind::Privilege("sudo"), "command_run")),

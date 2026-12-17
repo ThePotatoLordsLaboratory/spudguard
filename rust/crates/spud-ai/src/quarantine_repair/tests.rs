@@ -13,7 +13,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 const NOW: i64 = 1_790_000_000;
 const SECRET: &str = "made-up-secret-0123456789";
 fn fake_pem() -> String {
-    ["-----BEGIN ", "PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END ", "PRIVATE KEY-----"].concat()
+    ["-----BEGIN ", "PRIVATE KEY-----", "\n", "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC", "\n-----END ", "PRIVATE KEY-----"]
+        .concat()
 }
 
 fn request() -> QuarantineSessionRequest {
@@ -342,7 +343,7 @@ fn credentials_never_survive_redaction() {
     // Redacting twice changes nothing.
     assert_eq!(redact_tool_output(&out), out);
     // A key cut off before its end goes too.
-    let cut_in = ["before\n-----BEGIN OPENSSH ", "PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA"].concat();
+    let cut_in = ["before\n-----BEGIN OPENSSH ", "PRIVATE KEY-----", "\n", "b3BlbnNzaC1rZXktdjEAAAAA"].concat();
     let cut = redact_tool_output(&cut_in);
     assert_eq!(cut, "before\n[REDACTED PRIVATE KEY]");
     // A SHA-256 is no secret.

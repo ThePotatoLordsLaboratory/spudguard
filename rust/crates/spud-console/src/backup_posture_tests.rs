@@ -73,6 +73,16 @@ fn every_report_the_writer_makes_is_read_and_says_the_state_next_to_the_custody(
         for (code, words) in LIMITATIONS {
             assert!(html.contains(code) && html.contains(words), "{code}");
         }
+        assert!(
+            html.contains("<details class=\"fold\" id=\"backup-evidence-commands\">")
+                && html.contains("<div class=\"fold-body\">")
+                && html.contains("spudd verify-backup --snapshot ")
+                && html.contains("spudctl backup-evidence-record --backup-dir ")
+                && html.contains("--writable-by-target yes --shares-root-key yes --distinct-custody no --verified yes --output ")
+                && html.contains("spudctl backup-posture-refresh --evidence-dir ")
+                && html.contains("--max-backup-age-secs ")
+                && !html.contains("<form")
+        );
     }
 }
 

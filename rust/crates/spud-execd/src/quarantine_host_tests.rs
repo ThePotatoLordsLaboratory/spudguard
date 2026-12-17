@@ -217,9 +217,27 @@ fn nft_forward_script_has_escape_hatch_before_drops_and_a_kernel_timeout() {
     line_of(&s, &format!("add chain {t} forward {{ type filter hook forward priority filter - 5; policy accept; }}"));
     let flush = line_of(&s, &format!("flush chain {t} forward"));
     let hatch_out = line_of(&s, &format!("add rule {t} forward ip daddr 192.0.2.10 tcp dport {{ 1514, 8443 }} accept"));
-    let hatch_in = line_of(&s, &format!("add rule {t} forward ip saddr 192.0.2.10 ct state established,related accept"));
+    let hatch_in_ack = line_of(
+        &s,
+        &format!("add rule {t} forward ip saddr 192.0.2.10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let hatch_in_est = line_of(&s, &format!("add rule {t} forward ip saddr 192.0.2.10 ct state established,related accept"));
+    let hatch_in_new = line_of(&s, &format!("add rule {t} forward ip saddr 192.0.2.10 tcp dport {{ 1514, 8443 }} accept"));
+    let hatch_out_ack = line_of(
+        &s,
+        &format!("add rule {t} forward ip daddr 192.0.2.10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let hatch_out_est = line_of(&s, &format!("add rule {t} forward ip daddr 192.0.2.10 ct state established,related accept"));
     let first_drop = s.lines().position(|l| l.ends_with(" drop")).unwrap();
-    assert!(flush < hatch_out && hatch_out < hatch_in && hatch_in < first_drop);
+    assert!(
+        flush < hatch_out
+            && hatch_out < hatch_in_ack
+            && hatch_in_ack < hatch_in_est
+            && hatch_in_est < hatch_in_new
+            && hatch_in_new < hatch_out_ack
+            && hatch_out_ack < hatch_out_est
+            && hatch_out_est < first_drop
+    );
     for l in [
         "ip saddr @quarantined_v4 drop",
         "ip daddr @quarantined_v4 drop",
@@ -236,31 +254,124 @@ fn nft_forward_script_has_escape_hatch_before_drops_and_a_kernel_timeout() {
 }
 
 #[test]
-fn nft_host_local_script_keeps_loopback_and_the_hatch_in_both_chains() {
+fn nft_host_local_script_keeps_loopback_and_bidirectional_manager_hatch_in_both_chains() {
     let s = build_nft_quarantine_script(&base(), NftPlacement::HostLocal).unwrap();
     let t = "inet spud_quarantine";
     assert!(!s.contains("forward"));
-    for (chain, lo) in [("input", "iifname \"lo\" accept"), ("output", "oifname \"lo\" accept")] {
-        line_of(&s, &format!("add chain {t} {chain} {{ type filter hook {chain} priority filter - 5; policy accept; }}"));
-        let flush = line_of(&s, &format!("flush chain {t} {chain}"));
-        let lo = line_of(&s, &format!("add rule {t} {chain} {lo}"));
-        let hatch = line_of(&s, &format!("add rule {t} {chain} ip daddr 192.0.2.10 tcp dport {{ 1514, 8443 }} accept"));
-        let est = line_of(&s, &format!("add rule {t} {chain} ip saddr 192.0.2.10 ct state established,related accept"));
-        let drop = line_of(&s, &format!("add rule {t} {chain} ip saddr @quarantined_v4 drop"));
-        assert!(flush < lo && lo < hatch && hatch < est && est < drop, "{chain}");
-    }
+    // Input chain: inbound new manager repair-door/release + non-SYN ACK & stateful replies to outbound uplink.
+    line_of(&s, &format!("add chain {t} input {{ type filter hook input priority filter - 5; policy accept; }}"));
+    let in_flush = line_of(&s, &format!("flush chain {t} input"));
+    let in_lo = line_of(&s, &format!("add rule {t} input iifname \"lo\" accept"));
+    let in_hatch = line_of(&s, &format!("add rule {t} input ip saddr 192.0.2.10 tcp dport {{ 1514, 8443 }} accept"));
+    let in_ack = line_of(
+        &s,
+        &format!("add rule {t} input ip saddr 192.0.2.10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let in_est = line_of(&s, &format!("add rule {t} input ip saddr 192.0.2.10 ct state established,related accept"));
+    let in_ndp = line_of(
+        &s,
+        &format!("add rule {t} input ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert }} icmpv6 code 0 accept"),
+    );
+    let in_drop = line_of(&s, &format!("add rule {t} input ip saddr @quarantined_v4 drop"));
+    assert!(in_flush < in_lo && in_lo < in_hatch && in_hatch < in_ack && in_ack < in_est && in_est < in_ndp && in_ndp < in_drop, "input");
+    assert!(!s.contains(&format!("add rule {t} input ip daddr 192.0.2.10")), "no dead daddr rule in input");
+
+    // Output chain: outbound sensor uplink + non-SYN ACK & stateful replies + userspace skuid drop before kernel-only NS/NA.
+    line_of(&s, &format!("add chain {t} output {{ type filter hook output priority filter - 5; policy accept; }}"));
+    let out_flush = line_of(&s, &format!("flush chain {t} output"));
+    let out_lo = line_of(&s, &format!("add rule {t} output oifname \"lo\" accept"));
+    let out_hatch = line_of(&s, &format!("add rule {t} output ip daddr 192.0.2.10 tcp dport {{ 1514, 8443 }} accept"));
+    let out_ack = line_of(
+        &s,
+        &format!("add rule {t} output ip daddr 192.0.2.10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let out_est = line_of(&s, &format!("add rule {t} output ip daddr 192.0.2.10 ct state established,related accept"));
+    let out_skuid_drop = line_of(
+        &s,
+        &format!("add rule {t} output ip6 saddr @quarantined_v6 meta skuid 0-4294967294 drop"),
+    );
+    let out_ndp = line_of(
+        &s,
+        &format!("add rule {t} output ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert }} icmpv6 code 0 accept"),
+    );
+    let out_drop = line_of(&s, &format!("add rule {t} output ip saddr @quarantined_v4 drop"));
+    assert!(
+        out_flush < out_lo
+            && out_lo < out_hatch
+            && out_hatch < out_ack
+            && out_ack < out_est
+            && out_est < out_skuid_drop
+            && out_skuid_drop < out_ndp
+            && out_ndp < out_drop,
+        "output"
+    );
+    assert!(!s.contains(&format!("add rule {t} output ip saddr 192.0.2.10")), "no dead saddr rule in output");
+    assert!(!s.lines().any(|l| l.starts_with(&format!("add rule {t} output ")) && l.contains("nd-router-advert")), "quarantined host must never emit RAs");
+
     line_of(&s, &format!("add element {t} quarantined_v4 {{ 198.51.100.20 timeout 1800s }}"));
+    assert_eq!(s, build_nft_quarantine_script(&base(), NftPlacement::HostLocal).unwrap(), "deterministic");
 }
 
 #[test]
 fn nft_ipv6_target_and_manager() {
     let s = build_nft_quarantine_script(&base_v6(), NftPlacement::GatewayForward).unwrap();
     let t = "inet spud_quarantine";
-    let hatch = line_of(&s, &format!("add rule {t} forward ip6 daddr 2001:db8::10 tcp dport {{ 1514, 8443 }} accept"));
-    let est = line_of(&s, &format!("add rule {t} forward ip6 saddr 2001:db8::10 ct state established,related accept"));
+    let hatch_out = line_of(&s, &format!("add rule {t} forward ip6 daddr 2001:db8::10 tcp dport {{ 1514, 8443 }} accept"));
+    let ack_in = line_of(
+        &s,
+        &format!("add rule {t} forward ip6 saddr 2001:db8::10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let est_in = line_of(&s, &format!("add rule {t} forward ip6 saddr 2001:db8::10 ct state established,related accept"));
+    let hatch_in = line_of(&s, &format!("add rule {t} forward ip6 saddr 2001:db8::10 tcp dport {{ 1514, 8443 }} accept"));
+    let ack_out = line_of(
+        &s,
+        &format!("add rule {t} forward ip6 daddr 2001:db8::10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let est_out = line_of(&s, &format!("add rule {t} forward ip6 daddr 2001:db8::10 ct state established,related accept"));
     let drop = line_of(&s, &format!("add rule {t} forward ip6 saddr @quarantined_v6 drop"));
-    assert!(hatch < est && est < drop);
+    assert!(
+        hatch_out < ack_in
+            && ack_in < est_in
+            && est_in < hatch_in
+            && hatch_in < ack_out
+            && ack_out < est_out
+            && est_out < drop
+    );
+    assert!(!s.contains("icmpv6"), "GatewayForward must never forward on-link NDP");
     line_of(&s, &format!("add element {t} quarantined_v6 {{ 2001:db8::20 timeout 1800s }}"));
+    // HostLocal IPv6 also uses directional input/output rules + RFC 4861 NDP (kernel-only outbound) before drops.
+    let s_host = build_nft_quarantine_script(&base_v6(), NftPlacement::HostLocal).unwrap();
+    let in_hatch = line_of(&s_host, &format!("add rule {t} input ip6 saddr 2001:db8::10 tcp dport {{ 1514, 8443 }} accept"));
+    let in_ack = line_of(
+        &s_host,
+        &format!("add rule {t} input ip6 saddr 2001:db8::10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let in_est = line_of(&s_host, &format!("add rule {t} input ip6 saddr 2001:db8::10 ct state established,related accept"));
+    let in_ndp = line_of(
+        &s_host,
+        &format!("add rule {t} input ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert }} icmpv6 code 0 accept"),
+    );
+    let in_drop = line_of(&s_host, &format!("add rule {t} input ip6 saddr @quarantined_v6 drop"));
+    assert!(in_hatch < in_ack && in_ack < in_est && in_est < in_ndp && in_ndp < in_drop);
+    assert!(!s_host.contains(&format!("add rule {t} input ip6 daddr 2001:db8::10")));
+    let out_hatch = line_of(&s_host, &format!("add rule {t} output ip6 daddr 2001:db8::10 tcp dport {{ 1514, 8443 }} accept"));
+    let out_ack = line_of(
+        &s_host,
+        &format!("add rule {t} output ip6 daddr 2001:db8::10 tcp sport {{ 1514, 8443 }} tcp flags & (syn|ack) == ack accept"),
+    );
+    let out_est = line_of(&s_host, &format!("add rule {t} output ip6 daddr 2001:db8::10 ct state established,related accept"));
+    let out_skuid_drop = line_of(
+        &s_host,
+        &format!("add rule {t} output ip6 saddr @quarantined_v6 meta skuid 0-4294967294 drop"),
+    );
+    let out_ndp = line_of(
+        &s_host,
+        &format!("add rule {t} output ip6 hoplimit 255 icmpv6 type {{ nd-neighbor-solicit, nd-neighbor-advert }} icmpv6 code 0 accept"),
+    );
+    let out_drop = line_of(&s_host, &format!("add rule {t} output ip6 saddr @quarantined_v6 drop"));
+    assert!(out_hatch < out_ack && out_ack < out_est && out_est < out_skuid_drop && out_skuid_drop < out_ndp && out_ndp < out_drop);
+    assert!(!s_host.contains(&format!("add rule {t} output ip6 saddr 2001:db8::10")));
+    assert!(!s_host.lines().any(|l| l.starts_with(&format!("add rule {t} output ")) && l.contains("nd-router-advert")));
     // A mapped IPv4 target goes into the IPv4 set.
     let mapped = with(|t| t.target_ip = Some(v6("::ffff:198.51.100.21")));
     let s = build_nft_quarantine_script(&mapped, NftPlacement::GatewayForward).unwrap();

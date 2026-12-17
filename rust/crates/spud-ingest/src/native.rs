@@ -108,18 +108,18 @@ const fn class(
 }
 
 /// Version 2 names for the gateway classes whose meaning is certain. A class absent here stays
-/// "Unclassified UniFi event". Severity is today's rule for every class (retention-only classes
-/// low, all others medium): configuration classes 545, 546, 548 and 549 stay low and
-/// retention-only, and administrator sign-in 544 is medium, as it already was. Naming changes no
-/// severity, retention or queue priority.
+/// "Unclassified UniFi event". Severity follows the retention rule for every class (retention-only
+/// classes low, all others medium): routine client lifecycle classes 400..=404 and configuration
+/// classes 545, 546, 548 and 549 are low and retention-only, and administrator sign-in 544 is
+/// medium, as it already was. Naming changes no severity, retention or queue priority.
 pub const UNIFI_CLASS_NAMES: &[UnifiClassName] = &[
     class("107", "Internet connection restored", "wan_status", "observed", "medium"),
     class("200", "Gateway IPS signature detected", "ips_detection", "detected", "medium"),
     class("203", "Firewall traffic blocked", "firewall_policy", "blocked", "medium"),
-    class("400", "Wireless client connected", "client_lifecycle", "observed", "medium"),
-    class("401", "Wireless client disconnected", "client_lifecycle", "observed", "medium"),
-    class("402", "Wireless client roamed", "client_lifecycle", "observed", "medium"),
-    class("403", "Wired client connected", "client_lifecycle", "observed", "medium"),
+    class("400", "Wireless client connected", "client_lifecycle", "observed", "low"),
+    class("401", "Wireless client disconnected", "client_lifecycle", "observed", "low"),
+    class("402", "Wireless client roamed", "client_lifecycle", "observed", "low"),
+    class("403", "Wired client connected", "client_lifecycle", "observed", "low"),
     class("404", "Wired client disconnected", "client_lifecycle", "observed", "low"),
     class("510", "Network device firmware updated", "software_update", "observed", "medium"),
     class("520", "VPN client connected", "vpn_session", "observed", "medium"),
@@ -207,7 +207,7 @@ fn hex(s: &str, n: usize) -> bool {
     s.len() == n && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 fn retention(s: &str) -> bool {
-    matches!(s, "404" | "545" | "546" | "548" | "549")
+    matches!(s, "400" | "401" | "402" | "403" | "404" | "545" | "546" | "548" | "549")
 }
 fn sign(m: &mut Map) {
     let id = format!("evt-{}", digest_value(&Value::Object(m.clone())));

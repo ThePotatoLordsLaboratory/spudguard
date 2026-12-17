@@ -714,6 +714,14 @@ struct Output {
     recent: Recent,
 }
 
+impl Output {
+    fn batch_full(&self) -> bool {
+        self.pending.len() >= BATCH_LINES
+            || self.pending_devices.len() >= BATCH_LINES
+            || self.pending_bytes >= BATCH_BYTES
+    }
+}
+
 /// The health record, rewritten whole at each interval and at shutdown.
 #[derive(Serialize)]
 pub struct Health {
@@ -1210,13 +1218,17 @@ impl Service {
             Ok(unifi::Projected { event, ips_dropped, unnamed, device }) => {
                 counts.ips_values_dropped += ips_dropped.count();
                 let sid = event.get("signature_id").and_then(Value::as_str).unwrap_or("");
-                if unifi::retention_only(sid) && !u.write_retention_only {
+                let emit_device = if unifi::retention_only(sid) && !u.write_retention_only {
                     counts.retention_only_not_written += 1;
+                    true
                 } else if Self::queue(outputs, Out::Unifi, &event, counts)? {
                     Self::gateway_context(u, outputs, counts, &event, unnamed.as_ref());
-                    if options.device && let Some(line) = Self::gateway_device(counts, &event, &device) {
-                        outputs.get_mut(&Out::Unifi).ok_or("output_not_configured")?.pending_devices.push(line);
-                    }
+                    true
+                } else {
+                    false
+                };
+                if emit_device && options.device && let Some(line) = Self::gateway_device(counts, &event, &device) {
+                    outputs.get_mut(&Out::Unifi).ok_or("output_not_configured")?.pending_devices.push(line);
                 }
             }
         }
@@ -1281,7 +1293,7 @@ impl Service {
     }
 
     fn pending_full(&self) -> bool {
-        self.outputs.values().any(|o| o.pending.len() >= BATCH_LINES || o.pending_bytes >= BATCH_BYTES)
+        self.outputs.values().any(Output::batch_full)
     }
 
     fn save_state(&mut self) -> Result<(), &'static str> {
@@ -1387,7 +1399,7 @@ impl Service {
             let written_before = u.counts.events_written;
             Self::gateway(&self.cfg, &mut self.outputs, &mut u.counts, &row, &u.stream)?;
             u.event_pending |= u.counts.events_written > written_before;
-            if self.outputs.values().any(|o| o.pending.len() >= BATCH_LINES || o.pending_bytes >= BATCH_BYTES) {
+            if self.outputs.values().any(Output::batch_full) {
                 break;
             }
         }
@@ -1672,13 +1684,20 @@ mod tests {
         let mut data = Vec::new();
         for i in 0..n {
             let raw = format!(
-                "CEF:0|Ubiquiti|UniFi Network|1|403|Wired Client Connected|5|UNIFIclientMac=02:00:00:00:{:02x}:01 UNIFIconnectedToDeviceName=Switch-A src=192.0.2.{}",
+                "CEF:0|Ubiquiti|UniFi Network|1|203|Firewall Blocked|5|UNIFIsrcClientMac=02:00:00:00:{:02x}:01 src=192.0.2.{}",
                 i % 250,
                 i % 250 + 1
             );
             data.extend_from_slice(&record::encode_recorded(&format!("2026-01-01T00:00:{:02}+00:00", i % 60), "192.0.2.10", raw.as_bytes()));
             data.push(b'\n');
         }
+        data
+    }
+
+    fn golden_403_line() -> Vec<u8> {
+        let raw = "CEF:0|Ubiquiti|UniFi Network|1|403|Wired Client Connected|5|UNIFIclientMac=02:00:00:00:00:01 UNIFIconnectedToDeviceName=Switch-A src=192.0.2.1";
+        let mut data = record::encode_recorded("2026-01-01T00:00:00+00:00", "192.0.2.10", raw.as_bytes());
+        data.push(b'\n');
         data
     }
 
@@ -1999,7 +2018,7 @@ mod tests {
     #[test]
     fn raw_archive_keeps_malformed_and_rate_limited_messages_without_changing_base_admission() {
         let malformed = b"host A: invalid CEF\n\xff";
-        let valid = b"CEF:0|Ubiquiti|UniFi Network|1|403|Wired Client Connected|5|src=192.0.2.80";
+        let valid = b"CEF:0|Ubiquiti|UniFi Network|1|203|Firewall Blocked|5|src=192.0.2.80";
         for blocked in [false, true] {
             let r = rig();
             let mut cfg = config(&r, false, 1_048_576);
@@ -2080,9 +2099,35 @@ mod tests {
 
     #[test]
     fn default_off_gateway_files_match_head_bytes() {
+        // Default (`write_retention_only = false`): class 403 is retention-only and omitted from
+        // `unifi.jsonl`, while `receiver-health.json` stays byte-identical.
         let r = rig();
-        std::fs::write(r.input.join("unifi.rec"), lines(1)).unwrap();
+        std::fs::write(r.input.join("unifi.rec"), golden_403_line()).unwrap();
         let mut svc = Service::open(config(&r, false, 1_048_576)).unwrap();
+        drain(&mut svc);
+        assert!(!r.state.join(raw_archive::DIRECTORY).exists());
+        assert_eq!(std::fs::read(r.out.join("unifi.jsonl")).unwrap(), b"");
+
+        let mut health = svc.health("running");
+        assert_eq!(health.inputs["unifi:recorded"].counts.events_written, 0);
+        assert_eq!(health.inputs["unifi:recorded"].counts.retention_only_not_written, 1);
+        health.pid = 7;
+        health.started_at_unix = 1_767_225_600;
+        health.written_at_unix = 1_767_225_601;
+        health.inputs.get_mut("unifi:recorded").unwrap().path = PathBuf::from("/in/unifi.rec");
+        svc.write_health_record(health).unwrap();
+        assert_eq!(
+            std::fs::read(r.out.join("receiver-health.json")).unwrap(),
+            &include_bytes!("../tests/golden/default_off/receiver-health.json")[..]
+        );
+
+        // Opt-in `write_retention_only = true`: the written 403 event and health match the
+        // pre-retention-only golden files byte for byte.
+        let r = rig();
+        std::fs::write(r.input.join("unifi.rec"), golden_403_line()).unwrap();
+        let mut cfg = config(&r, false, 1_048_576);
+        cfg.unifi.as_mut().unwrap().write_retention_only = true;
+        let mut svc = Service::open(cfg).unwrap();
         drain(&mut svc);
         assert!(!r.state.join(raw_archive::DIRECTORY).exists());
 
@@ -2101,6 +2146,17 @@ mod tests {
             let actual = std::fs::read(&path).unwrap();
             assert!(actual == expected, "{} differs\nactual: {}\nexpected: {}", path.display(), String::from_utf8_lossy(&actual), String::from_utf8_lossy(expected));
         }
+    }
+
+    #[test]
+    fn retention_only_lifecycle_records_wait_for_cursor_commit_before_offering_devices() {
+        let r = rig();
+        std::fs::write(r.input.join("unifi.rec"), golden_403_line()).unwrap();
+        let mut svc = Service::open(config(&r, true, 1_048_576)).unwrap();
+        std::fs::create_dir(r.state.join("state.json")).unwrap();
+        assert!(svc.step().is_err());
+        assert_eq!(svc.health("failed").device_output.unwrap().queued, 0);
+        assert_eq!(std::fs::read(r.out.join("unifi.jsonl")).unwrap(), b"");
     }
 
     #[test]

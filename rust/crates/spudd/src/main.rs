@@ -64,6 +64,26 @@ enum Command {
         #[arg(long)]
         socket: PathBuf,
     },
+    /// Confined forced-command SSH helper for Line 3 inspection/repair and (only with
+    /// `--allow-nft`) verified `nftables` quarantine. Reads `SSH_ORIGINAL_COMMAND` and bounded
+    /// standard input; writes one canonical JSON object to standard output.
+    RepairDoor {
+        /// Owner-only (`0700`) directory for exact-undo snapshots (absolute, no symlinks, no `..`).
+        #[arg(long)]
+        vault: PathBuf,
+        /// Root filesystem for confined Line 3 operations (`/` on a live host).
+        #[arg(long, default_value = "/")]
+        root: PathBuf,
+        /// Explicitly allow `spudguard-network-host nft <quarantine|release|status>`.
+        #[arg(long)]
+        allow_nft: bool,
+        /// Path to `nft` binary (absolute, no `..`).
+        #[arg(long, default_value = spudd::quarantine_engine::drivers::DEFAULT_NFT_PROGRAM)]
+        nft_program: PathBuf,
+        /// Override `SSH_ORIGINAL_COMMAND` for deterministic offline testing.
+        #[arg(long, allow_hyphen_values = true)]
+        command: Option<String>,
+    },
     /// Inspect, prepare or verify an offline replacement for one serving slot.
     ModelSwap {
         #[command(subcommand)]
@@ -925,6 +945,7 @@ fn run(args: Args) -> Result<()> {
     }
     let output = match args.command.ok_or(Error::new("offline_arguments_required"))? {
         Command::DoorRelay { socket } => return door_relay(&socket),
+        Command::RepairDoor { .. } => return Err(Error::new("shadow_arguments")),
         Command::Gateway { config } => {
             let cfg = spudd::gateway_listen::Config::load(&config)?;
             spudd::gateway_listen::run_with_site(cfg, &site)?;
@@ -1898,6 +1919,18 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if !args.shadow
+        && let Some(Command::RepairDoor { vault, root, allow_nft, nft_program, command }) = args.command
+    {
+        let cfg = spudd::quarantine_engine::repair_door::RepairDoorConfig {
+            vault,
+            root,
+            allow_nft,
+            nft_program,
+            command,
+        };
+        return spudd::quarantine_engine::repair_door::run_cli(&cfg);
+    }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

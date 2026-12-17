@@ -453,6 +453,38 @@ fn network_hosts_panel(draw: Option<Draw<'_>>, s: &QuarantineDashboardSnapshot) 
                 }
             }
             (network_host_add_form(draw))
+            (repair_door_setup_guide())
+        }
+    }
+}
+
+const REPAIR_DOOR_LINE3_CMD: &str = "from=\"<manager-ip>\",command=\"/usr/local/libexec/spudguard/spudd repair-door --vault /var/lib/spudguard-repair-vault\",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty <manager-ssh-pubkey>";
+const REPAIR_DOOR_NFT_CMD: &str = "from=\"<manager-ip>\",command=\"/usr/local/libexec/spudguard/spudd repair-door --vault /var/lib/spudguard-repair-vault --allow-nft\",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty <manager-ssh-pubkey>";
+
+/// Read-only forced-command SSH setup guide for `spudd repair-door` (Wave 45A/46).
+fn repair_door_setup_guide() -> Markup {
+    html! {
+        details.sg-add id="repair-door-setup" {
+            summary { "Set up a Linux SSH repair door (spudd repair-door)" }
+            p.small {
+                "Pin the manager's SSH public key in the target host's " code { "authorized_keys" }
+                " with a forced command and an owner-only (" code { "0700" } ") vault folder. No shell or port forwarding is exposed."
+            }
+            p.small { strong { "Line 3 inspection and exact undo only" } " (firewall changes refused):" }
+            pre.cmd { code { (REPAIR_DOOR_LINE3_CMD) } }
+            p.small { strong { "With opt-in Linux nftables quarantine" } " (adds " code { "--allow-nft" } "):" }
+            pre.cmd { code { (REPAIR_DOOR_NFT_CMD) } }
+            ul.small {
+                li {
+                    "Set " strong { "Quarantine VLAN, bridge or group" } " to " code { "host_local" }
+                    " for host-local " code { "input" } "/" code { "output" }
+                    " isolation on the target itself (keeps loopback, bidirectional manager ports, lazy-conntrack ACK replies and on-link IPv6 NDP open). Leave it blank for gateway " code { "forward" } " isolation."
+                }
+                li {
+                    "After adding the host, use " strong { "Test connection" } " to run "
+                    code { "spudguard-network-host probe" } " and verify reachability and " code { "--allow-nft" } " status before any lease."
+                }
+            }
         }
     }
 }
@@ -480,7 +512,7 @@ fn network_host_add_form(draw: Option<Draw<'_>>) -> Markup {
                     (d.select("nh-auth", "auth", "Signed in with", &AUTH_CHOICES, "api_key_header"))
                     (d.field(&Field::text("nh-secret", "secret", "Key, token or password", 512).kind("password").help("Write only: kept by the manager, never shown again. Needed for every sign-in method but none.")))
                     (d.field(&Field::text("nh-site", "site_or_node", "Site, node, address list or alias", 64)))
-                    (d.field(&Field::text("nh-group", "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64)))
+                    (d.field(&Field::text("nh-group", "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64).help("Use host_local for host-local Linux nftables; leave blank for gateway forward, or name a VLAN, bridge or group.")))
                     (d.field(&Field::number("nh-lease", "default_lease_secs", "Default lease", "seconds").value(Some("1800")).help("60 to 3600 seconds.")))
                     (d.field(&Field::text("nh-pin", "tls_pin_sha256", "TLS certificate SHA-256 pin (optional)", 64).help("64 hex digits, for a controller with its own certificate.")))
                 }
@@ -513,7 +545,7 @@ fn network_host_edit_form(draw: Option<Draw<'_>>, h: &NetworkHostConfig) -> Mark
                     (d.select(&id("auth"), "auth", "Signed in with", &AUTH_CHOICES, auth_code(h.auth)))
                     (d.field(&Field::text(&id("secret"), "secret", "Key, token or password", 512).kind("password").help(EDIT_SECRET_HELP)))
                     (d.field(&Field::text(&id("site"), "site_or_node", "Site, node, address list or alias", 64).value(h.site_or_node.as_deref())))
-                    (d.field(&Field::text(&id("group"), "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64).value(h.quarantine_vlan_or_group.as_deref())))
+                    (d.field(&Field::text(&id("group"), "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64).value(h.quarantine_vlan_or_group.as_deref()).help("Use host_local for host-local Linux nftables; leave blank for gateway forward, or name a VLAN, bridge or group.")))
                     (d.field(&Field::number(&id("lease"), "default_lease_secs", "Default lease", "seconds").value(Some(lease.as_str())).help("60 to 3600 seconds.")))
                     (d.field(&Field::text(&id("pin"), "tls_pin_sha256", "TLS certificate SHA-256 pin (optional)", 64).value(h.tls_pin_sha256.as_deref()).help("64 hex digits. Changing or clearing it needs the credentials again.")))
                 }
@@ -1260,6 +1292,14 @@ mod tests {
         // The allowlist form asks for a MAC, and says which providers need what.
         assert!(actions.contains("name=\"target_mac\"") && actions.contains("required for UniFi") && actions.contains("required for Proxmox VE"));
         assert!(actions.contains("00:00:5e:00:53:20"), "the allowlisted MAC is shown");
+        // The repair-door setup guide is read-only, visible even when locked, and passes HTML hygiene.
+        for rendered in [&actions, &locked_actions] {
+            let at = rendered.find("id=\"repair-door-setup\"").expect("repair-door guide");
+            let guide = &rendered[at..at + rendered[at..].find("</details>").unwrap()];
+            hygienic(guide);
+            assert!(!guide.contains("<form"), "guide must be read-only: {guide}");
+            assert!(guide.contains("spudd repair-door") && guide.contains("--allow-nft") && guide.contains("host_local") && guide.contains("spudguard-network-host probe"));
+        }
     }
 
     /// The emergency stop (Wave 36A): one danger button while actions run; once stopped, the

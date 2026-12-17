@@ -51,7 +51,7 @@ These would be separate, optional programs in Rust with no runtime dependencies 
 
 ## Integrations
 
-- **FXBot plugin.** A read-only, advisory SpudGuard plugin for FXBot has been submitted upstream as pull request #27 to `iammrduncan/fxbot`. It can show case summaries and answer questions. It cannot approve, contain or change anything. It is not part of SpudGuard 1.0.0, and it is available only once FXBot's maintainers accept it.
+- **FXBot plugin.** A separate, standalone read-only and advisory SpudGuard plugin for FXBot ([`ThePotatoLordsLaboratory/fxbot-plugin-spudguard`](https://github.com/ThePotatoLordsLaboratory/fxbot-plugin-spudguard)) is now listed in FXBot `0.16.0+` under **Plugins → Browse → Listed**. It can show case summaries and answer questions, and cannot approve, contain or change anything. It remains separate from SpudGuard core.
 
 ## Safety work still ahead
 

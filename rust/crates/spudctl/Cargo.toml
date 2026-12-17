@@ -25,6 +25,7 @@ spud-execd = { path = "../spud-execd" }
 spud-core = { path = "../spud-core" }
 spud-cases = { path = "../spud-cases" }
 spud-backup = { path = "../spud-backup" }
+spud-intel = { path = "../spud-intel" }
 spud-proto = { workspace = true, features = ["serde-json"] }
 spud-store.workspace = true
 rusqlite.workspace = true

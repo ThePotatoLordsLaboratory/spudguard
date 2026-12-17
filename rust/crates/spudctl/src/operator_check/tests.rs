@@ -14,6 +14,7 @@ mod case_custody;
 mod case_retrospective_refresh;
 mod fixtures;
 mod linked_queue;
+mod ops_producers;
 mod restore_drill;
 
 const NOW: i64 = 1_800_000_000;

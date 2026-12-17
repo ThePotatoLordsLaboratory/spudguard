@@ -199,10 +199,10 @@ fn every_class_seen_from_the_gateway_has_a_fixed_name() {
         ("107", "wan_status", "medium"),
         ("200", "ips_detection", "medium"),
         ("203", "firewall_policy", "medium"),
-        ("400", "client_lifecycle", "medium"),
-        ("401", "client_lifecycle", "medium"),
-        ("402", "client_lifecycle", "medium"),
-        ("403", "client_lifecycle", "medium"),
+        ("400", "client_lifecycle", "low"),
+        ("401", "client_lifecycle", "low"),
+        ("402", "client_lifecycle", "low"),
+        ("403", "client_lifecycle", "low"),
         ("404", "client_lifecycle", "low"),
         ("510", "software_update", "medium"),
         ("520", "vpn_session", "medium"),
@@ -247,10 +247,10 @@ fn uncertain_or_unseen_classes_stay_unclassified() {
 
 #[test]
 fn naming_does_not_change_retention() {
-    for class in ["404", "545", "546", "548", "549"] {
+    for class in ["400", "401", "402", "403", "404", "545", "546", "548", "549"] {
         assert!(unifi::retention_only(class), "{class}");
     }
-    for class in ["107", "200", "203", "400", "401", "402", "403", "510", "520", "521", "544", "547", "575", "576", "578"] {
+    for class in ["107", "200", "203", "510", "520", "521", "544", "547", "575", "576", "578"] {
         assert!(!unifi::retention_only(class), "{class}");
     }
 }
@@ -365,12 +365,15 @@ fn version_2_names_every_known_class_with_todays_severity() {
         assert_eq!(member(&p.event, "detector_severity"), member(&v1, "detector_severity"), "{class}");
         assert_eq!(p.event.contains_key("ips"), class == "200", "{class}");
         assert_eq!(native::validate_unifi(&Value::Object(p.event.clone())).unwrap(), p.event, "{class}");
-        // The manager's admission refuses exactly the same classes as retention-only.
+        // The manager's admission refuses validator-level retention-only classes; receiver-level
+        // routine client lifecycle classes 400..=403 are omitted from `unifi.jsonl` by `spud-feeds`.
         let admit = |e: &spud_proto::Map| {
             native::validate_for_admission(&Value::Object(e.clone()), "unifi-cef-v1", &[], 0.0).err().map(|e| e.code())
         };
         assert_eq!(admit(&p.event), admit(&v1), "{class}");
-        assert_eq!(admit(&p.event).is_some(), unifi::retention_only(class), "{class}");
+        if !matches!(class, "400" | "401" | "402" | "403") {
+            assert_eq!(admit(&p.event).is_some(), unifi::retention_only(class), "{class}");
+        }
     }
 }
 

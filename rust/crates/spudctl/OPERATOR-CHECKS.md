@@ -1,10 +1,11 @@
-# Offline operator checks
+# Offline operator checks and producers
 
-Eight commands: six checks, and two refreshes for a timer. Each reads what it is pointed at and
+Eleven commands: six checks, two refreshes for a timer, and three offline producers (`backup-evidence-record`,
+`posture-eval` and `intel-bundle`). Each reads what it is pointed at and
 answers. None of them signs, approves, executes, releases or closes anything, changes a backup or a
 case store, or uses the network. `backup-restore-drill` alone restores files, into an empty
-directory given to it for that. The refreshes alone replace a file: the snapshot a console page
-shows. Paths are absolute. The answer is plain English, or one canonical JSON document with `--json`.
+directory given to it for that. The refreshes and producers replace only the private files their
+`--output` or `--out-dir` names. Paths are absolute. The answer is plain English, or one canonical JSON document with `--json`.
 
 ```text
 spudctl readiness-check --input FILE [--json] [--output-snapshot NEW_FILE]
@@ -21,6 +22,13 @@ spudctl backup-posture-refresh --evidence-dir DIR --max-backup-age-secs N --max-
                              --max-restore-age-secs N --output FILE [--untrusted-clock] [--json]
 spudctl case-retrospective-refresh --cases-db FILE --case ID --case ID [--case ID ...]
                              [--window-secs N] --output FILE [--json]
+spudctl backup-evidence-record --backup-dir DIR (--target-id ID|--target-digest SHA256)
+                             (--vault-id ID|--vault-digest SHA256) --writable-by-target yes|no|unknown
+                             --shares-root-key yes|no|unknown --distinct-custody yes|no|unknown
+                             [--verified yes|no|unknown] [--verified-independent yes|no|unknown]
+                             [--restore-evidence FILE] --output FILE [--json]
+spudctl posture-eval         --pack FILE --snapshot FILE --output FILE [--untrusted-clock] [--json]
+spudctl intel-bundle         --input FILE --out-dir DIR --name STEM [--json]
 ```
 
 | Exit | `readiness-check` | `recovery-check` | `canary-check` | `backup-posture-check` |
@@ -330,3 +338,44 @@ A 3 means that a link which is not shown may still exist. The reasons are printe
 
 Principals and file digests are not compared, because no record in a queue holds one. Asking for
 them would make every answer a 3.
+
+## The offline producers
+
+| Exit | `backup-evidence-record` | `posture-eval` | `intel-bundle` |
+|---|---|---|---|
+| 0 | canonical `spudguard.backup-evidence.v1` written (`0600`) and verified | evaluated clean (`pass`, fresh evidence, no findings, trusted clock); canonical `spudguard.posture-pack.v1` written (`0600`) | canonical `<stem>.manifest` and `<stem>.data` written (`0600`) and accepted by `IntelEngine` |
+| 2 | **refused**: bad input, missing or corrupt manifest, missing custody flags, unsafe path, or write failure | **refused**: bad input, untrusted clock without `--untrusted-clock`, secret-bearing input, unsafe path, or write failure | **refused**: bad stem, bad input, unsafe path, or rejected bundle |
+| 3 | | evaluated with findings, stale or expired evidence, or `--untrusted-clock` (canonical report still written `0600`) | |
+
+### `backup-evidence-record`
+
+Reads `last-backup.json` and `snapshots/<snapshot>/manifest.json` from a `spudd backup-live --out`
+directory read-only, verifies the manifest's self-digest, and atomically replaces `--output` (`0600`,
+outside `--backup-dir`) with canonical `spudguard.backup-evidence.v1` bytes ready for
+`backup-posture-refresh --evidence-dir`.
+
+* Target and vault identities come from `--target-id` / `--target-digest` and `--vault-id` /
+  `--vault-digest` (a 64-lowercase-hex value is used as a digest; any other valid label is hashed
+  with SHA-256; zero digests and `backup-restore-drill`'s unstated placeholders are refused).
+* Custody is never defaulted: `--writable-by-target`, `--shares-root-key` and `--distinct-custody`
+  are all required (`yes|no|unknown`).
+* `--verified` defaults to `unknown` (not recorded) and `--verified-independent` defaults to `no`.
+  `--restore-evidence` optionally merges a canonical `spudguard.backup-evidence.v1` restore
+  attestation matching the live manifest's exact `digest`, refusing any mismatch (note that
+  `backup-restore-drill` currently targets v1 archives and coexists separately in `--evidence-dir`).
+* `written_at` is recorded only when `/run/spudguard/timesync.json` qualifies the host clock.
+
+### `posture-eval`
+
+Evaluates an owner `spudguard.posture-pack.declared.v1` (`--pack`) against an observed
+`spudguard.posture-pack.snapshot.v1` (`--snapshot`) via `spud_intel::posture_pack::PosturePack::evaluate`,
+verifies the report parses back through `PostureReport::parse`, and atomically replaces `--output`
+(`0600`) for the console's `/posture` page (`posture_pack_input`). Without `/run/spudguard/timesync.json`,
+evaluation is refused unless `--untrusted-clock` is given, which degrades the exit code to `3`.
+
+### `intel-bundle`
+
+Reads a bounded owner-only JSON document (`metadata` and `records`, optionally carrying
+`"schema": "spudguard.intel-bundle-input.v1"`) and writes `<stem>.data` and `<stem>.manifest` (`0600`)
+into `--out-dir` (`0700`, no symlinks) via `spud_intel::bundle_writer::write_threat_brief_bundle`.
+`--name` must match `[A-Za-z0-9][A-Za-z0-9_-]{0,63}` (no `/`, `..` or `.`).

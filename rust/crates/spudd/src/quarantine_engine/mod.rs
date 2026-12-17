@@ -31,6 +31,7 @@
 //! decision is the response crate's, and every release is recorded with who and why.
 
 pub mod drivers;
+pub mod repair_door;
 pub mod repair_runner;
 pub mod site_facts;
 pub mod store;

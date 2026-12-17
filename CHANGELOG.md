@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.2 - 2026-12-15
+
+Maintenance and hardening release adding the first-class forced-command SSH repair-door helper, Linux `nftables` quarantine kernel hardening, offline operator evidence producers, feed noise reductions and read-only console operator guides.
+
+### Quarantine, SSH repair door and kernel hardening
+
+- **First-class SSH repair-door helper (`spudd repair-door`):** Ships a zero-shell forced-command SSH helper for managed Linux hosts and gateways supporting `probe` (`spudguard-network-host probe`), confined Line 3 inspection and exact-undo repair (`line3`, fenced away from the owner-only `0700` vault and `nft` binary), and opt-in `--allow-nft` isolation that re-generates canonical `nft -f -` scripts server-side, refuses script mismatches, and confirms state empirically via `nft list set`.
+- **Bidirectional Linux `nftables` escape hatch (`spud-execd`):** Fixed `HostLocal` (`input`/`output`) and `GatewayForward` (`forward`) chain generation so both outbound sensor uplink and new inbound manager SSH/repair-door and `nft release` connections stay open before drops while all other peers and unlisted ports remain blocked.
+- **Lazy `nf_conntrack` survival on Linux `>= 5.1`:** Added stateless non-SYN `ACK` reply rules (`tcp sport { ports } tcp flags & (syn|ack) == ack accept`) so pre-existing SSH and sensor sessions survive mid-stream `nf_conntrack` hook attachment (`nf_ct_netns_get`) on hosts without prior `ct` rules while still blocking any new `SYN` to unlisted ports.
+- **RFC 4861 IPv6 Neighbor Discovery under `HostLocal`:** Keeps on-link IPv6 `NS`/`NA`/`RA` inbound and kernel-only `NS`/`NA` outbound (`ip6 hoplimit 255`, `icmpv6 code 0`) open after dropping userspace-socket traffic (`meta skuid 0-4294967294`) sourced from `@quarantined_v6`, preserving neighbor unreachability detection without permitting raw-socket ICMPv6 exfiltration or rogue Router Advertisements.
+
+### Operator tooling, feeds and console
+
+- **Offline `spudctl` producers:** Added `spudctl backup-evidence-record`, `spudctl posture-eval`, and `spudctl intel-bundle` with fail-closed validation and honest trust-domain/custody recording.
+- **Signal-to-noise alignment:** Moved UniFi `400`–`403` client connect/roam/disconnect lifecycle traffic to `retention_only` across `spud-feeds` and `spud-ingest` while preserving device context, and handled SSH `5762` (connection reset) and `5745` (disconnected tunnel) cleanly in `spudd`'s review gatherer.
+- **Read-only console operator guides (`spud-console`):** Added collapsible, zero-script operator setup folds for forced-command `spudd repair-door` (`#repair-door-setup`) in Quarantine settings and real `spudd`/`spudctl` backup verification and posture refresh commands (`#backup-evidence-commands`) on `/backups/posture`.
+
 ## 1.0.1 - 2026-12-14
 
 Maintenance release adding full OAuth model sign-in across providers and fixing live log-rotation and file-lock reliability.

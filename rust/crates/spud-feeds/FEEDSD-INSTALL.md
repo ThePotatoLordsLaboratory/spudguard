@@ -668,8 +668,10 @@ points), no file, no new member in `health.json`, every other output byte for by
 (`exact_unifi` in `spud_ingest::native`, which `unifi::project_as` runs on every event) and exactly
 eight keys in a gateway context record (`check_gateway_context`); a further key in either is refused
 as `invalid_schema`. So the device facts are never added to an event or to the context record. With
-`device_output` set, each written event whose message named a usable device fact gets one
-`spudguard.gateway-device-context.v1` record beside it, joined by `event_id`:
+`device_output` set, each accepted gateway message (including retention-only client lifecycle
+classes `400` to `404`, which are omitted from `unifi.jsonl` unless `write_retention_only` is set)
+whose message named a usable device fact gets one `spudguard.gateway-device-context.v1` record,
+carrying its projected `event_id`:
 
 ```json
 {"schema":"spudguard.gateway-device-context.v1","id":"gdv-…sha256 of schema and event id…","event_id":"evt-…",
@@ -701,8 +703,8 @@ block's destination. The names were taken from the gateway's own messages (names
 the keys across classes and `device_classes` gives the counts for each class. A refused record increments
 `device_record_invalid`.
 
-The receiver offers device records only after the base event has been appended and synced and its
-input cursor committed. The writer has a queue of 1,024 records. Its private health member
+The receiver offers device records only after any written base events in the batch have been
+appended and synced and the input cursor committed. The writer has a queue of 1,024 records. Its private health member
 `device_output` reports `queued`, `appended` and `synced`, plus accepted losses
 (`dropped_write_failed` and `dropped_shutdown`) and refused offers (`dropped_queue_full` and
 `refused_unavailable`). Writer states are `starting`, `active`, `off` and `exited`. An off writer
@@ -710,8 +712,10 @@ reports its reason in `last_error`, including panics and shutdown timeouts. The 
 I/O faults after 30 seconds. It counts a rotated prefix as synced only if publication of its
 rotation name was confirmed. Reopen clears `last_error` and retains lifetime error and write counts.
 Shutdown persists the base outputs, UDP times and health before waiting for the writer. Records still
-outstanding at the deadline have unconfirmed durability. A consumer can deduplicate by record ID
-and must require an admitted base event before joining a record.
+outstanding at the deadline have unconfirmed durability. A consumer can deduplicate by record ID;
+records for retention-only lifecycle classes (`400` to `404`) stand on their own when
+`write_retention_only` is off, while records joined to a queued security event must require an
+admitted base event.
 
 Use a distinct device output name. The namespace check rejects equal paths and ancestor overlaps,
 including rotation slots, temporary output names, recorded inputs, collector credentials,

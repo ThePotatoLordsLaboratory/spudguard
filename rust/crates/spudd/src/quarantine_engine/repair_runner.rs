@@ -158,7 +158,7 @@ fn refuse(code: &str) -> QuarantineToolResult {
     QuarantineToolResult::new(false, code, "", None)
 }
 
-fn is_lease_slug(s: &str) -> bool {
+pub(crate) fn is_lease_slug(s: &str) -> bool {
     let b = s.as_bytes();
     (4..=64).contains(&b.len())
         && b.first().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
@@ -234,7 +234,7 @@ fn bind_once(cell: &OnceLock<String>, lease_id: &str) -> Result<(), &'static str
 }
 
 /// Whether `id` is an undo handle of `lease_id` (`undo-<lease_id>-<seq>`).
-fn undo_id_of_lease(id: &str, lease_id: &str) -> bool {
+pub(crate) fn undo_id_of_lease(id: &str, lease_id: &str) -> bool {
     id.strip_prefix("undo-")
         .and_then(|rest| rest.strip_prefix(lease_id))
         .and_then(|rest| rest.strip_prefix('-'))
@@ -312,6 +312,9 @@ impl LocalConfinedExecutor {
                 }
                 _ => return Err("invalid_target"),
             }
+        }
+        if real == self.vault_dir || real.starts_with(&self.vault_dir) {
+            return Err("refused_protected_target");
         }
         Ok(real)
     }
@@ -735,12 +738,16 @@ impl LocalConfinedExecutor {
                 if m.file_type().is_symlink() {
                     continue;
                 }
+                let entry_path = entry.path();
+                if entry_path == self.vault_dir || entry_path.starts_with(&self.vault_dir) {
+                    continue;
+                }
                 if m.is_dir() {
                     if depth < RECENT_MAX_DEPTH {
-                        stack.push((entry.path(), depth + 1));
+                        stack.push((entry_path, depth + 1));
                     }
                 } else if m.is_file() {
-                    found.push((m.mtime(), m.len(), entry.path()));
+                    found.push((m.mtime(), m.len(), entry_path));
                 }
             }
             if visited > RECENT_MAX_VISITED {

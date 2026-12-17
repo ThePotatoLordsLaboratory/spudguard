@@ -207,7 +207,7 @@ fn v1_of(class: &str) -> spud_proto::Map {
         "545" | "546" | "548" | "549" => (format!("Configuration audit event {class}"), "configuration_audit", "observed"),
         _ => ("Unclassified UniFi event".to_owned(), "unclassified", "observed"),
     };
-    let low = matches!(class, "404" | "545" | "546" | "548" | "549");
+    let low = matches!(class, "400" | "401" | "402" | "403" | "404" | "545" | "546" | "548" | "549");
     m.insert("signature_id".into(), Value::from(class));
     m.insert("signature".into(), Value::from(signature));
     m.insert("category".into(), Value::from(category));
@@ -314,9 +314,9 @@ fn version_2_records_are_accepted_with_todays_severity_and_retention() {
     assert_eq!(text_of(&v2_of("545"), "category"), "configuration_audit");
     assert_eq!(text_of(&v2_of("545"), "detector_severity"), "low");
     assert_eq!(text_of(&v2_of("11"), "signature"), "Unclassified UniFi event");
-    // Every table severity is today's rule (retention-only classes low, all others medium).
+    // Every table severity follows the retention rule (retention-only classes low, all others medium).
     for c in native::UNIFI_CLASS_NAMES {
-        let low = matches!(c.class, "404" | "545" | "546" | "548" | "549");
+        let low = matches!(c.class, "400" | "401" | "402" | "403" | "404" | "545" | "546" | "548" | "549");
         assert_eq!(c.detector_severity, if low { "low" } else { "medium" }, "{}", c.class);
     }
     // Class-200 details may each be null.
@@ -409,4 +409,51 @@ fn malformed_version_2_records_are_refused() {
     let mut forged = v2_of("544");
     forged.insert("src_port".into(), Value::from(80));
     assert_eq!(native::validate_unifi(&Value::Object(forged)).unwrap_err().code(), "invalid_event_hash");
+}
+
+#[test]
+fn unifi_client_lifecycle_classes_are_low_retention_only_while_security_classes_admit() {
+    for class in ["400", "401", "402", "403", "404"] {
+        let entry = native::unifi_class_name(class).unwrap();
+        assert_eq!(entry.category, "client_lifecycle", "{class}");
+        assert_eq!(entry.detector_severity, "low", "{class}");
+        assert_eq!(native::unifi_v2_fixed(class).3, "low", "{class}");
+
+        for (label, record) in [("v1", v1_of(class)), ("v2", v2_of(class))] {
+            let validated = native::validate_unifi(&Value::Object(record.clone())).unwrap();
+            assert_eq!(text_of(&validated, "detector_severity"), "low", "{class} {label}");
+            assert_eq!(native::queue_priority(&validated).unwrap(), 25, "{class} {label}");
+
+            let err =
+                native::validate_for_admission(&Value::Object(record.clone()), "unifi-cef-v1", &[], 0.0).unwrap_err();
+            assert_eq!(err.code(), "retention_only_event", "{class} {label}");
+
+            let mut raised = record;
+            raised.insert("detector_severity".into(), Value::from("medium"));
+            assert_eq!(
+                native::validate_unifi(&signed(raised)).unwrap_err().code(),
+                "invalid_fixed_fields",
+                "{class} {label} raised"
+            );
+        }
+    }
+
+    let f = class_200_fixture();
+    let v1_200_ips = f.get("event").and_then(Value::as_object).unwrap().clone();
+    for (label, record) in [
+        ("200-v1-ips", v1_200_ips),
+        ("200-v2", v2_of("200")),
+        ("203-v1", v1_of("203")),
+        ("203-v2", v2_of("203")),
+        ("520-v2", v2_of("520")),
+        ("521-v2", v2_of("521")),
+        ("544-v2", v2_of("544")),
+        ("547-v2", v2_of("547")),
+    ] {
+        assert_eq!(text_of(&record, "detector_severity"), "medium", "{label}");
+        let admitted =
+            native::validate_for_admission(&Value::Object(record.clone()), "unifi-cef-v1", &[], 0.0).unwrap();
+        assert_eq!(admitted, record, "{label}");
+        assert_eq!(native::queue_priority(&admitted).unwrap(), 50, "{label}");
+    }
 }

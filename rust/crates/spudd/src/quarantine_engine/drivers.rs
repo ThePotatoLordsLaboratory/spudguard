@@ -314,8 +314,8 @@ pub fn ssh_argv(dest: &SshDestination, key_path: &Path, known_hosts: &Path, word
 }
 
 /// Run `program` with `args` (no shell), `stdin` written to it, and at most
-/// [`MAX_PROGRAM_OUTPUT_BYTES`] of its standard output kept. Fails on timeout or a non-zero exit.
-pub(crate) async fn run_program(program: &Path, args: &[String], stdin: &[u8], timeout: Duration) -> Result<Vec<u8>, String> {
+/// [`MAX_PROGRAM_OUTPUT_BYTES`] of its standard output kept. Returns `(exited_zero, exit_code, stdout)`.
+async fn run_program_with_status(program: &Path, args: &[String], stdin: &[u8], timeout: Duration) -> Result<(bool, i32, Vec<u8>), String> {
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(args)
         .env_clear()
@@ -339,10 +339,19 @@ pub(crate) async fn run_program(program: &Path, args: &[String], stdin: &[u8], t
         let status = child.wait().await.map_err(|_| "program_wait_failed".to_owned())?;
         Ok::<_, String>((status, out))
     };
-    let (status, mut out) = tokio::time::timeout(timeout, run).await.map_err(|_| "program_timeout".to_owned())??;
-    out.truncate(MAX_PROGRAM_OUTPUT_BYTES);
-    if !status.success() {
-        return Err(format!("program_exit_{}", status.code().unwrap_or(-1)));
+    let (status, out) = tokio::time::timeout(timeout, run).await.map_err(|_| "program_timeout".to_owned())??;
+    if out.len() > MAX_PROGRAM_OUTPUT_BYTES {
+        return Err("program_output_too_large".to_owned());
+    }
+    Ok((status.success(), status.code().unwrap_or(-1), out))
+}
+
+/// Run `program` with `args` (no shell), `stdin` written to it, and at most
+/// [`MAX_PROGRAM_OUTPUT_BYTES`] of its standard output kept. Fails on timeout or a non-zero exit.
+pub(crate) async fn run_program(program: &Path, args: &[String], stdin: &[u8], timeout: Duration) -> Result<Vec<u8>, String> {
+    let (ok, code, out) = run_program_with_status(program, args, stdin, timeout).await?;
+    if !ok {
+        return Err(format!("program_exit_{code}"));
     }
     Ok(out)
 }
@@ -435,7 +444,7 @@ pub(crate) fn confirm_ubus_result(data: &serde_json::Value, action: DriverAction
 pub(crate) fn lists_address(out: &[u8], ip: std::net::IpAddr) -> bool {
     let text = String::from_utf8_lossy(out);
     let want = ip.to_canonical();
-    text.split(|c: char| !(c.is_ascii_hexdigit() || c == '.' || c == ':'))
+    text.split(|c: char| c.is_ascii_whitespace() || matches!(c, ',' | '{' | '}' | ';'))
         .filter(|t| !t.is_empty())
         .any(|t| t.parse::<std::net::IpAddr>().is_ok_and(|a| a.to_canonical() == want))
 }
@@ -591,14 +600,47 @@ impl UniversalNetworkHostDriver {
         self.send(host, base, spec.method, &spec.path, body, auth).await
     }
 
-    async fn run_ssh(&self, host: &NetworkHostConfig, dest: &SshDestination, words: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
+    async fn run_ssh_with_status(&self, host: &NetworkHostConfig, dest: &SshDestination, words: &[&str], stdin: &[u8]) -> Result<(bool, i32, Vec<u8>), String> {
         let key = self.key_path(host)?.ok_or_else(|| "secret_sha256_required".to_owned())?;
         // The key must exist, be owner-only and match its digest before ssh is handed its path.
         self.load_secret(host)?;
         let known_hosts = self.keys_dir.join(SSH_KNOWN_HOSTS_FILE);
         check_private_file(&known_hosts, ModeRule::OwnerOnly).map_err(|e| format!("known_hosts_{}", e.code()))?;
         let argv = ssh_argv(dest, &key, &known_hosts, words)?;
-        run_program(&self.ssh_program, &argv, stdin, self.program_timeout).await
+        run_program_with_status(&self.ssh_program, &argv, stdin, self.program_timeout).await
+    }
+
+    async fn run_ssh(&self, host: &NetworkHostConfig, dest: &SshDestination, words: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
+        let (ok, code, out) = self.run_ssh_with_status(host, dest, words, stdin).await?;
+        if !ok {
+            return Err(format!("program_exit_{code}"));
+        }
+        Ok(out)
+    }
+
+    /// One forced-command SSH call with discrete `words`, whose answer may be
+    /// `{"ok":bool,"provider_ref":…,"detail":…}` (even on a non-zero refusal exit).
+    async fn ssh_json_words(
+        &self,
+        host: &NetworkHostConfig,
+        dest: &SshDestination,
+        words: &[&str],
+        request: &serde_json::Value,
+    ) -> Result<(Option<String>, Option<serde_json::Value>), String> {
+        let body = serde_json::to_vec(request).map_err(|_| "ssh_request_invalid".to_owned())?;
+        let (ok, code, out) = self.run_ssh_with_status(host, dest, words, &body).await?;
+        let text = String::from_utf8_lossy(&out);
+        let answer = json_of(text.trim());
+        if let Some(a) = &answer
+            && a.get("ok").and_then(serde_json::Value::as_bool) == Some(false)
+        {
+            return Err("ssh_helper_refused".to_owned());
+        }
+        if !ok {
+            return Err(format!("program_exit_{code}"));
+        }
+        let provider_ref = answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
+        Ok((provider_ref, answer))
     }
 
     /// One forced-command SSH call whose answer may be `{"ok":bool,"provider_ref":…,"detail":…}`.
@@ -609,17 +651,7 @@ impl UniversalNetworkHostDriver {
         action: &str,
         request: &serde_json::Value,
     ) -> Result<(Option<String>, Option<serde_json::Value>), String> {
-        let body = serde_json::to_vec(request).map_err(|_| "ssh_request_invalid".to_owned())?;
-        let out = self.run_ssh(host, dest, &[action], &body).await?;
-        let text = String::from_utf8_lossy(&out);
-        let answer = json_of(text.trim());
-        if let Some(a) = &answer
-            && a.get("ok").and_then(serde_json::Value::as_bool) == Some(false)
-        {
-            return Err("ssh_helper_refused".to_owned());
-        }
-        let provider_ref = answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
-        Ok((provider_ref, answer))
+        self.ssh_json_words(host, dest, &[action], request).await
     }
 
     fn ssh_request(host: &NetworkHostConfig, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>) -> Result<serde_json::Value, String> {
@@ -932,6 +964,40 @@ impl UniversalNetworkHostDriver {
 
     // ---- Linux nftables ------------------------------------------------------------------
 
+    fn nft_placement_code(placement: NftPlacement) -> &'static str {
+        match placement {
+            NftPlacement::GatewayForward => "gateway_forward",
+            NftPlacement::HostLocal => "host_local",
+        }
+    }
+
+    fn nft_ssh_request(
+        target: &QuarantineTarget,
+        action: DriverAction,
+        placement: NftPlacement,
+        script: Option<&str>,
+        provider_ref: Option<&str>,
+    ) -> Result<serde_json::Value, String> {
+        let ip = target.target_ip.map(|i| i.to_canonical()).ok_or_else(|| "target_ip_missing".to_owned())?;
+        let protected_ips: Vec<String> = target.protected_ips.iter().map(|p| p.to_canonical().to_string()).collect();
+        Ok(json!({
+            "schema": SSH_HELPER_SCHEMA,
+            "kind": NetworkHostKind::LinuxNftables.code(),
+            "action": action_word(action),
+            "placement": Self::nft_placement_code(placement),
+            "lease_id": target.lease_id,
+            "host_id": target.host_id,
+            "target_ip": ip.to_string(),
+            "lease_secs": target.lease_secs,
+            "manager_ip": target.manager_ip.to_canonical().to_string(),
+            "manager_allowed_ports": target.manager_allowed_ports,
+            "protected_ips": protected_ips,
+            "reason_code": target.reason_code,
+            "script": script,
+            "provider_ref": provider_ref,
+        }))
+    }
+
     /// `nft list set` of the quarantine set holding `ip`, run locally.
     async fn nft_local_lists(&self, ip: std::net::IpAddr) -> Result<bool, String> {
         let set = if ip.is_ipv4() { spud_execd::quarantine_host::NFT_SET_V4 } else { spud_execd::quarantine_host::NFT_SET_V6 };
@@ -968,14 +1034,27 @@ impl UniversalNetworkHostDriver {
                 }
             },
             Route::Ssh(dest) => {
-                let out = self.run_ssh(host, dest, &["nft", action_word(action)], script.as_deref().unwrap_or_default().as_bytes()).await?;
+                let request = Self::nft_ssh_request(target, action, placement, script.as_deref(), provider_ref)?;
+                let (reference, answer) = self.ssh_json_words(host, dest, &["nft", action_word(action)], &request).await?;
+                let reference = reference.or_else(|| provider_ref.map(str::to_owned));
+                let map = answer.as_ref().and_then(serde_json::Value::as_object);
+                let same_ip = map
+                    .and_then(|a| a.get("target_ip"))
+                    .and_then(serde_json::Value::as_str)
+                    .and_then(|s| s.parse::<std::net::IpAddr>().ok())
+                    .is_some_and(|a| a.to_canonical() == ip);
                 if action == DriverAction::Status {
-                    let present = lists_address(&out, ip);
-                    return Ok(outcome(present, true, None, format!("nftables over SSH: present={present}")));
+                    let same_action = map.and_then(|a| a.get("action")).and_then(serde_json::Value::as_str) == Some("status");
+                    let same_lease = map.and_then(|a| a.get("lease_id")).and_then(serde_json::Value::as_str) == Some(target.lease_id.as_str());
+                    let helper_confirmed = map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
+                    let present_opt = map.and_then(|a| a.get("quarantined")).and_then(serde_json::Value::as_bool);
+                    let confirmed = same_action && same_lease && same_ip && helper_confirmed && present_opt.is_some();
+                    let present = if confirmed { present_opt.unwrap_or(false) } else { false };
+                    return Ok(outcome(present, confirmed, reference, format!("nftables over SSH: present={present}")));
                 }
-                let listed = self.run_ssh(host, dest, &["nft", "status"], b"").await.map(|o| lists_address(&o, ip));
-                let confirmed = matches!(listed, Ok(present) if present == expect_present);
-                Ok(changed(action, confirmed, None, format!("nftables over SSH: {} (confirmed={confirmed})", action_word(action))))
+                let helper_confirmed = map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
+                let confirmed = same_ip && helper_confirmed && confirm_answer(answer.as_ref(), action, &target.lease_id);
+                Ok(changed(action, confirmed, reference, format!("nftables over SSH: {} (confirmed={confirmed})", action_word(action))))
             }
             Route::Http(base) => {
                 let auth = self.http_auth(host, now)?;
@@ -1355,7 +1434,18 @@ impl UniversalNetworkHostDriver {
                 Ok(outcome(false, false, None, format!("local nft answered: {version}")))
             }
             Route::Ssh(dest) => {
-                self.run_ssh(host_cfg, &dest, &["probe"], b"").await?;
+                let out = self.run_ssh(host_cfg, &dest, &["probe"], b"").await?;
+                let trimmed = String::from_utf8_lossy(&out);
+                if let Some(obj) = json_of(trimmed.trim()).and_then(|v| v.as_object().cloned()) {
+                    if obj.get("ok").and_then(serde_json::Value::as_bool) == Some(false) {
+                        return Err("ssh_probe_refused".to_owned());
+                    }
+                    if host_cfg.kind == NetworkHostKind::LinuxNftables
+                        && obj.get("allow_nft").and_then(serde_json::Value::as_bool) == Some(false)
+                    {
+                        return Err("ssh_nft_mode_disabled".to_owned());
+                    }
+                }
                 Ok(outcome(false, false, None, "SSH helper answered"))
             }
             Route::Http(base) => {

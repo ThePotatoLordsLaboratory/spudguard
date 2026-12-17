@@ -41,11 +41,14 @@ macro_rules! words {
     };
 }
 
+mod backup_evidence_record;
 mod backup_posture;
 mod backup_posture_refresh;
 mod canary;
 mod case_custody;
 mod case_retrospective_refresh;
+mod intel_bundle;
+mod posture_eval;
 mod readiness;
 mod recovery;
 mod restore_drill;
@@ -53,7 +56,7 @@ mod restore_drill;
 mod tests;
 
 /// The commands.
-pub const VERBS: [&str; 8] = [
+pub const VERBS: [&str; 11] = [
     "readiness-check",
     "recovery-check",
     "canary-check",
@@ -62,22 +65,27 @@ pub const VERBS: [&str; 8] = [
     "case-custody-audit",
     "backup-posture-refresh",
     "case-retrospective-refresh",
+    "backup-evidence-record",
+    "posture-eval",
+    "intel-bundle",
 ];
 /// Most arguments one of them takes, the command included.
 pub fn max_args(verb: &str) -> usize {
     match verb {
         // Sixteen cases.
         "case-retrospective-refresh" => 40,
+        "backup-evidence-record" => 22,
         "case-custody-audit" => 14,
         "backup-posture-refresh" => 13,
         "backup-posture-check" => 12,
         "backup-restore-drill" => 11,
-        "recovery-check" => 8,
+        "posture-eval" => 9,
+        "recovery-check" | "intel-bundle" => 8,
         _ => 6,
     }
 }
 /// Usage.
-pub const USAGE: &str = "readiness-check --input FILE [--json] [--output-snapshot NEW_FILE] (exit 0 allow for approval, 3 hold, 4 refuse, 2 not evaluated)\nrecovery-check --input FILE [--scenario CODE|auto] [--json] [--output-snapshot NEW_FILE] (exit 0 fully recovered, 4 released but credentials pending, 3 otherwise not recovered, 2 not evaluated)\ncanary-check --config SENSOR_TOML [--json] (exit 0 valid, 2 refused)\nbackup-posture-check --input FILE --max-backup-age-secs N --max-verify-age-secs N --max-restore-age-secs N [--json] [--output-snapshot NEW_FILE] (exit 0 restore-proven, current and in independent custody, 4 good only in not_independent_trust_domain, 3 otherwise not proven, 2 not evaluated)\nbackup-restore-drill --source BUNDLE_OR_SNAPSHOT_DIR --target-dir EMPTY_0700_DIR --expected-digest SHA256 [--keep-restored] [--json] [--output-evidence NEW_FILE] (exit 0 drill passed, 3 drill failed, 2 no drill)\ncase-custody-audit --db FILE [--archive-dir DIR] [--segments-dir DIR] [--closing-db FILE] [--baseline EARLIER_SNAPSHOT] [--json] [--output-snapshot NEW_FILE] (exit 0 no anomaly, 3 anomalies or not everything read, 2 not evaluated)\nbackup-posture-refresh --evidence-dir DIR --max-backup-age-secs N --max-verify-age-secs N --max-restore-age-secs N --output FILE [--untrusted-clock] [--json] (exit 0 restore-proven, current and in independent custody, 4 stale or degraded, 3 failed, missing, unknown or not independent, 2 refused)\ncase-retrospective-refresh --cases-db FILE --case ID --case ID [--case ID ...] [--window-secs N] --output FILE [--json] (exit 0 complete, 3 incomplete, 2 refused)\nThese eight are offline: they sign, approve, execute and release nothing, and change no backup and no case store. The two refresh commands replace the file --output names. Only backup-restore-drill restores anything, into its target directory.";
+pub const USAGE: &str = "readiness-check --input FILE [--json] [--output-snapshot NEW_FILE] (exit 0 allow for approval, 3 hold, 4 refuse, 2 not evaluated)\nrecovery-check --input FILE [--scenario CODE|auto] [--json] [--output-snapshot NEW_FILE] (exit 0 fully recovered, 4 released but credentials pending, 3 otherwise not recovered, 2 not evaluated)\ncanary-check --config SENSOR_TOML [--json] (exit 0 valid, 2 refused)\nbackup-posture-check --input FILE --max-backup-age-secs N --max-verify-age-secs N --max-restore-age-secs N [--json] [--output-snapshot NEW_FILE] (exit 0 restore-proven, current and in independent custody, 4 good only in not_independent_trust_domain, 3 otherwise not proven, 2 not evaluated)\nbackup-restore-drill --source BUNDLE_OR_SNAPSHOT_DIR --target-dir EMPTY_0700_DIR --expected-digest SHA256 [--keep-restored] [--json] [--output-evidence NEW_FILE] (exit 0 drill passed, 3 drill failed, 2 no drill)\ncase-custody-audit --db FILE [--archive-dir DIR] [--segments-dir DIR] [--closing-db FILE] [--baseline EARLIER_SNAPSHOT] [--json] [--output-snapshot NEW_FILE] (exit 0 no anomaly, 3 anomalies or not everything read, 2 not evaluated)\nbackup-posture-refresh --evidence-dir DIR --max-backup-age-secs N --max-verify-age-secs N --max-restore-age-secs N --output FILE [--untrusted-clock] [--json] (exit 0 restore-proven, current and in independent custody, 4 stale or degraded, 3 failed, missing, unknown or not independent, 2 refused)\ncase-retrospective-refresh --cases-db FILE --case ID --case ID [--case ID ...] [--window-secs N] --output FILE [--json] (exit 0 complete, 3 incomplete, 2 refused)\nbackup-evidence-record --backup-dir DIR (--target-id ID|--target-digest SHA256) (--vault-id ID|--vault-digest SHA256) --writable-by-target yes|no|unknown --shares-root-key yes|no|unknown --distinct-custody yes|no|unknown [--verified yes|no|unknown] [--verified-independent yes|no|unknown] [--restore-evidence FILE] --output FILE [--json] (exit 0 recorded, 2 refused)\nposture-eval --pack FILE --snapshot FILE --output FILE [--untrusted-clock] [--json] (exit 0 pass, 3 findings, stale or degraded, 2 refused)\nintel-bundle --input FILE --out-dir DIR --name STEM [--json] (exit 0 written, 2 refused)\nThese eleven are offline: they sign, approve, execute and release nothing, and change no backup and no case store. The refresh and producer commands replace only the private files their --output or --out-dir names. Only backup-restore-drill restores anything, into its target directory.";
 
 /// What a check answered, in both forms.
 struct Answer {
@@ -107,6 +115,9 @@ fn run(verb: &str, args: &[String], clock: &dyn AuthorityClock) -> (u8, String) 
         "case-custody-audit" => case_custody::check(args),
         "backup-posture-refresh" => backup_posture_refresh::check(args, clock),
         "case-retrospective-refresh" => case_retrospective_refresh::check(args),
+        "backup-evidence-record" => backup_evidence_record::check(args, clock),
+        "posture-eval" => posture_eval::check(args, clock),
+        "intel-bundle" => intel_bundle::check(args, clock),
         _ => Err(rej("unsupported_command")),
     };
     match answer {
@@ -123,6 +134,9 @@ fn refusal(verb: &str, code: &'static str, json: bool) -> String {
         "case-custody-audit" => case_custody::explain(code),
         "backup-posture-refresh" => backup_posture_refresh::explain(code),
         "case-retrospective-refresh" => case_retrospective_refresh::explain(code),
+        "backup-evidence-record" => backup_evidence_record::explain(code),
+        "posture-eval" => posture_eval::explain(code),
+        "intel-bundle" => intel_bundle::explain(code),
         _ => None,
     };
     if json {

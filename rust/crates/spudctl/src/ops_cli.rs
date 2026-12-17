@@ -29,7 +29,11 @@ pub(crate) struct Opts {
 }
 
 pub(crate) fn parse(args: &[String], values: &[&str], flags: &[&str]) -> Result<Opts> {
-    ensure(args.len() <= MAX_ARGS, "invalid_arguments")?;
+    parse_bounded(args, values, flags, MAX_ARGS)
+}
+
+pub(crate) fn parse_bounded(args: &[String], values: &[&str], flags: &[&str], max_args: usize) -> Result<Opts> {
+    ensure(args.len() <= max_args, "invalid_arguments")?;
     let mut o = Opts { values: BTreeMap::new(), flags: Vec::new() };
     let mut it = args.iter();
     while let Some(a) = it.next() {

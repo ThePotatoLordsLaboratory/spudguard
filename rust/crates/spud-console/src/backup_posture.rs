@@ -843,6 +843,20 @@ pub fn render(b: &BackupPosture, now: f64, recent: bool) -> Markup {
         (card("What this cannot tell", Some("The limits the report states"), html! {
             ul { @for (code, words) in LIMITATIONS { li { (words) " " code.wrap { (code) } } } }
             p.fine { "Read-only. The console does not authenticate who wrote the report, and nothing on this page runs, verifies, restores or deletes a backup." }
+            details.fold id="backup-evidence-commands" {
+                summary { "How to verify a backup and refresh this report" }
+                div.fold-body {
+                    p.fine { "Run these operator commands on the manager host (outside the console), then reload this page:" }
+                    pre.cmd { code { "spudd verify-backup --snapshot /path/to/backups/snapshots/<snap-id> --full" } }
+                    pre.cmd { code { "spudctl backup-evidence-record --backup-dir /path/to/backups --target-id <64-hex-or-label> --vault-id <64-hex-or-label> --writable-by-target yes --shares-root-key yes --distinct-custody no --verified yes --output /var/lib/spudguard-backup-evidence/live-backup.json" } }
+                    pre.cmd { code { "spudctl backup-posture-refresh --evidence-dir /var/lib/spudguard-backup-evidence --max-backup-age-secs 93600 --max-verify-age-secs 691200 --max-restore-age-secs 3024000 --output /var/lib/spudguard-reports/backup-posture.json" } }
+                    p.fine {
+                        "Verifying a backup inside the machine's own key domain records " code { "same_root_key_domain" }
+                        " honestly. Reaching stronger vault custody requires a separate vault outside this machine's trust domain plus a disposable restore drill ("
+                        code { "spudctl backup-restore-drill" } ")."
+                    }
+                }
+            }
         }))
     }
 }
