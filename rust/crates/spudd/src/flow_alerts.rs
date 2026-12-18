@@ -585,7 +585,7 @@ mod tests {
                 seen += 1;
             }
         }
-        assert_eq!(seen, 12, "eleven types, one with two shapes");
+        assert_eq!(seen, 15, "fourteen types, one with two shapes");
     }
 
     #[test]
