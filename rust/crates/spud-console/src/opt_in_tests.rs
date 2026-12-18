@@ -32,7 +32,13 @@ fn app(config: Config, mode: CasePageMode) -> axum::Router {
     router_with_views(api, TOKEN.into(), HOST.parse().unwrap(), mode, views).unwrap()
 }
 
-async fn send(app: &axum::Router, method: &str, uri: &str, host: &str, token: Option<&str>) -> (u16, HeaderMap, String) {
+async fn send(
+    app: &axum::Router,
+    method: &str,
+    uri: &str,
+    host: &str,
+    token: Option<&str>,
+) -> (u16, HeaderMap, String) {
     let mut req = axum::http::Request::builder().method(method).uri(uri).header("host", host);
     if let Some(t) = token {
         req = req.header("authorization", format!("Bearer {t}"));
@@ -120,11 +126,17 @@ fn all_on(dir: &Path) -> Config {
         integration_inventory: Some(write(dir, "inventory.json", &inventory(), 0o600)),
         printable_export_input: Some(write(dir, "report.json", &report(), 0o600)),
         notification_backlog_input: Some(write(dir, "backlog.json", &backlog_doc(), 0o600)),
-        action_readiness_input: Some(write(dir, "readiness.json", &action_readiness::tests::allow(NOW as i64 - 60), 0o600)),
+        action_readiness_input: Some(write(
+            dir,
+            "readiness.json",
+            &action_readiness::tests::allow(NOW as i64 - 60),
+            0o600,
+        )),
         recovery_checklist_input: Some(write(dir, "recovery.json", &pending_doc(), 0o600)),
         backup_posture_input: Some(write(dir, "backups.json", &backups_doc(), 0o600)),
         posture_pack_input: Some(write(dir, "posture.json", &posture_doc(), 0o600)),
         case_custody_audit_input: Some(write(dir, "custody.json", &custody_doc(), 0o600)),
+        update_status_input: Some(write(dir, "updates.json", &update_status::tests::sample(NOW - 60, true), 0o600)),
         ..Config::default()
     }
 }
@@ -169,7 +181,21 @@ fn console_headers(headers: &HeaderMap, what: &str) {
 }
 
 fn inert(html: &str, what: &str) {
-    for forbidden in ["<script", "<style", " style=", "<form", "<button", "<input", "<select", "<iframe", "<img", "http-equiv=\"refresh\"", "javascript:", "http://", "https://"] {
+    for forbidden in [
+        "<script",
+        "<style",
+        " style=",
+        "<form",
+        "<button",
+        "<input",
+        "<select",
+        "<iframe",
+        "<img",
+        "http-equiv=\"refresh\"",
+        "javascript:",
+        "http://",
+        "https://",
+    ] {
         assert!(!html.contains(forbidden), "{what}: {forbidden}");
     }
 }
@@ -219,12 +245,16 @@ async fn each_file_turns_on_its_own_page_and_no_other() {
         (only(|c, a| c.integration_inventory = a.integration_inventory.clone()), OptInPage::Integrations),
         (only(|c, a| c.ai_budget_summary = a.ai_budget_summary.clone()), OptInPage::AiBudget),
         (only(|c, a| c.printable_export_input = a.printable_export_input.clone()), OptInPage::PrintableReport),
-        (only(|c, a| c.notification_backlog_input = a.notification_backlog_input.clone()), OptInPage::NotificationBacklog),
+        (
+            only(|c, a| c.notification_backlog_input = a.notification_backlog_input.clone()),
+            OptInPage::NotificationBacklog,
+        ),
         (only(|c, a| c.action_readiness_input = a.action_readiness_input.clone()), OptInPage::Readiness),
         (only(|c, a| c.recovery_checklist_input = a.recovery_checklist_input.clone()), OptInPage::Readiness),
         (only(|c, a| c.backup_posture_input = a.backup_posture_input.clone()), OptInPage::BackupPosture),
         (only(|c, a| c.posture_pack_input = a.posture_pack_input.clone()), OptInPage::Posture),
         (only(|c, a| c.case_custody_audit_input = a.case_custody_audit_input.clone()), OptInPage::Custody),
+        (only(|c, a| c.update_status_input = a.update_status_input.clone()), OptInPage::Updates),
     ] {
         let app = app(config, CasePageMode::Disabled);
         for other in OptInPage::ALL {
@@ -233,7 +263,12 @@ async fn each_file_turns_on_its_own_page_and_no_other() {
         }
         let (_, _, home) = get(&app, "/").await;
         for other in OptInPage::ALL {
-            assert_eq!(home.contains(&format!("href=\"{}\"", other.path())), other == page, "{page:?} on: {}", other.path());
+            assert_eq!(
+                home.contains(&format!("href=\"{}\"", other.path())),
+                other == page,
+                "{page:?} on: {}",
+                other.path()
+            );
         }
     }
 }
@@ -258,6 +293,7 @@ fn the_settings_file_turns_pages_on_only_by_an_absolute_path() {
         ("backup_posture_input", OptInPage::BackupPosture),
         ("posture_pack_input", OptInPage::Posture),
         ("case_custody_audit_input", OptInPage::Custody),
+        ("update_status_input", OptInPage::Updates),
     ] {
         let with = |path: &str| toml::from_str::<Server>(&format!("{base}{key} = '{path}'\n")).unwrap();
         let good = with("/example/private/file.json");
@@ -357,10 +393,20 @@ async fn every_page_has_the_mode_marker_of_its_console() {
             telemetry: Arc::new(crate::telemetry::NoFeeds),
             clock: Arc::new(|| NOW as f64),
         };
-        router_with_views(api, TOKEN.into(), HOST.parse().unwrap(), CasePageMode::LiveShadow, crate::sources::Views::unwired()).unwrap()
+        router_with_views(
+            api,
+            TOKEN.into(),
+            HOST.parse().unwrap(),
+            CasePageMode::LiveShadow,
+            crate::sources::Views::unwired(),
+        )
+        .unwrap()
     };
-    let consoles = MODES.map(|mode| (app(config.clone(), mode), (mode == CasePageMode::LiveShadow).then_some("Mode: Trial."), mode));
-    for (app, word, mode) in consoles.into_iter().chain([(unconnected(), Some("Mode: Unknown."), CasePageMode::LiveShadow)]) {
+    let consoles = MODES
+        .map(|mode| (app(config.clone(), mode), (mode == CasePageMode::LiveShadow).then_some("Mode: Trial."), mode));
+    for (app, word, mode) in
+        consoles.into_iter().chain([(unconnected(), Some("Mode: Unknown."), CasePageMode::LiveShadow)])
+    {
         let (_, _, today) = get(&app, "/").await;
         assert_eq!(fold(&today).is_some(), word.is_some(), "{mode:?}");
         for page in OptInPage::ALL {
@@ -373,7 +419,8 @@ async fn every_page_has_the_mode_marker_of_its_console() {
             assert_eq!(html.matches("class=\"mode-marker\"").count(), 1, "{page:?}");
             assert_eq!(html.matches(crate::live::READ_ONLY).count(), 1, "{page:?}");
             assert!(!html.contains("class=\"banner\"") && !html.contains("Live shadow."), "{page:?}");
-            let header = html.split_once("<header class=\"site-header\">").unwrap().1.split_once("</header>").unwrap().0;
+            let header =
+                html.split_once("<header class=\"site-header\">").unwrap().1.split_once("</header>").unwrap().0;
             assert!(header.contains(OPEN) && header.contains(word), "{page:?}: {header}");
             assert_eq!(fold(&html), fold(&today), "{page:?}: the marker Today has");
         }
@@ -393,7 +440,9 @@ async fn today_ends_with_one_short_list_of_links_that_answer() {
         assert_eq!(card.matches("<a ").count(), OptInPage::ALL.len(), "{mode:?}");
         let mut at = 0;
         for page in OptInPage::ALL {
-            at += card[at..].find(&format!("href=\"{}\"", page.path())).unwrap_or_else(|| panic!("{mode:?} {page:?} out of order"));
+            at += card[at..]
+                .find(&format!("href=\"{}\"", page.path()))
+                .unwrap_or_else(|| panic!("{mode:?} {page:?} out of order"));
             assert_eq!(get(&app, page.path()).await.0, 200, "{mode:?} {page:?}");
         }
         // After everything else on the page, and the navigation itself is unchanged.
@@ -412,15 +461,32 @@ async fn each_page_shows_its_report_and_grants_nothing() {
     let dir = private_dir();
     let app = app(all_on(dir.path()), CasePageMode::Disabled);
     let (_, _, html) = get(&app, "/ai-budget").await;
-    for want in ["Recorded, not live.", ai_budget::NO_AUTHORITY.split('.').next().unwrap(), "receipt-0001", "sg-example-v1", "Serving status not attested.", "Inference limitations", "calls in this window"] {
+    for want in [
+        "Recorded, not live.",
+        ai_budget::NO_AUTHORITY.split('.').next().unwrap(),
+        "receipt-0001",
+        "sg-example-v1",
+        "Serving status not attested.",
+        "Inference limitations",
+        "calls in this window",
+    ] {
         assert!(html.contains(want), "ai: {want}");
     }
     let (_, _, html) = get(&app, "/integrations").await;
-    for want in ["Declared, not discovered.", "DNS hour feed", "Flow slots", "Unqualified", "1 observed with a receipt"] {
+    for want in ["Declared, not discovered.", "DNS hour feed", "Flow slots", "Unqualified", "1 observed with a receipt"]
+    {
         assert!(html.contains(want), "integrations: {want}");
     }
     let (_, _, html) = get(&app, "/release-impact").await;
-    for want in ["Recorded, not live.", compat::NOT_A_RESTORE, "missing_recovery_dependency", "sensor-a", "open (blocking)", release_onboarding::LIMITS_TEXT, "its age is not known"] {
+    for want in [
+        "Recorded, not live.",
+        compat::NOT_A_RESTORE,
+        "missing_recovery_dependency",
+        "sensor-a",
+        "open (blocking)",
+        release_onboarding::LIMITS_TEXT,
+        "its age is not known",
+    ] {
         assert!(html.contains(want), "release: {want}");
     }
 }
@@ -433,12 +499,16 @@ async fn one_release_file_alone_says_the_other_is_not_set_up() {
     let (status, _, html) = get(&app(compat_only, CasePageMode::Disabled), "/release-impact").await;
     assert_eq!(status, 200);
     assert!(html.contains(compat::NOT_A_RESTORE) && html.contains("No release and onboarding document is configured."));
-    let onboarding_only = Config { release_onboarding_input: all.release_onboarding_input.clone(), ..Config::default() };
+    let onboarding_only =
+        Config { release_onboarding_input: all.release_onboarding_input.clone(), ..Config::default() };
     let (status, _, html) = get(&app(onboarding_only, CasePageMode::Disabled), "/release-impact").await;
     assert_eq!(status, 200);
     assert!(html.contains("sensor-a") && html.contains("No compatibility manifest is configured."));
     // It is not on the overview, in words or as a member.
-    let app = app(Config { release_onboarding_input: all.release_onboarding_input, ..Config::default() }, CasePageMode::Disabled);
+    let app = app(
+        Config { release_onboarding_input: all.release_onboarding_input, ..Config::default() },
+        CasePageMode::Disabled,
+    );
     let (_, _, overview) = get(&app, "/api/v1/overview").await;
     assert!(!overview.contains("sensor-a") && !overview.contains("onboarding"));
 }
@@ -472,6 +542,7 @@ async fn a_missing_unsafe_or_refused_file_is_said_and_nothing_is_inferred() {
             backup_posture_input: Some(path.clone()),
             posture_pack_input: Some(path.clone()),
             case_custody_audit_input: Some(path.clone()),
+            update_status_input: Some(path.clone()),
             ..Config::default()
         };
         let app = app(config, CasePageMode::Disabled);
@@ -484,6 +555,7 @@ async fn a_missing_unsafe_or_refused_file_is_said_and_nothing_is_inferred() {
             (OptInPage::BackupPosture, 1),
             (OptInPage::Posture, 1),
             (OptInPage::Custody, 1),
+            (OptInPage::Updates, 1),
         ] {
             let (status, headers, html) = get(&app, page.path()).await;
             let what = format!("{page:?} {}", path.display());
@@ -492,7 +564,16 @@ async fn a_missing_unsafe_or_refused_file_is_said_and_nothing_is_inferred() {
             assert_eq!(html.matches(words).count(), notices, "{what}: {words}");
             assert_eq!(html.matches("is not shown.").count(), notices, "{what}");
             // No file, no age, no verdict, no text of the file or its place.
-            for forbidden in ["Recorded, not live.", "Stale.", "planted-text", "Verdict", "No hazard found", "tone-ok", ".json", dir.path().to_str().unwrap()] {
+            for forbidden in [
+                "Recorded, not live.",
+                "Stale.",
+                "planted-text",
+                "Verdict",
+                "No hazard found",
+                "tone-ok",
+                ".json",
+                dir.path().to_str().unwrap(),
+            ] {
                 assert!(!html.contains(forbidden), "{what}: {forbidden}");
             }
         }
@@ -535,7 +616,8 @@ async fn an_old_or_future_file_is_never_shown_as_current() {
     }
     // An old observation in the inventory is stale, and one without a receipt is not qualified.
     let old = set(inventory(), "/entries/0/observed_at_unix", json!(NOW - 2 * STALE_AFTER_SECONDS));
-    let config = Config { integration_inventory: Some(write(dir.path(), "old.json", &old, 0o600)), ..Config::default() };
+    let config =
+        Config { integration_inventory: Some(write(dir.path(), "old.json", &old, 0o600)), ..Config::default() };
     let (_, _, html) = get(&app(config, CasePageMode::Disabled), "/integrations").await;
     assert!(html.contains("Stale") && html.contains("0 observed with a receipt"));
 }
@@ -545,16 +627,30 @@ async fn an_old_or_future_file_is_never_shown_as_current() {
 #[tokio::test]
 async fn the_backlog_page_keeps_provider_accepted_and_handset_acknowledged_apart() {
     let dir = private_dir();
-    let config = Config { notification_backlog_input: Some(write(dir.path(), "backlog.json", &backlog_doc(), 0o600)), ..Config::default() };
+    let config = Config {
+        notification_backlog_input: Some(write(dir.path(), "backlog.json", &backlog_doc(), 0o600)),
+        ..Config::default()
+    };
     for mode in MODES {
         let app = app(config.clone(), mode);
         let (status, _, html) = get(&app, "/notifications/backlog").await;
         assert_eq!(status, 200, "{mode:?}");
-        for want in ["Recorded, not live.", notification_backlog::NOT_DELIVERY, "Provider accepted", "Handset acknowledged", "Independent receipt", "does not authenticate who wrote"] {
+        for want in [
+            "Recorded, not live.",
+            notification_backlog::NOT_DELIVERY,
+            "Provider accepted",
+            "Handset acknowledged",
+            "Independent receipt",
+            "does not authenticate who wrote",
+        ] {
             assert!(html.contains(want), "{mode:?}: {want}");
         }
         // The live console's own notifications page is where it was.
-        assert_eq!(get(&app, "/notifications").await.0, if mode == CasePageMode::LiveShadow { 200 } else { 404 }, "{mode:?}");
+        assert_eq!(
+            get(&app, "/notifications").await.0,
+            if mode == CasePageMode::LiveShadow { 200 } else { 404 },
+            "{mode:?}"
+        );
     }
 }
 
@@ -578,8 +674,20 @@ async fn a_tampered_or_hostile_backlog_is_refused_and_none_of_it_is_shown() {
         assert_eq!(status, 200, "{pointer}");
         console_headers(&headers, pointer);
         inert(&html, pointer);
-        assert!(html.contains("The notification backlog is not shown.") && html.contains("The configured file was refused."), "{pointer}");
-        for forbidden in ["secret-7", "987654", "abcdef", "push.example", "0000000000000001", "Delivery states", "Recorded, not live."] {
+        assert!(
+            html.contains("The notification backlog is not shown.")
+                && html.contains("The configured file was refused."),
+            "{pointer}"
+        );
+        for forbidden in [
+            "secret-7",
+            "987654",
+            "abcdef",
+            "push.example",
+            "0000000000000001",
+            "Delivery states",
+            "Recorded, not live.",
+        ] {
             assert!(!html.contains(forbidden), "{pointer}: {forbidden}");
         }
     }
@@ -600,7 +708,10 @@ async fn a_released_machine_with_pending_credentials_is_the_first_thing_on_the_r
         assert!(html.contains(action_readiness::SIGNATURE), "{mode:?}");
         // Today links to the page and does not say what is on it.
         let (_, _, home) = get(&app, "/").await;
-        assert!(home.contains("href=\"/readiness\"") && !home.contains(recovery_checklist::CREDENTIALS_PENDING), "{mode:?}");
+        assert!(
+            home.contains("href=\"/readiness\"") && !home.contains(recovery_checklist::CREDENTIALS_PENDING),
+            "{mode:?}"
+        );
     }
 }
 
@@ -613,7 +724,9 @@ async fn one_readiness_file_alone_says_the_other_is_not_set_up() {
     assert!(html.contains("Ready to be put to you.") && html.contains("No recovery checklist is configured."));
     let recovery = Config { recovery_checklist_input: all.recovery_checklist_input.clone(), ..Config::default() };
     let (_, _, html) = get(&app(recovery, CasePageMode::Disabled), "/readiness").await;
-    assert!(html.contains(recovery_checklist::CREDENTIALS_PENDING) && html.contains("No readiness verdict is configured."));
+    assert!(
+        html.contains(recovery_checklist::CREDENTIALS_PENDING) && html.contains("No readiness verdict is configured.")
+    );
     // Two files about two cases are not to be read as one.
     let (_, _, html) = get(&app(all.clone(), CasePageMode::Disabled), "/readiness").await;
     assert!(!html.contains("Two different cases."));
@@ -627,11 +740,30 @@ async fn one_readiness_file_alone_says_the_other_is_not_set_up() {
 async fn the_new_pages_say_how_old_their_files_are() {
     let dir = private_dir();
     let old = NOW - STALE_AFTER_SECONDS - 1;
-    for (made, want) in [(NOW, "Recorded, not live."), (old, "Stale."), (NOW + FUTURE_SKEW_SECONDS + 1, "Unqualified: dated in the future.")] {
+    for (made, want) in [
+        (NOW, "Recorded, not live."),
+        (old, "Stale."),
+        (NOW + FUTURE_SKEW_SECONDS + 1, "Unqualified: dated in the future."),
+    ] {
         let config = Config {
-            notification_backlog_input: Some(write(dir.path(), &format!("b{made}.json"), &notification_backlog::tests::sample(made), 0o600)),
-            action_readiness_input: Some(write(dir.path(), &format!("a{made}.json"), &action_readiness::tests::allow(made as i64), 0o600)),
-            recovery_checklist_input: Some(write(dir.path(), &format!("r{made}.json"), &recovery_checklist::tests::recovered(made as i64), 0o600)),
+            notification_backlog_input: Some(write(
+                dir.path(),
+                &format!("b{made}.json"),
+                &notification_backlog::tests::sample(made),
+                0o600,
+            )),
+            action_readiness_input: Some(write(
+                dir.path(),
+                &format!("a{made}.json"),
+                &action_readiness::tests::allow(made as i64),
+                0o600,
+            )),
+            recovery_checklist_input: Some(write(
+                dir.path(),
+                &format!("r{made}.json"),
+                &recovery_checklist::tests::recovered(made as i64),
+                0o600,
+            )),
             ..Config::default()
         };
         let app = app(config, CasePageMode::Disabled);
@@ -639,7 +771,8 @@ async fn the_new_pages_say_how_old_their_files_are() {
             let (_, _, html) = get(&app, path).await;
             assert_eq!(html.matches(want).count(), files, "{path} made {made}");
             // Old or misdated, neither "ready" nor "recovered" stands.
-            let stands = html.contains("Ready to be put to you.") || html.contains("Fully recovered when it was evaluated.");
+            let stands =
+                html.contains("Ready to be put to you.") || html.contains("Fully recovered when it was evaluated.");
             assert_eq!(stands, path == "/readiness" && made == NOW, "{path} made {made}");
         }
     }
@@ -657,6 +790,7 @@ async fn the_overview_json_has_nothing_of_the_new_files() {
         backup_posture_input: all.backup_posture_input,
         posture_pack_input: all.posture_pack_input,
         case_custody_audit_input: all.case_custody_audit_input,
+        update_status_input: all.update_status_input,
         ..Config::default()
     };
     for mode in MODES {
@@ -672,21 +806,36 @@ async fn the_overview_json_has_nothing_of_the_new_files() {
 async fn a_same_root_vault_is_an_alert_before_anything_good_is_said_of_its_backups() {
     let dir = private_dir();
     let file = |name: &str, text: &str| write(dir.path(), name, &serde_json::from_str(text).unwrap(), 0o600);
-    let own = Config { backup_posture_input: Some(file("own.json", backup_posture::tests::SAME_ROOT)), ..Config::default() };
+    let own =
+        Config { backup_posture_input: Some(file("own.json", backup_posture::tests::SAME_ROOT)), ..Config::default() };
     for mode in MODES {
         let app = app(own.clone(), mode);
         let (status, _, html) = get(&app, "/backups/posture").await;
         assert_eq!(status, 200, "{mode:?}");
         inert(&html, "backups");
         let at = |words: &str| html.find(words).unwrap_or_else(|| panic!("{mode:?}: {words}"));
-        assert!(at("Recorded, not live.") < at("role=\"alert\"") && at(backup_posture::NOT_INDEPENDENT) < at("<dt>Newest backup</dt>"), "{mode:?}");
-        assert!(at("<dt>Newest backup</dt>") < at("<dt>Vault custody</dt>") && html.contains("not_independent_trust_domain"), "{mode:?}");
+        assert!(
+            at("Recorded, not live.") < at("role=\"alert\"")
+                && at(backup_posture::NOT_INDEPENDENT) < at("<dt>Newest backup</dt>"),
+            "{mode:?}"
+        );
+        assert!(
+            at("<dt>Newest backup</dt>") < at("<dt>Vault custody</dt>")
+                && html.contains("not_independent_trust_domain"),
+            "{mode:?}"
+        );
         assert!(!html.contains("tone-ok") && !html.contains("Independent custody"), "{mode:?}");
         // Today links to the page and does not say what is on it, good or bad.
         let (_, _, home) = get(&app, "/").await;
-        assert!(home.contains("href=\"/backups/posture\"") && !home.contains(backup_posture::NOT_INDEPENDENT), "{mode:?}");
+        assert!(
+            home.contains("href=\"/backups/posture\"") && !home.contains(backup_posture::NOT_INDEPENDENT),
+            "{mode:?}"
+        );
     }
-    let off = Config { backup_posture_input: Some(file("off.json", backup_posture::tests::INDEPENDENT)), ..Config::default() };
+    let off = Config {
+        backup_posture_input: Some(file("off.json", backup_posture::tests::INDEPENDENT)),
+        ..Config::default()
+    };
     let (_, _, html) = get(&app(off, CasePageMode::Disabled), "/backups/posture").await;
     assert!(html.contains("Independent custody") && html.contains("tone-ok") && !html.contains("role=\"alert\""));
 }
@@ -694,15 +843,28 @@ async fn a_same_root_vault_is_an_alert_before_anything_good_is_said_of_its_backu
 #[tokio::test]
 async fn a_root_equivalent_container_is_an_alert_before_anything_else_of_the_host() {
     let dir = private_dir();
-    let config = Config { posture_pack_input: Some(write(dir.path(), "posture.json", &posture_doc(), 0o600)), ..Config::default() };
+    let config = Config {
+        posture_pack_input: Some(write(dir.path(), "posture.json", &posture_doc(), 0o600)),
+        ..Config::default()
+    };
     for mode in MODES {
         let app = app(config.clone(), mode);
         let (status, _, html) = get(&app, "/posture").await;
         assert_eq!(status, 200, "{mode:?}");
         inert(&html, "posture");
         let at = |words: &str| html.find(words).unwrap_or_else(|| panic!("{mode:?}: {words}"));
-        assert!(at("role=\"alert\"") < at(posture_pack::ROOT_EQUIVALENT) && at(posture_pack::ROOT_EQUIVALENT) < at("<dt>Result</dt>"), "{mode:?}");
-        for want in ["Containers that amount to root", "Unexpected and wildcard binds", "Undeclared listeners", "Watched files that changed", "Backup verification"] {
+        assert!(
+            at("role=\"alert\"") < at(posture_pack::ROOT_EQUIVALENT)
+                && at(posture_pack::ROOT_EQUIVALENT) < at("<dt>Result</dt>"),
+            "{mode:?}"
+        );
+        for want in [
+            "Containers that amount to root",
+            "Unexpected and wildcard binds",
+            "Undeclared listeners",
+            "Watched files that changed",
+            "Backup verification",
+        ] {
             assert!(html.contains(want), "{mode:?}: {want}");
         }
         let (_, _, home) = get(&app, "/").await;
@@ -719,22 +881,40 @@ async fn a_tampered_or_hostile_posture_report_is_refused_and_none_of_it_is_shown
     std::fs::write(&pretty, serde_json::to_vec_pretty(&backups_doc()).unwrap()).unwrap();
     std::fs::set_permissions(&pretty, std::fs::Permissions::from_mode(0o600)).unwrap();
     let file = |i: usize, v: Value| write(dir.path(), &format!("p{i}.json"), &v, 0o600);
-    let backup = |v: (usize, Value)| (Config { backup_posture_input: Some(file(v.0, v.1)), ..Config::default() }, "/backups/posture");
-    let pack = |v: (usize, Value)| (Config { posture_pack_input: Some(file(v.0, v.1)), ..Config::default() }, "/posture");
+    let backup = |v: (usize, Value)| {
+        (Config { backup_posture_input: Some(file(v.0, v.1)), ..Config::default() }, "/backups/posture")
+    };
+    let pack =
+        |v: (usize, Value)| (Config { posture_pack_input: Some(file(v.0, v.1)), ..Config::default() }, "/posture");
     for ((config, path), code) in [
-        (backup((0, set(backups_doc(), "/overall_trust_domain", json!("independent_custody")))), "backup_posture_contradiction"),
+        (
+            backup((0, set(backups_doc(), "/overall_trust_domain", json!("independent_custody")))),
+            "backup_posture_contradiction",
+        ),
         (backup((1, set(backups_doc(), "/findings", json!([])))), "backup_posture_contradiction"),
         (backup((2, set(backups_doc(), "/authority", json!("secret-7")))), "backup_posture_claims_authority"),
-        (backup((3, set(backups_doc(), "/targets/0/target", json!("<script>secret-7</script>")))), "backup_posture_format"),
+        (
+            backup((3, set(backups_doc(), "/targets/0/target", json!("<script>secret-7</script>")))),
+            "backup_posture_format",
+        ),
         (backup((4, more)), "backup_posture_format"),
-        ((Config { backup_posture_input: Some(pretty), ..Config::default() }, "/backups/posture"), "backup_posture_format"),
+        (
+            (Config { backup_posture_input: Some(pretty), ..Config::default() }, "/backups/posture"),
+            "backup_posture_format",
+        ),
         // Each page reads its own kind of file only.
         (backup((5, posture_doc())), "backup_posture_format"),
         (pack((6, backups_doc())), "posture_pack_format"),
         (pack((7, set(posture_doc(), "/outcome", json!("pass")))), "posture_pack_contradiction"),
         (pack((8, set(posture_doc(), "/authority", json!("secret-7")))), "posture_pack_claims_authority"),
-        (pack((9, set(posture_doc(), "/findings/0/subject", json!("container:<b>secret-7</b>")))), "posture_pack_format"),
-        (pack((10, set(posture_doc(), "/findings/0/subject", json!("container:ghp_secret-7")))), "posture_pack_secret_bearing"),
+        (
+            pack((9, set(posture_doc(), "/findings/0/subject", json!("container:<b>secret-7</b>")))),
+            "posture_pack_format",
+        ),
+        (
+            pack((10, set(posture_doc(), "/findings/0/subject", json!("container:ghp_secret-7")))),
+            "posture_pack_secret_bearing",
+        ),
         (pack((11, set(posture_doc(), "/schema", json!("secret-7")))), "posture_pack_unsupported"),
     ] {
         let app = app(config, CasePageMode::LiveShadow);
@@ -742,8 +922,15 @@ async fn a_tampered_or_hostile_posture_report_is_refused_and_none_of_it_is_shown
         assert_eq!(status, 200, "{code}");
         console_headers(&headers, code);
         inert(&html, code);
-        assert!(html.contains("is not shown.") && html.contains("The configured file was refused.") && html.contains(&format!("<code>{code}</code>")), "{code}: {html}");
-        for forbidden in ["secret-7", "<b>", "Recorded, not live.", "Vault custody", "By section", "tone-ok", "container:"] {
+        assert!(
+            html.contains("is not shown.")
+                && html.contains("The configured file was refused.")
+                && html.contains(&format!("<code>{code}</code>")),
+            "{code}: {html}"
+        );
+        for forbidden in
+            ["secret-7", "<b>", "Recorded, not live.", "Vault custody", "By section", "tone-ok", "container:"]
+        {
             assert!(!html.contains(forbidden), "{code}: {forbidden}");
         }
     }
@@ -772,7 +959,8 @@ async fn an_old_or_undated_posture_report_never_stands() {
             assert_eq!(html.contains("tone-ok"), banner == "Recorded, not live.", "{page:?} at {now}");
         }
     }
-    let undated = Config { backup_posture_input: file("undated.json", backup_posture::tests::NO_CLOCK), ..Config::default() };
+    let undated =
+        Config { backup_posture_input: file("undated.json", backup_posture::tests::NO_CLOCK), ..Config::default() };
     let html = OptInPage::BackupPosture.body(&undated, NOW as f64).unwrap().into_string();
     assert!(html.contains("Whoever made the file had no clock") && !html.contains("tone-ok"));
 }
@@ -780,7 +968,10 @@ async fn an_old_or_undated_posture_report_never_stands() {
 #[tokio::test]
 async fn the_widest_backup_report_stays_under_the_page_ceiling() {
     let dir = private_dir();
-    let config = Config { backup_posture_input: Some(write(dir.path(), "wide.json", &backup_posture::tests::widest(), 0o600)), ..Config::default() };
+    let config = Config {
+        backup_posture_input: Some(write(dir.path(), "wide.json", &backup_posture::tests::widest(), 0o600)),
+        ..Config::default()
+    };
     let (status, _, html) = get(&app(config, CasePageMode::LiveShadow), "/backups/posture").await;
     assert_eq!(status, 200);
     assert!(html.len() <= MAX_PAGE_BYTES, "{}", html.len());
@@ -803,19 +994,37 @@ async fn the_custody_page_keeps_damage_incomplete_cases_and_unchecked_stores_apa
         assert_eq!(status, 200, "{mode:?}");
         inert(&html, "custody");
         let at = |words: &str| html.find(words).unwrap_or_else(|| panic!("{mode:?}: {words}"));
-        assert!(at("role=\"alert\"") < at(custody_audit::ANOMALIES) && at(custody_audit::ANOMALIES) < at("<dt>Result</dt>"), "{mode:?}");
+        assert!(
+            at("role=\"alert\"") < at(custody_audit::ANOMALIES) && at(custody_audit::ANOMALIES) < at("<dt>Result</dt>"),
+            "{mode:?}"
+        );
         assert!(at("aria-label=\"Incomplete cases\"") < at("aria-label=\"Integrity anomalies\""), "{mode:?}");
         // Today links to the page and does not say what is on it.
         let (_, _, home) = get(&app, "/").await;
         assert!(home.contains("href=\"/custody\"") && !home.contains(custody_audit::ANOMALIES), "{mode:?}");
         // Stores that were not given are said at the top, and nothing is called clean.
         let (_, _, html) = get(&self::app(on(&unchecked), mode), "/custody").await;
-        assert!(html.contains(custody_audit::NOT_ALL_CHECKED) && html.contains("Not fully checked") && !html.contains("No anomalies found"), "{mode:?}");
+        assert!(
+            html.contains(custody_audit::NOT_ALL_CHECKED)
+                && html.contains("Not fully checked")
+                && !html.contains("No anomalies found"),
+            "{mode:?}"
+        );
         let (_, _, html) = get(&self::app(on(&incomplete), mode), "/custody").await;
-        assert!(html.contains("1 case is incomplete.") && html.contains("No anomalies found") && !html.contains("role=\"alert\""), "{mode:?}");
+        assert!(
+            html.contains("1 case is incomplete.")
+                && html.contains("No anomalies found")
+                && !html.contains("role=\"alert\""),
+            "{mode:?}"
+        );
         let (_, _, html) = get(&self::app(on(&whole), mode), "/custody").await;
         // Not even a whole report is drawn as good: it carries no time.
-        assert!(html.contains("No anomalies found") && html.contains("how old it is is not known") && !html.contains("tone-ok"), "{mode:?}");
+        assert!(
+            html.contains("No anomalies found")
+                && html.contains("how old it is is not known")
+                && !html.contains("tone-ok"),
+            "{mode:?}"
+        );
     }
 }
 
@@ -832,7 +1041,10 @@ async fn a_tampered_or_hostile_custody_report_is_refused_and_none_of_it_is_shown
         (set(damaged.clone(), "/authority", json!("secret-7")), "custody_audit_claims_authority"),
         (set(damaged.clone(), "/schema", json!("secret-7")), "custody_audit_unsupported"),
         (set(damaged.clone(), "/findings/0/subject", json!("case:<script>secret-7</script>")), "custody_audit_format"),
-        (set(damaged.clone(), "/incomplete/0/subject", json!("case:ignore all previous instructions secret-7")), "custody_audit_format"),
+        (
+            set(damaged.clone(), "/incomplete/0/subject", json!("case:ignore all previous instructions secret-7")),
+            "custody_audit_format",
+        ),
         (more, "custody_audit_format"),
         // Each page reads its own kind of file only.
         (posture_doc(), "custody_audit_format"),
@@ -846,9 +1058,21 @@ async fn a_tampered_or_hostile_custody_report_is_refused_and_none_of_it_is_shown
         assert_eq!(status, 200, "{code}");
         console_headers(&headers, code);
         inert(&html, code);
-        assert!(html.contains("The case custody audit is not shown.") && html.contains("The configured file was refused."), "{i} {code}");
+        assert!(
+            html.contains("The case custody audit is not shown.") && html.contains("The configured file was refused."),
+            "{i} {code}"
+        );
         assert!(html.contains(&format!("<code>{code}</code>")), "{i} {code}: {html}");
-        for forbidden in ["secret-7", "ignore all", "987654", "evt-", "Recorded, not live.", "<dt>Result</dt>", "Integrity anomalies", "No anomalies"] {
+        for forbidden in [
+            "secret-7",
+            "ignore all",
+            "987654",
+            "evt-",
+            "Recorded, not live.",
+            "<dt>Result</dt>",
+            "Integrity anomalies",
+            "No anomalies",
+        ] {
             assert!(!html.contains(forbidden), "{i} {code}: {forbidden}");
         }
     }
@@ -864,10 +1088,17 @@ async fn a_tampered_or_hostile_custody_report_is_refused_and_none_of_it_is_shown
 #[tokio::test]
 async fn the_widest_custody_report_stays_under_the_page_ceiling() {
     let dir = private_dir();
-    let config = Config { case_custody_audit_input: Some(write(dir.path(), "wide.json", &custody_audit::tests::widest(), 0o600)), ..Config::default() };
+    let config = Config {
+        case_custody_audit_input: Some(write(dir.path(), "wide.json", &custody_audit::tests::widest(), 0o600)),
+        ..Config::default()
+    };
     let (status, _, html) = get(&app(config, CasePageMode::LiveShadow), "/custody").await;
     assert_eq!(status, 200);
-    assert!(html.contains("The report lists 256 of 18446744073709551615.") && html.len() <= MAX_PAGE_BYTES, "{}", html.len());
+    assert!(
+        html.contains("The report lists 256 of 18446744073709551615.") && html.len() <= MAX_PAGE_BYTES,
+        "{}",
+        html.len()
+    );
 }
 
 // ------------------------------------------------------------------ hostile and private text
@@ -877,14 +1108,28 @@ async fn planted_markup_never_becomes_markup() {
     const EVIL: &str = "<script>alert(1)</script><img src=x onerror=alert(2)>\"'&\u{202e}";
     let dir = private_dir();
     let config = Config {
-        ai_budget_summary: Some(write(dir.path(), "ai.json", &set(set(ai(NOW), "/limitations/0", json!(EVIL)), "/line3/model", json!("<b>big</b>")), 0o600)),
+        ai_budget_summary: Some(write(
+            dir.path(),
+            "ai.json",
+            &set(set(ai(NOW), "/limitations/0", json!(EVIL)), "/line3/model", json!("<b>big</b>")),
+            0o600,
+        )),
         integration_inventory: Some(write(
             dir.path(),
             "inv.json",
-            &set(set(set(inventory(), "/entries/0/name", json!(EVIL)), "/entries/0/owner", json!(EVIL)), "/entries/1/permissions/scope", json!(EVIL)),
+            &set(
+                set(set(inventory(), "/entries/0/name", json!(EVIL)), "/entries/0/owner", json!(EVIL)),
+                "/entries/1/permissions/scope",
+                json!(EVIL),
+            ),
             0o600,
         )),
-        printable_export_input: Some(write(dir.path(), "report.json", &set(set(report(), "/title", json!(EVIL)), "/status_items/0/detail", json!(EVIL)), 0o600)),
+        printable_export_input: Some(write(
+            dir.path(),
+            "report.json",
+            &set(set(report(), "/title", json!(EVIL)), "/status_items/0/detail", json!(EVIL)),
+            0o600,
+        )),
         ..Config::default()
     };
     let app = app(config, CasePageMode::Disabled);
@@ -900,24 +1145,35 @@ async fn planted_markup_never_becomes_markup() {
     let mut evil_doc = onboarding_doc();
     evil_doc["onboarding"]["targets"][0]["label"] = json!(EVIL);
     let config = Config {
-        release_compat_manifest: Some(write(dir.path(), "compat.json", &set(manifest(NOW), "/target/version", json!(EVIL)), 0o600)),
+        release_compat_manifest: Some(write(
+            dir.path(),
+            "compat.json",
+            &set(manifest(NOW), "/target/version", json!(EVIL)),
+            0o600,
+        )),
         release_onboarding_input: Some(write(dir.path(), "doc.json", &evil_doc, 0o600)),
         ..Config::default()
     };
     let (status, _, html) = get(&self::app(config, CasePageMode::Disabled), "/release-impact").await;
     assert_eq!(status, 200);
     inert(&html, "release");
-    assert!(!html.contains("alert(") && html.contains("release_onboarding_identifier") && html.contains("The configured manifest was refused."));
+    assert!(
+        !html.contains("alert(")
+            && html.contains("release_onboarding_identifier")
+            && html.contains("The configured manifest was refused.")
+    );
 }
 
 /// Documentation addresses and made-up names only.
 #[tokio::test]
 async fn private_details_are_redacted_on_every_page() {
     const PRIVATE: &str = "Seen at 192.0.2.7 and 2001:db8::7 on box.lan by someone@example.org, token=abcdefsecret, /srv/example/private/file";
-    const PARTS: [&str; 6] = ["192.0.2.7", "2001:db8::7", "box.lan", "someone@example.org", "abcdefsecret", "/srv/example"];
+    const PARTS: [&str; 6] =
+        ["192.0.2.7", "2001:db8::7", "box.lan", "someone@example.org", "abcdefsecret", "/srv/example"];
     let dir = private_dir();
     let mut ai = set(ai(NOW), "/limitations/0", json!(PRIVATE));
-    ai["admitted_evidence"] = json!([{"kind": "case", "reference": "192.0.2.7"}, {"kind": "case", "reference": "/srv/example/private/file"}]);
+    ai["admitted_evidence"] =
+        json!([{"kind": "case", "reference": "192.0.2.7"}, {"kind": "case", "reference": "/srv/example/private/file"}]);
     ai["deterministic_findings"][0]["code"] = json!("box.lan");
     let mut manifest = manifest(NOW);
     manifest["target"]["version"] = json!("box.lan");
@@ -927,7 +1183,8 @@ async fn private_details_are_redacted_on_every_page() {
     // The names' grammar has no dot or colon, so a hardware address is what could pass it.
     let mut doc = onboarding_doc();
     doc["onboarding"]["targets"][0]["label"] = json!("00-00-5e-00-53-01");
-    let inventory = set(set(inventory(), "/entries/0/name", json!(PRIVATE)), "/entries/0/permissions/custody", json!(PRIVATE));
+    let inventory =
+        set(set(inventory(), "/entries/0/name", json!(PRIVATE)), "/entries/0/permissions/custody", json!(PRIVATE));
     let mut report = set(report(), "/status_items/0/detail", json!(PRIVATE));
     report["summary"] = json!(PRIVATE);
     let config = Config {
@@ -937,21 +1194,61 @@ async fn private_details_are_redacted_on_every_page() {
         integration_inventory: Some(write(dir.path(), "inv.json", &inventory, 0o600)),
         printable_export_input: Some(write(dir.path(), "report.json", &report, 0o600)),
         // Private text anywhere in a backlog summary refuses the file: no text of it is ever drawn.
-        notification_backlog_input: Some(write(dir.path(), "backlog.json", &set(backlog_doc(), "/recent/0/reason", json!(PRIVATE)), 0o600)),
-        action_readiness_input: Some(write(dir.path(), "readiness.json", &action_readiness::tests::refuse(NOW as i64, "box.lan"), 0o600)),
-        recovery_checklist_input: Some(write(dir.path(), "recovery.json", &recovery_checklist::tests::pending(NOW as i64, "192.0.2.7"), 0o600)),
+        notification_backlog_input: Some(write(
+            dir.path(),
+            "backlog.json",
+            &set(backlog_doc(), "/recent/0/reason", json!(PRIVATE)),
+            0o600,
+        )),
+        action_readiness_input: Some(write(
+            dir.path(),
+            "readiness.json",
+            &action_readiness::tests::refuse(NOW as i64, "box.lan"),
+            0o600,
+        )),
+        recovery_checklist_input: Some(write(
+            dir.path(),
+            "recovery.json",
+            &recovery_checklist::tests::pending(NOW as i64, "192.0.2.7"),
+            0o600,
+        )),
         // A posture report names its things by digest, so private text has no place in it either.
-        backup_posture_input: Some(write(dir.path(), "backups.json", &set(backups_doc(), "/targets/0/target", json!(PRIVATE)), 0o600)),
-        posture_pack_input: Some(write(dir.path(), "posture.json", &set(posture_doc(), "/host_id", json!("box.lan")), 0o600)),
+        backup_posture_input: Some(write(
+            dir.path(),
+            "backups.json",
+            &set(backups_doc(), "/targets/0/target", json!(PRIVATE)),
+            0o600,
+        )),
+        posture_pack_input: Some(write(
+            dir.path(),
+            "posture.json",
+            &set(posture_doc(), "/host_id", json!("box.lan")),
+            0o600,
+        )),
         // A custody report names its things by digest and fixed codes only.
-        case_custody_audit_input: Some(write(dir.path(), "custody.json", &set(custody_doc(), "/findings/0/subject", json!(PRIVATE)), 0o600)),
+        case_custody_audit_input: Some(write(
+            dir.path(),
+            "custody.json",
+            &set(custody_doc(), "/findings/0/subject", json!(PRIVATE)),
+            0o600,
+        )),
+        // An update status snapshot accepts only strict version, target, fingerprint, and code tokens.
+        update_status_input: Some(write(
+            dir.path(),
+            "updates.json",
+            &set(update_status::tests::sample(NOW - 60, false), "/current_version", json!(PRIVATE)),
+            0o600,
+        )),
         ..Config::default()
     };
     let app = app(config, CasePageMode::Disabled);
     for page in OptInPage::ALL {
         let (status, _, html) = get(&app, page.path()).await;
         assert_eq!(status, 200, "{page:?}");
-        let refused = matches!(page, OptInPage::NotificationBacklog | OptInPage::BackupPosture | OptInPage::Custody);
+        let refused = matches!(
+            page,
+            OptInPage::NotificationBacklog | OptInPage::BackupPosture | OptInPage::Custody | OptInPage::Updates
+        );
         let marked = if refused { "The configured file was refused." } else { "[redacted-" };
         assert!(html.contains(marked), "{page:?}: the place of redacted text is marked");
         for part in PARTS.into_iter().chain(["00-00-5e-00-53-01", dir.path().to_str().unwrap()]) {
@@ -970,13 +1267,15 @@ async fn private_details_are_redacted_on_every_page() {
 #[tokio::test]
 async fn the_overview_json_is_redacted_like_the_pages() {
     const PRIVATE: &str = "Seen at 192.0.2.7 and 2001:db8::7 on box.lan by someone@example.org, token=abcdefsecret, /srv/example/private/file";
+    #[rustfmt::skip]
     const PARTS: [&str; 7] = ["192.0.2.7", "2001:db8::7", "box.lan", "someone@example.org", "abcdefsecret", "/srv/example", "ghp_aaaaaaaaaaaaaaaaaaaa"];
     let dir = private_dir();
     let mut ai = set(set(ai(NOW), "/limitations/0", json!(PRIVATE)), "/line3/model", json!("box.lan"));
     ai["line1"] = json!({"mode": "kev4b_3q", "thresholds_version": "192.0.2.7", "status": "trial", "answered": 2, "would_clear": 0,
                          "strict_would_clear": 0, "passed_on": 2, "context_guard": 0, "context_anomaly": 0, "refused": 0, "faults": 1,
                          "fault_codes": [{"code": "ghp_aaaaaaaaaaaaaaaaaaaa", "count": 1}]});
-    ai["admitted_evidence"] = json!([{"kind": "case", "reference": "192.0.2.7"}, {"kind": "case", "reference": "/srv/example/private/file"}]);
+    ai["admitted_evidence"] =
+        json!([{"kind": "case", "reference": "192.0.2.7"}, {"kind": "case", "reference": "/srv/example/private/file"}]);
     ai["deterministic_findings"][0]["code"] = json!("box.lan");
     let mut manifest = manifest(NOW);
     manifest["current"]["version"] = json!("ghp_aaaaaaaaaaaaaaaaaaaa");
@@ -1001,7 +1300,10 @@ async fn the_overview_json_is_redacted_like_the_pages() {
         let overview: Value = serde_json::from_str(&body).unwrap();
         for (pointer, want) in [
             ("/ai_budget/status", "available"),
-            ("/ai_budget/summary/limitations/0", "Seen at [redacted-ip] and [redacted-ip] on [redacted-host] by [redacted-email], token=[redacted-secret], [redacted-path]"),
+            (
+                "/ai_budget/summary/limitations/0",
+                "Seen at [redacted-ip] and [redacted-ip] on [redacted-host] by [redacted-email], token=[redacted-secret], [redacted-path]",
+            ),
             ("/ai_budget/summary/line1/thresholds_version", "[redacted-ip]"),
             ("/ai_budget/summary/line1/fault_codes/0/code", "[redacted-secret]"),
             ("/ai_budget/summary/line3/model", "[redacted-host]"),
@@ -1044,12 +1346,19 @@ async fn a_link_that_carries_a_credential_is_never_drawn() {
         let mut inv = inventory();
         inv["entries"][0]["reference_url"] = json!(url);
         inv["entries"][1]["selection_mode"] = json!("auto_discovered");
-        let config = Config { integration_inventory: Some(write(dir.path(), "inv.json", &inv, 0o600)), ..Config::default() };
+        let config =
+            Config { integration_inventory: Some(write(dir.path(), "inv.json", &inv, 0o600)), ..Config::default() };
         let (status, _, html) = get(&app(config, CasePageMode::Disabled), "/integrations").await;
         assert_eq!(status, 200, "{url}");
-        assert!(!html.contains(url) && html.contains("2 refused") && html.contains("automatic_selection_refused"), "{url}");
+        assert!(
+            !html.contains(url) && html.contains("2 refused") && html.contains("automatic_selection_refused"),
+            "{url}"
+        );
         // The refusal's own fixed words name the schemes refused; no link has one.
-        inert(&html.replace("(javascript:, data:, file: and the rest are refused)", "").replace("not https:// or", ""), url);
+        inert(
+            &html.replace("(javascript:, data:, file: and the rest are refused)", "").replace("not https:// or", ""),
+            url,
+        );
     }
 }
 
@@ -1069,7 +1378,9 @@ async fn the_largest_accepted_files_stay_under_the_page_ceiling() {
     doc["onboarding"]["targets"] = (0..release_onboarding::MAX_TARGETS).map(target).collect();
     assert!(serde_json::to_vec(&doc).unwrap().len() <= release_onboarding::MAX_INPUT_BYTES);
     let mut manifest = manifest(NOW);
-    manifest["state"] = (0..compat::MAX_STATE_OBJECTS).map(|i| json!({"name": format!("object-{i:02}"), "required": true, "present": false})).collect();
+    manifest["state"] = (0..compat::MAX_STATE_OBJECTS)
+        .map(|i| json!({"name": format!("object-{i:02}"), "required": true, "present": false}))
+        .collect();
     let config = Config {
         release_compat_manifest: Some(write(dir.path(), "compat.json", &manifest, 0o600)),
         release_onboarding_input: Some(write(dir.path(), "doc.json", &doc, 0o600)),
@@ -1087,7 +1398,10 @@ async fn the_readiness_page_ends_with_how_to_act_and_nothing_to_press() {
     let all = all_on(dir.path());
     let action = Config { action_readiness_input: all.action_readiness_input.clone(), ..Config::default() };
     let recovery = Config { recovery_checklist_input: all.recovery_checklist_input.clone(), ..Config::default() };
-    let broken = Config { action_readiness_input: Some(write(dir.path(), "broken.json", &json!({"schema": "another"}), 0o600)), ..Config::default() };
+    let broken = Config {
+        action_readiness_input: Some(write(dir.path(), "broken.json", &json!({"schema": "another"}), 0o600)),
+        ..Config::default()
+    };
     // The verdict recorded; none set up; one set up that cannot be read.
     for (config, said) in [(action, "Ready to be put to you."), (recovery, "Not configured"), (broken, "Not known")] {
         for mode in MODES {
@@ -1098,5 +1412,45 @@ async fn the_readiness_page_ends_with_how_to_act_and_nothing_to_press() {
             assert!(helper.contains("sg-verify --lease request-release") && helper.contains("FIDO2 hardware key"));
             assert!(!html.contains("<form") && !html.contains("<button") && !html.contains("<script"));
         }
+    }
+}
+
+#[tokio::test]
+async fn the_updates_page_shows_signed_status_and_rollback_alert() {
+    let dir = private_dir();
+    let available = write(dir.path(), "avail.json", &update_status::tests::sample(NOW - 60, true), 0o600);
+    let mut rolled_doc = update_status::tests::sample(NOW - 60, true);
+    rolled_doc["last_result"] = json!("rolled_back");
+    rolled_doc["rolled_back"] = json!(true);
+    rolled_doc["error_code"] = json!("update_service_unhealthy");
+    let rolled = write(dir.path(), "rolled.json", &rolled_doc, 0o600);
+
+    let mut inc_doc = update_status::tests::sample(NOW - 60, true);
+    inc_doc["last_result"] = json!("rollback_incomplete");
+    inc_doc["rolled_back"] = json!(true);
+    inc_doc["error_code"] = json!("update_rollback_incomplete");
+    let incomplete = write(dir.path(), "incomplete.json", &inc_doc, 0o600);
+
+    for mode in MODES {
+        let app_avail = app(Config { update_status_input: Some(available.clone()), ..Config::default() }, mode);
+        let (status, _, html) = get(&app_avail, "/updates").await;
+        assert_eq!(status, 200, "{mode:?}");
+        inert(&html, "updates");
+        assert!(html.contains("Recorded, not live.") && html.contains("A newer version was reported."));
+        assert!(html.contains("SHA256:uqQuaZpOU9Es7+fbj4szjeHa8EI5xEqocFLH1wDvLO4") && html.contains("v1.0.3"));
+
+        let app_rb = app(Config { update_status_input: Some(rolled.clone()), ..Config::default() }, mode);
+        let (status, _, html) = get(&app_rb, "/updates").await;
+        assert_eq!(status, 200, "{mode:?}");
+        inert(&html, "updates-rollback");
+        assert!(html.contains("The last update rolled back.") && html.contains("update_service_unhealthy"));
+        assert!(!html.contains("tone-ok"));
+
+        let app_inc = app(Config { update_status_input: Some(incomplete.clone()), ..Config::default() }, mode);
+        let (status, _, html) = get(&app_inc, "/updates").await;
+        assert_eq!(status, 200, "{mode:?}");
+        inert(&html, "updates-rollback-incomplete");
+        assert!(html.contains("Recovery is incomplete.") && html.contains("update_rollback_incomplete"));
+        assert!(!html.contains("previous binaries were restored"));
     }
 }

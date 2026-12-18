@@ -236,8 +236,14 @@ fn a_burst_from_one_outside_address_against_two_accounts_would_block_it_for_fift
     assert_eq!(shadow.len(), 1, "{health}");
     let line = &shadow[0];
     assert_eq!(line["schema"], "spudguard.shadow-action.v1");
-    assert_eq!((line["class"].as_str(), line["outcome"].as_str(), line["mode"].as_str()), (Some("block_address"), Some("would_act"), Some("shadow")));
-    assert_eq!(line["action"], serde_json::json!({"kind": "block_address", "machine": "002", "address": OUTSIDE, "seconds": 900}));
+    assert_eq!(
+        (line["class"].as_str(), line["outcome"].as_str(), line["mode"].as_str()),
+        (Some("block_address"), Some("would_act"), Some("shadow"))
+    );
+    assert_eq!(
+        line["action"],
+        serde_json::json!({"kind": "block_address", "machine": "002", "address": OUTSIDE, "seconds": 900})
+    );
     assert_eq!(line["seconds"], 900);
     let decided = line["decided_at"].as_i64().unwrap();
     assert_eq!(line["undo"]["kind"], "kernel_timeout");
@@ -304,7 +310,8 @@ fn the_same_burst_from_a_tailed_file_would_not_act_for_any_class() {
 
 #[test]
 fn the_same_burst_from_inside_from_a_protected_address_with_one_account_or_spread_out_would_not_act() {
-    let reason = |health: &serde_json::Value, code: &str| block(health)["would_not_act_today"][code].as_u64().unwrap_or(0);
+    let reason =
+        |health: &serde_json::Value, code: &str| block(health)["would_not_act_today"][code].as_u64().unwrap_or(0);
     // From inside the site's own range.
     let (h, lines) = run("shadow", SUPPLIED, &burst(1, 0, 10, 20, "198.51.100.7", &["user1", "user2"]), 260);
     assert!(lines.is_empty());
@@ -315,7 +322,8 @@ fn the_same_burst_from_inside_from_a_protected_address_with_one_account_or_sprea
     assert!(lines.is_empty());
     assert_eq!(reason(&h, "address_is_name_server"), 20, "{h}");
     // From an address someone logged in from successfully today (perhaps the owner).
-    let mut with_login = vec![sshd(1, 0, &format!("Accepted publickey for user1 from {OUTSIDE} port 40000 ssh2: ED25519 SHA256:x"))];
+    let mut with_login =
+        vec![sshd(1, 0, &format!("Accepted publickey for user1 from {OUTSIDE} port 40000 ssh2: ED25519 SHA256:x"))];
     with_login.extend(burst(2, 5, 10, 20, OUTSIDE, &["user1", "user2"]));
     let (h, lines) = run("shadow", SUPPLIED, &with_login, 260);
     assert!(lines.is_empty());
@@ -465,8 +473,18 @@ fn with_everything_as_generous_as_the_site_allows_nothing_is_authorised_ordered_
     // Nothing in the ledger names an authorisation or an executor's answer.
     let conn = spud_store::rusqlite::Connection::open(s.state.join(spudd::actions::ACTIONS_FILE)).unwrap();
     let rows = |sql: &str| conn.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
-    assert_eq!(rows("SELECT count(*) FROM action_outcomes WHERE outcome<>'would_act' OR manifest_id IS NOT NULL OR undo_handle IS NOT NULL OR result<>'recorded'"), 0);
-    assert_eq!(rows("SELECT count(*) FROM action_requests WHERE manifest_id IS NOT NULL OR state IN ('dispatching','acted','outcome_unknown','refused')"), 0);
+    assert_eq!(
+        rows(
+            "SELECT count(*) FROM action_outcomes WHERE outcome<>'would_act' OR manifest_id IS NOT NULL OR undo_handle IS NOT NULL OR result<>'recorded'"
+        ),
+        0
+    );
+    assert_eq!(
+        rows(
+            "SELECT count(*) FROM action_requests WHERE manifest_id IS NOT NULL OR state IN ('dispatching','acted','outcome_unknown','refused')"
+        ),
+        0
+    );
     // By construction: the module that decides has no route to the parts that act or send.
     let source = include_str!("../src/actions.rs");
     for forbidden in [
@@ -543,7 +561,7 @@ fn the_shadow_records_are_backed_up_checked_restored_and_rehearsed() {
     // The upgrade rehearsal carries it.
     let scratch = dir(&s.tmp.path().join("scratch"), 0o700);
     let rehearsal = spudd::rehearse::rehearse_upgrade(&s.state, &site, &scratch, 2, BASE + end + 3);
-    assert_eq!(rehearsal.status, "ok", "{:?}", rehearsal.reason);
+    assert_eq!(rehearsal.status, "ok", "{rehearsal:?}");
     // A copy changed after the backup is refused.
     let copy = report.snapshot.join(spudd::actions::ACTIONS_FILE);
     fs::set_permissions(&copy, fs::Permissions::from_mode(0o600)).unwrap();
@@ -557,10 +575,19 @@ fn the_shadow_records_are_backed_up_checked_restored_and_rehearsed() {
 fn the_report_refuses_a_bad_window_and_a_state_without_the_ledger() {
     let s = Setup::new();
     let mut out = Vec::new();
-    assert_eq!(spudd::actions::export_shadow_actions(&s.state, 10, 10, &mut out).unwrap_err().code(), "shadow_state_name_required");
+    assert_eq!(
+        spudd::actions::export_shadow_actions(&s.state, 10, 10, &mut out).unwrap_err().code(),
+        "shadow_state_name_required"
+    );
     fs::write(s.state.join("SHADOW-LIVE"), "x").unwrap();
-    assert_eq!(spudd::actions::export_shadow_actions(&s.state, 10, 10, &mut out).unwrap_err().code(), "actions_export_window");
-    assert_eq!(spudd::actions::export_shadow_actions(&s.state, 0, 10, &mut out).unwrap_err().code(), "actions_ledger_missing");
+    assert_eq!(
+        spudd::actions::export_shadow_actions(&s.state, 10, 10, &mut out).unwrap_err().code(),
+        "actions_export_window"
+    );
+    assert_eq!(
+        spudd::actions::export_shadow_actions(&s.state, 0, 10, &mut out).unwrap_err().code(),
+        "actions_ledger_missing"
+    );
     assert!(out.is_empty());
 }
 
@@ -648,7 +675,7 @@ fn a_version_1_action_ledger_is_verified_restored_rehearsed_and_migrated_with_ev
     // The upgrade rehearsal opens it with this build.
     let scratch = dir(&s.tmp.path().join("scratch"), 0o700);
     let rehearsal = spudd::rehearse::rehearse_upgrade(&s.state, &site, &scratch, 2, BASE + end + 2);
-    assert_eq!(rehearsal.status, "ok", "{:?}", rehearsal.reason);
+    assert_eq!(rehearsal.status, "ok", "{rehearsal:?}");
     // Opening the state migrates the file to this build's version (3) and finds every row.
     let live = s.open(&site, &s.state, end + 3);
     let h = actions(&live, end + 3);
@@ -731,17 +758,20 @@ fn advice_about_a_case_a_block_would_act_on_changes_nothing_in_the_action_step()
         let mut live = s.open(&site, &s.state, 260);
         let advisor = Advisor { calls: std::sync::Arc::default(), disposition: "expected_activity" };
         if review.is_some() {
-            let settings = spudd::model_permit::PermitSettings { path: permit.clone(), max_age_seconds: 180, quiet_seconds: 180 };
+            let settings =
+                spudd::model_permit::PermitSettings { path: permit.clone(), max_age_seconds: 180, quiet_seconds: 180 };
             let budget = spudd::live_review::Budget { spacing_seconds: 1, max_per_hour: 20, max_wait_seconds: 900 };
             live = live.with_review_transport(Box::new(advisor.clone()), budget, settings).unwrap();
         }
         let mut t = settle(&mut live, 260);
         for _ in 0..12 {
             let _ = fs::remove_file(&permit);
-            fs::write(&permit, format!(r#"{{"schema":"{PERMIT}","state":"quiet","quiet_since":{}}}"#, BASE + t - 600)).unwrap();
+            fs::write(&permit, format!(r#"{{"schema":"{PERMIT}","state":"quiet","quiet_since":{}}}"#, BASE + t - 600))
+                .unwrap();
             fs::set_permissions(&permit, fs::Permissions::from_mode(0o644)).unwrap();
             let file = fs::OpenOptions::new().write(true).open(&permit).unwrap();
-            file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(BASE + t).unwrap())).unwrap();
+            file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(BASE + t).unwrap()))
+                .unwrap();
             live.upkeep(at(t)).unwrap();
             live.finish_review(at(t)).unwrap();
             t += 40;

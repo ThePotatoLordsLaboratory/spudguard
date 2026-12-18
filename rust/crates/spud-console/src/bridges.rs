@@ -201,7 +201,10 @@ pub trait CaseExportUiBridge: Send + Sync {
     /// (Wave 38B), scrubbed by the manager case by case. Offered with the community share
     /// ([`Self::community_export_enabled`]); read-only, never uploaded. A case that still leaks
     /// is left out and counted, never included.
-    fn export_community_batch(&self, _req: &CommunityBatchExportRequest) -> Result<CommunityBatchExportArtifact, BridgeError> {
+    fn export_community_batch(
+        &self,
+        _req: &CommunityBatchExportRequest,
+    ) -> Result<CommunityBatchExportArtifact, BridgeError> {
         Err(BridgeError::not_supported("community_batch_disabled"))
     }
 }
@@ -299,7 +302,9 @@ pub fn community_artifact_refusal(a: &CommunityExportArtifact) -> Option<&'stati
     // The breakdown, when given, is of codes, bounded, and adds up to the total it breaks down.
     let tallies_fine = a.redaction_tallies.len() <= MAX_COMMUNITY_TALLIES
         && a.redaction_tallies.iter().all(|(code, _)| crate::validate::is_code(code))
-        && (a.redaction_tallies.is_empty() || a.redaction_tallies.iter().try_fold(0usize, |sum, (_, n)| sum.checked_add(*n)) == Some(a.redaction_total));
+        && (a.redaction_tallies.is_empty()
+            || a.redaction_tallies.iter().try_fold(0usize, |sum, (_, n)| sum.checked_add(*n))
+                == Some(a.redaction_total));
     if !tallies_fine {
         return Some("community_export_invalid");
     }
@@ -349,15 +354,61 @@ fn sensitive_in(view: &str) -> bool {
 /// The key names of a community case, a batch header and the demo's bundles, as JSON writes them
 /// (`"credentials": 3` is a count, not a credential).
 const BUNDLE_KEYS: [&str; 55] = [
-    "ai_verdict_summary", "batch_sha256", "bundle_sha256", "case_count", "case_date_utc", "case_pseudonym", "case_schema",
-    "contribution_kind", "credentials", "email_addresses", "evidence_digest", "exact_times", "exported_day_utc",
-    "extra_terms", "filter", "home_paths", "host_pseudonym", "hosts_and_accounts", "ip_addresses", "known_names",
-    "limitation", "line1_disposition", "line2_disposition", "line3_disposition", "line3_why", "links_defanged", "long_hex",
-    "mac_addresses", "omitted_for_size_count", "operator_context", "os_family", "owner_ruling", "playbook_outcome",
-    "privacy_notice", "private_domains", "redaction_counts", "redaction_total", "redactions_summary", "review_checklist",
-    "rule_codes", "sample_data", "schema", "scrub_totals", "secrets_and_keys", "severity", "site_terms",
-    "skipped_invalid_count", "skipped_leak_count", "spudguard_version", "state", "summary_lines", "timeline_notes",
-    "timestamps", "total", "user_paths",
+    "ai_verdict_summary",
+    "batch_sha256",
+    "bundle_sha256",
+    "case_count",
+    "case_date_utc",
+    "case_pseudonym",
+    "case_schema",
+    "contribution_kind",
+    "credentials",
+    "email_addresses",
+    "evidence_digest",
+    "exact_times",
+    "exported_day_utc",
+    "extra_terms",
+    "filter",
+    "home_paths",
+    "host_pseudonym",
+    "hosts_and_accounts",
+    "ip_addresses",
+    "known_names",
+    "limitation",
+    "line1_disposition",
+    "line2_disposition",
+    "line3_disposition",
+    "line3_why",
+    "links_defanged",
+    "long_hex",
+    "mac_addresses",
+    "omitted_for_size_count",
+    "operator_context",
+    "os_family",
+    "owner_ruling",
+    "playbook_outcome",
+    "privacy_notice",
+    "private_domains",
+    "redaction_counts",
+    "redaction_total",
+    "redactions_summary",
+    "review_checklist",
+    "rule_codes",
+    "sample_data",
+    "schema",
+    "scrub_totals",
+    "secrets_and_keys",
+    "severity",
+    "site_terms",
+    "skipped_invalid_count",
+    "skipped_leak_count",
+    "spudguard_version",
+    "state",
+    "summary_lines",
+    "timeline_notes",
+    "timestamps",
+    "total",
+    "user_paths",
 ];
 
 /// Whether every name of `keys` sorts strictly before the next, byte by byte: what
@@ -416,7 +467,9 @@ fn neutral_view(text: &str) -> String {
     let mut i = 0;
     let mut prev: Option<char> = None;
     // An ASCII byte is its character; only a longer one is decoded.
-    while let Some(c) = text.as_bytes().get(i).and_then(|b| if b.is_ascii() { Some(char::from(*b)) } else { text.get(i..).and_then(|rest| rest.chars().next()) }) {
+    while let Some(c) = text.as_bytes().get(i).and_then(|b| {
+        if b.is_ascii() { Some(char::from(*b)) } else { text.get(i..).and_then(|rest| rest.chars().next()) }
+    }) {
         let open = prev.is_none_or(|p| !joins(p));
         if let Some((len, instead)) = may_begin_bundle_word(c, open).then(|| bundle_word(text, i, c, open)).flatten() {
             out.push_str(text.get(copied..i).unwrap_or_default());
@@ -445,14 +498,16 @@ fn may_begin_bundle_word(c: char, open: bool) -> bool {
 fn bundle_word(text: &str, i: usize, c: char, open: bool) -> Option<(usize, &'static str)> {
     let rest = text.get(i..)?;
     let closed = |len: usize| rest.get(len..).and_then(|after| after.chars().next()).is_none_or(|n| !joins(n));
-    let lower_hex = |s: &str, n: usize| s.len() >= n && s.bytes().take(n).all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    let lower_hex =
+        |s: &str, n: usize| s.len() >= n && s.bytes().take(n).all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     if c == '"' {
         // A key name: `"credentials":` reads as `"":`.
         let body = rest.get(1..)?;
         let n = body.bytes().take_while(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_').count();
         let key = body.get(..n)?;
         let after = body.get(n..)?.strip_prefix('"')?;
-        return (n > 0 && after.trim_start_matches(' ').starts_with(':') && BUNDLE_KEYS.binary_search(&key).is_ok()).then_some((n + 2, "\"\""));
+        return (n > 0 && after.trim_start_matches(' ').starts_with(':') && BUNDLE_KEYS.binary_search(&key).is_ok())
+            .then_some((n + 2, "\"\""));
     }
     if !open {
         return None;
@@ -470,7 +525,11 @@ fn bundle_word(text: &str, i: usize, c: char, open: bool) -> Option<(usize, &'st
             return Some((prefix.len() + 8, "pseudonym"));
         }
     }
-    let labelled = || text.get(..i).is_some_and(|before| DIGEST_LABELS.iter().any(|l| before.trim_end_matches(['"', ':', ' ', '`', '|']).ends_with(l)));
+    let labelled = || {
+        text.get(..i).is_some_and(|before| {
+            DIGEST_LABELS.iter().any(|l| before.trim_end_matches(['"', ':', ' ', '`', '|']).ends_with(l))
+        })
+    };
     (lower_hex(rest, 64) && closed(64) && labelled()).then_some((64, "digest"))
 }
 
@@ -526,7 +585,13 @@ fn home_folder(text: &str) -> bool {
         ["/home/", "/users/", "\\users\\", "/root/"].iter().any(|prefix| {
             let n = prefix.len();
             bytes.get(at..at + n).is_some_and(|w| w.eq_ignore_ascii_case(prefix.as_bytes()))
-                && text.get(at + n..).unwrap_or_default().trim_start_matches(['/', '\\']).chars().next().is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                && text
+                    .get(at + n..)
+                    .unwrap_or_default()
+                    .trim_start_matches(['/', '\\'])
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
         })
     })
 }
@@ -545,7 +610,9 @@ fn any_ip_address(text: &str) -> bool {
         let word = word.trim_matches('.');
         word.len() >= 7 && word.parse::<std::net::Ipv4Addr>().is_ok()
     });
-    v4 || ascii_words(text, |b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'.' | b'%')).filter(|w| w.bytes().filter(|b| *b == b':').count() >= 2).any(ipv6_word)
+    v4 || ascii_words(text, |b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'.' | b'%'))
+        .filter(|w| w.bytes().filter(|b| *b == b':').count() >= 2)
+        .any(ipv6_word)
 }
 
 /// The longest runs of `text` of the ASCII bytes `keep` takes, as `str::split` at every other
@@ -572,7 +639,9 @@ fn ipv6_word(word: &str) -> bool {
     }
     let literal = |s: &str| {
         let s = s.split('%').next().unwrap_or(s).trim_matches('.');
-        s.matches(':').count() >= 2 && s.bytes().any(|b| b.is_ascii_hexdigit()) && s.parse::<std::net::Ipv6Addr>().is_ok()
+        s.matches(':').count() >= 2
+            && s.bytes().any(|b| b.is_ascii_hexdigit())
+            && s.parse::<std::net::Ipv6Addr>().is_ok()
     };
     let bytes = word.as_bytes();
     literal(word)
@@ -698,12 +767,12 @@ fn secret_flag(text: &str) -> bool {
         match long {
             Some(long) => {
                 let lower = long.to_ascii_lowercase();
-                is_secret_name(&lower) || (matches!(lower.as_str(), "user" | "proxy-user" | "proxy_user") && credential())
+                is_secret_name(&lower)
+                    || (matches!(lower.as_str(), "user" | "proxy-user" | "proxy_user") && credential())
             }
             None => {
                 let lower = name.to_ascii_lowercase();
-                matches!(name, "u" | "U") && credential()
-                    || (lower.len() > 1 && is_secret_name(&lower))
+                matches!(name, "u" | "U") && credential() || (lower.len() > 1 && is_secret_name(&lower))
             }
         }
     })
@@ -792,7 +861,8 @@ pub fn community_batch_artifact_refusal(a: &CommunityBatchExportArtifact) -> Opt
     }
     let tallies_fine = a.scrub_totals.len() <= MAX_COMMUNITY_TALLIES
         && a.scrub_totals.iter().all(|(code, _)| crate::validate::is_code(code))
-        && (a.scrub_totals.is_empty() || a.scrub_totals.iter().try_fold(0usize, |sum, (_, n)| sum.checked_add(*n)) == Some(a.scrub_total));
+        && (a.scrub_totals.is_empty()
+            || a.scrub_totals.iter().try_fold(0usize, |sum, (_, n)| sum.checked_add(*n)) == Some(a.scrub_total));
     if !tallies_fine {
         return Some("community_batch_invalid");
     }
@@ -1080,8 +1150,9 @@ pub struct QuarantineLeaseView {
     pub repair: Option<RepairSessionView>,
 }
 
-/// The states in which a lease is confirmed to hold nothing: only these end it (Wave 36A).
-pub const LEASE_ENDED_STATES: [&str; 4] = ["released", "emergency_released", "expired", "dry_run"];
+/// The states in which a lease is confirmed to hold nothing: only these end it (Wave 36A/56C).
+/// `failed` means isolation did not succeed and the manager treats it as inactive.
+pub const LEASE_ENDED_STATES: [&str; 5] = ["released", "emergency_released", "expired", "dry_run", "failed"];
 
 impl QuarantineLeaseView {
     /// Whether the lease may still hold its machine apart: every state but a confirmed end
@@ -1145,7 +1216,12 @@ pub trait QuarantineActionsUiBridge: Send + Sync {
         Err(BridgeError::not_supported("quarantine_actions_disabled"))
     }
     /// Add or replace a network host. The secret, when typed, is kept by the bridge alone.
-    fn upsert_network_host(&self, _host: NetworkHostConfig, _secret_plain: Option<&str>, _actor: &str) -> Result<(), BridgeError> {
+    fn upsert_network_host(
+        &self,
+        _host: NetworkHostConfig,
+        _secret_plain: Option<&str>,
+        _actor: &str,
+    ) -> Result<(), BridgeError> {
         Err(BridgeError::not_supported("quarantine_actions_disabled"))
     }
     /// Switch a network host on or off.
@@ -1185,7 +1261,8 @@ pub trait QuarantineActionsUiBridge: Send + Sync {
 
 /// An id a lease, a repair session or an undo snapshot may have: 1 to 64 of `[a-z0-9_-]`.
 pub fn is_action_id(id: &str) -> bool {
-    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+    (1..=64).contains(&id.len())
+        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
 // ------------------------------------------------------------------------------------ the backups
@@ -1255,7 +1332,12 @@ pub enum ProviderGroup {
 
 impl ProviderGroup {
     /// In the order the page shows them.
-    pub const ALL: [ProviderGroup; 4] = [ProviderGroup::AccountSignIn, ProviderGroup::CloudApiKey, ProviderGroup::Enterprise, ProviderGroup::LocalServer];
+    pub const ALL: [ProviderGroup; 4] = [
+        ProviderGroup::AccountSignIn,
+        ProviderGroup::CloudApiKey,
+        ProviderGroup::Enterprise,
+        ProviderGroup::LocalServer,
+    ];
 
     /// The section's id on the page.
     pub const fn id(self) -> &'static str {
@@ -1638,7 +1720,9 @@ impl Default for BlackboxSearchQuery {
 
 /// A pull id as the manager writes it: `pull-` and 1 to 64 letters, digits, `-` or `_`.
 pub fn is_pull_id(id: &str) -> bool {
-    id.strip_prefix("pull-").is_some_and(|rest| (1..=64).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+    id.strip_prefix("pull-").is_some_and(|rest| {
+        (1..=64).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    })
 }
 
 /// A keyword as the search takes it: no control character, trimmed, at most
@@ -1944,7 +2028,12 @@ pub mod demo {
             Some(Line3Target::SecondModel)
         }
         fn test(&self, _probe: &AgentLinkProbe) -> AgentLinkResult {
-            AgentLinkResult { reachable: false, status: None, latency_ms: 0, error_code: Some("sample_data".to_owned()) }
+            AgentLinkResult {
+                reachable: false,
+                status: None,
+                latency_ms: 0,
+                error_code: Some("sample_data".to_owned()),
+            }
         }
     }
 
@@ -1989,7 +2078,10 @@ pub mod demo {
         fn community_export_enabled(&self) -> bool {
             true
         }
-        fn export_community_batch(&self, req: &CommunityBatchExportRequest) -> Result<CommunityBatchExportArtifact, BridgeError> {
+        fn export_community_batch(
+            &self,
+            req: &CommunityBatchExportRequest,
+        ) -> Result<CommunityBatchExportArtifact, BridgeError> {
             crate::demo::community_batch_artifact(req)
         }
     }
@@ -2020,11 +2112,35 @@ pub mod demo {
             super::catalog::PROVIDERS
                 .iter()
                 .map(|(id, name, group, methods, reasons, fields)| {
-                    let sample = |ids: &[&str], stale| StudioModels { ids: ids.iter().map(|i| (*i).to_owned()).collect(), total: ids.len(), stale };
+                    let sample = |ids: &[&str], stale| StudioModels {
+                        ids: ids.iter().map(|i| (*i).to_owned()).collect(),
+                        total: ids.len(),
+                        stale,
+                    };
                     let (connected, account, pending, models) = match *id {
-                        "openrouter" => (true, Some("sample account"), None, Some(sample(&["sample/router-small", "sample/router-large", "sample/reasoner-mini"], false))),
-                        "github" => (false, None, Some(StudioPending { verification_uri: "https://github.com/login/device".to_owned(), user_code: Some("WDJB-MJHT".to_owned()), expires_in_secs: 840, paste: false }), None),
-                        "vercel" => (true, Some("sample team owner"), None, Some(sample(&["sample/gateway-fast"], true))),
+                        "openrouter" => (
+                            true,
+                            Some("sample account"),
+                            None,
+                            Some(sample(
+                                &["sample/router-small", "sample/router-large", "sample/reasoner-mini"],
+                                false,
+                            )),
+                        ),
+                        "github" => (
+                            false,
+                            None,
+                            Some(StudioPending {
+                                verification_uri: "https://github.com/login/device".to_owned(),
+                                user_code: Some("WDJB-MJHT".to_owned()),
+                                expires_in_secs: 840,
+                                paste: false,
+                            }),
+                            None,
+                        ),
+                        "vercel" => {
+                            (true, Some("sample team owner"), None, Some(sample(&["sample/gateway-fast"], true)))
+                        }
                         "ollama" => (true, None, None, Some(sample(&["sample-local:8b", "sample-local:70b"], false))),
                         _ => (false, None, None, None),
                     };
@@ -2039,12 +2155,22 @@ pub mod demo {
                         connected,
                         account: account.map(str::to_owned),
                         leaves_local_network: *group != ProviderGroup::LocalServer,
-                        efforts: if *reasons { vec!["low".to_owned(), "medium".to_owned(), "high".to_owned()] } else { Vec::new() },
+                        efforts: if *reasons {
+                            vec!["low".to_owned(), "medium".to_owned(), "high".to_owned()]
+                        } else {
+                            Vec::new()
+                        },
                         help: match group {
-                            ProviderGroup::AccountSignIn => "Sign in with your own account. The manager keeps the token; this page never sees it.",
+                            ProviderGroup::AccountSignIn => {
+                                "Sign in with your own account. The manager keeps the token; this page never sees it."
+                            }
                             ProviderGroup::CloudApiKey => "Use an API key from your account at this provider.",
-                            ProviderGroup::Enterprise => "Choose the region or account it runs in, then use a key issued there.",
-                            ProviderGroup::LocalServer => "Give the address of a model server on this network. A key is optional.",
+                            ProviderGroup::Enterprise => {
+                                "Choose the region or account it runs in, then use a key issued there."
+                            }
+                            ProviderGroup::LocalServer => {
+                                "Give the address of a model server on this network. A key is optional."
+                            }
                         }
                         .to_owned(),
                         fields: fields.iter().map(|f| super::catalog::field(f)).collect(),
@@ -2073,7 +2199,10 @@ pub mod demo {
             Err(BridgeError("sample_data"))
         }
         fn vercel_teams(&self) -> Result<Vec<StudioTeam>, BridgeError> {
-            Ok(vec![StudioTeam { id: "team_sample1".to_owned(), name: "Sample home lab".to_owned() }, StudioTeam { id: "team_sample2".to_owned(), name: "Sample family".to_owned() }])
+            Ok(vec![
+                StudioTeam { id: "team_sample1".to_owned(), name: "Sample home lab".to_owned() },
+                StudioTeam { id: "team_sample2".to_owned(), name: "Sample family".to_owned() },
+            ])
         }
         fn clamp_effort(&self, provider: &str, wanted: &str) -> String {
             let takes = super::catalog::PROVIDERS.iter().find(|p| p.0 == provider).is_some_and(|p| p.4);
@@ -2096,7 +2225,13 @@ pub mod demo {
 pub mod catalog {
     use super::{ProviderGroup, ProviderGroup::*, ProviderMethods};
 
-    const fn m(device_code: bool, pkce: bool, api_key: bool, local_url: bool, service_account: bool) -> ProviderMethods {
+    const fn m(
+        device_code: bool,
+        pkce: bool,
+        api_key: bool,
+        local_url: bool,
+        service_account: bool,
+    ) -> ProviderMethods {
         ProviderMethods { device_code, pkce, pkce_paste: pkce, api_key, local_url, service_account }
     }
     const DEVICE: ProviderMethods = m(true, false, false, false, false);
@@ -2139,18 +2274,67 @@ pub mod catalog {
         ("opencode-go", "OpenCode Go", CloudApiKey, KEY, false, &[]),
         ("zai", "Z.ai", CloudApiKey, KEY, false, &[]),
         ("minimax", "MiniMax", CloudApiKey, KEY, false, &[]),
-        ("qwen", "Qwen", Enterprise, KEY, false, &["!endpoint:Region endpoint:dashscope-intl.aliyuncs.com|dashscope.aliyuncs.com"]),
+        (
+            "qwen",
+            "Qwen",
+            Enterprise,
+            KEY,
+            false,
+            &["!endpoint:Region endpoint:dashscope-intl.aliyuncs.com|dashscope.aliyuncs.com"],
+        ),
         ("kimi", "Kimi", Enterprise, KEY, false, &["!host:Region endpoint:api.moonshot.ai|api.moonshot.cn"]),
         ("bedrock", "AWS Bedrock", Enterprise, KEY, false, &["!region:AWS region"]),
         ("azure", "Azure OpenAI", Enterprise, KEY, false, &["!resource:Resource name"]),
         ("cloudflare", "Cloudflare Workers AI", Enterprise, KEY, false, &["!account:Account ID"]),
         ("vertex", "Vertex AI", Enterprise, VERTEX, false, &["!project:Project ID", "!location:Location"]),
-        ("ollama", "Ollama", LocalServer, LOCAL, true, &["base_url:Server base URL", "context_window_override:Context window in tokens"]),
-        ("lmstudio", "LM Studio", LocalServer, LOCAL, true, &["base_url:Server base URL", "context_window_override:Context window in tokens"]),
-        ("llamacpp", "llama.cpp", LocalServer, LOCAL, false, &["base_url:Server base URL", "context_window_override:Context window in tokens"]),
-        ("vllm", "vLLM", LocalServer, LOCAL, false, &["base_url:Server base URL", "context_window_override:Context window in tokens"]),
-        ("litellm", "LiteLLM", LocalServer, LOCAL, false, &["base_url:Server base URL", "context_window_override:Context window in tokens"]),
-        ("custom", "Custom", LocalServer, LOCAL, false, &["!base_url:Server base URL", "context_window_override:Context window in tokens"]),
+        (
+            "ollama",
+            "Ollama",
+            LocalServer,
+            LOCAL,
+            true,
+            &["base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
+        (
+            "lmstudio",
+            "LM Studio",
+            LocalServer,
+            LOCAL,
+            true,
+            &["base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
+        (
+            "llamacpp",
+            "llama.cpp",
+            LocalServer,
+            LOCAL,
+            false,
+            &["base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
+        (
+            "vllm",
+            "vLLM",
+            LocalServer,
+            LOCAL,
+            false,
+            &["base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
+        (
+            "litellm",
+            "LiteLLM",
+            LocalServer,
+            LOCAL,
+            false,
+            &["base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
+        (
+            "custom",
+            "Custom",
+            LocalServer,
+            LOCAL,
+            false,
+            &["!base_url:Server base URL", "context_window_override:Context window in tokens"],
+        ),
     ];
 
     /// A field of [`PROVIDERS`] as the page draws it.
@@ -2268,12 +2452,25 @@ mod tests {
         let hex = "cd".repeat(32);
         assert!(neutral_view(&format!("bundle_sha256 {hex}")).ends_with("digest"));
         assert_eq!(neutral_view(&format!("note {hex}")), format!("note {hex}"));
-        for kept in ["host-a1b2c3d4.lan", "xhost-a1b2c3d4", "host-a1b2c3d4e", "host-A1B2C3D4", "\"credentials\" is a word", "\"password\": 1"] {
+        for kept in [
+            "host-a1b2c3d4.lan",
+            "xhost-a1b2c3d4",
+            "host-a1b2c3d4e",
+            "host-A1B2C3D4",
+            "\"credentials\" is a word",
+            "\"password\": 1",
+        ] {
             assert_eq!(neutral_view(kept), kept);
         }
         assert_eq!(json_unescaped(r#"a\"b\\c\/d\ne\u0040f\q\u00zz"#), "a\"b\\c/d e@f\\q\\u00zz");
         // A uid:gid, the next flag and exact known markers are not a secret given to a flag.
-        for fine in ["docker run -u 1000:1000 x", "--password --verbose", "--token <secret-redacted>", "--secret [REDACTED-SECRET]", "-u root"] {
+        for fine in [
+            "docker run -u 1000:1000 x",
+            "--password --verbose",
+            "--token <secret-redacted>",
+            "--secret [REDACTED-SECRET]",
+            "-u root",
+        ] {
             assert!(!secret_flag(fine), "{fine}");
         }
         // Astra R8 P1 #4: `--private-key`, `--proxy-user`, and prefix-spoofed markers are refused.
@@ -2330,25 +2527,61 @@ mod tests {
                     2 => b.summary_line = format!("{} {leak}", b.summary_line),
                     _ => b.checklist.push(leak.clone()),
                 }
-                assert_eq!(community_artifact_refusal(&b), Some("community_export_private_data"), "{what} in field {field}");
+                assert_eq!(
+                    community_artifact_refusal(&b),
+                    Some("community_export_private_data"),
+                    "{what} in field {field}"
+                );
             }
             let leaked = jsonl.replacen("talked to <ip-redacted>", &format!("talked to {inner}"), 1);
             assert_ne!(leaked, jsonl);
-            assert_eq!(community_batch_artifact_refusal(&batch(leaked)), Some("community_batch_private_data"), "{what} in a batch line");
+            assert_eq!(
+                community_batch_artifact_refusal(&batch(leaked)),
+                Some("community_batch_private_data"),
+                "{what} in a batch line"
+            );
         }
     }
 
     /// What `serde_json` makes of a line, as the check read it before Wave 39N.
     fn parsed_schema(line: &str) -> Option<Option<String>> {
         match serde_json::from_str::<serde_json::Value>(line) {
-            Ok(serde_json::Value::Object(o)) => Some(o.get("schema").and_then(serde_json::Value::as_str).map(str::to_owned)),
+            Ok(serde_json::Value::Object(o)) => {
+                Some(o.get("schema").and_then(serde_json::Value::as_str).map(str::to_owned))
+            }
             _ => None,
         }
     }
 
     const JSON_PIECES: &[&str] = &[
-        "{", "}", "[", "]", "\"schema\"", "\"sch\\u0065ma\"", ":", ",", "\"x\"", "\"spudguard.community-case.v1\"", "1e400", "-0", "01", "1.", "1.5e3",
-        "18446744073709551616", "\"\\ud800\"", "\"\\ud800\\udc00\"", "\"\\q\"", "\"a\\\"b\"", "null", "true", "tru", " ", "\n", "\"\u{1}\"", "\"\u{e9}\"", "x",
+        "{",
+        "}",
+        "[",
+        "]",
+        "\"schema\"",
+        "\"sch\\u0065ma\"",
+        ":",
+        ",",
+        "\"x\"",
+        "\"spudguard.community-case.v1\"",
+        "1e400",
+        "-0",
+        "01",
+        "1.",
+        "1.5e3",
+        "18446744073709551616",
+        "\"\\ud800\"",
+        "\"\\ud800\\udc00\"",
+        "\"\\q\"",
+        "\"a\\\"b\"",
+        "null",
+        "true",
+        "tru",
+        " ",
+        "\n",
+        "\"\u{1}\"",
+        "\"\u{e9}\"",
+        "x",
     ];
 
     proptest::proptest! {
@@ -2367,8 +2600,17 @@ mod tests {
     #[test]
     fn the_line_check_refuses_what_is_not_one_object_and_duplicate_schema() {
         for line in [
-            String::new(), "[]".into(), "\"x\"".into(), "123".into(), "null".into(), "{} x".into(), "{}{}".into(), "{\"a\":1e400}".into(), "{\"a\":\"\\ud800\"}".into(),
-            "{\"a\":tru}".into(), format!("{}{}", "{\"a\":".repeat(200), "}".repeat(200)),
+            String::new(),
+            "[]".into(),
+            "\"x\"".into(),
+            "123".into(),
+            "null".into(),
+            "{} x".into(),
+            "{}{}".into(),
+            "{\"a\":1e400}".into(),
+            "{\"a\":\"\\ud800\"}".into(),
+            "{\"a\":tru}".into(),
+            format!("{}{}", "{\"a\":".repeat(200), "}".repeat(200)),
         ] {
             assert_eq!(json_object_schema(&line), None, "{line}");
             assert_eq!(parsed_schema(&line), None, "{line}");
@@ -2512,10 +2754,16 @@ mod tests {
         assert!(demo.preview);
         // The demo's bridges do nothing when asked to.
         let oauth = demo.oauth.as_ref().map(|o| (o.start("openrouter"), o.poll("github"), o.disconnect("openrouter")));
-        assert_eq!(oauth, Some((Err(BridgeError("sample_data")), Err(BridgeError("sample_data")), Err(BridgeError("sample_data")))));
+        assert_eq!(
+            oauth,
+            Some((Err(BridgeError("sample_data")), Err(BridgeError("sample_data")), Err(BridgeError("sample_data"))))
+        );
         assert!(format!("{demo:?}").contains("preview: true"));
         // Its gateway is a documentation name, and the pin is a digest.
-        let gateway = demo.sensor_gateway.as_ref().map(|g| (g.host.ends_with(".example.test"), crate::validate::is_sha256_hex(&g.key_sha256)));
+        let gateway = demo
+            .sensor_gateway
+            .as_ref()
+            .map(|g| (g.host.ends_with(".example.test"), crate::validate::is_sha256_hex(&g.key_sha256)));
         assert_eq!(gateway, Some((true, true)));
     }
 
@@ -2538,7 +2786,10 @@ mod tests {
         let demo = demo::bridges();
         let b = demo.blackbox_audit.as_ref().unwrap();
         assert_eq!(b.list_boxes(), Err(BridgeError("not_supported")));
-        assert_eq!(b.pull_device(&BlackboxPullRequest { device: "a".repeat(64), window_secs: 900 }), Err(BridgeError("not_supported")));
+        assert_eq!(
+            b.pull_device(&BlackboxPullRequest { device: "a".repeat(64), window_secs: 900 }),
+            Err(BridgeError("not_supported"))
+        );
         assert_eq!(b.search_pulled(&BlackboxSearchQuery::default()), Err(BridgeError("not_supported")));
         let q = |device: Option<&str>, pull: Option<&str>, source: Option<&str>| BlackboxSearchQuery {
             device: device.map(str::to_owned),
@@ -2553,10 +2804,24 @@ mod tests {
         assert_eq!(q(None, Some(&format!("pull-{}", "a".repeat(65))), None).checked(), Err(BridgeError("bad_pull_id")));
         assert_eq!(q(None, None, Some("health")).checked(), Err(BridgeError("bad_source")));
         // Empty fields are no filter; the page is clamped; the keyword is cleaned and cut.
-        let ok = BlackboxSearchQuery { device: Some(String::new()), q: Some(format!(" \u{7}x{}\n ", "y".repeat(300))), limit: 0, offset: 9_999, ..q(None, Some("pull-0a_b-1"), Some("net")) };
+        let ok = BlackboxSearchQuery {
+            device: Some(String::new()),
+            q: Some(format!(" \u{7}x{}\n ", "y".repeat(300))),
+            limit: 0,
+            offset: 9_999,
+            ..q(None, Some("pull-0a_b-1"), Some("net"))
+        };
         let ok = ok.checked().unwrap();
-        assert_eq!((ok.device, ok.pull_id.as_deref(), ok.source.as_deref(), ok.limit, ok.offset), (None, Some("pull-0a_b-1"), Some("net"), 1, MAX_SEARCH_OFFSET));
+        assert_eq!(
+            (ok.device, ok.pull_id.as_deref(), ok.source.as_deref(), ok.limit, ok.offset),
+            (None, Some("pull-0a_b-1"), Some("net"), 1, MAX_SEARCH_OFFSET)
+        );
         assert_eq!(ok.q.as_ref().map(|s| (s.chars().count(), s.starts_with('x'))), Some((MAX_SEARCH_TEXT, true)));
-        assert_eq!(BlackboxSearchQuery { limit: 500, q: Some(" \t ".into()), ..Default::default() }.checked().map(|c| (c.limit, c.q)), Ok((MAX_SEARCH_PAGE, None)));
+        assert_eq!(
+            BlackboxSearchQuery { limit: 500, q: Some(" \t ".into()), ..Default::default() }
+                .checked()
+                .map(|c| (c.limit, c.q)),
+            Ok((MAX_SEARCH_PAGE, None))
+        );
     }
 }

@@ -71,6 +71,7 @@ impl Capture {
         let fd = unsafe { OwnedFd::from_raw_fd(raw) };
         let mac = identity(&fd, &name)?;
         let mut capture = Self { fd, name, index, mac, totals: Statistics::default(), identity_checked: Cell::new(Instant::now()), guard: Guard::default() };
+        capture.enable_aux_and_timestamps()?;
         capture.filter()?;
         let address = libc::sockaddr_ll {
             sll_family: libc::AF_PACKET as u16,
@@ -112,14 +113,23 @@ impl Capture {
     /// the interface is up again. An interface that is gone or changed is an error, and so is a
     /// socket that keeps failing.
     pub fn read(&self, buffer: &mut [u8], timeout_ms: u16) -> io::Result<Option<usize>> {
+        self.read_with_timestamp(buffer, timeout_ms).map(|opt| opt.map(|(len, _)| len))
+    }
+    /// Like [`Capture::read`], also returning the kernel `SO_TIMESTAMPNS` frame timestamp
+    /// (nanoseconds since Unix epoch) when supplied by the kernel. Hardware-offloaded 802.1Q /
+    /// 802.1ad VLAN tags carried in `PACKET_AUXDATA` are re-inserted at Ethernet offset 12 so
+    /// downstream decoders observe the real VLAN IDs without losing tagged frames.
+    pub fn read_with_timestamp(&self, buffer: &mut [u8], timeout_ms: u16) -> io::Result<Option<(usize, Option<u64>)>> {
         if buffer.is_empty() || buffer.len() > SNAPLEN || timeout_ms > 1000 {
             return Err(io::Error::other("capture_read_bound"));
         }
         self.check_identity_due()?;
         let started = Instant::now();
         let wait = Duration::from_millis(u64::from(timeout_ms));
-        let step = attempt(&self.fd, buffer, timeout_ms)?;
-        self.conclude(step, wait.saturating_sub(started.elapsed()))
+        let mut ts_ns = None;
+        let step = attempt(&self.fd, buffer, timeout_ms, &mut ts_ns)?;
+        let len = self.conclude(step, wait.saturating_sub(started.elapsed()))?;
+        Ok(len.map(|n| (n, ts_ns)))
     }
     /// Turn a step into what `read` returns. A fault in a row with others pauses here, for no
     /// longer than `spare`, the part of the caller's wait that is left.
@@ -158,6 +168,33 @@ impl Capture {
         if bound_index(&self.fd)? != i64::from(self.index) { return Err(io::Error::from_raw_os_error(libc::ENODEV)); }
         Ok(())
     }
+    fn enable_aux_and_timestamps(&self) -> io::Result<()> {
+        let on: libc::c_int = 1;
+        // Request PACKET_AUXDATA so NIC hardware-stripped VLAN tags (TP_STATUS_VLAN_VALID) are
+        // delivered via recvmsg control metadata and re-inserted into the Ethernet header.
+        // SAFETY: scalar c_int pointer valid for synchronous setsockopt.
+        cv(unsafe {
+            libc::setsockopt(
+                self.fd.as_raw_fd(),
+                libc::SOL_PACKET,
+                libc::PACKET_AUXDATA,
+                (&on as *const libc::c_int).cast(),
+                size_of::<libc::c_int>() as _,
+            )
+        })?;
+        // Best-effort kernel nanosecond timestamps (SO_TIMESTAMPNS) to avoid per-frame clock syscalls.
+        // SAFETY: scalar c_int pointer valid for synchronous setsockopt.
+        let _ = unsafe {
+            libc::setsockopt(
+                self.fd.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_TIMESTAMPNS,
+                (&on as *const libc::c_int).cast(),
+                size_of::<libc::c_int>() as _,
+            )
+        };
+        Ok(())
+    }
     fn filter(&mut self) -> io::Result<()> {
         let mut code = filter_program(self.mac);
         let program = libc::sock_fprog { len: code.len() as u16, filter: code.as_mut_ptr() };
@@ -166,16 +203,97 @@ impl Capture {
         Ok(())
     }
 }
-/// One poll, then at most one recv. The recv also takes the socket's pending error, if it has one.
-fn attempt(fd: &OwnedFd, buffer: &mut [u8], timeout_ms: u16) -> io::Result<Step> {
+
+/// Re-insert a kernel-stripped 4-byte 802.1Q / 802.1ad VLAN tag at Ethernet offset 12,
+/// shifting bytes `12..copied` right by 4 bytes (clamped to `buffer.len()`) and returning the
+/// restored wire length (`wire_len + 4`).
+fn reinsert_vlan_tag(buffer: &mut [u8], wire_len: usize, tpid: u16, tci: u16) -> usize {
+    let copied = wire_len.min(buffer.len());
+    if copied < 12 || buffer.len() < 16 {
+        return wire_len;
+    }
+    let move_len = (copied - 12).min(buffer.len() - 16);
+    buffer.copy_within(12..12 + move_len, 16);
+    let tpid_b = tpid.to_be_bytes();
+    let tci_b = tci.to_be_bytes();
+    let tag = [tpid_b[0], tpid_b[1], tci_b[0], tci_b[1]];
+    if let Some(slot) = buffer.get_mut(12..16) {
+        slot.copy_from_slice(&tag);
+    }
+    wire_len.saturating_add(4)
+}
+
+/// Convert a kernel `timespec` to nanoseconds since the Unix epoch, refusing negative values.
+fn timespec_to_ns(ts: libc::timespec) -> Option<u64> {
+    let sec = u64::try_from(ts.tv_sec).ok()?;
+    let nsec = u64::try_from(ts.tv_nsec).ok()?;
+    if nsec >= 1_000_000_000 {
+        return None;
+    }
+    sec.checked_mul(1_000_000_000)?.checked_add(nsec)
+}
+
+/// One poll, then at most one recvmsg. Reads `PACKET_AUXDATA` (to restore hardware-stripped VLAN
+/// tags) and `SCM_TIMESTAMPNS` (kernel frame timestamp) in the same syscall.
+fn attempt(fd: &OwnedFd, buffer: &mut [u8], timeout_ms: u16, ts_ns_out: &mut Option<u64>) -> io::Result<Step> {
     let mut poll = libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
     // SAFETY: one initialized pollfd is writable for the duration of poll.
     let ready = cv(unsafe { libc::poll(&mut poll, 1, i32::from(timeout_ms)) });
     recover::step(ready, poll.revents, || {
-        // SAFETY: buffer is exclusively borrowed, writable, bounded; recv writes at most buffer.len()
-        // bytes. MSG_TRUNC returns the queued frame's whole length (the filter does not trim it).
-        let count = unsafe { libc::recv(fd.as_raw_fd(), buffer.as_mut_ptr().cast(), buffer.len(), libc::MSG_TRUNC | libc::MSG_DONTWAIT) };
-        if count < 0 { Err(io::Error::last_os_error()) } else { Ok(count as usize) }
+        let mut iov = libc::iovec { iov_base: buffer.as_mut_ptr().cast(), iov_len: buffer.len() };
+        // Aligned control buffer large enough for PACKET_AUXDATA + SCM_TIMESTAMPNS.
+        let mut cmsg_buf = [0usize; 32];
+        // SAFETY: zeroed msghdr is valid; fields populated below before recvmsg.
+        let mut msg: libc::msghdr = unsafe { zeroed() };
+        msg.msg_iov = &mut iov;
+        msg.msg_iovlen = 1;
+        msg.msg_control = cmsg_buf.as_mut_ptr().cast();
+        msg.msg_controllen = size_of_val(&cmsg_buf) as _;
+        // SAFETY: iov points to writable exclusive buffer; cmsg_buf is live and aligned;
+        // MSG_TRUNC returns the queued frame's whole length without kernel trimming.
+        let count = unsafe { libc::recvmsg(fd.as_raw_fd(), &mut msg, libc::MSG_TRUNC | libc::MSG_DONTWAIT) };
+        if count < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut wire_len = count as usize;
+        let mut stripped_vlan: Option<(u16, u16)> = None;
+        if msg.msg_controllen > 0 {
+            // SAFETY: msg_control was populated by a successful recvmsg and stays immutable here.
+            let mut cmsg = unsafe { libc::CMSG_FIRSTHDR(&msg) };
+            while !cmsg.is_null() {
+                // SAFETY: cmsg pointer came from CMSG_FIRSTHDR/CMSG_NXTHDR within cmsg_buf.
+                let hdr = unsafe { *cmsg };
+                let data = unsafe { libc::CMSG_DATA(cmsg) };
+                if hdr.cmsg_level == libc::SOL_PACKET && hdr.cmsg_type == libc::PACKET_AUXDATA {
+                    let needed = unsafe { libc::CMSG_LEN(size_of::<libc::tpacket_auxdata>() as u32) } as usize;
+                    if (hdr.cmsg_len as usize) >= needed {
+                        // SAFETY: cmsg_len verified >= tpacket_auxdata; unaligned read avoids UB.
+                        let aux = unsafe { std::ptr::read_unaligned(data.cast::<libc::tpacket_auxdata>()) };
+                        if aux.tp_status & libc::TP_STATUS_VLAN_VALID != 0 {
+                            let tpid = if aux.tp_status & libc::TP_STATUS_VLAN_TPID_VALID != 0 && aux.tp_vlan_tpid != 0 {
+                                aux.tp_vlan_tpid
+                            } else {
+                                0x8100
+                            };
+                            stripped_vlan = Some((tpid, aux.tp_vlan_tci));
+                        }
+                    }
+                } else if hdr.cmsg_level == libc::SOL_SOCKET && hdr.cmsg_type == libc::SCM_TIMESTAMPNS {
+                    let needed = unsafe { libc::CMSG_LEN(size_of::<libc::timespec>() as u32) } as usize;
+                    if (hdr.cmsg_len as usize) >= needed {
+                        // SAFETY: cmsg_len verified >= timespec; unaligned read avoids UB.
+                        let ts = unsafe { std::ptr::read_unaligned(data.cast::<libc::timespec>()) };
+                        *ts_ns_out = timespec_to_ns(ts);
+                    }
+                }
+                // SAFETY: advances within msg_control bounds.
+                cmsg = unsafe { libc::CMSG_NXTHDR(&msg, cmsg) };
+            }
+        }
+        if let Some((tpid, tci)) = stripped_vlan {
+            wire_len = reinsert_vlan_tag(buffer, wire_len, tpid, tci);
+        }
+        Ok(wire_len)
     })
 }
 const NO_ADDRESS: libc::sockaddr_ll = libc::sockaddr_ll {
@@ -197,19 +315,45 @@ fn bound_index(fd: &OwnedFd) -> io::Result<i64> {
 /// that returned [`SNAPLEN`] would hide every frame longer than the read buffer (large receive
 /// or send offload frames) as an uncut one. The copy into the caller's buffer is what is bounded.
 const ACCEPT_WHOLE_FRAME: u32 = u32::MAX;
-/// Classic BPF: destination MAC OR source MAC; outer IPv4/IPv6 only; no VLAN; whole frame kept.
-fn filter_program(mac: [u8; 6]) -> [libc::sock_filter; 16] {
-    let [a,b,c,d,e,f] = mac;
-    let word = u32::from_be_bytes([a,b,c,d]);
-    let half = u32::from(u16::from_be_bytes([e,f]));
+/// Classic BPF: destination MAC OR source MAC; IPv4/IPv6 untagged or with 1–2 VLAN tags
+/// (802.1Q 0x8100, 802.1ad 0x88a8, QinQ 0x9100), including kernel hardware-offloaded VLANs
+/// (re-inserted via `PACKET_AUXDATA`); whole frame kept.
+fn filter_program(mac: [u8; 6]) -> [libc::sock_filter; 25] {
+    let [a, b, c, d, e, f] = mac;
+    let word = u32::from_be_bytes([a, b, c, d]);
+    let half = u32::from(u16::from_be_bytes([e, f]));
     let ins = |code, jt, jf, k| libc::sock_filter { code, jt, jf, k };
     [
-        // Linux ancillary VLAN-present load: reject stripped VLAN as well as outer tags.
-        ins(0x20,0,0,(-4096i32 + 48) as u32), ins(0x15,1,0,0), ins(0x06,0,0,0),
-        ins(0x20,0,0,0), ins(0x15,0,2,word), ins(0x28,0,0,4), ins(0x15,4,0,half),
-        ins(0x20,0,0,6), ins(0x15,0,6,word), ins(0x28,0,0,10), ins(0x15,0,4,half),
-        ins(0x28,0,0,12), ins(0x15,1,0,0x0800), ins(0x15,0,1,0x86dd),
-        ins(0x06,0,0,ACCEPT_WHOLE_FRAME), ins(0x06,0,0,0),
+        // 0..=7: dst == mac OR src == mac (else jump to 24 DROP).
+        ins(0x20, 0, 0, 0),
+        ins(0x15, 0, 2, word),
+        ins(0x28, 0, 0, 4),
+        ins(0x15, 4, 0, half),
+        ins(0x20, 0, 0, 6),
+        ins(0x15, 0, 18, word),
+        ins(0x28, 0, 0, 10),
+        ins(0x15, 0, 16, half),
+        // 8..=13: outer EtherType at offset 12 (IPv4/IPv6 -> 23 ACCEPT; VLAN tag -> 14; else 24 DROP).
+        ins(0x28, 0, 0, 12),
+        ins(0x15, 13, 0, 0x0800),
+        ins(0x15, 12, 0, 0x86dd),
+        ins(0x15, 2, 0, 0x8100),
+        ins(0x15, 1, 0, 0x88a8),
+        ins(0x15, 0, 10, 0x9100),
+        // 14..=19: EtherType after 1st VLAN tag at offset 16 (IPv4/IPv6 -> 23 ACCEPT; 2nd VLAN -> 20; else 24 DROP).
+        ins(0x28, 0, 0, 16),
+        ins(0x15, 7, 0, 0x0800),
+        ins(0x15, 6, 0, 0x86dd),
+        ins(0x15, 2, 0, 0x8100),
+        ins(0x15, 1, 0, 0x88a8),
+        ins(0x15, 0, 4, 0x9100),
+        // 20..=22: EtherType after 2nd VLAN tag at offset 20 (IPv4/IPv6 -> 23 ACCEPT; else 24 DROP).
+        ins(0x28, 0, 0, 20),
+        ins(0x15, 1, 0, 0x0800),
+        ins(0x15, 0, 1, 0x86dd),
+        // 23: ACCEPT whole frame; 24: DROP.
+        ins(0x06, 0, 0, ACCEPT_WHOLE_FRAME),
+        ins(0x06, 0, 0, 0),
     ]
 }
 fn identity(fd: &OwnedFd, name: &CString) -> io::Result<[u8; 6]> {
@@ -288,24 +432,90 @@ mod tests {
         }
     }
 
+    fn vlan_frame(dst: [u8; 6], src: [u8; 6], tags: &[(u16, u16)], inner_ethertype: u16, len: usize) -> Vec<u8> {
+        let mut frame = Vec::with_capacity(len);
+        frame.extend_from_slice(&dst);
+        frame.extend_from_slice(&src);
+        for &(tpid, tci) in tags {
+            frame.extend_from_slice(&tpid.to_be_bytes());
+            frame.extend_from_slice(&tci.to_be_bytes());
+        }
+        frame.extend_from_slice(&inner_ethertype.to_be_bytes());
+        frame.resize(len.max(14 + tags.len() * 4), 0x45);
+        frame
+    }
+
     #[test]
-    fn filter_admits_only_own_mac_untagged_ip_frames() {
+    fn filter_admits_own_mac_ip_untagged_vlan_and_offloaded_and_drops_others() {
         let program = filter_program(OWN);
         let keep = |dst, src, ethertype, vlan| run(&program, &frame(dst, src, ethertype, 60), vlan) != 0;
+        // Untagged IPv4/IPv6 and kernel-offloaded VLAN IPv4/IPv6 are admitted.
         assert!(keep(OWN, OTHER, 0x0800, false));
         assert!(keep(OTHER, OWN, 0x86dd, false));
+        assert!(keep(OWN, OTHER, 0x0800, true));
+        assert!(keep(OTHER, OWN, 0x86dd, true));
+        // Non-own MAC and partial MAC prefix matches are dropped.
         assert!(!keep(OTHER, OTHER, 0x0800, false));
-        // A match on the first four bytes alone is not the own MAC.
         assert!(!keep(NEAR, OTHER, 0x0800, false));
         assert!(!keep(OTHER, NEAR, 0x0800, false));
         assert!(!keep(NEAR, NEAR, 0x86dd, false));
+        // Non-IP EtherTypes are dropped.
         assert!(!keep(OWN, OTHER, 0x0806, false));
-        assert!(!keep(OWN, OTHER, 0x8100, false));
-        assert!(!keep(OWN, OTHER, 0x88a8, false));
-        assert!(!keep(OWN, OTHER, 0x0800, true));
-        assert!(!keep(OTHER, OWN, 0x86dd, true));
-        // Too short to hold an EtherType: the kernel's out-of-range load drops it.
+        // Single-tagged VLAN (802.1Q, 802.1ad, QinQ 0x9100) carrying IPv4/IPv6 is admitted.
+        for tpid in [0x8100u16, 0x88a8, 0x9100] {
+            for inner in [0x0800u16, 0x86dd] {
+                let f = vlan_frame(OWN, OTHER, &[(tpid, 20)], inner, 64);
+                assert_eq!(run(&program, &f, false), ACCEPT_WHOLE_FRAME, "1-tag {tpid:#x}->{inner:#x}");
+                let f_other = vlan_frame(OTHER, OTHER, &[(tpid, 20)], inner, 64);
+                assert_eq!(run(&program, &f_other, false), 0);
+            }
+            // Non-IP inside VLAN (ARP) is dropped.
+            let arp_vlan = vlan_frame(OWN, OTHER, &[(tpid, 20)], 0x0806, 64);
+            assert_eq!(run(&program, &arp_vlan, false), 0);
+        }
+        // Double-tagged QinQ (802.1ad + 802.1Q) carrying IPv4/IPv6 is admitted.
+        let qinq_v4 = vlan_frame(OTHER, OWN, &[(0x88a8, 100), (0x8100, 20)], 0x0800, 68);
+        assert_eq!(run(&program, &qinq_v4, false), ACCEPT_WHOLE_FRAME);
+        let qinq_v6 = vlan_frame(OWN, OTHER, &[(0x9100, 100), (0x8100, 20)], 0x86dd, 68);
+        assert_eq!(run(&program, &qinq_v6, false), ACCEPT_WHOLE_FRAME);
+        // Three stacked VLAN tags or non-IP inside QinQ are dropped.
+        let triple = vlan_frame(OWN, OTHER, &[(0x88a8, 1), (0x8100, 2), (0x8100, 3)], 0x0800, 72);
+        assert_eq!(run(&program, &triple, false), 0);
+        let qinq_arp = vlan_frame(OWN, OTHER, &[(0x88a8, 1), (0x8100, 2)], 0x0806, 68);
+        assert_eq!(run(&program, &qinq_arp, false), 0);
+        // Too short to hold EtherType(s): out-of-range load drops it.
         assert_eq!(run(&program, &OWN, false), 0);
+        assert_eq!(run(&program, &vlan_frame(OWN, OTHER, &[(0x8100, 10)], 0x0800, 18)[..17], false), 0);
+    }
+
+    #[test]
+    fn reinsert_vlan_tag_restores_offloaded_header_and_bounds_truncation() {
+        let mut buf = vec![0u8; 64];
+        let raw = frame(OWN, OTHER, 0x0800, 40);
+        buf[..40].copy_from_slice(&raw);
+        let new_wire = reinsert_vlan_tag(&mut buf, 40, 0x8100, 0x0014);
+        assert_eq!(new_wire, 44);
+        assert_eq!(&buf[0..6], &OWN);
+        assert_eq!(&buf[6..12], &OTHER);
+        assert_eq!(&buf[12..16], &[0x81, 0x00, 0x00, 0x14]);
+        assert_eq!(&buf[16..18], &[0x08, 0x00]);
+        assert_eq!(&buf[18..44], &raw[14..40]);
+
+        // Truncation near buffer end never overflows and reports real wire length + 4.
+        let mut full = vec![0xaa; 32];
+        full[0..6].copy_from_slice(&OWN);
+        full[6..12].copy_from_slice(&OTHER);
+        full[12..14].copy_from_slice(&0x86dd_u16.to_be_bytes());
+        assert_eq!(reinsert_vlan_tag(&mut full, 100, 0x88a8, 0x0064), 104);
+        assert_eq!(&full[12..16], &[0x88, 0xa8, 0x00, 0x64]);
+        assert_eq!(&full[16..18], &[0x86, 0xdd]);
+    }
+
+    #[test]
+    fn timespec_conversion_rejects_negative_or_invalid_nsec() {
+        assert_eq!(timespec_to_ns(libc::timespec { tv_sec: 1_700_000_000, tv_nsec: 123_456_789 }), Some(1_700_000_000_123_456_789));
+        assert_eq!(timespec_to_ns(libc::timespec { tv_sec: -1, tv_nsec: 0 }), None);
+        assert_eq!(timespec_to_ns(libc::timespec { tv_sec: 10, tv_nsec: 1_000_000_000 }), None);
     }
 }
 

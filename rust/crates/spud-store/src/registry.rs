@@ -15,7 +15,7 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-const CLOSE_WAIT_LIMIT: Duration = Duration::from_millis(2_000);
+const CLOSE_WAIT_LIMIT: Duration = Duration::from_millis(10_000);
 
 struct CloseBarrier {
     active: Mutex<usize>,
@@ -228,15 +228,18 @@ impl Operation {
         // any new file's: it is refused by name and current identity instead (`paths`).
         let mut present = vec![inode];
         let mut inodes = vec![inode];
+        let mut shm_inode = None;
         let mut paths = vec![path.as_path().to_owned()];
         for suffix in crate::db::COMPANION_SUFFIXES {
             let p = path.companion(suffix);
             names.push(name(&p)?);
             paths.push(p.clone());
             if let Ok(m) = std::fs::symlink_metadata(p) {
-                present.push(crate::fs::inode_of(&m));
-                if suffix == "-shm" {
-                    inodes.push(crate::fs::inode_of(&m));
+                let comp_inode = crate::fs::inode_of(&m);
+                present.push(comp_inode);
+                if suffix == "-shm" && comp_inode != inode {
+                    inodes.push(comp_inode);
+                    shm_inode = Some(comp_inode);
                 }
             }
         }
@@ -259,7 +262,7 @@ impl Operation {
                 Some(())
             });
             if inserted.is_some() {
-                return Ok(InodeGuard { inode, inodes, names, paths });
+                return Ok(InodeGuard { inode, shm_inode, inodes, names, paths });
             }
             let until = *deadline.get_or_insert_with(|| Instant::now() + CLOSE_WAIT_LIMIT);
             if !RAW_CLOSING.wait_if_closing(epoch, until) {
@@ -279,6 +282,7 @@ pub fn is_open(inode: Inode) -> bool {
 #[derive(Debug)]
 pub struct InodeGuard {
     inode: Inode,
+    shm_inode: Option<Inode>,
     inodes: Vec<Inode>,
     names: Vec<Name>,
     paths: Vec<PathBuf>,
@@ -290,7 +294,25 @@ impl InodeGuard {
     /// [`crate::open_ro`] and [`crate::Db::attach`] perform the lifetime protocol.
     pub fn register(inode: Inode) -> Self {
         with(|s| *s.db.entry(inode).or_default() += 1);
-        Self { inode, inodes: vec![inode], names: Vec::new(), paths: Vec::new() }
+        Self { inode, shm_inode: None, inodes: vec![inode], names: Vec::new(), paths: Vec::new() }
+    }
+
+    /// Release a recorded `-shm` inode once SQLite has switched away from WAL and
+    /// unlinked the file, so a recycled inode number is not pinned in `STATE.db`
+    /// for the rest of this database handle's lifetime.
+    pub(crate) fn release_shm_if_absent(&mut self, path: &crate::DbPath) {
+        let Some(shm) = self.shm_inode else { return };
+        let still_present = match std::fs::symlink_metadata(path.companion("-shm")) {
+            Ok(meta) => crate::fs::inode_of(&meta) == shm,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => true,
+        };
+        if still_present {
+            return;
+        }
+        self.shm_inode = None;
+        self.inodes.retain(|i| *i != shm);
+        with(|s| remove(&mut s.db, &shm));
     }
 
     /// The main registered inode.

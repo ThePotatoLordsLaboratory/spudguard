@@ -46,6 +46,7 @@
 //! is in the lookup's snapshots as `missing`: no hit is never "safe".
 use crate::opt_in_posture::path_form;
 use serde::Deserialize;
+use spud_intel::context::{AddrRole, KevContext, MatchContext, Observation};
 use spud_intel::engine::FeedState;
 use spud_intel::manifest::{FeedAdmission, FeedManifest, FeedSchema, IntelConfig};
 use spud_intel::reload::{FeedFiles, ReloadOutcome, ReloadableIntel};
@@ -53,14 +54,21 @@ use spud_intel::threat_brief::{AdvisoryContext, BriefSnapshot, PortClass};
 use spud_intel::{AdvisoryLookup, AlertContext, IntelLookup, limits};
 use spud_proto::{Map, Value};
 use spud_store::fs::{ModeRule, check_private_dir, read_private_file_bounded};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
+use std::net::IpAddr;
 use std::path::{Component, Path, PathBuf};
 
 /// The feed id the manifest of `threat_brief_manifest` must have.
 pub const OFFICIAL_FEED: &str = "threat-brief";
 /// The feed id the manifest of `early_signal_manifest` must have.
 pub const EARLY_FEED: &str = "early-signal";
+/// The feed id the manifest of `ip_list_manifest` must have.
+pub const IP_LIST_FEED: &str = "ip-list";
+/// Additional `ip_list_v1` feed ids (`ip_list_manifests[0..3]`).
+const EXTRA_IP_LIST_FEEDS: [&str; 3] = ["ip-list-1", "ip-list-2", "ip-list-3"];
+/// Most IP/CIDR threat list feeds configured under `[intel]` (bounded by `spud_intel::limits::MAX_FEEDS`).
+pub const MAX_IP_LIST_FEEDS: usize = limits::MAX_FEEDS;
 /// The most a bundle may say it stays current (a month).
 pub const MAX_AGE_SECS: u64 = 31 * 86_400;
 /// The longest path accepted, bytes.
@@ -90,12 +98,27 @@ pub struct IntelSection {
     /// The observed host snapshot the pack is compared with ([`crate::opt_in_posture`]).
     #[serde(default)]
     pub posture_snapshot: Option<PathBuf>,
+    /// Primary offline signed/reviewed IP/CIDR list manifest (`ip_list_v1`), checked
+    /// bidirectionally (inbound + outbound) against events and network context.
+    #[serde(default)]
+    pub ip_list_manifest: Option<PathBuf>,
+    /// Optional additional `ip_list_v1` manifests (up to 3 beside `ip_list_manifest`).
+    #[serde(default)]
+    pub ip_list_manifests: Vec<PathBuf>,
 }
 
 impl IntelSection {
-    /// Either brief's path is set. The posture keys do not count: they make the manager read nothing.
+    /// Any brief or IP-list path is set. The posture keys do not count: they make the manager read nothing.
     pub fn is_configured(&self) -> bool {
-        self.threat_brief_manifest.is_some() || self.early_signal_manifest.is_some()
+        self.threat_brief_manifest.is_some()
+            || self.early_signal_manifest.is_some()
+            || self.ip_list_manifest.is_some()
+            || !self.ip_list_manifests.is_empty()
+    }
+
+    /// Whether at least one IP/CIDR list manifest is configured.
+    pub fn ip_lists_configured(&self) -> bool {
+        self.ip_list_manifest.is_some() || !self.ip_list_manifests.is_empty()
     }
 
     /// Either posture path is set.
@@ -106,6 +129,10 @@ impl IntelSection {
     /// The form of the paths; the files themselves are checked when they are read. An error names
     /// the key, never the path.
     pub fn validate(&self) -> Result<(), String> {
+        let total_ip_lists = usize::from(self.ip_list_manifest.is_some()) + self.ip_list_manifests.len();
+        if total_ip_lists > MAX_IP_LIST_FEEDS || self.ip_list_manifests.len() > EXTRA_IP_LIST_FEEDS.len() {
+            return Err("intel.ip_list_manifests: too_many".to_owned());
+        }
         let mut bodies = Vec::new();
         for (feed, path) in self.paths() {
             let key = feed.key();
@@ -136,18 +163,30 @@ impl IntelSection {
         Ok(())
     }
 
-    fn paths(&self) -> impl Iterator<Item = (Feed, &Path)> {
-        [(Feed::Official, &self.threat_brief_manifest), (Feed::Early, &self.early_signal_manifest)]
-            .into_iter()
-            .filter_map(|(feed, path)| Some((feed, path.as_deref()?)))
+    fn paths(&self) -> Vec<(Feed, &Path)> {
+        let mut out = Vec::new();
+        if let Some(p) = self.threat_brief_manifest.as_deref() {
+            out.push((Feed::Official, p));
+        }
+        if let Some(p) = self.early_signal_manifest.as_deref() {
+            out.push((Feed::Early, p));
+        }
+        if let Some(p) = self.ip_list_manifest.as_deref() {
+            out.push((Feed::IpList(0), p));
+        }
+        for (idx, p) in self.ip_list_manifests.iter().enumerate() {
+            out.push((Feed::IpList(idx + 1), p.as_path()));
+        }
+        out
     }
 }
 
-/// Which of the two bundles.
+/// Which bundle of `[intel]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Feed {
     Official,
     Early,
+    IpList(usize),
 }
 
 impl Feed {
@@ -155,24 +194,42 @@ impl Feed {
         match self {
             Feed::Official => "threat_brief_manifest",
             Feed::Early => "early_signal_manifest",
+            Feed::IpList(0) => "ip_list_manifest",
+            Feed::IpList(1) => "ip_list_manifests[0]",
+            Feed::IpList(2) => "ip_list_manifests[1]",
+            Feed::IpList(3) => "ip_list_manifests[2]",
+            Feed::IpList(_) => "ip_list_manifests",
         }
     }
     fn id(self) -> &'static str {
         match self {
             Feed::Official => OFFICIAL_FEED,
             Feed::Early => EARLY_FEED,
+            Feed::IpList(0) => IP_LIST_FEED,
+            Feed::IpList(idx) => EXTRA_IP_LIST_FEEDS.get(idx.saturating_sub(1)).copied().unwrap_or(IP_LIST_FEED),
         }
     }
     fn schema(self) -> FeedSchema {
         match self {
             Feed::Official => FeedSchema::ThreatBriefV1,
             Feed::Early => FeedSchema::EarlySignalV1,
+            Feed::IpList(_) => FeedSchema::IpListV1,
         }
+    }
+    fn is_brief(self) -> bool {
+        matches!(self, Feed::Official | Feed::Early)
+    }
+    fn is_ip_list(self) -> bool {
+        matches!(self, Feed::IpList(_))
     }
 
     /// The owner's admission of this feed: its id, schema and limits are fixed here, its source,
     /// licence and terms are those of the manifest the owner named.
     fn admission(self, manifest: FeedManifest) -> FeedAdmission {
+        let (max_bytes, max_records) = match self {
+            Feed::Official | Feed::Early => (len64(limits::MAX_BRIEF_BYTES), len64(limits::MAX_BRIEF_RECORDS)),
+            Feed::IpList(_) => (limits::MAX_BODY_BYTES, limits::MAX_RECORDS),
+        };
         FeedAdmission {
             feed_id: self.id().to_owned(),
             source: manifest.source,
@@ -180,8 +237,8 @@ impl Feed {
             terms_revision: manifest.terms_revision,
             data_schema: self.schema(),
             max_age_secs: MAX_AGE_SECS,
-            max_bytes: len64(limits::MAX_BRIEF_BYTES),
-            max_records: len64(limits::MAX_BRIEF_RECORDS),
+            max_bytes,
+            max_records,
             base_confidence: BASE_CONFIDENCE,
             review_receipt: "site-file".to_owned(),
         }
@@ -275,6 +332,8 @@ pub struct OfflineIntel {
     briefs: RefCell<Vec<Brief>>,
     /// The form of the section's paths is wrong: nothing is ever read.
     invalid: bool,
+    /// Total bidirectional IP-list matches observed across live events since start.
+    ip_matches_total: Cell<u64>,
 }
 
 impl OfflineIntel {
@@ -290,11 +349,53 @@ impl OfflineIntel {
         let refused = invalid.then_some("intel_section_invalid");
         let briefs = section
             .paths()
+            .into_iter()
             .map(|(feed, path)| Brief { feed, path: path.to_owned(), intel: None, refused })
             .collect();
-        let intel = Box::new(Self { briefs: RefCell::new(briefs), invalid });
+        let intel = Box::new(Self { briefs: RefCell::new(briefs), invalid, ip_matches_total: Cell::new(0) });
         intel.maybe_reload(now);
         Some(intel)
+    }
+
+    /// Whether any `ip_list_v1` feed is configured on this instance.
+    pub fn has_ip_lists(&self) -> bool {
+        self.briefs.borrow().iter().any(|b| b.feed.is_ip_list())
+    }
+
+    /// Bidirectional IP-list lookup across both inbound (`Source`) and outbound (`Destination`)
+    /// addresses present in a record (`data`, `network`, or top-level fields). Context only:
+    /// every hit carries `Authority::None`.
+    pub fn match_record_ips(&self, record: &Value, now: i64) -> Vec<MatchContext> {
+        if self.invalid || !self.has_ip_lists() {
+            return Vec::new();
+        }
+        let mut seen: Vec<(AddrRole, IpAddr)> = Vec::new();
+        collect_record_ips(record, &mut seen);
+        let mut out = Vec::new();
+        for (role, ip) in seen {
+            if let Ok(obs) = Observation::new(role, ip, now, now, "live-manager", None) {
+                out.extend(self.match_ip(&obs, now));
+            }
+            if out.len() >= limits::MAX_MATCHES_PER_LOOKUP {
+                break;
+            }
+        }
+        out.truncate(limits::MAX_MATCHES_PER_LOOKUP);
+        out
+    }
+
+    /// Match inbound and outbound IPs on one live admitted record and update health counters.
+    pub fn note_live_record_matches(&self, record: &Value, now: i64) -> Vec<MatchContext> {
+        let hits = self.match_record_ips(record, now);
+        if !hits.is_empty() {
+            self.ip_matches_total.set(self.ip_matches_total.get().saturating_add(hits.len() as u64));
+        }
+        hits
+    }
+
+    /// Total bidirectional IP-list matches recorded on live events since start.
+    pub fn ip_matches_total(&self) -> u64 {
+        self.ip_matches_total.get()
     }
 
     /// Look at the bundles' files again and take up what is new and good. Never fails: what is
@@ -326,7 +427,7 @@ impl OfflineIntel {
     /// holding both bundles would say.
     pub fn correlate(&self, alert: &AlertContext, now: i64) -> AdvisoryLookup {
         let mut all = AdvisoryLookup::default();
-        for brief in self.briefs.borrow().iter() {
+        for brief in self.briefs.borrow().iter().filter(|b| b.feed.is_brief()) {
             let one = brief.lookup(alert, now);
             all.hits.extend(one.hits);
             all.omitted = all.omitted.saturating_add(one.omitted);
@@ -349,7 +450,90 @@ impl OfflineIntel {
             self.briefs.borrow().iter().map(|b| (b.feed.id().to_owned(), b.health(now))).collect();
         let refused: serde_json::Map<String, serde_json::Value> =
             self.refused().into_iter().map(|(key, code)| (key.to_owned(), code.into())).collect();
-        serde_json::json!({"feeds": feeds, "refused": refused, "authority": "none"})
+        let mut doc = serde_json::json!({"feeds": feeds, "refused": refused, "authority": "none"});
+        if self.has_ip_lists()
+            && let Some(obj) = doc.as_object_mut()
+        {
+            obj.insert("ip_matches_total".into(), self.ip_matches_total.get().into());
+        }
+        doc
+    }
+}
+
+impl IntelLookup for OfflineIntel {
+    fn match_ip(&self, obs: &Observation, now: i64) -> Vec<MatchContext> {
+        if self.invalid {
+            return Vec::new();
+        }
+        let mut hits = Vec::new();
+        for brief in self.briefs.borrow().iter().filter(|b| b.feed.is_ip_list()) {
+            if let Some(intel) = &brief.intel {
+                hits.extend(intel.match_ip(obs, now));
+            }
+        }
+        hits.sort_by(|a, b| {
+            b.confidence
+                .cmp(&a.confidence)
+                .then_with(|| a.feed.feed_id.cmp(&b.feed.feed_id))
+                .then_with(|| a.network.cmp(&b.network))
+        });
+        hits.truncate(limits::MAX_MATCHES_PER_LOOKUP);
+        hits
+    }
+
+    fn kev(&self, cve: &str, now: i64) -> Vec<KevContext> {
+        if self.invalid {
+            return Vec::new();
+        }
+        let mut hits = Vec::new();
+        for brief in self.briefs.borrow().iter() {
+            if let Some(intel) = &brief.intel {
+                hits.extend(intel.kev(cve, now));
+            }
+        }
+        hits
+    }
+
+    fn advisories(&self, alert: &AlertContext, now: i64) -> AdvisoryLookup {
+        self.correlate(alert, now)
+    }
+}
+
+/// Extract distinct inbound (`Source`) and outbound (`Destination`) IPv4/IPv6 addresses from a
+/// live alert/flow/netsensor/CEF record. Bounded to 16 addresses.
+fn collect_record_ips(record: &Value, out: &mut Vec<(AddrRole, IpAddr)>) {
+    const FIELDS: [(&str, AddrRole); 10] = [
+        ("src_ip", AddrRole::Source),
+        ("srcip", AddrRole::Source),
+        ("src_addr", AddrRole::Source),
+        ("orig_h", AddrRole::Source),
+        ("remote_ip", AddrRole::Source),
+        ("dst_ip", AddrRole::Destination),
+        ("dstip", AddrRole::Destination),
+        ("dst_addr", AddrRole::Destination),
+        ("resp_h", AddrRole::Destination),
+        ("peer_ip", AddrRole::Destination),
+    ];
+    let mut push_map = |map: &Map| {
+        for (key, role) in FIELDS {
+            if out.len() >= limits::MAX_MATCHES_PER_LOOKUP {
+                return;
+            }
+            if let Some(ip) = map.get(key).and_then(Value::as_str).and_then(|s| s.trim().parse::<IpAddr>().ok()) {
+                let pair = (role, ip.to_canonical());
+                if !out.contains(&pair) {
+                    out.push(pair);
+                }
+            }
+        }
+    };
+    if let Some(top) = record.as_object() {
+        push_map(top);
+        for nested in ["data", "network"] {
+            if let Some(sub) = top.get(nested).and_then(Value::as_object) {
+                push_map(sub);
+            }
+        }
     }
 }
 
@@ -375,5 +559,88 @@ fn case_context(event: &Map) -> AlertContext {
     match port.and_then(PortClass::from_port) {
         Some(class) => alert.with_port_class(class),
         None => alert,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+mod tests {
+    use super::*;
+    use spud_proto::digest::sha256_hex;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn ip_list_manifest_matches_inbound_and_outbound_ipv4_and_ipv6_and_counts_health() {
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let data_path = dir.path().join("c2.data");
+        let manifest_path = dir.path().join("c2.manifest");
+        let body = b"8.8.4.0/24 ; REF-V4\n2606:4700::/32 ; REF-V6 ; ; shared_hosting\n";
+        spud_store::fs::write_private_file_atomic(&data_path, body).unwrap();
+        let now = 1_700_000_500i64;
+        let manifest = serde_json::json!({
+            "schema": spud_intel::manifest::MANIFEST_SCHEMA,
+            "feed_id": IP_LIST_FEED,
+            "source": "example-feed",
+            "version": "2026-12-17",
+            "licence": "CC0-1.0",
+            "terms_revision": "v1",
+            "attribution": null,
+            "redistribution": "internal_only",
+            "refresh_secs": 3600,
+            "data_schema": "ip_list_v1",
+            "published_at": now - 60,
+            "max_age_secs": 86400,
+            "max_bytes": 65536,
+            "max_records": 100,
+            "bytes": body.len(),
+            "records": 2,
+            "sha256": sha256_hex(body).as_str(),
+            "provenance": {
+                "retrieved_at": now - 30,
+                "method": "fixture",
+                "origin": "example.test/c2.txt",
+                "retrieved_by": "test"
+            }
+        });
+        spud_store::fs::write_private_file_atomic(&manifest_path, &serde_json::to_vec(&manifest).unwrap()).unwrap();
+
+        let section = IntelSection { ip_list_manifest: Some(manifest_path), ..Default::default() };
+        assert!(section.is_configured() && section.ip_lists_configured());
+        assert!(section.validate().is_ok());
+
+        let intel = OfflineIntel::open(&section, now).expect("configured");
+        assert!(intel.refused().is_empty(), "{:?}", intel.refused());
+
+        // Bidirectional check: inbound IPv4 (`src_ip`) + outbound IPv6 (`data.resp_h`) both hit!
+        let rec: Value = spud_proto::to_value(&serde_json::json!({
+            "src_ip": "8.8.4.4",
+            "data": { "resp_h": "2606:4700:4700::1111" }
+        }))
+        .unwrap();
+        let hits = intel.note_live_record_matches(&rec, now);
+        assert_eq!(hits.len(), 2, "{hits:?}");
+        assert!(hits.iter().any(|h| h.observed.role == AddrRole::Source && h.network == "8.8.4.0/24"));
+        assert!(hits.iter().any(|h| h.observed.role == AddrRole::Destination && h.network == "2606:4700::/32"));
+        assert!(hits.iter().all(|h| !h.grants_authority()));
+        assert_eq!(intel.ip_matches_total(), 2);
+
+        let health = intel.health(now);
+        assert_eq!(health["ip_matches_total"], 2);
+        assert_eq!(health["feeds"][IP_LIST_FEED]["state"], "fresh");
+        assert_eq!(health["feeds"][IP_LIST_FEED]["records"], 2);
+
+        // Expired snapshot (> 2 * max_age_secs) matches nothing!
+        let expired_now = now + (86400 * 2) + 10;
+        assert!(intel.match_record_ips(&rec, expired_now).is_empty());
+
+        // Multiple missing extra IP lists report distinct refusal keys instead of colliding.
+        let multi = IntelSection {
+            ip_list_manifests: vec![dir.path().join("missing-a.manifest"), dir.path().join("missing-b.manifest")],
+            ..Default::default()
+        };
+        let multi_intel = OfflineIntel::open(&multi, now).expect("configured");
+        let multi_health = multi_intel.health(now);
+        assert!(multi_health["refused"]["ip_list_manifests[0]"].is_string(), "{multi_health}");
+        assert!(multi_health["refused"]["ip_list_manifests[1]"].is_string(), "{multi_health}");
     }
 }

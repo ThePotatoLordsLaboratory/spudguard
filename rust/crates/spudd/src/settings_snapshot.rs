@@ -97,7 +97,8 @@ impl Started {
                 host_labels: config.brief_host_labels,
             }),
         };
-        let pressure = options.pressure.as_ref().map(|p| [p.limits.cpu, p.limits.memory, p.limits.io]).unwrap_or_default();
+        let pressure =
+            options.pressure.as_ref().map(|p| [p.limits.cpu, p.limits.memory, p.limits.io]).unwrap_or_default();
         Started {
             source: Some(options.source.clone()),
             start: Some(match options.start {
@@ -278,21 +279,34 @@ pub fn snapshot(site: &crate::site::SiteConfig, started: &Started) -> Settings {
 
 fn machines(site: &crate::site::SiteConfig) -> Vec<Setting> {
     let agents = site.feeds().agents.as_ref();
-    let devices: Vec<&crate::agent_decide::DeviceName> = agents.map(|a| a.devices.values().collect()).unwrap_or_default();
+    let devices: Vec<&crate::agent_decide::DeviceName> =
+        agents.map(|a| a.devices.values().collect()).unwrap_or_default();
     let mut out = vec![
-        S::new("machines.collector", "[collector] id", "Collector name",
-            "The name the older system's alerts carry for this site. The manager reads only alerts that carry it.")
-            .value(if site.collector_id().is_empty() { Value::NotSet } else { words(site.collector_id()) }, Value::NotSet)
-            .caution("A wrong name makes the manager pass over every alert of the older system.")
-            .done(),
-        S::new("machines.manager_name", "[collector] manager", "Older manager's name",
-            "The name of the older system's manager, as its alerts give it.")
-            .value(if site.manager_name().is_empty() { Value::NotSet } else { words(site.manager_name()) }, Value::NotSet)
-            .done(),
-        S::new("machines.older_hosts", "[[host]]", "Machines named for the older alerts",
-            "Plain names for the machines the older system reports on, used in cases and the daily brief.")
-            .value(words(plural(site.host_count() as u64, "machine", "machines")), words("none"))
-            .done(),
+        S::new(
+            "machines.collector",
+            "[collector] id",
+            "Collector name",
+            "The name the older system's alerts carry for this site. The manager reads only alerts that carry it.",
+        )
+        .value(if site.collector_id().is_empty() { Value::NotSet } else { words(site.collector_id()) }, Value::NotSet)
+        .caution("A wrong name makes the manager pass over every alert of the older system.")
+        .done(),
+        S::new(
+            "machines.manager_name",
+            "[collector] manager",
+            "Older manager's name",
+            "The name of the older system's manager, as its alerts give it.",
+        )
+        .value(if site.manager_name().is_empty() { Value::NotSet } else { words(site.manager_name()) }, Value::NotSet)
+        .done(),
+        S::new(
+            "machines.older_hosts",
+            "[[host]]",
+            "Machines named for the older alerts",
+            "Plain names for the machines the older system reports on, used in cases and the daily brief.",
+        )
+        .value(words(plural(site.host_count() as u64, "machine", "machines")), words("none"))
+        .done(),
     ];
     let names: Vec<&str> = devices.iter().map(|d| d.name.as_str()).collect();
     let sensors = if names.is_empty() {
@@ -301,19 +315,27 @@ fn machines(site: &crate::site::SiteConfig) -> Vec<Setting> {
         words(format!("{}: {}", plural(names.len() as u64, "machine", "machines"), names.join(", ")))
     };
     out.push(
-        S::new("machines.sensors", "[feeds.agents.devices]", "Machines with sensors",
-            "The machines whose sensors deliver records, each by the name your site file gives it.")
-            .value(sensors, words("none"))
-            .common()
-            .done(),
+        S::new(
+            "machines.sensors",
+            "[feeds.agents.devices]",
+            "Machines with sensors",
+            "The machines whose sensors deliver records, each by the name your site file gives it.",
+        )
+        .value(sensors, words("none"))
+        .common()
+        .done(),
     );
     let protected = devices.iter().filter(|d| d.protected).count() as u64;
     out.push(
-        S::new("machines.protected", "[feeds.agents.devices] protected", "Protected machines",
-            "A case on a protected machine is never closed without you, whatever the closing rules say.")
-            .value(words(plural(protected, "machine", "machines")), words("0 machines"))
-            .caution("Taking the mark off a machine lets its cases close without you.")
-            .done(),
+        S::new(
+            "machines.protected",
+            "[feeds.agents.devices] protected",
+            "Protected machines",
+            "A case on a protected machine is never closed without you, whatever the closing rules say.",
+        )
+        .value(words(plural(protected, "machine", "machines")), words("0 machines"))
+        .caution("Taking the mark off a machine lets its cases close without you.")
+        .done(),
     );
     if let Some(agents) = agents {
         for (device, d) in agents.devices.iter().take(MAX_MACHINES) {
@@ -336,13 +358,18 @@ fn machines(site: &crate::site::SiteConfig) -> Vec<Setting> {
             );
         }
     }
-    let (v, def) = opt_secs(agents.and_then(|a| a.silent_after_seconds), crate::agent_watch::DEFAULT_SILENT_AFTER_SECONDS);
+    let (v, def) =
+        opt_secs(agents.and_then(|a| a.silent_after_seconds), crate::agent_watch::DEFAULT_SILENT_AFTER_SECONDS);
     out.push(
-        S::new("machines.silent_after", "[feeds.agents] silent_after_seconds", "Quiet before a sensor counts as silent",
-            "How long a named machine's sensor may deliver nothing before the stall checker tells you.")
-            .value(if agents.is_some() { v } else { Value::NotSet }, def)
-            .allowed("5 minutes to 7 days")
-            .done(),
+        S::new(
+            "machines.silent_after",
+            "[feeds.agents] silent_after_seconds",
+            "Quiet before a sensor counts as silent",
+            "How long a named machine's sensor may deliver nothing before the stall checker tells you.",
+        )
+        .value(if agents.is_some() { v } else { Value::NotSet }, def)
+        .allowed("5 minutes to 7 days")
+        .done(),
     );
     let fold = agents.map(|a| a.fold.unwrap_or(true));
     out.push(
@@ -354,11 +381,15 @@ fn machines(site: &crate::site::SiteConfig) -> Vec<Setting> {
     );
     let (v, def) = opt_secs(agents.and_then(|a| a.reorder_seconds), crate::agent_decide::DEFAULT_REORDER_SECONDS);
     out.push(
-        S::new("machines.reorder", "[feeds.agents] reorder_seconds", "Wait for late records",
-            "How long a record waits for older records of the same machine before the rules judge it.")
-            .value(if agents.is_some() { v } else { Value::NotSet }, def)
-            .allowed(&format!("0 to {}", seconds_words(crate::agent_decide::MAX_REORDER_SECONDS)))
-            .done(),
+        S::new(
+            "machines.reorder",
+            "[feeds.agents] reorder_seconds",
+            "Wait for late records",
+            "How long a record waits for older records of the same machine before the rules judge it.",
+        )
+        .value(if agents.is_some() { v } else { Value::NotSet }, def)
+        .allowed(&format!("0 to {}", seconds_words(crate::agent_decide::MAX_REORDER_SECONDS)))
+        .done(),
     );
     let rules = site.routine().rules();
     let bindings = (rules.session.len()
@@ -564,49 +595,181 @@ fn inputs(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
         feeds.dns.as_ref().map(|d| d.snapshot.as_path())));
     if let Some(d) = &feeds.dns {
         out.push(
-            S::new("inputs.dns_stale_after", "[feeds.dns] stale_after_seconds", "DNS summary counted stale after",
-                "A summary older than this is shown as stale, in health and in a case's evidence.")
-                .value(words(seconds_words(d.stale_after_seconds)), words(seconds_words(crate::dns_context::DEFAULT_STALE_AFTER_SECONDS)))
-                .allowed(&format!("{} to {} seconds", crate::dns_context::MIN_STALE_AFTER_SECONDS, crate::dns_context::MAX_STALE_AFTER_SECONDS))
-                .done(),
+            S::new(
+                "inputs.dns_stale_after",
+                "[feeds.dns] stale_after_seconds",
+                "DNS summary counted stale after",
+                "A summary older than this is shown as stale, in health and in a case's evidence.",
+            )
+            .value(
+                words(seconds_words(d.stale_after_seconds)),
+                words(seconds_words(crate::dns_context::DEFAULT_STALE_AFTER_SECONDS)),
+            )
+            .allowed(&format!(
+                "{} to {} seconds",
+                crate::dns_context::MIN_STALE_AFTER_SECONDS,
+                crate::dns_context::MAX_STALE_AFTER_SECONDS
+            ))
+            .done(),
         );
     }
     if let Some(n) = &feeds.netsensor {
         out.push(
-            S::new("inputs.netsensor_records", "[feeds.netsensor] max_records", "Network sensor records kept",
-                "The most network sensor records kept as context.")
-                .value(words(n.max_records.unwrap_or(crate::net_context::DEFAULT_MAX_RECORDS).to_string()), words(crate::net_context::DEFAULT_MAX_RECORDS.to_string()))
-                .allowed(&format!("1 to {}", crate::net_context::MAX_MAX_RECORDS))
-                .done(),
+            S::new(
+                "inputs.netsensor_records",
+                "[feeds.netsensor] max_records",
+                "Network sensor records kept",
+                "The most network sensor records kept as context.",
+            )
+            .value(
+                words(n.max_records.unwrap_or(crate::net_context::DEFAULT_MAX_RECORDS).to_string()),
+                words(crate::net_context::DEFAULT_MAX_RECORDS.to_string()),
+            )
+            .allowed(&format!("1 to {}", crate::net_context::MAX_MAX_RECORDS))
+            .done(),
         );
         out.push(
-            S::new("inputs.netsensor_bytes", "[feeds.netsensor] max_bytes", "Network sensor text kept",
-                "The most text of network sensor records kept as context.")
-                .value(words(bytes_words(n.max_bytes.unwrap_or(crate::net_context::DEFAULT_MAX_BYTES))), words(bytes_words(crate::net_context::DEFAULT_MAX_BYTES)))
-                .allowed(&format!("1 MiB to {}", bytes_words(crate::net_context::MAX_MAX_BYTES)))
-                .done(),
+            S::new(
+                "inputs.netsensor_bytes",
+                "[feeds.netsensor] max_bytes",
+                "Network sensor text kept",
+                "The most text of network sensor records kept as context.",
+            )
+            .value(
+                words(bytes_words(n.max_bytes.unwrap_or(crate::net_context::DEFAULT_MAX_BYTES))),
+                words(bytes_words(crate::net_context::DEFAULT_MAX_BYTES)),
+            )
+            .allowed(&format!("1 MiB to {}", bytes_words(crate::net_context::MAX_MAX_BYTES)))
+            .done(),
+        );
+    }
+    if !feeds.netsensors.is_empty() {
+        out.push(
+            S::new(
+                "inputs.netsensors_extra",
+                "[[feeds.netsensors]]",
+                "Additional network sensors",
+                "Extra per-host network sensor record streams read beside [feeds.netsensor], each with its own cursor.",
+            )
+            .value(words(plural(feeds.netsensors.len() as u64, "sensor", "sensors")), words("0 sensors"))
+            .allowed(&format!("at most {}", crate::net_context::MAX_EXTRA_NETSENSORS))
+            .done(),
+        );
+    }
+    let mut alert_sensors: Vec<String> = Vec::new();
+    let mut default_sensors: Vec<String> = Vec::new();
+    if let Some(n) = feeds.netsensor.as_ref() {
+        alert_sensors.push(format!("primary ({}): {}", n.agent_id, if n.enable_alerts { "on" } else { "off" }));
+        default_sensors.push(format!("primary ({}): off", n.agent_id));
+    }
+    for n in &feeds.netsensors {
+        alert_sensors.push(format!("{}: {}", n.agent_id, if n.enable_alerts { "on" } else { "off" }));
+        default_sensors.push(format!("{}: off", n.agent_id));
+    }
+    if !alert_sensors.is_empty() {
+        out.push(
+            S::new(
+                "inputs.netsensor_alerts",
+                "[feeds.netsensor] / [[feeds.netsensors]] enable_alerts",
+                "Network sensor wire anomaly alerts",
+                "Promotes outdated encryption, sudden probe bursts, failed DNS lookup spikes, and HTTP proxy tunnels into cases per configured network sensor.",
+            )
+            .value(words(alert_sensors.join("; ")), words(default_sensors.join("; ")))
+            .allowed("true or false, per network sensor")
+            .done(),
+        );
+    }
+    let drift_promoted: Vec<&str> = [
+        ("router settings", feeds.gateway_settings.as_ref().is_some_and(|i| i.promote_high_impact_to_cases)),
+        ("DNS counters", feeds.dns_counters.as_ref().is_some_and(|i| i.promote_high_impact_to_cases)),
+    ]
+    .into_iter()
+    .filter(|(_, on)| *on)
+    .map(|(n, _)| n)
+    .collect();
+    if !drift_promoted.is_empty() {
+        out.push(
+            S::new(
+                "inputs.record_feed_promotion",
+                "[feeds.*] promote_high_impact_to_cases",
+                "Unannounced drift promoted to cases",
+                "Promotes unannounced router security changes and DNS lookup spikes from observation records into cases instead of leaving them shadow-only.",
+            )
+            .value(words(drift_promoted.join(", ")), words("off"))
+            .allowed("true or false, per record feed")
+            .done(),
         );
     }
     let flow = site.flow();
     out.push(
-        S::new("inputs.flow_networks", "[flow] network", "Networks the flow detector knows",
-            "Your networks by name, in the order the flow detector matches them.")
-            .value(words(plural(flow.network.len() as u64, "network", "networks")), words("0 networks"))
-            .done(),
+        S::new(
+            "inputs.flow_networks",
+            "[flow] network",
+            "Networks the flow detector knows",
+            "Your networks by name, in the order the flow detector matches them.",
+        )
+        .value(words(plural(flow.network.len() as u64, "network", "networks")), words("0 networks"))
+        .done(),
     );
     out.push(
-        S::new("inputs.flow_admins", "[flow] admins", "Administrator workstations",
-            "Addresses of the machines you administer from, which the flow detector expects to reach everything.")
-            .value(words(plural(flow.admins.len() as u64, "address", "addresses")), words("0 addresses"))
-            .caution("An address listed here that is not yours is trusted by the flow detector.")
-            .done(),
+        S::new(
+            "inputs.flow_admins",
+            "[flow] admins",
+            "Administrator workstations",
+            "Addresses of the machines you administer from, which the flow detector expects to reach everything.",
+        )
+        .value(words(plural(flow.admins.len() as u64, "address", "addresses")), words("0 addresses"))
+        .caution("An address listed here that is not yours is trusted by the flow detector.")
+        .done(),
     );
     out.push(
-        S::new("inputs.flow_gateway_subnets", "[flow] gateway_subnets", "Networks behind the flow exporter",
-            "What the gateway that exports flows routes between. Empty: coverage of a pair is not known.")
-            .value(words(plural(flow.gateway_subnets.len() as u64, "network", "networks")), words("0 networks"))
-            .done(),
+        S::new(
+            "inputs.flow_gateway_subnets",
+            "[flow] gateway_subnets",
+            "Networks behind the flow exporter",
+            "What the gateway that exports flows routes between. Empty: coverage of a pair is not known.",
+        )
+        .value(words(plural(flow.gateway_subnets.len() as u64, "network", "networks")), words("0 networks"))
+        .done(),
     );
+    if !flow.dns_servers.is_empty() {
+        out.push(
+            S::new(
+                "inputs.flow_dns_servers",
+                "[flow] dns_servers",
+                "Authorized local DNS servers",
+                "Internal DNS resolvers excluded from rogue-DNS and DoH/DoT bypass detection.",
+            )
+            .value(words(plural(flow.dns_servers.len() as u64, "server", "servers")), words("0 servers"))
+            .done(),
+        );
+    }
+    if flow.detect_doh_dot_bypass {
+        out.push(
+            S::new(
+                "inputs.flow_doh_dot_bypass",
+                "[flow] detect_doh_dot_bypass",
+                "Encrypted & rogue DNS bypass detection",
+                "Flags LAN hosts querying public DoH/DoT resolvers or external port-53 servers instead of your local DNS servers.",
+            )
+            .value(words("on"), words("off"))
+            .allowed("true or false")
+            .done(),
+        );
+    }
+    if flow.detect_c2_beaconing {
+        out.push(
+            S::new(
+                "inputs.flow_c2_beaconing",
+                "[flow] detect_c2_beaconing",
+                "Periodic C2 beaconing detection",
+                "Flags internal hosts contacting an external destination at suspiciously regular intervals.",
+            )
+            .value(words("on"), words("off"))
+            .allowed("true or false")
+            .done(),
+        );
+    }
     let names = ["cpu", "memory", "io"];
     let plain = ["processor", "memory", "disk"];
     for ((name, plain), limit) in names.iter().zip(plain).zip(started.pressure) {
@@ -624,10 +787,26 @@ fn inputs(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
 
 /// The closing classes in plain words: code, name, what it closes.
 const CLOSING: [(&str, &str, &str); 4] = [
-    ("site_binding", "Close what matched a site binding", "Closes as clean a case that matched, exactly, a routine binding you approved."),
-    ("repeat_of_closed", "Close a repeat of a case already handled", "Closes as clean a case that repeats one judged in the last week: same machine, rule and addresses, no more severe."),
-    ("model_expected", "Close what a model called expected", "Closes as clean a low case every reviewing model called expected activity with high confidence. Not before a model passes its check."),
-    ("unreviewed_after_a_day", "Close what nobody looked at in a day", "Closes as incomplete, never as clean, a low or medium case nobody reviewed within a day."),
+    (
+        "site_binding",
+        "Close what matched a site binding",
+        "Closes as clean a case that matched, exactly, a routine binding you approved.",
+    ),
+    (
+        "repeat_of_closed",
+        "Close a repeat of a case already handled",
+        "Closes as clean a case that repeats one judged in the last week: same machine, rule and addresses, no more severe.",
+    ),
+    (
+        "model_expected",
+        "Close what a model called expected",
+        "Closes as clean a low case every reviewing model called expected activity with high confidence. Not before a model passes its check.",
+    ),
+    (
+        "unreviewed_after_a_day",
+        "Close what nobody looked at in a day",
+        "Closes as incomplete, never as clean, a low or medium case nobody reviewed within a day.",
+    ),
 ];
 
 /// Sensor cases' mode in words, as the Settings page says it.
@@ -644,12 +823,16 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
     let mode = agents.map_or(crate::agent_decide::CasesMode::Off, |a| a.cases);
     let mode_words = cases_mode_words(mode);
     let mut out = vec![
-        S::new("cases.from_sensors", "[feeds.agents] cases", "Cases from sensor records",
-            "Whether the sensors' records are judged by the rules and made into cases.")
-            .value(words(mode_words), words("off: sensor records are kept as evidence only"))
-            .allowed("off, shadow (trial) or on")
-            .caution("On makes cases from every sensor and sends phone messages for them.")
-            .done(),
+        S::new(
+            "cases.from_sensors",
+            "[feeds.agents] cases",
+            "Cases from sensor records",
+            "Whether the sensors' records are judged by the rules and made into cases.",
+        )
+        .value(words(mode_words), words("off: sensor records are kept as evidence only"))
+        .allowed("off, shadow (trial) or on")
+        .caution("On makes cases from every sensor and sends phone messages for them.")
+        .done(),
     ];
     for (code, name, what) in CLOSING {
         out.push(
@@ -714,10 +897,14 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
             .done(),
     );
     out.push(
-        S::new("cases.checks.coordinator_inbox", "[checks] coordinator_inbox", "The coordinator's check inbox",
-            "Where spudd record-check writes the coordinator's checks. It is never the console's inbox.")
-            .value(opt_path(checks.coordinator_inbox.as_deref()), Value::NotSet)
-            .done(),
+        S::new(
+            "cases.checks.coordinator_inbox",
+            "[checks] coordinator_inbox",
+            "The coordinator's check inbox",
+            "Where spudd record-check writes the coordinator's checks. It is never the console's inbox.",
+        )
+        .value(opt_path(checks.coordinator_inbox.as_deref()), Value::NotSet)
+        .done(),
     );
     out.push(
         S::new("cases.checks.coordinator_looks_inbox", "[checks] coordinator_looks_inbox", "The coordinator's look inbox for rows",
@@ -726,11 +913,15 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
             .done(),
     );
     out.push(
-        S::new("cases.checks.brake_sample", "[checks] brake_sample_per_week", "The coordinator's checks you confirm each week",
-            "How many of the coordinator's counted checks are set aside each week for you to confirm.")
-            .value(words(checks.brake_sample().to_string()), words(crate::checks::DEFAULT_BRAKE_SAMPLE.to_string()))
-            .allowed(&format!("1 to {}", crate::checks::MAX_BRAKE_SAMPLE))
-            .done(),
+        S::new(
+            "cases.checks.brake_sample",
+            "[checks] brake_sample_per_week",
+            "The coordinator's checks you confirm each week",
+            "How many of the coordinator's counted checks are set aside each week for you to confirm.",
+        )
+        .value(words(checks.brake_sample().to_string()), words(crate::checks::DEFAULT_BRAKE_SAMPLE.to_string()))
+        .allowed(&format!("1 to {}", crate::checks::MAX_BRAKE_SAMPLE))
+        .done(),
     );
     // Detection the owner turned on: listed only then, so a site without it is as before.
     let detection = site.detection();
@@ -772,19 +963,58 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
     }
     // Offline threat briefs and posture files, the same: whether one is named, never where it is kept.
     let briefs = [
-        ("cases.intel.threat_brief", "[intel] threat_brief_manifest", "Offline threat brief", &site.intel().threat_brief_manifest,
-            "A reviewed bundle of published advisories the manager reads at start. Context only: it decides nothing and blocks nothing."),
-        ("cases.intel.early_signal", "[intel] early_signal_manifest", "Offline early signals", &site.intel().early_signal_manifest,
-            "A bundle of unconfirmed reports the manager reads at start, always marked unverified. Context only: it decides nothing and blocks nothing."),
-        ("cases.intel.posture_pack", "[intel] posture_pack", "Offline posture pack", &site.intel().posture_pack,
-            "Your own statement of what one machine should look like, read only by an offline posture check. Advice only: it decides nothing and changes nothing."),
-        ("cases.intel.posture_snapshot", "[intel] posture_snapshot", "Offline posture snapshot", &site.intel().posture_snapshot,
-            "An export of what that machine did look like, read only by an offline posture check. Nothing is probed, and nothing is decided or changed."),
+        (
+            "cases.intel.threat_brief",
+            "[intel] threat_brief_manifest",
+            "Offline threat brief",
+            &site.intel().threat_brief_manifest,
+            "A reviewed bundle of published advisories the manager reads at start. Context only: it decides nothing and blocks nothing.",
+        ),
+        (
+            "cases.intel.early_signal",
+            "[intel] early_signal_manifest",
+            "Offline early signals",
+            &site.intel().early_signal_manifest,
+            "A bundle of unconfirmed reports the manager reads at start, always marked unverified. Context only: it decides nothing and blocks nothing.",
+        ),
+        (
+            "cases.intel.posture_pack",
+            "[intel] posture_pack",
+            "Offline posture pack",
+            &site.intel().posture_pack,
+            "Your own statement of what one machine should look like, read only by an offline posture check. Advice only: it decides nothing and changes nothing.",
+        ),
+        (
+            "cases.intel.posture_snapshot",
+            "[intel] posture_snapshot",
+            "Offline posture snapshot",
+            &site.intel().posture_snapshot,
+            "An export of what that machine did look like, read only by an offline posture check. Nothing is probed, and nothing is decided or changed.",
+        ),
+        (
+            "cases.intel.ip_list",
+            "[intel] ip_list_manifest",
+            "Offline IP/CIDR threat list",
+            &site.intel().ip_list_manifest,
+            "A reviewed IPv4/IPv6 CIDR list checked bidirectionally against inbound and outbound addresses. Context only: it decides nothing and blocks nothing.",
+        ),
     ];
     for (id, key, name, path, what) in briefs {
         if path.is_some() {
             out.push(S::new(id, key, name, what).value(words("configured"), Value::NotSet).done());
         }
+    }
+    if !site.intel().ip_list_manifests.is_empty() {
+        out.push(
+            S::new(
+                "cases.intel.ip_lists",
+                "[intel] ip_list_manifests",
+                "Additional offline IP/CIDR threat lists",
+                "Extra reviewed IPv4/IPv6 CIDR threat lists checked bidirectionally against inbound and outbound addresses. Context only: they decide nothing and block nothing.",
+            )
+            .value(words(plural(site.intel().ip_list_manifests.len() as u64, "list", "lists")), words("0 lists"))
+            .done(),
+        );
     }
     // The AI layers in shadow, the same: listed only when on.
     let layers = site.ai_layers();
@@ -814,7 +1044,8 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
 fn playbooks(site: &crate::site::SiteConfig) -> Vec<Setting> {
     use crate::playbook::Origin;
     let c = site.playbooks();
-    let trial = "in trial: each ended case's would-be outcome is recorded and counted, nothing closed, sent or carried out";
+    let trial =
+        "in trial: each ended case's would-be outcome is recorded and counted, nothing closed, sent or carried out";
     vec![
         S::new("cases.playbooks", "[playbooks] mode", "Playbooks per alert type",
             "What the manager would do with each type of alert (close as routine, list daily, tell now), recorded beside each case's real end.")
@@ -1042,11 +1273,15 @@ fn models(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
                 .done(),
         );
         out.push(
-            line1(S::new("models.front.quiet_only", "[review.front] quiet_only", "Front line: only when the host is quiet",
-                "Whether the front line waits for the quiet-host permit, as the second line does."))
-                .value(words(on_off(f.quiet_only)), words(on_off(crate::live_front::DEFAULT_QUIET_ONLY)))
-                .allowed("on or off")
-                .done(),
+            line1(S::new(
+                "models.front.quiet_only",
+                "[review.front] quiet_only",
+                "Front line: only when the host is quiet",
+                "Whether the front line waits for the quiet-host permit, as the second line does.",
+            ))
+            .value(words(on_off(f.quiet_only)), words(on_off(crate::live_front::DEFAULT_QUIET_ONLY)))
+            .allowed("on or off")
+            .done(),
         );
         out.push(
             line1(S::new("models.front.case_receipts", "[review.front] capture_case_receipts", "Front line: case receipts",
@@ -1070,7 +1305,9 @@ fn models(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
                 .done(),
         );
         if let Some(c) = &f.canary {
-            out.extend(checks("models.front.canary", "[review.front.canary]", "Front line", c).map(|s| line1(s).done()));
+            out.extend(
+                checks("models.front.canary", "[review.front.canary]", "Front line", c).map(|s| line1(s).done()),
+            );
         }
     }
     let action = r.action.as_ref();
@@ -1091,11 +1328,15 @@ fn models(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
                 .done(),
         );
         out.push(
-            line3(S::new("models.big.call_seconds", "[review.action] call_seconds", "Big model: longest answer",
-                "The longest one question to the big model may take, in seconds."))
-                .value(words(a.call_seconds.to_string()), words(crate::live_action::DEFAULT_CALL_SECONDS.to_string()))
-                .allowed(&format!("5 to {}", spud_ai::inference::router::MAX_ACTION_CALL_SECONDS))
-                .done(),
+            line3(S::new(
+                "models.big.call_seconds",
+                "[review.action] call_seconds",
+                "Big model: longest answer",
+                "The longest one question to the big model may take, in seconds.",
+            ))
+            .value(words(a.call_seconds.to_string()), words(crate::live_action::DEFAULT_CALL_SECONDS.to_string()))
+            .allowed(&format!("5 to {}", spud_ai::inference::router::MAX_ACTION_CALL_SECONDS))
+            .done(),
         );
         out.push(
             line3(S::new("models.big.load_wait_seconds", "[review.action] load_wait_seconds", "Big model: longest round",
@@ -1173,11 +1414,23 @@ fn door_settings(d: &crate::live_action::door::DoorSection) -> Vec<S> {
 
 /// The action classes in plain words.
 const ACTIONS: [(&str, &str, &str); 5] = [
-    ("block_address", "Block one outside address", "Blocks one outside address at one machine's own firewall for fifteen minutes, after many failed logins from it."),
+    (
+        "block_address",
+        "Block one outside address",
+        "Blocks one outside address at one machine's own firewall for fifteen minutes, after many failed logins from it.",
+    ),
     ("restrict_guest", "Restrict a guest machine", "Limits what one guest machine may reach, until you answer."),
     ("isolate_guest", "Isolate a guest machine", "Cuts one guest machine off from the network, until you answer."),
-    ("collect_evidence", "Collect evidence", "Copies evidence from a machine for a case. It changes nothing on the machine."),
-    ("exact_undo_fix", "Apply a fix with an exact undo", "Applies a fix that has an exact undo, only on a machine on its list."),
+    (
+        "collect_evidence",
+        "Collect evidence",
+        "Copies evidence from a machine for a case. It changes nothing on the machine.",
+    ),
+    (
+        "exact_undo_fix",
+        "Apply a fix with an exact undo",
+        "Applies a fix that has an exact undo, only on a machine on its list.",
+    ),
 ];
 
 fn actions(site: &crate::site::SiteConfig) -> Vec<Setting> {
@@ -1203,21 +1456,40 @@ fn actions(site: &crate::site::SiteConfig) -> Vec<Setting> {
         );
         let eligible = a.eligible_count(code);
         out.push(
-            S::new(&format!("actions.{code}.eligible"), &format!("[actions.eligible] {code}"), &format!("{name}: machines it may name"),
-                "The machines this action may ever be decided for. Not given: none.")
-                .value(eligible.map_or(Value::NotSet, |n| words(plural(n as u64, "machine", "machines"))), Value::NotSet)
-                .done(),
+            S::new(
+                &format!("actions.{code}.eligible"),
+                &format!("[actions.eligible] {code}"),
+                &format!("{name}: machines it may name"),
+                "The machines this action may ever be decided for. Not given: none.",
+            )
+            .value(eligible.map_or(Value::NotSet, |n| words(plural(n as u64, "machine", "machines"))), Value::NotSet)
+            .done(),
         );
     }
     for (key, name, what, caution) in [
-        ("own_networks", "Your own networks", "Addresses inside them are never outside addresses.", Some("A network of yours left out lets its addresses be treated as outside.")),
+        (
+            "own_networks",
+            "Your own networks",
+            "Addresses inside them are never outside addresses.",
+            Some("A network of yours left out lets its addresses be treated as outside."),
+        ),
         ("gateways", "Gateways", "Never blocked.", None),
         ("name_servers", "Name servers", "Never blocked.", None),
         ("time_sources", "Time sources", "Never blocked.", None),
-        ("notification_route", "The phone messages' route", "Never blocked, so messages still reach you.", Some("Leaving the route out could block your own messages.")),
+        (
+            "notification_route",
+            "The phone messages' route",
+            "Never blocked, so messages still reach you.",
+            Some("Leaving the route out could block your own messages."),
+        ),
         ("management", "Management networks", "Never blocked.", None),
         ("approved_machines", "Approved machines", "Never blocked. Each named machine's own address is added.", None),
-        ("owner_addresses", "Your addresses", "Never blocked. Addresses you logged in from in the last day are added.", Some("Leaving yours out could block you.")),
+        (
+            "owner_addresses",
+            "Your addresses",
+            "Never blocked. Addresses you logged in from in the last day are added.",
+            Some("Leaving yours out could block you."),
+        ),
     ] {
         let count = a.list_count(key);
         let mut s = S::new(&format!("actions.list.{key}"), &format!("[actions] {key}"), name, what)
@@ -1299,7 +1571,8 @@ fn messages(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
 fn keeping(site: &crate::site::SiteConfig, started: &Started) -> Vec<Setting> {
     let agents = site.feeds().agents.as_ref();
     let hot = started.hot_seconds.and_then(|s| u64::try_from(s).ok());
-    let (hot_days, hot_default) = (agents.map(|a| a.hot_days.unwrap_or(crate::agent_age::DEFAULT_HOT_DAYS)), crate::agent_age::DEFAULT_HOT_DAYS);
+    let (hot_days, hot_default) =
+        (agents.map(|a| a.hot_days.unwrap_or(crate::agent_age::DEFAULT_HOT_DAYS)), crate::agent_age::DEFAULT_HOT_DAYS);
     let keep = agents.map(|a| a.keep_ordinary_days.unwrap_or(crate::agent_age::DEFAULT_KEEP_ORDINARY_DAYS));
     let room = agents.map(|a| a.archive_max_bytes.unwrap_or(crate::agent_age::DEFAULT_ARCHIVE_MAX_BYTES));
     vec![
@@ -1524,7 +1797,8 @@ fn setting_json(s: &Setting) -> Json {
 /// What the console may change of a setting, as the file says it; anything not whole is left out.
 fn change_of(v: Option<&Json>) -> Option<spud_console::settings::Changeable> {
     let v = v?;
-    let code = |k: &str| v.get(k).and_then(Json::as_str).filter(|c| spud_console::changes::is_old_code(c)).map(str::to_owned);
+    let code =
+        |k: &str| v.get(k).and_then(Json::as_str).filter(|c| spud_console::changes::is_old_code(c)).map(str::to_owned);
     let n = |k: &str| v.get(k).and_then(Json::as_u64).and_then(|n| u32::try_from(n).ok());
     Some(spud_console::settings::Changeable { current: code("current")?, min: n("min")?, max: n("max")? })
 }
@@ -1539,10 +1813,10 @@ fn last_change_of(id: &str, v: Option<&Json>) -> Option<spud_console::settings::
         None => spud_console::changes::is_old_code(c),
     };
     let code = |k: &str| v.get(k).and_then(Json::as_str).filter(|c| fits(c)).map(str::to_owned);
-    let outcome = v
-        .get("outcome")
-        .and_then(Json::as_str)
-        .filter(|o| (1..=64).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b':'))?;
+    let outcome = v.get("outcome").and_then(Json::as_str).filter(|o| {
+        (1..=64).contains(&o.len())
+            && o.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b':')
+    })?;
     Some(spud_console::settings::LastChange {
         seq: v.get("seq").and_then(Json::as_u64)?,
         asked_at: v.get("asked_at").and_then(Json::as_i64)?,
@@ -1580,7 +1854,14 @@ pub struct Keeper {
 impl Keeper {
     /// For a state directory; nothing is written until [`Keeper::keep`].
     pub fn new(state: &Path, settings: Settings) -> Self {
-        Keeper { path: state.join(SETTINGS_FILE), settings, written: None, model_control: None, written_at: None, write_failures: 0 }
+        Keeper {
+            path: state.join(SETTINGS_FILE),
+            settings,
+            written: None,
+            model_control: None,
+            written_at: None,
+            write_failures: 0,
+        }
     }
 
     /// Replace the settings (a later write follows them).
@@ -1724,7 +2005,9 @@ pub fn read_model_control(state: &Path) -> LiveReading<spud_console::model_contr
     };
     match file.get("model_control") {
         None => LiveReading::Unavailable(NOT_SUPPLIED),
-        Some(v) => ModelControl::from_json(v).map_or(LiveReading::Unavailable("settings_unreadable"), LiveReading::Available),
+        Some(v) => {
+            ModelControl::from_json(v).map_or(LiveReading::Unavailable("settings_unreadable"), LiveReading::Available)
+        }
     }
 }
 

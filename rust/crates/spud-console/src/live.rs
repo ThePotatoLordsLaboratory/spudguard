@@ -22,7 +22,8 @@ use crate::validate::is_code;
 
 /// The explanation for a read-only live console. With operator controls, the
 /// mode marker instead explains what the enabled forms can do.
-pub const READ_ONLY: &str = "A read-only view of a running manager's state; nothing here sends, changes or approves anything.";
+pub const READ_ONLY: &str =
+    "A read-only view of a running manager's state; nothing here sends, changes or approves anything.";
 /// The banner live pages used to open with. No live page shows it any more: the mode marker in
 /// the header replaced it and keeps its sentence ([`READ_ONLY`]). It stays for readers that still
 /// pass it as [`crate::sources::Views::banner`]; the live console ignores that value.
@@ -36,8 +37,10 @@ pub const PAGE_SIZE: u32 = 20;
 pub const MAX_PAGE: u64 = 1000;
 /// Inputs a case can come from, as filter values: SpudGuard's own sensors on the machines
 /// (`agents`), the imported alert file of the older system (`alerts`), the router and storage
-/// inputs (`unifi`, `truenas`) and the network sensor's flow alerts (`flow`).
-pub const INPUTS: [&str; 5] = ["agents", "alerts", "unifi", "truenas", "flow"];
+/// inputs (`unifi`, `truenas`), the network sensor (`flow`, `netsensor`), and promoted drift
+/// feeds (`gateway_settings`, `dns_counters`).
+pub const INPUTS: [&str; 8] =
+    ["agents", "alerts", "unifi", "truenas", "flow", "netsensor", "gateway_settings", "dns_counters"];
 /// The flow collector's alert format (`spudd`'s `flow_alerts::FORMAT`).
 pub const FLOW_FORMAT: &str = "spud-flow-alert-v1";
 /// Where a case is kept.
@@ -106,7 +109,6 @@ impl CaseStore {
             CaseStore::ShadowSample => "The original event of a trial closing retained for review.",
         }
     }
-
 }
 
 /// The words a person reads for an input. The input of the endpoint programs is named
@@ -115,6 +117,10 @@ pub fn input_words(input: &str) -> &str {
     match input.strip_prefix("feed:").unwrap_or(input) {
         "agents" => "Sensors",
         "flow" => "Network sensor",
+        "netsensor" => "Network sensor",
+        s if s.starts_with("netsensor:") => "Network sensor",
+        "gateway_settings" => "Router settings",
+        "dns_counters" => "DNS counters",
         "dns" => "DNS server summary",
         other => other,
     }
@@ -138,7 +144,13 @@ pub const SENSOR_INPUT_MARK: &str = "agent-records";
 /// The label for the input a stored event came from: `agents` when the manager marked it as made
 /// from its own sensors' records, otherwise by its format ([`input_of_format`]).
 pub fn input_of_event(source_format: Option<&str>, manager_input: Option<&str>) -> &'static str {
-    if manager_input == Some(SENSOR_INPUT_MARK) { "agents" } else { input_of_format(source_format) }
+    match manager_input {
+        Some(SENSOR_INPUT_MARK) => "agents",
+        Some("netsensor") => "netsensor",
+        Some("gateway_settings") => "gateway_settings",
+        Some("dns_counters") => "dns_counters",
+        _ => input_of_format(source_format),
+    }
 }
 
 /// One page of one store, as a reader is asked for it. The page's own request is
@@ -768,6 +780,16 @@ pub struct FeedView {
     /// an input that names its receiver's health. With it the state may be `quiet`: the receiver
     /// runs and heard something within the limit but wrote no event, which is not a problem.
     pub receiver_heard_seconds: Option<u64>,
+    /// The network sensor's own `sensor_status.state` (`running`, `blind`, `faulted`, `dead`, …),
+    /// when reported beside a `netsensor` / `netsensor:*` feed.
+    pub sensor_state: Option<String>,
+    /// Age in seconds of the network sensor's own `sensor_status` record, when reported.
+    pub sensor_age_seconds: Option<u64>,
+    /// Opt-in network sensor anomaly alerts admitted/refused/overflow-dropped and last error, when reported.
+    pub alerts_admitted: Option<u64>,
+    pub alerts_refused: Option<u64>,
+    pub alerts_dropped_overflow: Option<u64>,
+    pub last_alert_error: Option<String>,
 }
 
 impl FeedView {
@@ -955,17 +977,29 @@ impl HighToday {
         let listed = self.groups.iter().map(|(_, _, n)| *n).fold(0u64, u64::saturating_add);
         let adds_up = matches!((self.count, self.more), (Some(c), Some(m)) if c == listed.saturating_add(m));
         if self.malformed || !adds_up {
-            return Some("The manager's list of the trial's high would-be cases of today could not be read whole, so some may be missing here.");
+            return Some(
+                "The manager's list of the trial's high would-be cases of today could not be read whole, so some may be missing here.",
+            );
         }
         if self.more.is_some_and(|m| m > 0) && self.more_groups.is_none() {
-            return Some("The manager does not say how many other groups the high would-be cases it does not list fall in, so the count of groups may be short.");
+            return Some(
+                "The manager does not say how many other groups the high would-be cases it does not list fall in, so the count of groups may be short.",
+            );
         }
         match self.counted.as_deref() {
             Some("whole") => None,
-            Some("part") => Some("The trial's high would-be cases of today were counted only from part of the day, so some may be missing here."),
-            Some("none") => Some("The trial's high would-be cases of today were not counted, so they may be missing here."),
-            Some(_) => Some("The manager's list of the trial's high would-be cases of today could not be read whole, so some may be missing here."),
-            None => Some("The manager does not say whether it counted the whole day of the trial's high would-be cases, so some may be missing here."),
+            Some("part") => Some(
+                "The trial's high would-be cases of today were counted only from part of the day, so some may be missing here.",
+            ),
+            Some("none") => {
+                Some("The trial's high would-be cases of today were not counted, so they may be missing here.")
+            }
+            Some(_) => Some(
+                "The manager's list of the trial's high would-be cases of today could not be read whole, so some may be missing here.",
+            ),
+            None => Some(
+                "The manager does not say whether it counted the whole day of the trial's high would-be cases, so some may be missing here.",
+            ),
         }
     }
 
@@ -982,7 +1016,9 @@ impl HighToday {
             .take(MAX_HIGH_GROUPS)
             .filter_map(|g| {
                 let row = match g.as_array().map(Vec::as_slice) {
-                    Some([machine, rule, n]) => (|| Some((machine.as_str()?.to_owned(), rule.as_str()?.to_owned(), n.as_u64()?)))(),
+                    Some([machine, rule, n]) => {
+                        (|| Some((machine.as_str()?.to_owned(), rule.as_str()?.to_owned(), n.as_u64()?)))()
+                    }
                     _ => None,
                 };
                 malformed |= row.is_none();
@@ -1002,8 +1038,14 @@ impl HighToday {
             malformed = true;
         }
         Some(HighToday {
-            count: u64_of(m.get("count")), groups, more: u64_of(m.get("more")), more_groups: u64_of(m.get("more_groups")), rule_words,
-            counted: text_of(m.get("counted")), malformed, group_looks: m.get(crate::looks::GROUP_LOOKS).cloned(),
+            count: u64_of(m.get("count")),
+            groups,
+            more: u64_of(m.get("more")),
+            more_groups: u64_of(m.get("more_groups")),
+            rule_words,
+            counted: text_of(m.get("counted")),
+            malformed,
+            group_looks: m.get(crate::looks::GROUP_LOOKS).cloned(),
         })
     }
 }
@@ -1747,7 +1789,10 @@ fn agent_device_list(v: Option<&Json>) -> Option<Vec<AgentDeviceView>> {
             named_seconds: u64_of(entry.get("named_seconds")),
             health: agent_device_health(entry.get("health")),
             shortened: entry.get("shortened").is_some_and(|v| v.as_bool() != Some(false)),
-            held: entry.get("held").filter(|v| !v.is_null()).map(|v| v.as_str().map_or_else(|| "a reason not given in words".to_owned(), str::to_owned)),
+            held: entry
+                .get("held")
+                .filter(|v| !v.is_null())
+                .map(|v| v.as_str().map_or_else(|| "a reason not given in words".to_owned(), str::to_owned)),
         });
     }
     Some(out)
@@ -1833,7 +1878,12 @@ fn agent_device_health(v: Option<&Json>) -> Option<AgentDeviceHealth> {
             .into_iter()
             .flatten()
             .take(MAX_HEALTH_ROWS)
-            .filter_map(|(reason, n)| Some((if is_code(reason) { reason.clone() } else { "other".to_owned() }, n.as_u64().filter(|n| *n > 0)?)))
+            .filter_map(|(reason, n)| {
+                Some((
+                    if is_code(reason) { reason.clone() } else { "other".to_owned() },
+                    n.as_u64().filter(|n| *n > 0)?,
+                ))
+            })
             .collect(),
         malformed,
     })
@@ -1872,7 +1922,6 @@ fn strict_kind(kind: &Json, count: &Json, ago: &Json, recovered: Option<&Json>) 
     };
     Some((kind, count.as_u64()?, ago, recovered))
 }
-
 
 fn agent_device_records(v: Option<&Json>) -> Option<AgentDeviceRecords> {
     let report = v?.as_object()?;
@@ -2176,13 +2225,17 @@ impl ReviewReading {
     pub fn from_health(health: &Json) -> Self {
         let Some(member) = health.get("review").filter(|m| !m.is_null()) else { return Self::Absent };
         let Some(report) = member.as_object() else { return Self::Unreadable };
-        let Some(state) = report.get("state").and_then(Json::as_str).filter(|s| is_code(s)) else { return Self::Unreadable };
+        let Some(state) = report.get("state").and_then(Json::as_str).filter(|s| is_code(s)) else {
+            return Self::Unreadable;
+        };
         let today = report.get("today").and_then(Json::as_object);
         let outcomes = today.and_then(|t| t.get("by_outcome")).and_then(Json::as_object);
         let not_asked = today.and_then(|t| t.get("not_asked"));
         let failed_today = outcomes.and_then(|o| {
             // The manager writes every outcome, 0 included: one absent is not known, never 0.
-            REVIEW_FAILED_OUTCOMES.iter().try_fold(0u64, |sum, name| o.get(*name).and_then(Json::as_u64).map(|n| sum.saturating_add(n)))
+            REVIEW_FAILED_OUTCOMES
+                .iter()
+                .try_fold(0u64, |sum, name| o.get(*name).and_then(Json::as_u64).map(|n| sum.saturating_add(n)))
         });
         Self::Reported(Box::new(Review {
             state: state.to_owned(),
@@ -2274,7 +2327,9 @@ impl ActionsReading {
             };
         };
         let sum = |name: &str| {
-            classes.values().try_fold(0u64, |total, class| class.get(name).and_then(Json::as_u64).map(|n| total.saturating_add(n)))
+            classes
+                .values()
+                .try_fold(0u64, |total, class| class.get(name).and_then(Json::as_u64).map(|n| total.saturating_add(n)))
         };
         Self::Reported { decided_today: sum("decided_today"), would_act_today: sum("would_act_today"), health_error }
     }
@@ -2339,14 +2394,15 @@ impl BriefWriter {
 /// `YYYY-MM-DD`, digits only.
 fn is_day(text: &str) -> bool {
     let b = text.as_bytes();
-    b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+    b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
 }
 
 /// Whether `text` is a real day written `YYYY-MM-DD`, from 1970 on.
 pub fn is_calendar_day(text: &str) -> bool {
     let part = |range: std::ops::Range<usize>| text.get(range).and_then(|p| p.parse::<u16>().ok());
-    let (true, Some(year), Some(month), Some(day)) = (is_day(text), part(0..4), part(5..7), part(8..10)) else { return false };
+    let (true, Some(year), Some(month), Some(day)) = (is_day(text), part(0..4), part(5..7), part(8..10)) else {
+        return false;
+    };
     let month = u8::try_from(month).ok().and_then(|m| time::Month::try_from(m).ok());
     let (Some(month), Ok(day)) = (month, u8::try_from(day)) else { return false };
     year >= 1970 && time::Date::from_calendar_date(i32::from(year), month, day).is_ok()
@@ -2439,12 +2495,17 @@ impl Brief {
             needs,
             machines,
             complete: needs_member.get("complete").and_then(Json::as_bool),
-            missing_kinds: BRIEF_NEED_KINDS.iter().filter(|(k, _, _)| *k != "stall_messages" && !needs_member.get(*k).is_some_and(Json::is_object)).map(|(k, _, _)| *k).collect(),
-            closing_decided: u64_of(brief.get("deciding_without_a_person").and_then(|d| d.get("closing")).and_then(|c| c.get("decided"))),
+            missing_kinds: BRIEF_NEED_KINDS
+                .iter()
+                .filter(|(k, _, _)| *k != "stall_messages" && !needs_member.get(*k).is_some_and(Json::is_object))
+                .map(|(k, _, _)| *k)
+                .collect(),
+            closing_decided: u64_of(
+                brief.get("deciding_without_a_person").and_then(|d| d.get("closing")).and_then(|c| c.get("decided")),
+            ),
         })
     }
 }
-
 
 /// What the manager reported about itself. Fields it did not report stay `None`.
 #[derive(Clone, Debug, PartialEq)]
@@ -2558,6 +2619,65 @@ pub struct Overview {
     pub notes: crate::manager_notes::HealthNotes,
     /// The sensors' black boxes (`feeds.agents.blackbox_storage` and beside it).
     pub blackbox: crate::blackbox::BlackboxReading,
+    /// Offline threat intelligence summary (`intel` of health.json); `None` when absent.
+    pub intel: Option<IntelOverview>,
+}
+
+/// Summary of the manager's `intel` health section (offline threat briefs & IP/CIDR threat lists).
+/// Parses the manager's real `FeedState` vocabulary (`fresh`, `stale`, `expired`, `missing`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct IntelOverview {
+    /// Configured `ip-list*` bundles currently `fresh`.
+    pub ip_lists_fresh: u64,
+    /// Configured `ip-list*` bundles currently `stale`.
+    pub ip_lists_stale: u64,
+    /// Configured `ip-list*` bundles currently `expired`.
+    pub ip_lists_expired: u64,
+    /// Configured `ip-list*` bundles currently `missing`.
+    pub ip_lists_missing: u64,
+    /// Total bidirectional IP-list matches observed since start, if reported.
+    pub ip_matches_total: Option<u64>,
+    /// Number of configured intel bundles refused at the last reload check.
+    pub refused_count: u64,
+}
+
+impl IntelOverview {
+    /// Total configured `ip-list*` feeds reported across all states.
+    pub fn ip_lists_total(&self) -> u64 {
+        self.ip_lists_fresh
+            .saturating_add(self.ip_lists_stale)
+            .saturating_add(self.ip_lists_expired)
+            .saturating_add(self.ip_lists_missing)
+    }
+
+    fn from_health(health: &Json) -> Option<Self> {
+        let obj = health.get("intel")?.as_object()?;
+        let (mut fresh, mut stale, mut expired, mut missing) = (0u64, 0u64, 0u64, 0u64);
+        if let Some(feeds) = obj.get("feeds").and_then(Json::as_object) {
+            for (k, v) in feeds.iter().take(MAX_ENTRIES) {
+                if !k.starts_with("ip-list") {
+                    continue;
+                }
+                match v.get("state").and_then(Json::as_str) {
+                    Some("fresh") => fresh = fresh.saturating_add(1),
+                    Some("stale") => stale = stale.saturating_add(1),
+                    Some("expired") => expired = expired.saturating_add(1),
+                    Some("missing") => missing = missing.saturating_add(1),
+                    _ => {}
+                }
+            }
+        }
+        let ip_matches_total = u64_of(obj.get("ip_matches_total"));
+        let refused_count = obj.get("refused").and_then(Json::as_object).map(|r| r.len() as u64).unwrap_or(0);
+        Some(Self {
+            ip_lists_fresh: fresh,
+            ip_lists_stale: stale,
+            ip_lists_expired: expired,
+            ip_lists_missing: missing,
+            ip_matches_total,
+            refused_count,
+        })
+    }
 }
 
 fn u64_of(v: Option<&Json>) -> Option<u64> {
@@ -2575,7 +2695,9 @@ fn f64_of(v: Option<&Json>) -> Option<f64> {
 
 /// A SHA-256 digest as 64 hex digits, lowercased. Anything else stays unknown.
 pub(crate) fn sha256_of(v: Option<&Json>) -> Option<String> {
-    v.and_then(Json::as_str).filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())).map(str::to_ascii_lowercase)
+    v.and_then(Json::as_str)
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase)
 }
 
 /// An RFC 3339 time as seconds since 1970. A time that cannot be read, or one before 1970, stays
@@ -2666,11 +2788,20 @@ impl Overview {
                 last_error_present: f.get("last_error").is_some(),
                 stale_flag: f.get("stale").and_then(Json::as_bool),
                 stale_malformed: f.get("stale").is_some_and(|v| !v.is_boolean()),
+                sensor_state: f.get("sensor_status").and_then(|s| text_of(s.get("state"))),
+                sensor_age_seconds: f.get("sensor_status").and_then(|s| u64_of(s.get("age_seconds"))),
+                alerts_admitted: u64_of(f.get("alerts_admitted")),
+                alerts_refused: u64_of(f.get("alerts_refused")),
+                alerts_dropped_overflow: u64_of(f.get("alerts_dropped_overflow")),
+                last_alert_error: text_of(f.get("last_alert_error")),
             })
             .collect();
         Overview {
             generated_at,
-            row_looks_cut: health.get("health_shortened").and_then(|h| h.get(crate::looks::ROW_LOOKS_CUT)).is_some_and(|v| v.as_bool() != Some(false)),
+            row_looks_cut: health
+                .get("health_shortened")
+                .and_then(|h| h.get(crate::looks::ROW_LOOKS_CUT))
+                .is_some_and(|v| v.as_bool() != Some(false)),
             freshness,
             mode: text_of(health.get("mode")),
             publication: text_of(health.get("publication")),
@@ -2682,8 +2813,12 @@ impl Overview {
             counters: counts_of(health.get("counters")).into_iter().take(MAX_ENTRIES).collect(),
             hot_by_state: counts_of(health.get("hot_cases")).into_iter().take(MAX_ENTRIES).collect(),
             // The manager reports hot cases by state; a plain number is accepted too.
-            hot_cases: u64_of(health.get("hot_cases"))
-                .or_else(|| health.get("hot_cases").and_then(Json::as_object).map(|o| crate::logic::total_of(o.values().filter_map(Json::as_u64)))),
+            hot_cases: u64_of(health.get("hot_cases")).or_else(|| {
+                health
+                    .get("hot_cases")
+                    .and_then(Json::as_object)
+                    .map(|o| crate::logic::total_of(o.values().filter_map(Json::as_u64)))
+            }),
             hot_capacity: u64_of(health.get("hot_capacity_events")),
             hot_bytes: u64_of(health.get("hot_bytes")),
             hot_hold_seconds: u64_of(health.get("hot_hold_seconds")),
@@ -2712,7 +2847,10 @@ impl Overview {
             feeds_read: health.get("feeds").and_then(Json::as_object).is_some(),
             freshness_inputs: health.get("freshness").map(|f| {
                 f.get("inputs").and_then(Json::as_object).and_then(|m| {
-                    m.iter().take(MAX_ENTRIES).map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect::<Option<Vec<_>>>()
+                    m.iter()
+                        .take(MAX_ENTRIES)
+                        .map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned())))
+                        .collect::<Option<Vec<_>>>()
                 })
             }),
             agent_cases: AgentCasesReading::from_health(health),
@@ -2730,6 +2868,7 @@ impl Overview {
             counting: crate::checks_reading::Counting::from_health(health),
             notes: crate::manager_notes::HealthNotes::from_health(health),
             blackbox: crate::blackbox::BlackboxReading::from_health(health),
+            intel: IntelOverview::from_health(health),
         }
     }
 
@@ -2746,7 +2885,14 @@ mod tests {
 
     #[test]
     fn a_reader_query_links_to_its_store_and_choices() {
-        let q = LiveCaseQuery { store: CaseStore::Sealed, state: Some("incomplete"), severity: Some("high"), input: Some("unifi"), page: 3, ..LiveCaseQuery::default() };
+        let q = LiveCaseQuery {
+            store: CaseStore::Sealed,
+            state: Some("incomplete"),
+            severity: Some("high"),
+            input: Some("unifi"),
+            page: 3,
+            ..LiveCaseQuery::default()
+        };
         assert_eq!(q.href(), "/case-list?store=sealed&state=incomplete&severity=high&input=unifi&page=3");
         assert_eq!((q.offset(), q.filters()), (40, 3));
         // The case list reads every link a reader query writes.
@@ -2767,7 +2913,10 @@ mod tests {
         let health = json!({"generated_at": 1000.0, "mode": "shadow_live", "unknown_future_field": {"a": [1, 2]}});
         assert_eq!(Overview::from_health(&health, 1100.0).freshness, Freshness::Fresh { age: 100.0 });
         assert!(Overview::from_health(&health, 1100.0).is_live());
-        assert_eq!(Overview::from_health(&health, 1000.0 + STALE_AFTER_SECONDS).freshness, Freshness::Fresh { age: 180.0 });
+        assert_eq!(
+            Overview::from_health(&health, 1000.0 + STALE_AFTER_SECONDS).freshness,
+            Freshness::Fresh { age: 180.0 }
+        );
         assert!(matches!(Overview::from_health(&health, 1181.0).freshness, Freshness::Stale { .. }));
         assert_eq!(Overview::from_health(&health, 900.0).freshness, Freshness::Unknown);
         assert_eq!(Overview::from_health(&json!({}), 1.0).freshness, Freshness::Unknown);
@@ -2790,7 +2939,10 @@ mod tests {
         assert_eq!(o.finishing_replaced_file, Some(true));
         assert_eq!(o.counters, vec![("admitted".into(), 2), ("lines".into(), 5)]);
         assert_eq!(o.hot_cases, Some(5));
-        assert_eq!((o.store_waits, o.holding_batch, o.cold_waiting, o.part_limit), (Some(4), Some(true), Some(7), Some(128)));
+        assert_eq!(
+            (o.store_waits, o.holding_batch, o.cold_waiting, o.part_limit),
+            (Some(4), Some(true), Some(7), Some(128))
+        );
         assert_eq!(o.notifications_by_state, vec![("pending".into(), 1)]);
         assert_eq!(o.feeds.len(), 1);
         assert_eq!(o.feeds.first().map(FeedView::rejected_total), Some(3));
@@ -2834,12 +2986,10 @@ mod tests {
         assert_eq!(c.codes, Some(vec![("other".into(), 1), ("unparsed".into(), 4)]));
         assert_eq!((c.unmapped_devices, c.unmapped_records), (Some(1), Some(5)));
         assert_eq!((c.late_records, c.ahead_records), (Some(2), Some(0)));
-        assert_eq!(c.admission, AgentAdmission {
-            pending: Some(1),
-            admitted: Some(1),
-            duplicates: Some(3),
-            refused: Some(0),
-        });
+        assert_eq!(
+            c.admission,
+            AgentAdmission { pending: Some(1), admitted: Some(1), duplicates: Some(3), refused: Some(0) }
+        );
         assert_eq!((c.holding, c.hold_reason.as_deref()), (Some(true), Some("decisions_unsaved")));
         assert_eq!((c.holds_since_start, c.last_error.as_deref()), (Some(4), Some("agent_store_busy")));
 
@@ -3006,13 +3156,22 @@ mod tests {
         // A class that says nothing about progress is not guessed at.
         assert_eq!(classes[2].progress, ClosingProgressReading::Absent);
         // Known never kinds and reasons first, then an unknown one by its code.
-        assert_eq!(c.never_holds_today, Some(vec![("never_first_appearance".to_owned(), 2), ("unknown_kind".to_owned(), 1)]));
-        assert_eq!(c.not_decided_today, Some(vec![("severity_missing".to_owned(), 1), ("unknown_reason".to_owned(), 2)]));
+        assert_eq!(
+            c.never_holds_today,
+            Some(vec![("never_first_appearance".to_owned(), 2), ("unknown_kind".to_owned(), 1)])
+        );
+        assert_eq!(
+            c.not_decided_today,
+            Some(vec![("severity_missing".to_owned(), 1), ("unknown_reason".to_owned(), 2)])
+        );
         assert_eq!(c.first_seen, Some(FirstSeen { pairs: Some(12), bound: Some(4096), evicted_today: Some(3) }));
         let ClosingDeferredReading::Reported(d) = &c.deferred else { panic!("the deferred rows should read") };
         assert_eq!((d.waiting, d.decided_today, d.dropped_today), (Some(7), Some(3), Some(1)));
         assert_eq!((c.ledger_bytes, c.go_live_min_would_close, c.errors), (Some(8192), Some(500), Some(1)));
-        assert_eq!((c.last_error.as_deref(), c.skipped_paused, c.refused_live), (Some("closing_savepoint"), Some(2), Some(1)));
+        assert_eq!(
+            (c.last_error.as_deref(), c.skipped_paused, c.refused_live),
+            (Some("closing_savepoint"), Some(2), Some(1))
+        );
 
         // Absent, and the same member written as null, are both a manager without the step.
         assert_eq!(ClosingReading::from_health(&json!({})), ClosingReading::Absent);
@@ -3149,9 +3308,9 @@ mod tests {
         assert_eq!(AgentDevicesReading::from_health(&json!({"agent_devices": null})), AgentDevicesReading::Absent);
 
         // A failed read keeps the silence limit and says why, with no device list at all.
-        let AgentDevicesReading::Reported(d) =
-            AgentDevicesReading::from_health(&json!({"agent_devices": {"silent_after_seconds": 900, "health_error": "agent_store_busy"}}))
-        else {
+        let AgentDevicesReading::Reported(d) = AgentDevicesReading::from_health(
+            &json!({"agent_devices": {"silent_after_seconds": 900, "health_error": "agent_store_busy"}}),
+        ) else {
             panic!("the report should read");
         };
         assert_eq!(d.health_error.as_deref(), Some("agent_store_busy"));
@@ -3297,7 +3456,10 @@ mod tests {
         };
         assert_eq!(a.state.as_deref(), Some("sealed"));
         assert_eq!((a.hot_days, a.keep_ordinary_days), (Some(7), Some(90)));
-        assert_eq!((a.sealed_today, a.sealed_total, a.removed_today, a.removed_total), (Some(5000), Some(50_000), Some(5000), Some(50_000)));
+        assert_eq!(
+            (a.sealed_today, a.sealed_total, a.removed_today, a.removed_total),
+            (Some(5000), Some(50_000), Some(5000), Some(50_000))
+        );
         assert_eq!((a.parts_kept, a.parts_ordinary, a.expired_parts), (Some(3), Some(7), Some(2)));
         assert_eq!((a.archive_bytes, a.archive_max_bytes, a.archive_fill), (Some(4096), Some(8192), Some(0.5)));
         assert_eq!(a.archive_state.as_deref(), Some("ok"));
@@ -3328,11 +3490,13 @@ mod tests {
 
         // A count of the wrong type, a negative one and a badly typed fill stay unknown, never
         // zero: a half-read report keeps what it could read and says the rest is unknown.
-        let AgentAgeingReading::Reported(a) = AgentAgeingReading::from_health(&json!({"feeds": {"agents": {"store": {"ageing": {
-            "state": "error", "sealed_today": -1, "archive_fill": -0.5, "archive_max_bytes": "lots",
-            "expiry_wait_reason": 3, "failures_in_a_row": "two", "last_error": false,
-            "parts": "none",
-        }}}}})) else {
+        let AgentAgeingReading::Reported(a) =
+            AgentAgeingReading::from_health(&json!({"feeds": {"agents": {"store": {"ageing": {
+                "state": "error", "sealed_today": -1, "archive_fill": -0.5, "archive_max_bytes": "lots",
+                "expiry_wait_reason": 3, "failures_in_a_row": "two", "last_error": false,
+                "parts": "none",
+            }}}}}))
+        else {
             panic!("the report should read");
         };
         assert_eq!(a.state.as_deref(), Some("error"));
@@ -3353,8 +3517,27 @@ mod tests {
             "advice": {"calls": 4, "kept": 9, "evicted": 1, "too_old": 2, "offer_errors": 3, "waiting": 5},
             "from_front": {"passed_on": 6, "check_sample": 7, "front_not_answered": 8, "would_clear": 70, "would_clear_not_checked": 63}}));
         assert_eq!(r.standing, Standing::Advice);
-        assert_eq!(r.advice, Some(super::AdviceCounts { calls: Some(4), kept: Some(9), evicted: Some(1), too_old: Some(2), offer_errors: Some(3), waiting: Some(5) }));
-        assert_eq!(r.from_front, Some(super::FromFront { passed_on: Some(6), check_sample: Some(7), front_not_answered: Some(8), would_clear: Some(70), would_clear_not_checked: Some(63) }));
+        assert_eq!(
+            r.advice,
+            Some(super::AdviceCounts {
+                calls: Some(4),
+                kept: Some(9),
+                evicted: Some(1),
+                too_old: Some(2),
+                offer_errors: Some(3),
+                waiting: Some(5)
+            })
+        );
+        assert_eq!(
+            r.from_front,
+            Some(super::FromFront {
+                passed_on: Some(6),
+                check_sample: Some(7),
+                front_not_answered: Some(8),
+                would_clear: Some(70),
+                would_clear_not_checked: Some(63)
+            })
+        );
         // Absent: a manager before advice mode reads as before.
         let r = read(json!({"state": "active"}));
         assert_eq!((r.standing, r.advice.clone(), r.from_front.clone()), (Standing::Qualified, None, None));
@@ -3362,7 +3545,9 @@ mod tests {
         // Malformed: the member as a whole, or each count on its own, is not known.
         let r = read(json!({"state": "active", "mode": "advice", "advice": "lots", "from_front": [1]}));
         assert_eq!((r.standing, r.advice.clone(), r.from_front.clone()), (Standing::Advice, None, None));
-        let r = read(json!({"state": "active", "mode": "advice", "advice": {"calls": -1, "kept": "9", "waiting": 1.5}, "from_front": {"passed_on": null}}));
+        let r = read(
+            json!({"state": "active", "mode": "advice", "advice": {"calls": -1, "kept": "9", "waiting": 1.5}, "from_front": {"passed_on": null}}),
+        );
         assert_eq!(r.advice, Some(super::AdviceCounts::default()));
         assert_eq!(r.from_front, Some(super::FromFront::default()));
         // Anything but a clear word is unclear, never qualified.
@@ -3390,7 +3575,10 @@ mod tests {
             "today": {"by_outcome": {"verdict": 3, "timeout": 1, "invalid_answer": 1, "transport_error": 0, "contract_unsupported": 0}},
             "verdict_version": {"fallback_today": false}, "failures_in_a_row": 0}});
         let ReviewReading::Reported(r) = ReviewReading::from_health(&health) else { panic!("review") };
-        assert_eq!((r.state.as_str(), r.calls_today, r.answers_today, r.failed_today, r.fallback_today), ("active", Some(5), Some(3), Some(2), Some(false)));
+        assert_eq!(
+            (r.state.as_str(), r.calls_today, r.answers_today, r.failed_today, r.fallback_today),
+            ("active", Some(5), Some(3), Some(2), Some(false))
+        );
         // A failure count that is not a whole number makes the sum unknown, not smaller.
         let bad = json!({"review": {"state": "active", "today": {"by_outcome": {"verdict": 3, "timeout": "x"}}}});
         let ReviewReading::Reported(r) = ReviewReading::from_health(&bad) else { panic!("review") };
@@ -3401,12 +3589,19 @@ mod tests {
 
         assert_eq!(ActionsReading::from_health(&json!({"actions": {"mode": "off"}})), ActionsReading::Off);
         let acts = json!({"actions": {"classes": {"a": {"decided_today": 2, "would_act_today": 1}, "b": {"decided_today": 3, "would_act_today": 0}}}});
-        assert_eq!(ActionsReading::from_health(&acts), ActionsReading::Reported { decided_today: Some(5), would_act_today: Some(1), health_error: None });
+        assert_eq!(
+            ActionsReading::from_health(&acts),
+            ActionsReading::Reported { decided_today: Some(5), would_act_today: Some(1), health_error: None }
+        );
         let acts = json!({"actions": {"classes": {"a": {"decided_today": 2}}}});
-        assert!(matches!(ActionsReading::from_health(&acts), ActionsReading::Reported { decided_today: Some(2), would_act_today: None, .. }));
+        assert!(matches!(
+            ActionsReading::from_health(&acts),
+            ActionsReading::Reported { decided_today: Some(2), would_act_today: None, .. }
+        ));
         assert_eq!(ActionsReading::from_health(&json!({"actions": []})), ActionsReading::Unreadable);
 
-        let w = BriefWriter::from_health(&json!({"brief": {"writer": {"last_day": "2026-11-12", "failures": 0}}})).unwrap();
+        let w =
+            BriefWriter::from_health(&json!({"brief": {"writer": {"last_day": "2026-11-12", "failures": 0}}})).unwrap();
         assert_eq!((w.last_day.as_deref(), w.failures), (Some("2026-11-12"), Some(0)));
         let w = BriefWriter::from_health(&json!({"brief": {"writer": {"last_day": "12 Nov"}}})).unwrap();
         assert_eq!(w.last_day, None);
@@ -3419,21 +3614,33 @@ mod tests {
             other => panic!("review: {other:?}"),
         };
         // Present.
-        let r = read(json!({"state": "active", "profile_sha256": "AB".repeat(32), "state_since": "2026-11-13T09:00:00Z",
+        let r =
+            read(json!({"state": "active", "profile_sha256": "AB".repeat(32), "state_since": "2026-11-13T09:00:00Z",
                             "today": {"rules_could_close": 4}}));
         assert_eq!(r.profile_sha256.as_deref(), Some("ab".repeat(32).as_str()));
         assert_eq!(r.state_since, Some(1_794_560_400.0));
         assert_eq!((r.rules_could_close_today, r.rules_could_close_off), (Some(4), false));
         // An offset is read as the same moment.
-        assert_eq!(read(json!({"state": "off", "state_since": "2026-11-13T10:00:00+01:00"})).state_since, Some(1_794_560_400.0));
+        assert_eq!(
+            read(json!({"state": "off", "state_since": "2026-11-13T10:00:00+01:00"})).state_since,
+            Some(1_794_560_400.0)
+        );
         // The manager writes seconds since 1970.
         assert_eq!(read(json!({"state": "off", "state_since": 1_794_560_400})).state_since, Some(1_794_560_400.0));
         // Absent: not known, never zero.
         let r = read(json!({"state": "active", "today": {}}));
-        assert_eq!((r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off), (None, None, None, false));
+        assert_eq!(
+            (r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off),
+            (None, None, None, false)
+        );
         // `null`: not known; a null count means the closing step is off.
-        let r = read(json!({"state": "active", "profile_sha256": null, "state_since": null, "today": {"rules_could_close": null}}));
-        assert_eq!((r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off), (None, None, None, true));
+        let r = read(
+            json!({"state": "active", "profile_sha256": null, "state_since": null, "today": {"rules_could_close": null}}),
+        );
+        assert_eq!(
+            (r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off),
+            (None, None, None, true)
+        );
         // Malformed: not known, never zero, never the closing step off.
         for (digest, since, count) in [
             (json!("ab"), json!("yesterday"), json!(-1)),
@@ -3441,8 +3648,13 @@ mod tests {
             (json!(7), json!(-1_794_560_400), json!(2.5)),
             (json!("ab".repeat(33)), json!("1969-12-31T23:59:59Z"), json!({})),
         ] {
-            let r = read(json!({"state": "active", "profile_sha256": digest, "state_since": since, "today": {"rules_could_close": count}}));
-            assert_eq!((r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off), (None, None, None, false));
+            let r = read(
+                json!({"state": "active", "profile_sha256": digest, "state_since": since, "today": {"rules_could_close": count}}),
+            );
+            assert_eq!(
+                (r.profile_sha256, r.state_since, r.rules_could_close_today, r.rules_could_close_off),
+                (None, None, None, false)
+            );
         }
     }
 
@@ -3455,12 +3667,23 @@ mod tests {
                 "lasting_errors": {"count": null}},
             "deciding_without_a_person": {"closing": {"decided": 39}}});
         let b = Brief::from_json(&brief).unwrap();
-        assert_eq!((b.day.as_str(), b.day_number, b.complete, b.closing_decided), ("2026-11-12", 20_404, Some(false), Some(39)));
+        assert_eq!(
+            (b.day.as_str(), b.day_number, b.complete, b.closing_decided),
+            ("2026-11-12", 20_404, Some(false), Some(39))
+        );
         assert_eq!(b.needs, vec![("silent_devices", Some(1)), ("failing_sources", Some(1)), ("lasting_errors", None)]);
-        assert_eq!(b.machines, vec![("silent_devices", vec!["files.example".to_owned()]), ("failing_sources", vec!["desk.example".to_owned()])]);
+        assert_eq!(
+            b.machines,
+            vec![
+                ("silent_devices", vec!["files.example".to_owned()]),
+                ("failing_sources", vec!["desk.example".to_owned()])
+            ]
+        );
         assert_eq!(Brief::from_json(&json!({"schema": "other"})), Err("brief_schema"));
         assert_eq!(Brief::from_json(&json!({"schema": BRIEF_SCHEMA, "day": "x", "day_number": 1})), Err("brief_day"));
-        assert_eq!(Brief::from_json(&json!({"schema": BRIEF_SCHEMA, "day": "2026-11-12", "day_number": 1})), Err("brief_needs"));
+        assert_eq!(
+            Brief::from_json(&json!({"schema": BRIEF_SCHEMA, "day": "2026-11-12", "day_number": 1})),
+            Err("brief_needs")
+        );
     }
-
 }

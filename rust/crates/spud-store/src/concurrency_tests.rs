@@ -285,10 +285,12 @@ fn controlled(raw: Raw, opener: Opener, fail_raw: bool) {
     worker.join().unwrap();
     // The gate is shared, so a retry may briefly contend again; the receive timeout
     // still fails a schedule that never locks.
-    let db = early_db.unwrap_or_else(|| loop {
-        match rx.recv_timeout(Duration::from_secs(10)).unwrap() {
-            Event::Locked(db) => break db,
-            Event::Contended => {}
+    let db = early_db.unwrap_or_else(|| {
+        loop {
+            match rx.recv_timeout(Duration::from_secs(10)).unwrap() {
+                Event::Locked(db) => break db,
+                Event::Contended => {}
+            }
         }
     });
     opener_thread.join().unwrap();
@@ -1031,13 +1033,17 @@ fn store_is_not_recreated_over_a_log_that_still_holds_evidence() {
             assert_eq!(opened.unwrap_err().code(), "companion_file_permissions", "{file}");
         }
         assert_eq!(lost.as_path().exists(), main_left_empty, "{file}: no new main file");
-        let mut hot = open_rw(&DbPath::new(d.path().join("hot.sqlite")).unwrap(), &OpenOptions::python_shared()).unwrap();
+        let mut hot =
+            open_rw(&DbPath::new(d.path().join("hot.sqlite")).unwrap(), &OpenOptions::python_shared()).unwrap();
         assert_eq!(
             hot.attach(&lost, "cold", &OpenOptions::python_shared()).unwrap_err().code(),
             "companion_file_permissions"
         );
         if main_left_empty {
-            assert_eq!(open_ro(&lost, &OpenOptions::read_only()).map(drop).unwrap_err().code(), "companion_file_permissions");
+            assert_eq!(
+                open_ro(&lost, &OpenOptions::read_only()).map(drop).unwrap_err().code(),
+                "companion_file_permissions"
+            );
         }
         assert!(std::fs::read(lost.companion(suffix)).unwrap() == wal, "{file}: log changed");
     }
@@ -1119,7 +1125,8 @@ fn read_write_attach_refuses_a_file_sqlite_could_only_attach_read_only() {
     // ATTACH makes the same quiet read-only retry. Neither `Preserve` (which asks nothing) nor
     // `Delete` (already the file's mode) reports it.
     use std::os::unix::fs::PermissionsExt;
-    let chmod = |p: &DbPath, bits| std::fs::set_permissions(p.as_path(), std::fs::Permissions::from_mode(bits)).unwrap();
+    let chmod =
+        |p: &DbPath, bits| std::fs::set_permissions(p.as_path(), std::fs::Permissions::from_mode(bits)).unwrap();
     let delete = OpenOptions::python_shared();
     let preserve = OpenOptions { journal_mode: crate::JournalMode::Preserve, ..delete.clone() };
     for (opts, in_transaction) in [(&preserve, false), (&delete, false), (&preserve, true), (&delete, true)] {
@@ -1270,4 +1277,39 @@ fn raw_close_in_flight_does_not_spuriously_reject_reopened_database() {
     release_tx.send(()).unwrap();
     closer.join().unwrap();
     opener.join().unwrap().unwrap();
+}
+
+#[test]
+fn switching_wal_to_delete_releases_unlinked_shm_inode() {
+    // A real WAL `-shm` companion present when opening a database with JournalMode::Delete
+    // is unlinked by SQLite when the journal mode switches away from WAL. Retaining that
+    // freed `-shm` inode in STATE.db would spuriously reject any unrelated new file that
+    // later reuses the same inode while the database handle stays open.
+    use std::os::unix::fs::PermissionsExt;
+
+    let d = temp();
+    let src = d.path().join("wal-src.sqlite");
+    let copy = DbPath::new(d.path().join("switch.sqlite")).unwrap();
+    {
+        // Hold a raw rusqlite WAL connection open while copying its main/-wal/-shm files
+        // to model a database left with WAL companions (e.g., after an abrupt stop).
+        let conn = crate::rusqlite::Connection::open(&src).unwrap();
+        conn.pragma_update(None, "journal_mode", "wal").unwrap();
+        conn.execute_batch("CREATE TABLE t(x INTEGER); INSERT INTO t VALUES(1);").unwrap();
+        for suffix in ["", "-wal", "-shm"] {
+            let from = Path::new(&format!("{}{suffix}", src.display())).to_path_buf();
+            let to = Path::new(&format!("{}{suffix}", copy.as_path().display())).to_path_buf();
+            std::fs::copy(&from, &to).unwrap();
+            std::fs::set_permissions(&to, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
+    }
+    let shm = copy.companion("-shm");
+    let shm_inode = crate::fs::inode_of(&std::fs::symlink_metadata(&shm).unwrap());
+
+    let delete_opts = OpenOptions { journal_mode: crate::JournalMode::Delete, ..OpenOptions::python_shared() };
+    let db = open_rw(&copy, &delete_opts).unwrap();
+    assert!(!shm.exists(), "SQLite unlinked -shm after switching to DELETE");
+    assert!(!crate::registry::is_open(shm_inode), "unlinked -shm inode must not stay pinned");
+    assert!(crate::registry::is_open(db.inode()), "main database inode stays protected");
+    db.close().unwrap();
 }

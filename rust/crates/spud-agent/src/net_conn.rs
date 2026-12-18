@@ -281,11 +281,7 @@ impl RecordingPace {
         // One millisecond of delay per 10 microseconds of wall time.
         let delay = cost.as_nanos().div_ceil(10_000).min(86_400_000) as i64;
         let backed_off = delay > self.base_ms;
-        self.min_delay_ms = if backed_off {
-            self.tick_ms * ((delay + self.tick_ms - 1) / self.tick_ms)
-        } else {
-            delay
-        };
+        self.min_delay_ms = if backed_off { self.tick_ms * ((delay + self.tick_ms - 1) / self.tick_ms) } else { delay };
         backed_off
     }
 }
@@ -372,9 +368,7 @@ impl NetConnCollector {
             return pace.tick_ms;
         }
         let last = pace.last_start.unwrap_or(now);
-        let remaining_until = |delay| {
-            last.saturating_add(Duration::from_millis(delay as u64)).saturating_sub(now)
-        };
+        let remaining_until = |delay| last.saturating_add(Duration::from_millis(delay as u64)).saturating_sub(now);
         // A look can start late in the turn. Round its cost deadline up when
         // converting back to the millisecond schedule.
         let floor = remaining_until(pace.min_delay_ms).as_nanos().div_ceil(1_000_000) as i64;
@@ -390,6 +384,72 @@ impl NetConnCollector {
     /// What the caps have cost so far.
     pub fn losses(&self) -> NetConnLosses {
         self.losses
+    }
+
+    /// Export current `/proc/net/{tcp,tcp6,udp,udp6}` listening sockets directly into a
+    /// `spudguard.posture-pack.snapshot.v1` JSON document ready for `spud-intel::posture_pack`.
+    ///
+    /// Sets `listeners_complete = true` only when every present procfs table was read whole
+    /// without truncation or I/O error and the unique listener count stays within the 512-row cap.
+    pub fn export_posture_snapshot(
+        &self,
+        host_id: &str,
+        retrieved_at: i64,
+        ttl_secs: u64,
+    ) -> Result<Value, AgentError> {
+        // Match `spud_intel::limits::MAX_SNAPSHOT_LISTENERS` (256) so exported snapshots never
+        // claim completeness while exceeding the posture evaluator's listener bound.
+        const MAX_POSTURE_LISTENERS: usize = 256;
+        if host_id.is_empty()
+            || host_id.len() > 64
+            || !host_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        {
+            return Err(reject("posture_bad_host_id"));
+        }
+        if retrieved_at < 0 || ttl_secs == 0 || ttl_secs > 31_536_000 {
+            return Err(reject("posture_bad_window"));
+        }
+        let expires_at = retrieved_at.saturating_add(i64::try_from(ttl_secs).unwrap_or(86_400));
+        let (sockets, reads, _) = read_all_tables(&self.cfg.proc_net_dir)?;
+        let tables_ok = reads.iter().all(|r| matches!(r, TableRead::Whole | TableRead::Missing));
+        let mut unique: BTreeSet<(&'static str, u16, String)> = BTreeSet::new();
+        let mut truncated = false;
+        for s in sockets {
+            if !is_listener(s.proto, s.state, s.local_port) {
+                continue;
+            }
+            let proto = match s.proto {
+                "tcp" | "tcp6" => "tcp",
+                "udp" | "udp6" => "udp",
+                _ => continue,
+            };
+            let entry = (proto, s.local_port, s.local_ip.to_string());
+            if !unique.contains(&entry) {
+                if unique.len() >= MAX_POSTURE_LISTENERS {
+                    truncated = true;
+                    break;
+                }
+                unique.insert(entry);
+            }
+        }
+        let rows: Vec<Value> = unique
+            .into_iter()
+            .map(|(proto, port, address)| {
+                Value::Object(Map::from([
+                    ("proto".into(), Value::from(proto)),
+                    ("port".into(), int(i64::from(port))),
+                    ("address".into(), Value::from(address)),
+                ]))
+            })
+            .collect();
+        Ok(Value::Object(Map::from([
+            ("schema".into(), Value::from("spudguard.posture-pack.snapshot.v1")),
+            ("host_id".into(), Value::from(host_id)),
+            ("retrieved_at".into(), int(retrieved_at)),
+            ("expires_at".into(), int(expires_at)),
+            ("listeners_complete".into(), Value::Bool(tables_ok && !truncated)),
+            ("listeners".into(), Value::Array(rows)),
+        ])))
     }
 
     fn has_backlog(&self) -> bool {
@@ -483,19 +543,18 @@ impl NetConnCollector {
         }
         let mut taken = 0;
         let mut take_bytes = 0u64;
-        let mut admitted = Self::admit_pending(&mut self.pending, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
+        let mut admitted =
+            Self::admit_pending(&mut self.pending, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
         let detector_drained = self.pending.is_empty();
         if self.promote_detector_retries() && detector_drained {
-            admitted += Self::admit_pending(&mut self.pending, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
+            admitted +=
+                Self::admit_pending(&mut self.pending, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
         }
         if self.pending.is_empty() {
-            admitted += Self::admit_pending(&mut self.evidence, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
+            admitted +=
+                Self::admit_pending(&mut self.evidence, sink, max_records, max_bytes, &mut taken, &mut take_bytes)?;
         }
-        Ok(NetConnStep {
-            admitted,
-            bytes: read_bytes.saturating_add(take_bytes),
-            more: self.has_backlog(),
-        })
+        Ok(NetConnStep { admitted, bytes: read_bytes.saturating_add(take_bytes), more: self.has_backlog() })
     }
 
     fn admit_pending(
@@ -625,8 +684,7 @@ impl NetConnCollector {
         // S12: a connection to a port this host listens on is inbound; its remote port is the
         // client's ephemeral port, not a destination.
         let family = |p: &str| if p.starts_with("tcp") { "tcp" } else { "udp" };
-        let listening: BTreeSet<(&str, u16)> =
-            next_listeners.iter().map(|l| (family(l.proto), l.local_port)).collect();
+        let listening: BTreeSet<(&str, u16)> = next_listeners.iter().map(|l| (family(l.proto), l.local_port)).collect();
         let inbound = |c: &ConnKey| listening.contains(&(family(c.proto), c.local_port));
 
         let next_epoch = self.epoch.saturating_add(1);
@@ -639,9 +697,11 @@ impl NetConnCollector {
             detector.queued_watches.retain(|_, id| queued.contains(id));
         }
         let queued_watches = self.recording_detector.as_ref().map(|detector| &detector.queued_watches);
-        let mut overflow_watches = self.recording_detector.as_ref()
-            .map_or_else(BTreeMap::new, |detector| detector.overflow_watches.clone());
-        let retry_slots = self.recording_detector.as_ref()
+        let mut overflow_watches =
+            self.recording_detector.as_ref().map_or_else(BTreeMap::new, |detector| detector.overflow_watches.clone());
+        let retry_slots = self
+            .recording_detector
+            .as_ref()
             .map_or(0, |detector| MAX_DETECTOR_RETRIES.saturating_sub(detector.retry.len()));
         let event_slots = if recording { MAX_PENDING_EVENTS.saturating_sub(self.pending.len()) } else { usize::MAX };
         let evidence_slots = MAX_PENDING_EVENTS.saturating_sub(self.evidence.len());
@@ -747,16 +807,18 @@ impl NetConnCollector {
             }
 
             for (c, meta) in &active_conns {
-                if let Some(seen) = new_conns.get_mut(c).or_else(|| overflow_watches.get_mut(c))
-                    .filter(|seen| seen.open_ms.is_some())
+                if let Some(seen) =
+                    new_conns.get_mut(c).or_else(|| overflow_watches.get_mut(c)).filter(|seen| seen.open_ms.is_some())
                 {
                     seen.open_ms = Some(now_ms);
                     continue;
                 }
                 let has_closing = |history: &BTreeMap<ConnKey, ConnSeen>| {
-                    !history.is_empty() && history.range(c.tuple_start()..)
-                        .take_while(|(k, _)| k.same_tuple(c))
-                        .any(|(_, seen)| seen.closing_ms.is_some())
+                    !history.is_empty()
+                        && history
+                            .range(c.tuple_start()..)
+                            .take_while(|(k, _)| k.same_tuple(c))
+                            .any(|(_, seen)| seen.closing_ms.is_some())
                 };
                 let seen_closing = records_all && (has_closing(&new_conns) || has_closing(&overflow_watches));
                 let inbound = inbound(c);
@@ -834,13 +896,12 @@ impl NetConnCollector {
         }
 
         for (c, meta) in closing_conns {
-            let seen = new_conns.range_mut(c.tuple_start()..).next().filter(|(k, _)| k.same_tuple(&c))
-                .or_else(|| {
-                    if overflow_watches.is_empty() {
-                        return None;
-                    }
-                    overflow_watches.range_mut(c.tuple_start()..).next().filter(|(k, _)| k.same_tuple(&c))
-                });
+            let seen = new_conns.range_mut(c.tuple_start()..).next().filter(|(k, _)| k.same_tuple(&c)).or_else(|| {
+                if overflow_watches.is_empty() {
+                    return None;
+                }
+                overflow_watches.range_mut(c.tuple_start()..).next().filter(|(k, _)| k.same_tuple(&c))
+            });
             if let Some((_, seen)) = seen {
                 seen.closing_ms = Some(now_ms);
             } else if new_conns.len() < MAX_TRACKED_CONNS {
@@ -1090,14 +1151,17 @@ fn read_all_tables(dir: &Path) -> Result<(Vec<ParsedSocket>, [TableRead; 4], u64
         };
     }
     if !reads.iter().any(|r| matches!(r, TableRead::Whole | TableRead::Cut)) {
-        return Err(reject(if reads.contains(&TableRead::Failed) { "net_proc_unavailable" } else { "net_proc_missing" }));
+        return Err(reject(if reads.contains(&TableRead::Failed) {
+            "net_proc_unavailable"
+        } else {
+            "net_proc_missing"
+        }));
     }
     Ok((out, reads, bytes))
 }
 
 /// The rows of one table, whether it was read whole, and the bytes read.
 fn read_table(path: &Path, proto: &'static str, v6: bool) -> Result<(Vec<ParsedSocket>, bool, u64), AgentError> {
-
     let f = match OpenOptions::new()
         .read(true)
         .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK | nix::libc::O_CLOEXEC)
@@ -1108,9 +1172,7 @@ fn read_table(path: &Path, proto: &'static str, v6: bool) -> Result<(Vec<ParsedS
         Err(_) => return Err(reject("net_proc_unavailable")),
     };
     let mut buf = Vec::new();
-    f.take(MAX_TABLE_BYTES.saturating_add(1))
-        .read_to_end(&mut buf)
-        .map_err(|_| reject("net_proc_unavailable"))?;
+    f.take(MAX_TABLE_BYTES.saturating_add(1)).read_to_end(&mut buf).map_err(|_| reject("net_proc_unavailable"))?;
     let mut whole = buf.len() as u64 <= MAX_TABLE_BYTES;
     if !whole {
         // A cut read ends inside a row: keep only whole rows.
@@ -1379,7 +1441,14 @@ mod tests {
         let dirs: Vec<String> = sink
             .events
             .iter()
-            .filter_map(|e| e.to_value().unwrap().get("data").and_then(|d| d.get("direction")).and_then(Value::as_str).map(str::to_owned))
+            .filter_map(|e| {
+                e.to_value()
+                    .unwrap()
+                    .get("data")
+                    .and_then(|d| d.get("direction"))
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
             .collect();
         assert!(dirs.iter().all(|d| d == "inbound") && dirs.len() == 5, "{dirs:?}");
         assert_eq!(col.losses().tables_failed, 1);
@@ -1497,9 +1566,9 @@ mod tests {
         let mut sink = MemorySink::with_capacity(16);
         recorder.step_with_clock(&mut sink, 1_000, 16, u64::MAX, &|| millis(1_000)).unwrap();
 
-        let queued = AgentEvent::build(
-            Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]),
-        ).unwrap();
+        let queued =
+            AgentEvent::build(Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]))
+                .unwrap();
         recorder.pending.resize(MAX_PENDING_EVENTS, queued);
         let local = Ipv4Addr::new(192, 0, 2, 1);
         let peer = Ipv4Addr::new(198, 51, 100, 1);
@@ -1531,10 +1600,19 @@ mod tests {
         assert!(!recorder.alerted_host_fanout && recorder.alerted_port_fanout.is_empty());
         let drained = recorder.step_with_clock(&mut sink, 62_001, usize::MAX, u64::MAX, &|| millis(62_001)).unwrap();
         assert!(!drained.more);
-        assert_eq!(&kinds(&sink)[before..], [
-            "net_listener_new", "net_watch_port", "net_watch_port", "net_scan_burst", "net_scan_burst",
-            "net_conn_new", "net_conn_new", "net_listener_gone",
-        ]);
+        assert_eq!(
+            &kinds(&sink)[before..],
+            [
+                "net_listener_new",
+                "net_watch_port",
+                "net_watch_port",
+                "net_scan_burst",
+                "net_scan_burst",
+                "net_conn_new",
+                "net_conn_new",
+                "net_listener_gone",
+            ]
+        );
         let alerts: Vec<_> = sink.events.iter().skip(before).filter(|e| e.route() == Route::Alert).collect();
         assert_eq!(alerts.len(), 5);
         assert!(alerts.iter().all(|e| e.observed_ms() == 2_000));
@@ -1571,9 +1649,9 @@ mod tests {
         assert_eq!(recorder.conns.len(), MAX_TRACKED_CONNS);
         sink.events.clear();
 
-        let queued = AgentEvent::build(
-            Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]),
-        ).unwrap();
+        let queued =
+            AgentEvent::build(Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]))
+                .unwrap();
         recorder.pending.resize(MAX_PENDING_EVENTS, queued);
         table.push_str(&line_v4(local, 45000, peer, 4444, 0x01, 1000));
         fs::write(&udp_path, &table).unwrap();
@@ -1621,9 +1699,9 @@ mod tests {
         recorder.enable_recording(15_000, 1_000, 1_000);
         let mut sink = MemorySink::with_capacity(MAX_DETECTOR_RETRIES + 8);
         recorder.step_with_clock(&mut sink, 1_000, 16, u64::MAX, &|| millis(1_000)).unwrap();
-        let queued = AgentEvent::build(
-            Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]),
-        ).unwrap();
+        let queued =
+            AgentEvent::build(Source::Net, Route::Alert, 1_000, Map::from([("kind".into(), Value::from("queued"))]))
+                .unwrap();
         recorder.pending.resize(MAX_PENDING_EVENTS, queued);
         let mut table = String::from("header\n");
         let ip = Ipv4Addr::UNSPECIFIED;
@@ -1656,11 +1734,7 @@ mod tests {
         let data = connection_data(&id, "net_conn_new", u64::MAX, &conn, false, Some("closing"), &SockMeta::default());
         let event = AgentEvent::build(Source::Net, Route::RetainOnly, i64::MAX, data).unwrap();
         assert_eq!(event.encoded().len() + 1, 1_068);
-        let rules = [crate::keep_local::KeepLocalRule {
-            id,
-            kinds: vec!["net_conn_new".into()],
-            ..Default::default()
-        }];
+        let rules = [crate::keep_local::KeepLocalRule { id, kinds: vec!["net_conn_new".into()], ..Default::default() }];
         let tagged = crate::keep_local::tag(&rules, &event).unwrap().unwrap();
         assert_eq!(tagged.encoded().len() + 1, 1_678);
     }
@@ -1690,14 +1764,27 @@ mod tests {
         recorder.enable_recording(15_000, 1_000, 1_000);
         let mut sink = MemorySink::with_capacity(32);
         recorder.step(&mut sink, 1_000).unwrap();
-        let values: Vec<_> = sink.events.iter().skip(1).map(|e| {
-            assert_eq!(e.route(), Route::RetainOnly);
-            e.to_value().unwrap()
-        }).collect();
+        let values: Vec<_> = sink
+            .events
+            .iter()
+            .skip(1)
+            .map(|e| {
+                assert_eq!(e.route(), Route::RetainOnly);
+                e.to_value().unwrap()
+            })
+            .collect();
         assert_eq!(values.len(), 8);
-        assert!(values.iter().all(|v| v.get("data").and_then(|d| d.get("kind")).and_then(Value::as_str) == Some("net_conn_new")));
+        assert!(
+            values
+                .iter()
+                .all(|v| v.get("data").and_then(|d| d.get("kind")).and_then(Value::as_str) == Some("net_conn_new"))
+        );
         assert_eq!(values[0].get("data").and_then(|d| d.get("first_seen")).and_then(Value::as_str), Some("open"));
-        assert!(values[1..].iter().all(|v| v.get("data").and_then(|d| d.get("first_seen")).and_then(Value::as_str) == Some("closing")));
+        assert!(
+            values[1..]
+                .iter()
+                .all(|v| v.get("data").and_then(|d| d.get("first_seen")).and_then(Value::as_str) == Some("closing"))
+        );
 
         table = table.replace(&open(1000, 0x01), &open(0, 0x06));
         // A tuple recorded closing must still reach the open detector if it
@@ -1712,8 +1799,12 @@ mod tests {
         table.push_str(&line_v4(me, 43000, peer, 80, 0x01, 1000));
         fs::write(&path, &table).unwrap();
         legacy.step(&mut legacy_sink, 16_000).unwrap();
-        let routine = legacy_sink.events.iter().map(|e| e.to_value().unwrap())
-            .find(|v| v.get("data").and_then(|d| d.get("kind")).and_then(Value::as_str) == Some("net_conn_new")).unwrap();
+        let routine = legacy_sink
+            .events
+            .iter()
+            .map(|e| e.to_value().unwrap())
+            .find(|v| v.get("data").and_then(|d| d.get("kind")).and_then(Value::as_str) == Some("net_conn_new"))
+            .unwrap();
         assert!(routine.get("data").and_then(|d| d.get("first_seen")).is_none());
     }
 
@@ -1775,7 +1866,8 @@ delivery = "blackbox"
             "01".repeat(32),
             "02".repeat(32),
             crate::blackbox::MIN_MIN_FREE_BYTES,
-        )).unwrap()
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -1796,8 +1888,13 @@ delivery = "blackbox"
         assert!(parsed.record_baseline_and_closing);
     }
 
-    fn expired_turn_clock(supervisor: &mut crate::supervisor::Supervisor) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
-        use std::sync::{Arc, atomic::{AtomicU64, Ordering::Relaxed}};
+    fn expired_turn_clock(
+        supervisor: &mut crate::supervisor::Supervisor,
+    ) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicU64, Ordering::Relaxed},
+        };
         let calls = AtomicU64::new(0);
         supervisor.set_work_clock(Box::new(move || calls.fetch_add(1_000, Relaxed)));
         let now = Arc::new(AtomicU64::new(0));
@@ -1838,7 +1935,10 @@ delivery = "blackbox"
         supervisor.set_net_conn_proc_dir("net", proc_net.path().into()).unwrap();
         // A deadline saved by an earlier non-recording run cannot defer the
         // recorder's first look.
-        supervisor.db().execute("UPDATE endpoint_sources SET next_ms=61000,backoff_ms=60000 WHERE id='net'", []).unwrap();
+        supervisor
+            .db()
+            .execute("UPDATE endpoint_sources SET next_ms=61000,backoff_ms=60000 WHERE id='net'", [])
+            .unwrap();
 
         // A turn already over its wall budget still offers the due recorder a slice.
         let clock = expired_turn_clock(&mut supervisor);
@@ -1846,9 +1946,10 @@ delivery = "blackbox"
         for now in [1_000, 15_500, 30_000] {
             clock.store(now as u64, Relaxed);
             supervisor.tick(now, &cancel).unwrap();
-            let due: i64 = supervisor.db().query_row(
-                "SELECT next_ms FROM endpoint_sources WHERE id='net'", [], |r| r.get(0)
-            ).unwrap();
+            let due: i64 = supervisor
+                .db()
+                .query_row("SELECT next_ms FROM endpoint_sources WHERE id='net'", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(due, now + 15_000);
         }
     }
@@ -1866,11 +1967,14 @@ delivery = "blackbox"
         fs::write(proc_net.path().join("tcp"), table).unwrap();
         let mut cfg = recorder_config(dir.path());
         let ids: Vec<_> = (0..16).map(|i| format!("net-{i:02}")).collect();
-        cfg.sources = ids.iter().map(|id| {
-            let mut source = cfg.sources[0].clone();
-            source.id.clone_from(id);
-            source
-        }).collect();
+        cfg.sources = ids
+            .iter()
+            .map(|id| {
+                let mut source = cfg.sources[0].clone();
+                source.id.clone_from(id);
+                source
+            })
+            .collect();
         cfg.max_records = 16;
         let mut supervisor = Supervisor::open(cfg, 1_000, Default::default()).unwrap();
         for id in &ids {
@@ -1885,18 +1989,21 @@ delivery = "blackbox"
             let result = supervisor.tick(now, &cancel).unwrap();
             assert!(result.budget_exhausted);
             assert_eq!((result.slices, result.attempted, result.records), (1, 1, 16));
-            let served: String = supervisor.db().query_row(
-                "SELECT source FROM endpoint_source_fair WHERE turn=?1", [turn], |r| r.get(0)
-            ).unwrap();
+            let served: String = supervisor
+                .db()
+                .query_row("SELECT source FROM endpoint_source_fair WHERE turn=?1", [turn], |r| r.get(0))
+                .unwrap();
             assert_eq!(&served, id);
             if turn == 1 {
-                let heartbeat: i64 = supervisor.db().query_row(
-                    "SELECT heartbeat_ms FROM endpoint_meta WHERE id=1", [], |r| r.get(0)
-                ).unwrap();
+                let heartbeat: i64 = supervisor
+                    .db()
+                    .query_row("SELECT heartbeat_ms FROM endpoint_meta WHERE id=1", [], |r| r.get(0))
+                    .unwrap();
                 assert_eq!(heartbeat, now);
-                let reports: i64 = supervisor.db().query_row(
-                    "SELECT count(*) FROM spool WHERE source='health'", [], |r| r.get(0)
-                ).unwrap();
+                let reports: i64 = supervisor
+                    .db()
+                    .query_row("SELECT count(*) FROM spool WHERE source='health'", [], |r| r.get(0))
+                    .unwrap();
                 assert!(reports > 0);
             }
         }
@@ -1907,7 +2014,14 @@ delivery = "blackbox"
     }
 
     /// A row as the kernel writes it, with its queues and inode.
-    fn row_v4(local: Ipv4Addr, lp: u16, rem: Ipv4Addr, rp: u16, st: u8, (queues, uid, inode): (&str, u32, u64)) -> String {
+    fn row_v4(
+        local: Ipv4Addr,
+        lp: u16,
+        rem: Ipv4Addr,
+        rp: u16,
+        st: u8,
+        (queues, uid, inode): (&str, u32, u64),
+    ) -> String {
         format!(
             "   0: {}:{:04X} {}:{:04X} {:02X} {queues} 00:00000000 00000000 {uid:5}        0 {inode} 1 0000000000000000 20 4 30 10 -1\n",
             ipv4_hex(local),
@@ -1927,15 +2041,24 @@ delivery = "blackbox"
         assert_eq!(s.meta, SockMeta { state: 0x01, inode: 98765, tx_queue: 10, rx_queue: 20 });
         assert_eq!((s.uid, s.state), (1000, 0x01));
         // Ends at the uid column: no inode, as before.
-        let short = format!("0: {}:A028 {}:01BB 01 00000000:00000000 00:00000000 00000000  1000", ipv4_hex(me), ipv4_hex(peer));
+        let short =
+            format!("0: {}:A028 {}:01BB 01 00000000:00000000 00:00000000 00000000  1000", ipv4_hex(me), ipv4_hex(peer));
         let s = parse_proc_line(&short, "tcp", false).unwrap();
         assert_eq!(s.meta, SockMeta { state: 0x01, inode: 0, tx_queue: 0, rx_queue: 0 });
         // Unreadable queues and inode count as zero; the row is kept.
-        let odd = format!("0: {}:A028 {}:01BB 06 zz:00000001 00:00000000 00000000 1000 0 x", ipv4_hex(me), ipv4_hex(peer));
+        let odd =
+            format!("0: {}:A028 {}:01BB 06 zz:00000001 00:00000000 00000000 1000 0 x", ipv4_hex(me), ipv4_hex(peer));
         let s = parse_proc_line(&odd, "tcp", false).unwrap();
         assert_eq!(s.meta, SockMeta { state: 0x06, inode: 0, tx_queue: 0, rx_queue: 1 });
         // A row cut before its uid is still refused.
-        assert!(parse_proc_line(&format!("0: {}:A028 {}:01BB 01 00000000:00000000", ipv4_hex(me), ipv4_hex(peer)), "tcp", false).is_none());
+        assert!(
+            parse_proc_line(
+                &format!("0: {}:A028 {}:01BB 01 00000000:00000000", ipv4_hex(me), ipv4_hex(peer)),
+                "tcp",
+                false
+            )
+            .is_none()
+        );
     }
 
     #[test]
@@ -1944,8 +2067,19 @@ delivery = "blackbox"
         assert_eq!(
             names,
             [
-                "UNKNOWN", "ESTABLISHED", "SYN_SENT", "SYN_RECV", "FIN_WAIT1", "FIN_WAIT2", "TIME_WAIT", "CLOSE",
-                "CLOSE_WAIT", "LAST_ACK", "LISTEN", "CLOSING", "UNKNOWN",
+                "UNKNOWN",
+                "ESTABLISHED",
+                "SYN_SENT",
+                "SYN_RECV",
+                "FIN_WAIT1",
+                "FIN_WAIT2",
+                "TIME_WAIT",
+                "CLOSE",
+                "CLOSE_WAIT",
+                "LAST_ACK",
+                "LISTEN",
+                "CLOSING",
+                "UNKNOWN",
             ]
         );
     }
@@ -2083,7 +2217,8 @@ delivery = "blackbox"
             assert_eq!(d.get("first_seen").and_then(Value::as_str), Some("open"));
             assert_eq!(d.get("state").and_then(Value::as_str), Some("ESTABLISHED"));
         }
-        let protos: BTreeSet<&str> = baseline[1..].iter().filter_map(|d| d.get("proto").and_then(Value::as_str)).collect();
+        let protos: BTreeSet<&str> =
+            baseline[1..].iter().filter_map(|d| d.get("proto").and_then(Value::as_str)).collect();
         assert_eq!(protos, BTreeSet::from(["tcp", "udp"]));
         assert_eq!(later.len(), 1, "{later:?}");
         assert_eq!(routes, [Route::RetainOnly]);
@@ -2098,7 +2233,14 @@ delivery = "blackbox"
     #[test]
     fn a_full_record_with_its_owner_stays_far_below_the_box_line() {
         let ip = Ipv6Addr::from([0xab; 16]).to_string();
-        let conn = ConnKey { proto: "tcp6", local_ip: ip.clone(), local_port: u16::MAX, remote_ip: ip, remote_port: u16::MAX, uid: u32::MAX };
+        let conn = ConnKey {
+            proto: "tcp6",
+            local_ip: ip.clone(),
+            local_port: u16::MAX,
+            remote_ip: ip,
+            remote_port: u16::MAX,
+            uid: u32::MAX,
+        };
         let id = "😀".repeat(48);
         let meta = SockMeta { state: 0x04, inode: u64::MAX, tx_queue: u64::MAX, rx_queue: u64::MAX };
         let mut data = connection_data(&id, "net_conn_new", u64::MAX, &conn, false, Some("closing"), &meta);
@@ -2154,8 +2296,38 @@ delivery = "blackbox"
         let elapsed = began.elapsed();
         println!(
             "{rows} rows x {tables} tables: {} us, {} bytes read/admitted, {} connections tracked, {:?}",
-            elapsed.as_micros(), step.bytes, recorder.conns.len(), recorder.losses()
+            elapsed.as_micros(),
+            step.bytes,
+            recorder.conns.len(),
+            recorder.losses()
         );
     }
 
+    #[test]
+    fn exports_posture_pack_snapshot_from_proc_net_listeners() {
+        let dir = crate::state::testutil::tmpdir();
+        let tcp = format!(
+            "header\n{}{}",
+            line_v4(Ipv4Addr::UNSPECIFIED, 22, Ipv4Addr::UNSPECIFIED, 0, 0x0A, 0),
+            line_v4(Ipv4Addr::LOCALHOST, 8080, Ipv4Addr::UNSPECIFIED, 0, 0x0A, 1000),
+        );
+        let tcp6 = format!("header\n{}", line_v6(Ipv6Addr::UNSPECIFIED, 443, Ipv6Addr::UNSPECIFIED, 0, 0x0A, 0),);
+        fs::write(dir.path().join("tcp"), tcp).unwrap();
+        fs::write(dir.path().join("tcp6"), tcp6).unwrap();
+
+        let collector = fixture_collector(dir.path(), true);
+        let snap = collector.export_posture_snapshot("host-a", 1_793_000_500, 86_400).unwrap();
+        assert_eq!(snap.get("schema").and_then(Value::as_str), Some("spudguard.posture-pack.snapshot.v1"));
+        assert_eq!(snap.get("host_id").and_then(Value::as_str), Some("host-a"));
+        assert_eq!(snap.get("listeners_complete").and_then(Value::as_bool), Some(true));
+        let listeners = snap.get("listeners").and_then(Value::as_array).unwrap();
+        assert_eq!(listeners.len(), 3);
+        assert!(listeners.iter().any(|l| l.get("port").and_then(Value::as_i64) == Some(22)
+            && l.get("address").and_then(Value::as_str) == Some("0.0.0.0")
+            && l.get("proto").and_then(Value::as_str) == Some("tcp")));
+        assert!(listeners.iter().any(|l| l.get("port").and_then(Value::as_i64) == Some(443)
+            && l.get("address").and_then(Value::as_str) == Some("::")
+            && l.get("proto").and_then(Value::as_str) == Some("tcp")));
+        assert!(collector.export_posture_snapshot("bad host!", 1_793_000_500, 86_400).is_err());
+    }
 }

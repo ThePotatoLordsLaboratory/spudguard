@@ -56,8 +56,17 @@ pub(super) fn desk_of(app: &App, now: f64) -> Desk<'_> {
     match &app.access {
         Access::Session(s) if !s.may_answer(now) => Desk { who: Looker::Stale, lock: closed },
         Access::Session(s) => {
-            let open = si.admin.is_some() && admin::state(&si.settings.operator_store, &s.token, now).is_ok_and(|state| state.unlocked.is_some());
-            Desk { who: Looker::Session(s.csrf.as_str()), lock: if open { AdminLock::Unlocked } else { closed } }
+            let lock = match si.admin.as_ref().and_then(|d| {
+                admin::state(&si.settings.operator_store, &s.token, now)
+                    .ok()
+                    .and_then(|st| st.unlocked)
+                    .map(|u| (u, d.settings.require_hardware_key_for_live_quarantine))
+            }) {
+                Some((u, true)) if !u.is_hardware_backed() => AdminLock::UnlockedSoftware,
+                Some(_) => AdminLock::Unlocked,
+                None => closed,
+            };
+            Desk { who: Looker::Session(s.csrf.as_str()), lock }
         }
         _ => Desk { who: Looker::SignedOut, lock: closed },
     }
@@ -186,14 +195,20 @@ pub(super) fn overview_parts(app: &App, input: OverviewInput<'_>, now: f64) -> O
                 return crate::views::blackbox::stale_coverage_card(&o.blackbox);
             }
             let named = match &o.agent_devices {
-                crate::live::AgentDevicesReading::Reported(d) => d.named.as_ref().map(|n| n.len() as u64 + d.named_not_shown),
+                crate::live::AgentDevicesReading::Reported(d) => {
+                    d.named.as_ref().map(|n| n.len() as u64 + d.named_not_shown)
+                }
                 _ => None,
             };
             crate::views::blackbox::coverage_card(&o.blackbox, named)
         },
     );
     let admin_set_up = app.sign_in.as_ref().is_some_and(|si| si.admin.is_some());
-    let checklist = crate::views::checklist::checklist(&crate::views::checklist::ChecklistFacts { marks, blackbox: reading.map(|o| &o.blackbox), admin_set_up });
+    let checklist = crate::views::checklist::checklist(&crate::views::checklist::ChecklistFacts {
+        marks,
+        blackbox: reading.map(|o| &o.blackbox),
+        admin_set_up,
+    });
     let facts = setup_facts(app, health, now, false);
     let setup = crate::views::setup::first_run_card(&facts).unwrap_or_default();
     // The two modes beside the record's age: only from a current live record, each "Unknown"
@@ -221,8 +236,12 @@ pub(super) fn overview_parts(app: &App, input: OverviewInput<'_>, now: f64) -> O
         (RecordSignal::Current(age), _) => format!("From the manager's health record, {age}."),
         (RecordSignal::NotCurrent(why), _) => format!("Not current: {why}. Nothing here is shown as now."),
         (RecordSignal::NotRead(why), _) => format!("Not read: {why}."),
-        (RecordSignal::Snapshot, true) => "From the manager's record this console was given: a snapshot, not a live reading.".to_owned(),
-        (RecordSignal::Snapshot, false) => "From the sensor report this console reads: a snapshot, not a live reading.".to_owned(),
+        (RecordSignal::Snapshot, true) => {
+            "From the manager's record this console was given: a snapshot, not a live reading.".to_owned()
+        }
+        (RecordSignal::Snapshot, false) => {
+            "From the sensor report this console reads: a snapshot, not a live reading.".to_owned()
+        }
     };
     // Wave 31: how long the record stays current, so a moving mark on the command deck stops
     // when it would no longer be true; only a record that is current now.
@@ -264,13 +283,18 @@ pub(super) fn overview_parts(app: &App, input: OverviewInput<'_>, now: f64) -> O
 /// What the setup steps are marked from (Wave 30B): the manager's health record the page has read
 /// already, and this console's own settings. `look` also says whether this device is unlocked now
 /// (the setup page; the Overview does not ask).
-pub(super) fn setup_facts(app: &App, health: &crate::live::LiveReading<crate::live::Overview>, now: f64, look: bool) -> crate::views::setup::SetupFacts {
+pub(super) fn setup_facts(
+    app: &App,
+    health: &crate::live::LiveReading<crate::live::Overview>,
+    now: f64,
+    look: bool,
+) -> crate::views::setup::SetupFacts {
     use crate::live::{AgentCasesMode, AgentCasesReading, AgentDevicesReading, LiveReading};
     use crate::views::setup::{Cases, Role, SetupFacts};
     let preview = app.pages != CasePageMode::LiveShadow && app.views.bridges.preview;
     let admin_set_up = app.sign_in.as_ref().is_some_and(|si| si.admin.is_some()) || preview;
-    let admin_unlocked = (look && app.sign_in.as_ref().is_some_and(|si| si.admin.is_some()))
-        .then(|| desk_of(app, now).lock == crate::views::desk::AdminLock::Unlocked);
+    let admin_unlocked =
+        (look && app.sign_in.as_ref().is_some_and(|si| si.admin.is_some())).then(|| desk_of(app, now).is_unlocked());
     let mut f = SetupFacts { admin_set_up, admin_unlocked, ..SetupFacts::default() };
     let LiveReading::Available(o) = health else { return f };
     if let AgentDevicesReading::Reported(d) = &o.agent_devices
@@ -321,7 +345,12 @@ pub(super) fn offline_marks(
     let Reading::Available(report) = sensors else { return None };
     let t = crate::views::sensors::tally(report, now);
     let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
-    Some(crate::views::charts::FleetMarks { ok: count(t.reporting), look: count(t.late), bad: count(t.stalled.saturating_add(t.silent)), unknown: count(t.unknown) })
+    Some(crate::views::charts::FleetMarks {
+        ok: count(t.reporting),
+        look: count(t.late),
+        bad: count(t.stalled.saturating_add(t.silent)),
+        unknown: count(t.unknown),
+    })
 }
 
 /// The day's connections, above the Network page's report.
@@ -331,7 +360,13 @@ pub(super) fn traffic_cards(app: &App) -> maud::Markup {
 
 /// The Machines page with its meters and the sheet for one more sensor. `sheet` is the
 /// processor and the name asked for.
-pub(super) fn machines_page(app: &App, source: &dyn crate::live::LiveSource, health: &crate::live::LiveReading<crate::live::Overview>, sheet: Option<&(String, String)>, now: f64) -> maud::Markup {
+pub(super) fn machines_page(
+    app: &App,
+    source: &dyn crate::live::LiveSource,
+    health: &crate::live::LiveReading<crate::live::Overview>,
+    sheet: Option<&(String, String)>,
+    now: f64,
+) -> maud::Markup {
     let gateway = app.views.bridges.sensor_gateway.as_ref();
     let asked = sheet.map(|(arch, host)| crate::qol::sensor_sheet(arch, host, gateway));
     // The demo shows what a sheet looks like without being asked, and has no form to ask with.
@@ -356,9 +391,17 @@ pub(super) fn machines_page(app: &App, source: &dyn crate::live::LiveSource, hea
         }
         _ => None,
     };
-    let budgets = crate::views::resources::Budgets::read(source, desk_of(app, now), app.views.bridges.host_resources.is_some());
+    let budgets =
+        crate::views::resources::Budgets::read(source, desk_of(app, now), app.views.bridges.host_resources.is_some());
     let quarantined = super::quarantine_routes::quarantined_hosts(app, now);
-    let extras = crate::views::machines::Extras { meters: true, loads, add: Some(add), blackbox, budgets, quarantined: Some(&quarantined) };
+    let extras = crate::views::machines::Extras {
+        meters: true,
+        loads,
+        add: Some(add),
+        blackbox,
+        budgets,
+        quarantined: Some(&quarantined),
+    };
     // Wave 35G: each machine's quarantine and allowlist state, after the meters.
     let actions = super::quarantine_routes::machines_part(app, source, now);
     maud::html! { (crate::views::machines::render_with(health, &source.source(), &source.site_machines(), now, &extras)) @if let Some(a) = actions { (a) } }
@@ -380,13 +423,22 @@ pub(super) fn blackbox_query(query: &str) -> Result<crate::bridges::BlackboxSear
     let get = |k: &str| crate::api::param(&params, k).filter(|v| !v.is_empty()).map(str::to_owned);
     let offset = match get("offset") {
         None => 0,
-        Some(o) if (1..=4).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_digit()) => o.parse::<usize>().map_err(|_| ConsoleError::invalid_query())?,
+        Some(o) if (1..=4).contains(&o.len()) && o.bytes().all(|b| b.is_ascii_digit()) => {
+            o.parse::<usize>().map_err(|_| ConsoleError::invalid_query())?
+        }
         Some(_) => return Err(ConsoleError::invalid_query()),
     };
     if offset > crate::bridges::MAX_SEARCH_OFFSET {
         return Err(ConsoleError::invalid_query());
     }
-    let asked = crate::bridges::BlackboxSearchQuery { device: get("device"), pull_id: get("pull_id"), source: get("source"), q: get("q"), limit: crate::bridges::MAX_SEARCH_PAGE, offset };
+    let asked = crate::bridges::BlackboxSearchQuery {
+        device: get("device"),
+        pull_id: get("pull_id"),
+        source: get("source"),
+        q: get("q"),
+        limit: crate::bridges::MAX_SEARCH_PAGE,
+        offset,
+    };
     asked.checked().map_err(|_| ConsoleError::invalid_query())
 }
 
@@ -398,10 +450,11 @@ pub(super) fn blackbox_page(app: &App, query: &crate::bridges::BlackboxSearchQue
     use crate::views::blackbox::{SearchView, search_page};
     let Some(bridge) = app.views.bridges.blackbox_audit.as_ref() else { return StatusCode::NOT_FOUND.into_response() };
     let now = (app.api.clock)();
-    let (title, sub) = ("Black-box pulls", "Pull one machine\u{2019}s black box, and search what the pulls brought back. Read only.");
+    let (title, sub) =
+        ("Black-box pulls", "Pull one machine\u{2019}s black box, and search what the pulls brought back. Read only.");
     // Whether this session is unlocked is decided before anything else is read.
     let (f, body) = match desk_of(app, now) {
-        Desk { who: Looker::Session(csrf), lock: AdminLock::Unlocked } => {
+        Desk { who: Looker::Session(csrf), lock: AdminLock::Unlocked | AdminLock::UnlockedSoftware } => {
             let f = shared_frame(title, sub, "machines", app);
             let body = match bridge.search_pulled(query) {
                 Ok(page) => search_page(&SearchView::Shown { csrf, page: &page, query }),
@@ -428,7 +481,8 @@ fn chips_of(app: &App, now: f64) -> Vec<String> {
     let mut chips = ops_of(app).map(|s| crate::ops_state::chips(&s, now)).unwrap_or_default();
     let has = |chips: &[String], prefix: &str| chips.iter().any(|c| c.starts_with(prefix));
     for asked in crate::views::qol::status_chips(asked_of(app).as_deref(), now) {
-        let shown = (asked.starts_with("Away") && has(&chips, "Away until")) || (asked.starts_with("Maintenance") && has(&chips, "Maintenance until"));
+        let shown = (asked.starts_with("Away") && has(&chips, "Away until"))
+            || (asked.starts_with("Maintenance") && has(&chips, "Maintenance until"));
         if !shown {
             chips.push(asked);
         }
@@ -469,7 +523,12 @@ pub(super) fn settings_parts(app: &App, now: f64, sign_in: Option<maud::Markup>)
 pub(super) fn backup_card(app: &App, link: bool, now: f64) -> maud::Markup {
     let bridge = app.views.bridges.backup_verify.as_ref();
     let facts = bridge.and_then(|b| b.facts());
-    let card = crate::views::qol::BackupCard { desk: desk_of(app, now), facts: facts.as_ref(), can_verify: bridge.is_some(), link };
+    let card = crate::views::qol::BackupCard {
+        desk: desk_of(app, now),
+        facts: facts.as_ref(),
+        can_verify: bridge.is_some(),
+        link,
+    };
     if link { crate::views::qol::backup_card(&card) } else { crate::views::qol::backups_page(&card) }
 }
 
@@ -520,8 +579,18 @@ pub(super) fn ai_models_page(app: &App, q: &crate::views::provider_studio::Studi
     let studio = bridges.studio.as_ref().map(|b| {
         let tiles = b.tiles();
         let custom = b.custom_providers();
-        let clamped = q.provider.as_deref().filter(|p| tiles.iter().any(|t| t.id == *p)).map(|p| b.clamp_effort(p, q.effort.as_deref().unwrap_or("default")));
-        crate::views::provider_studio::studio_card(&crate::views::provider_studio::StudioCard { desk, tiles: Some(&tiles), custom: &custom, query: q, clamped: clamped.as_deref() })
+        let clamped = q
+            .provider
+            .as_deref()
+            .filter(|p| tiles.iter().any(|t| t.id == *p))
+            .map(|p| b.clamp_effort(p, q.effort.as_deref().unwrap_or("default")));
+        crate::views::provider_studio::studio_card(&crate::views::provider_studio::StudioCard {
+            desk,
+            tiles: Some(&tiles),
+            custom: &custom,
+            query: q,
+            clamped: clamped.as_deref(),
+        })
     });
     let limits = hour_limits(app, now);
     let body = admin_forms::with_admin_page(app, crate::views::admin::Home::Models, asked.as_deref(), now, |admin| {
@@ -542,7 +611,12 @@ pub(super) fn ai_models_page(app: &App, q: &crate::views::provider_studio::Studi
             limits: &limits,
         })
     });
-    let f = shared_frame("AI & Models", "Which model each line asks, what the AI review may spend, and who else is asked for advice.", "models", app);
+    let f = shared_frame(
+        "AI & Models",
+        "Which model each line asks, what the AI review may spend, and who else is asked for advice.",
+        "models",
+        app,
+    );
     crate::views::layout(&f, body).into_string()
 }
 
@@ -552,7 +626,10 @@ pub(super) fn ai_models_page(app: &App, q: &crate::views::provider_studio::Studi
 /// demo or when the manager's settings cannot be read.
 fn hour_limits(app: &App, now: f64) -> Vec<crate::views::admin::HourLimit> {
     use crate::model_control::Slot;
-    let (Some(si), Some(live), Access::Session(s)) = (app.sign_in.as_ref(), app.views.live.as_ref(), &app.access) else { return Vec::new() };
+    let (Some(si), Some(live), Access::Session(s)) = (app.sign_in.as_ref(), app.views.live.as_ref(), &app.access)
+    else {
+        return Vec::new();
+    };
     if super::may_not_change(app, si, now).is_some() {
         return Vec::new();
     }
@@ -580,7 +657,12 @@ fn hour_limits(app: &App, now: f64) -> Vec<crate::views::admin::HourLimit> {
 enum Pack {
     None,
     NotKnown,
-    Asked { name: String, sha256: String, at: i64, kept: std::result::Result<Box<(EffectiveSet, DiffReport)>, &'static str> },
+    Asked {
+        name: String,
+        sha256: String,
+        at: i64,
+        kept: std::result::Result<Box<(EffectiveSet, DiffReport)>, &'static str>,
+    },
 }
 
 type EffectiveSet = spud_response::scenario_playbooks::custom::EffectivePlaybookSet;
@@ -598,7 +680,12 @@ fn pack_now(app: &App, now: f64) -> Pack {
         return match crate::playbooks::checked(PackFormat::Toml, crate::playbooks::SAMPLE_PACK_TOML.as_bytes()) {
             Ok(set) => {
                 let diff = diff_of(&set);
-                Pack::Asked { name: set.pack_name().to_owned(), sha256: "5a".repeat(32), at: now.floor() as i64 - 3_600, kept: Ok(Box::new((set, diff))) }
+                Pack::Asked {
+                    name: set.pack_name().to_owned(),
+                    sha256: "5a".repeat(32),
+                    at: now.floor() as i64 - 3_600,
+                    kept: Ok(Box::new((set, diff))),
+                }
             }
             Err(_) => Pack::None,
         };
@@ -609,7 +696,12 @@ fn pack_now(app: &App, now: f64) -> Pack {
     match OwnerRequest::parse(PLAYBOOK_PACK, &a.new_value) {
         Some(OwnerRequest::PlaybookPack(Some((sha256, name)))) => {
             let kept = match pack_dir(app) {
-                Some(dir) => crate::playbooks::kept_pack(&dir, &sha256).map(|set| { let diff = diff_of(&set); Box::new((set, diff)) }).map_err(|e| e.code()),
+                Some(dir) => crate::playbooks::kept_pack(&dir, &sha256)
+                    .map(|set| {
+                        let diff = diff_of(&set);
+                        Box::new((set, diff))
+                    })
+                    .map_err(|e| e.code()),
                 None => Err("playbook_pack_unreadable"),
             };
             Pack::Asked { name, sha256, at: a.at, kept }
@@ -627,10 +719,21 @@ pub(super) fn playbooks_page(app: &App) -> String {
     let shown = match &pack {
         Pack::None => PackNow::None,
         Pack::NotKnown => PackNow::NotKnown,
-        Pack::Asked { name, sha256, at, kept } => PackNow::Asked { name, sha256, at: *at, kept: kept.as_ref().map(|k| (&k.0, &k.1)).map_err(|code| *code) },
+        Pack::Asked { name, sha256, at, kept } => {
+            PackNow::Asked { name, sha256, at: *at, kept: kept.as_ref().map(|k| (&k.0, &k.1)).map_err(|code| *code) }
+        }
     };
-    let page = PlaybooksPage { desk: desk_of(app, now), pack: shown, can_keep: app.views.bridges.preview || pack_dir(app).is_some() };
-    let f = shared_frame("Playbooks", "See how SpudGuard reviews each kind of alert. A custom pack can make the built-in rules stricter.", "playbooks", app);
+    let page = PlaybooksPage {
+        desk: desk_of(app, now),
+        pack: shown,
+        can_keep: app.views.bridges.preview || pack_dir(app).is_some(),
+    };
+    let f = shared_frame(
+        "Playbooks",
+        "See how SpudGuard reviews each kind of alert. A custom pack can make the built-in rules stricter.",
+        "playbooks",
+        app,
+    );
     let actions = super::quarantine_routes::playbooks_part(app, now);
     crate::views::layout(&f, crate::views::playbooks::render_with(&page, actions)).into_string()
 }
@@ -685,7 +788,12 @@ pub(super) fn studio_callback(app: &App, host: &str, query: Option<&str>) -> Res
     let Some(bridge) = app.views.bridges.studio.as_ref() else {
         return console_error(ConsoleError::new(404, "not_found"));
     };
-    let Some(raw_query) = query.filter(|q| !q.is_empty() && q.len() <= crate::views::provider_studio::MAX_PASTED && !q.contains('#') && q.bytes().all(|b| b.is_ascii_graphic())) else {
+    let Some(raw_query) = query.filter(|q| {
+        !q.is_empty()
+            && q.len() <= crate::views::provider_studio::MAX_PASTED
+            && !q.contains('#')
+            && q.bytes().all(|b| b.is_ascii_graphic())
+    }) else {
         return console_error(ConsoleError::new(400, "invalid_oauth_callback"));
     };
     let Some(provider_id) = bridge.match_callback(raw_query) else {
@@ -704,7 +812,12 @@ pub(super) fn studio_callback(app: &App, host: &str, query: Option<&str>) -> Res
         .chain(bridge.custom_providers())
         .find(|t| t.id == provider_id)
         .map_or_else(|| provider_id.clone(), |t| t.name);
-    done(app, "Finish provider sign-in", "models", crate::views::provider_studio::callback_confirm(csrf, &provider_id, back_id, &name, &full_url))
+    done(
+        app,
+        "Finish provider sign-in",
+        "models",
+        crate::views::provider_studio::callback_confirm(csrf, &provider_id, back_id, &name, &full_url),
+    )
 }
 
 fn pending_address(bridges: &crate::bridges::UiBridges, csrf: &str, path: &str) -> Option<String> {
@@ -736,15 +849,26 @@ fn pending_address(bridges: &crate::bridges::UiBridges, csrf: &str, path: &str) 
 
 /// One case as a document to keep.
 pub(super) fn case_export(app: &App, case: &str, html: bool) -> Response {
-    let Some(bridge) = app.views.bridges.case_export.as_ref() else { return console_error(ConsoleError::new(404, "not_found")) };
+    let Some(bridge) = app.views.bridges.case_export.as_ref() else {
+        return console_error(ConsoleError::new(404, "not_found"));
+    };
     let document = match bridge.export(case) {
         Ok(Some(export)) => export.document,
         Ok(None) => return console_error(ConsoleError::new(404, "case_not_found")),
-        Err(e) => return console_error(ConsoleError::new(503, if crate::validate::is_code(e.code()) { e.code() } else { "case_export_unavailable" })),
+        Err(e) => {
+            return console_error(ConsoleError::new(
+                503,
+                if crate::validate::is_code(e.code()) { e.code() } else { "case_export_unavailable" },
+            ));
+        }
     };
     let short = case.get(4..16).unwrap_or("case");
     let (media_type, name, body) = if html {
-        ("text/html; charset=utf-8", format!("spudguard-case-{short}.html"), crate::views::qol::export_document(app.views.banner, case, &document))
+        (
+            "text/html; charset=utf-8",
+            format!("spudguard-case-{short}.html"),
+            crate::views::qol::export_document(app.views.banner, case, &document),
+        )
     } else {
         match serde_json::to_string_pretty(&document) {
             Ok(text) => ("application/json", format!("spudguard-case-{short}.json"), text),
@@ -785,15 +909,31 @@ fn admin_session<'a>(app: &'a App, si: &SignInApp, form: &[(String, String)], ke
 }
 
 /// Write in the audit what an unlocked session is about to do. Refused when it is not unlocked.
-fn audit(app: &App, si: &SignInApp, s: &SignedIn, kind: &str, what: Vec<(&str, spud_proto::Value)>) -> Outcome<admin::AdminAuth> {
+fn audit(
+    app: &App,
+    si: &SignInApp,
+    s: &SignedIn,
+    kind: &str,
+    what: Vec<(&str, spud_proto::Value)>,
+) -> Outcome<admin::AdminAuth> {
     let mut store = store(app, si)?;
     admin::authorize(&mut store, s, kind, what).map_err(|e| refuse_error(app, e))
 }
 
 /// Ask the manager for `request` through the change inbox: once a request id, never for what was
 /// asked last already, and only with the proof of the admin unlock beside it.
-fn ask(app: &App, si: &SignInApp, s: &SignedIn, form: &[(String, String)], request: &OwnerRequest, back: &str, nav: &'static str) -> Outcome<()> {
-    let (Some(request_id), Some(inbox_path)) = (field(form, "request_id").filter(|r| crate::validate::is_request_id(r)), &si.settings.change_inbox) else {
+fn ask(
+    app: &App,
+    si: &SignInApp,
+    s: &SignedIn,
+    form: &[(String, String)],
+    request: &OwnerRequest,
+    back: &str,
+    nav: &'static str,
+) -> Outcome<()> {
+    let (Some(request_id), Some(inbox_path)) =
+        (field(form, "request_id").filter(|r| crate::validate::is_request_id(r)), &si.settings.change_inbox)
+    else {
         return Err(not_asked(app, Refusal::BadForm));
     };
     let Some(new_value) = request.code() else { return Err(refused(app, DeskRefusal::BadValue, back, nav)) };
@@ -808,10 +948,15 @@ fn ask(app: &App, si: &SignInApp, s: &SignedIn, form: &[(String, String)], reque
         // A draft replaces nothing: each is one more.
         (None, _) if setting == ROUTINE_DRAFT => NOT_SET.to_owned(),
         (None, Some(code)) => code.clone(),
-        (None, None) => crate::changes::newest_asked(inbox_path).map_err(|_| unavailable())?.iter().find(|a| a.setting == setting).map_or_else(|| NOT_SET.to_owned(), |a| a.new_value.clone()),
+        (None, None) => crate::changes::newest_asked(inbox_path)
+            .map_err(|_| unavailable())?
+            .iter()
+            .find(|a| a.setting == setting)
+            .map_or_else(|| NOT_SET.to_owned(), |a| a.new_value.clone()),
     };
     // Asking for "off" with nothing in force is asking for what is in force.
-    let nothing_more = in_force.is_some() && old_value == NOT_SET && off_code(setting).as_deref() == Some(new_value.as_str());
+    let nothing_more =
+        in_force.is_some() && old_value == NOT_SET && off_code(setting).as_deref() == Some(new_value.as_str());
     let change = NewChange { setting: setting.to_owned(), old_value, new_value, request_id: request_id.to_owned() };
     if seen.is_some() {
         // A form sent twice asks once; another one under its id is refused. Nothing is written.
@@ -848,7 +993,8 @@ fn in_force_code(app: &App, setting: &str) -> Option<String> {
     off_code(setting)?;
     match source_of(app)?.desk_in_force() {
         crate::live::LiveReading::Available(list) => {
-            let code = list.into_iter().find(|(s, _)| s == setting).map_or_else(|| NOT_SET.to_owned(), |(_, code)| code);
+            let code =
+                list.into_iter().find(|(s, _)| s == setting).map_or_else(|| NOT_SET.to_owned(), |(_, code)| code);
             // Only a value the console itself could have written.
             (code == NOT_SET || OwnerRequest::parse(setting, &code).is_some()).then_some(code)
         }
@@ -857,7 +1003,14 @@ fn in_force_code(app: &App, setting: &str) -> Option<String> {
 }
 
 /// A form that asks for one request and comes back to its card.
-fn post_request(app: &App, si: &SignInApp, form: &[(String, String)], keys: &[&str], read: fn(&[(String, String)]) -> Option<OwnerRequest>, back: &str) -> Response {
+fn post_request(
+    app: &App,
+    si: &SignInApp,
+    form: &[(String, String)],
+    keys: &[&str],
+    read: fn(&[(String, String)]) -> Option<OwnerRequest>,
+    back: &str,
+) -> Response {
     settle((|| {
         let s = admin_session(app, si, form, keys)?;
         let request = read(form).ok_or_else(|| refused(app, DeskRefusal::BadValue, back, "settings"))?;
@@ -873,10 +1026,14 @@ fn post_routine_draft(app: &App, si: &SignInApp, form: &[(String, String)], case
         // Only of a case a store holds now.
         match app.views.live.as_ref().map(|l| l.case(case)) {
             Some(crate::live::LiveReading::Available(Some(found))) if found.id == case => {}
-            Some(crate::live::LiveReading::Available(_)) => return Err(refused(app, DeskRefusal::BadValue, &back, "cases")),
+            Some(crate::live::LiveReading::Available(_)) => {
+                return Err(refused(app, DeskRefusal::BadValue, &back, "cases"));
+            }
             _ => return Err(not_asked(app, Refusal::Unavailable)),
         }
-        let request = crate::qol::routine_draft_from(case, form).filter(|r| matches!(r, OwnerRequest::RoutineDraft { note, .. } if !note.is_empty())).ok_or_else(|| refused(app, DeskRefusal::BadValue, &back, "cases"))?;
+        let request = crate::qol::routine_draft_from(case, form)
+            .filter(|r| matches!(r, OwnerRequest::RoutineDraft { note, .. } if !note.is_empty()))
+            .ok_or_else(|| refused(app, DeskRefusal::BadValue, &back, "cases"))?;
         ask(app, si, s, form, &request, &back, "cases")?;
         Ok(done(app, "Routine draft", "cases", crate::views::qol::draft_asked(case)))
     })())
@@ -887,7 +1044,8 @@ fn post_routine_draft(app: &App, si: &SignInApp, form: &[(String, String)], case
 fn post_sensor_sheet(app: &App, form: &[(String, String)]) -> Response {
     settle((|| {
         session(app, form, &["add_arch", "add_host"])?;
-        let sheet = (field(form, "add_arch").unwrap_or("").to_owned(), field(form, "add_host").unwrap_or("").trim().to_owned());
+        let sheet =
+            (field(form, "add_arch").unwrap_or("").to_owned(), field(form, "add_host").unwrap_or("").trim().to_owned());
         Ok(Html(live_page(app, PageTarget::Machines(Some(sheet)))).into_response())
     })())
 }
@@ -898,7 +1056,12 @@ fn post_sensor_sheet(app: &App, form: &[(String, String)]) -> Response {
 fn post_notify_test(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
         let s = admin_session(app, si, form, &[])?;
-        let bridge = app.views.bridges.notify_test.as_ref().ok_or_else(|| refused(app, DeskRefusal::NotOffered, QUIET_ANCHOR, "settings"))?;
+        let bridge = app
+            .views
+            .bridges
+            .notify_test
+            .as_ref()
+            .ok_or_else(|| refused(app, DeskRefusal::NotOffered, QUIET_ANCHOR, "settings"))?;
         si.desk_limits.notify.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, QUIET_ANCHOR, "settings"))?;
         audit(app, si, s, "admin_notify_test", vec![])?;
         Ok(done(app, "Test notification", "settings", crate::views::qol::notify_result(&bridge.send_test())))
@@ -908,7 +1071,12 @@ fn post_notify_test(app: &App, si: &SignInApp, form: &[(String, String)]) -> Res
 fn post_backup_verify(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
         let s = admin_session(app, si, form, &[])?;
-        let bridge = app.views.bridges.backup_verify.as_ref().ok_or_else(|| refused(app, DeskRefusal::NotOffered, BACKUPS_ANCHOR, "brief"))?;
+        let bridge = app
+            .views
+            .bridges
+            .backup_verify
+            .as_ref()
+            .ok_or_else(|| refused(app, DeskRefusal::NotOffered, BACKUPS_ANCHOR, "brief"))?;
         si.desk_limits.verify.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, BACKUPS_ANCHOR, "brief"))?;
         audit(app, si, s, "admin_backup_verify", vec![])?;
         Ok(done(app, "Backups checked", "brief", crate::views::qol::verify_result(&bridge.verify())))
@@ -921,13 +1089,16 @@ fn pack_refusal(r: PackRefusal) -> DeskRefusal {
     match r {
         PackRefusal::TooLarge => DeskRefusal::PackTooLarge,
         PackRefusal::NotAPack => DeskRefusal::NotAPack,
-        PackRefusal::Loosens(errors) => DeskRefusal::Loosens(errors.iter().map(|e| format!("{e} ({})", e.code())).collect()),
+        PackRefusal::Loosens(errors) => {
+            DeskRefusal::Loosens(errors.iter().map(|e| format!("{e} ({})", e.code())).collect())
+        }
     }
 }
 
 /// The pack a form carries, measured before anything reads it.
 fn pack_of<'f>(app: &App, form: &'f [(String, String)]) -> Outcome<(PackFormat, &'f str)> {
-    let format = field(form, "format").and_then(PackFormat::from_code).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
+    let format =
+        field(form, "format").and_then(PackFormat::from_code).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
     let text = field(form, "pack").ok_or_else(|| not_asked(app, Refusal::BadForm))?;
     if text.len() > crate::playbooks::MAX_PACK_BYTES {
         return Err(refused(app, DeskRefusal::PackTooLarge, PACK_ANCHOR, "playbooks"));
@@ -940,13 +1111,21 @@ fn post_pack_preview(app: &App, si: &SignInApp, form: &[(String, String)]) -> Re
     settle((|| {
         admin_session(app, si, form, &["pack", "format"])?;
         let (format, text) = pack_of(app, form)?;
-        let (pack, diff) = crate::playbooks::preview(format, text.as_bytes()).map_err(|r| refused(app, pack_refusal(r), PACK_ANCHOR, "playbooks"))?;
+        let (pack, diff) = crate::playbooks::preview(format, text.as_bytes())
+            .map_err(|r| refused(app, pack_refusal(r), PACK_ANCHOR, "playbooks"))?;
         // A pack that could not be asked for is not previewed as one that could: the name is
         // refused here exactly as it is when the pack is applied.
         if !crate::owner_requests::is_pack_name(&pack.pack_name) {
             return Err(refused(app, DeskRefusal::BadValue, PACK_ANCHOR, "playbooks"));
         }
-        let page = crate::views::playbooks::PreviewPage { desk: desk_of(app, (app.api.clock)()), name: &pack.pack_name, diff: &diff, text, format, can_keep: pack_dir(app).is_some() };
+        let page = crate::views::playbooks::PreviewPage {
+            desk: desk_of(app, (app.api.clock)()),
+            name: &pack.pack_name,
+            diff: &diff,
+            text,
+            format,
+            can_keep: pack_dir(app).is_some(),
+        };
         Ok(done(app, "Preview of a pack", "playbooks", crate::views::playbooks::preview(&page)))
     })())
 }
@@ -976,7 +1155,9 @@ fn post_pack_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -> Resp
         if let Err(not) = ask(app, si, s, form, &request, PACK_ANCHOR, "playbooks") {
             // Not asked, so the file is not kept either, unless it was there before or the newest
             // request names it.
-            let named = asked_of(app).is_some_and(|list| list.iter().any(|a| a.setting == PLAYBOOK_PACK && a.new_value.contains(&kept.sha256)));
+            let named = asked_of(app).is_some_and(|list| {
+                list.iter().any(|a| a.setting == PLAYBOOK_PACK && a.new_value.contains(&kept.sha256))
+            });
             if kept.new && !named {
                 crate::playbooks::drop_pack(&dir, &kept.sha256);
             }
@@ -995,23 +1176,48 @@ fn post_oauth(app: &App, si: &SignInApp, form: &[(String, String)], step: &str) 
         let s = admin_session(app, si, form, keys)?;
         let bridge = app.views.bridges.oauth.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
         // Only a provider the manager names, by its own id.
-        let id = field(form, "provider").filter(|id| crate::model_control::is_oauth_provider_id(id)).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
+        let id = field(form, "provider")
+            .filter(|id| crate::model_control::is_oauth_provider_id(id))
+            .ok_or_else(|| not_asked(app, Refusal::BadForm))?;
         if !bridge.providers().iter().any(|p| p.id == id) {
             return Err(no(DeskRefusal::BadValue));
         }
         let pasted = match step {
-            "paste" => Some(field(form, "pasted").map(str::trim).filter(|p| !p.is_empty() && p.len() <= crate::views::provider_studio::MAX_PASTED && !p.chars().any(char::is_control)).ok_or_else(|| no(DeskRefusal::BadValue))?),
+            "paste" => Some(
+                field(form, "pasted")
+                    .map(str::trim)
+                    .filter(|p| {
+                        !p.is_empty()
+                            && p.len() <= crate::views::provider_studio::MAX_PASTED
+                            && !p.chars().any(char::is_control)
+                    })
+                    .ok_or_else(|| no(DeskRefusal::BadValue))?,
+            ),
             _ => None,
         };
         if step != "disconnect" {
             si.desk_limits.oauth.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, OAUTH_ANCHOR, "models"))?;
         }
-        audit(app, si, s, "admin_provider_sign_in", vec![("provider", spud_proto::Value::from(id)), ("step", spud_proto::Value::from(step))])?;
-        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
+        audit(
+            app,
+            si,
+            s,
+            "admin_provider_sign_in",
+            vec![("provider", spud_proto::Value::from(id)), ("step", spud_proto::Value::from(step))],
+        )?;
+        let failed = |e: crate::bridges::BridgeError| {
+            no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")))
+        };
         match step {
             "start" => bridge.start(id).map(|_| see_other(OAUTH_ANCHOR, None)).map_err(failed),
-            "paste" => bridge.finish_paste(id, pasted.unwrap_or_default()).map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll))).map_err(failed),
-            "poll" => bridge.poll(id).map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll))).map_err(failed),
+            "paste" => bridge
+                .finish_paste(id, pasted.unwrap_or_default())
+                .map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll)))
+                .map_err(failed),
+            "poll" => bridge
+                .poll(id)
+                .map(|poll| done(app, "Provider sign-in", "models", crate::views::ai_models::oauth_poll(poll)))
+                .map_err(failed),
             _ => bridge.disconnect(id).map(|()| see_other(OAUTH_ANCHOR, None)).map_err(failed),
         }
     })())
@@ -1102,10 +1308,31 @@ fn post_studio_save_app(app: &App, si: &SignInApp, form: &[(String, String)]) ->
             redirect_uri: clean("redirect_uri", studio::MAX_OAUTH_URL)?,
             resource: clean("resource", studio::MAX_OAUTH_URL)?,
         };
-        si.desk_limits.studio.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, studio::STUDIO_ANCHOR, "models"))?;
-        audit(app, si, s, "admin_provider_studio", vec![("provider", spud_proto::Value::from(target_id)), ("step", spud_proto::Value::from("save_app"))])?;
-        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
-        bridge.save_app(&oauth_app).map(|()| done(app, "OAuth app saved", "models", studio::save_app_result(if is_custom { studio::CUSTOM_OAUTH } else { target_id }))).map_err(failed)
+        si.desk_limits
+            .studio
+            .take((app.api.clock)())
+            .map_err(|wait| too_soon(app, wait, studio::STUDIO_ANCHOR, "models"))?;
+        audit(
+            app,
+            si,
+            s,
+            "admin_provider_studio",
+            vec![("provider", spud_proto::Value::from(target_id)), ("step", spud_proto::Value::from("save_app"))],
+        )?;
+        let failed = |e: crate::bridges::BridgeError| {
+            no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")))
+        };
+        bridge
+            .save_app(&oauth_app)
+            .map(|()| {
+                done(
+                    app,
+                    "OAuth app saved",
+                    "models",
+                    studio::save_app_result(if is_custom { studio::CUSTOM_OAUTH } else { target_id }),
+                )
+            })
+            .map_err(failed)
     })())
 }
 
@@ -1163,7 +1390,13 @@ fn post_studio(app: &App, si: &SignInApp, form: &[(String, String)], step: &str)
                 let mut fields = Vec::new();
                 for f in tile.fields.iter().filter(|f| crate::validate::is_code(&f.name)) {
                     match field(form, &f.name).map(str::trim).filter(|v| !v.is_empty()) {
-                        Some(v) if v.len() > 512 || v.chars().any(char::is_control) || (!f.options.is_empty() && !f.options.iter().any(|o| o == v)) => return Err(no(DeskRefusal::BadValue)),
+                        Some(v)
+                            if v.len() > 512
+                                || v.chars().any(char::is_control)
+                                || (!f.options.is_empty() && !f.options.iter().any(|o| o == v)) =>
+                        {
+                            return Err(no(DeskRefusal::BadValue));
+                        }
                         Some(v) => fields.push((f.name.clone(), v.to_owned())),
                         None if f.required => return Err(no(DeskRefusal::BadValue)),
                         None => {}
@@ -1179,24 +1412,59 @@ fn post_studio(app: &App, si: &SignInApp, form: &[(String, String)], step: &str)
             return Err(no(DeskRefusal::BadValue));
         }
         let pasted = match step {
-            "paste" => Some(field(form, "pasted").map(str::trim).filter(|p| !p.is_empty() && p.len() <= studio::MAX_PASTED && !p.chars().any(char::is_control)).ok_or_else(|| no(DeskRefusal::BadValue))?),
+            "paste" => Some(
+                field(form, "pasted")
+                    .map(str::trim)
+                    .filter(|p| !p.is_empty() && p.len() <= studio::MAX_PASTED && !p.chars().any(char::is_control))
+                    .ok_or_else(|| no(DeskRefusal::BadValue))?,
+            ),
             _ => None,
         };
         if step != "cancel" {
-            si.desk_limits.studio.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, studio::STUDIO_ANCHOR, "models"))?;
+            si.desk_limits
+                .studio
+                .take((app.api.clock)())
+                .map_err(|wait| too_soon(app, wait, studio::STUDIO_ANCHOR, "models"))?;
         }
-        audit(app, si, s, "admin_provider_studio", vec![("provider", spud_proto::Value::from(id)), ("step", spud_proto::Value::from(step))])?;
-        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
-        let back = if is_catalog { format!("/models?provider={id}#provider-drawer") } else { format!("/models?provider={}#provider-drawer", studio::CUSTOM_OAUTH) };
+        audit(
+            app,
+            si,
+            s,
+            "admin_provider_studio",
+            vec![("provider", spud_proto::Value::from(id)), ("step", spud_proto::Value::from(step))],
+        )?;
+        let failed = |e: crate::bridges::BridgeError| {
+            no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")))
+        };
+        let back = if is_catalog {
+            format!("/models?provider={id}#provider-drawer")
+        } else {
+            format!("/models?provider={}#provider-drawer", studio::CUSTOM_OAUTH)
+        };
         let back_id = if is_catalog { id } else { studio::CUSTOM_OAUTH };
         match step {
             "start" => bridge.begin_sign_in(id).map(|_| see_other(&back, None)).map_err(failed),
-            "paste" => bridge.finish_paste(id, pasted.unwrap_or_default()).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id))).map_err(failed),
-            "poll" => bridge.poll(id).map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id))).map_err(failed),
+            "paste" => bridge
+                .finish_paste(id, pasted.unwrap_or_default())
+                .map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id)))
+                .map_err(failed),
+            "poll" => bridge
+                .poll(id)
+                .map(|poll| done(app, "Provider sign-in", "models", studio::poll_result(poll, back_id)))
+                .map_err(failed),
             "cancel" => bridge.cancel(id).map(|()| see_other(&back, None)).map_err(failed),
-            "verify" => bridge.verify(id, typed.as_ref()).map(|v| done(app, "Connection check", "models", studio::verify_result(&v, back_id))).map_err(failed),
-            "refresh" => bridge.refresh_models(id).map(|m| done(app, "Models", "models", studio::models_result(&m, back_id))).map_err(failed),
-            _ => bridge.vercel_teams().map(|t| done(app, "Vercel teams", "models", studio::teams_result(&t))).map_err(failed),
+            "verify" => bridge
+                .verify(id, typed.as_ref())
+                .map(|v| done(app, "Connection check", "models", studio::verify_result(&v, back_id)))
+                .map_err(failed),
+            "refresh" => bridge
+                .refresh_models(id)
+                .map(|m| done(app, "Models", "models", studio::models_result(&m, back_id)))
+                .map_err(failed),
+            _ => bridge
+                .vercel_teams()
+                .map(|t| done(app, "Vercel teams", "models", studio::teams_result(&t)))
+                .map_err(failed),
         }
     })())
 }
@@ -1210,10 +1478,18 @@ fn post_blackbox_audit(app: &App, si: &SignInApp, form: &[(String, String)]) -> 
     settle((|| {
         let s = admin_session(app, si, form, &[])?;
         let bridge = app.views.bridges.blackbox_audit.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
-        si.desk_limits.verify.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, crate::views::blackbox::BLACKBOX_ANCHOR, "machines"))?;
+        si.desk_limits
+            .verify
+            .take((app.api.clock)())
+            .map_err(|wait| too_soon(app, wait, crate::views::blackbox::BLACKBOX_ANCHOR, "machines"))?;
         audit(app, si, s, "admin_blackbox_spot_audit", vec![("target", spud_proto::Value::from("random"))])?;
-        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
-        bridge.spot_audit().map(|r| done(app, "Black box inspection", "machines", crate::views::blackbox::spot_audit_receipt(&r))).map_err(failed)
+        let failed = |e: crate::bridges::BridgeError| {
+            no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")))
+        };
+        bridge
+            .spot_audit()
+            .map(|r| done(app, "Black box inspection", "machines", crate::views::blackbox::spot_audit_receipt(&r)))
+            .map_err(failed)
     })())
 }
 
@@ -1226,18 +1502,34 @@ fn post_blackbox_pull(app: &App, si: &SignInApp, form: &[(String, String)]) -> R
     settle((|| {
         let s = admin_session(app, si, form, &["device", "window"])?;
         let bridge = app.views.bridges.blackbox_audit.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
-        si.desk_limits.verify.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, BLACKBOX_ANCHOR, "machines"))?;
-        let device = field(form, "device").filter(|d| crate::validate::is_sha256_hex(d)).ok_or_else(|| no(DeskRefusal::BadValue))?;
+        si.desk_limits
+            .verify
+            .take((app.api.clock)())
+            .map_err(|wait| too_soon(app, wait, BLACKBOX_ANCHOR, "machines"))?;
+        let device = field(form, "device")
+            .filter(|d| crate::validate::is_sha256_hex(d))
+            .ok_or_else(|| no(DeskRefusal::BadValue))?;
         let window_secs = field(form, "window")
             .filter(|w| PULL_WINDOWS.iter().any(|(secs, _)| secs == w))
             .and_then(|w| w.parse::<u64>().ok())
             .filter(|w| crate::bridges::PULL_WINDOWS_SECS.contains(w))
             .ok_or_else(|| no(DeskRefusal::BadValue))?;
         let short = device.get(..12).unwrap_or(device);
-        audit(app, si, s, "admin_blackbox_device_pull", vec![("device", spud_proto::Value::from(short)), ("window_secs", spud_proto::Value::from(window_secs))])?;
-        let failed = |e: crate::bridges::BridgeError| no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")));
+        audit(
+            app,
+            si,
+            s,
+            "admin_blackbox_device_pull",
+            vec![("device", spud_proto::Value::from(short)), ("window_secs", spud_proto::Value::from(window_secs))],
+        )?;
+        let failed = |e: crate::bridges::BridgeError| {
+            no(DeskRefusal::Refused(crate::bridges::code_or(Some(e.code()), "not_known")))
+        };
         let asked = crate::bridges::BlackboxPullRequest { device: device.to_owned(), window_secs };
-        bridge.pull_device(&asked).map(|r| done(app, "Black box pull", "machines", device_pull_receipt(&r))).map_err(failed)
+        bridge
+            .pull_device(&asked)
+            .map(|r| done(app, "Black box pull", "machines", device_pull_receipt(&r)))
+            .map_err(failed)
     })())
 }
 
@@ -1263,7 +1555,9 @@ fn agent_of(form: &[(String, String)]) -> Option<(Connector, String, AgentAuth, 
 /// The digest of the secret kept for `url`: of what was asked last, else of what is in force.
 /// The one secret that is used without being typed again, and only for that address.
 fn kept_secret_sha(app: &App, url: &str) -> Option<String> {
-    let asked = asked_of(app).and_then(|list| list.into_iter().find(|a| a.setting == LINE3_AGENT)).and_then(|a| OwnerRequest::parse(LINE3_AGENT, &a.new_value));
+    let asked = asked_of(app)
+        .and_then(|list| list.into_iter().find(|a| a.setting == LINE3_AGENT))
+        .and_then(|a| OwnerRequest::parse(LINE3_AGENT, &a.new_value));
     let from = |t: Option<Line3Target>| match t {
         Some(Line3Target::External(a)) if a.url == url => a.secret_sha256,
         _ => None,
@@ -1287,10 +1581,14 @@ fn post_line3_test(app: &App, si: &SignInApp, form: &[(String, String)]) -> Resp
         let bridge = app.views.bridges.agent_link.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
         // Before any store is opened, and before anything is sent.
         si.desk_limits.line3.take((app.api.clock)()).map_err(|wait| too_soon(app, wait, LINE3_ANCHOR, "models"))?;
-        let (connector, url, auth, typed, _) = agent_of(form).filter(|_| field(form, "kind") == Some("external_agent")).ok_or_else(|| no(DeskRefusal::BadValue))?;
+        let (connector, url, auth, typed, _) = agent_of(form)
+            .filter(|_| field(form, "kind") == Some("external_agent"))
+            .ok_or_else(|| no(DeskRefusal::BadValue))?;
         let secret = match (typed, kept_secret_sha(app, &url), secret_dir(app)) {
             (Some(secret), _, _) => Some(zeroize::Zeroizing::new(secret.to_owned())),
-            (None, Some(sha), Some(dir)) => Some(crate::owner_requests::read_agent_secret(&dir, &sha).map_err(|_| no(DeskRefusal::NotKept))?),
+            (None, Some(sha), Some(dir)) => {
+                Some(crate::owner_requests::read_agent_secret(&dir, &sha).map_err(|_| no(DeskRefusal::NotKept))?)
+            }
             _ => None,
         };
         audit(app, si, s, "admin_line3_test", vec![("connector", spud_proto::Value::from(connector.code()))])?;
@@ -1325,7 +1623,9 @@ fn post_line3_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -> Res
         }
         // The secret's file is there before the manager can be told of it.
         let saved = match (typed, &dir) {
-            (Some(secret), Some(dir)) => Some(crate::owner_requests::keep_agent_secret(dir, secret).map_err(|_| no(DeskRefusal::NotKept))?),
+            (Some(secret), Some(dir)) => {
+                Some(crate::owner_requests::keep_agent_secret(dir, secret).map_err(|_| no(DeskRefusal::NotKept))?)
+            }
             _ => None,
         };
         let secret_sha256 = saved.as_ref().map(|(sha, _)| sha.clone()).or_else(|| kept_secret_sha(app, &url));
@@ -1333,7 +1633,13 @@ fn post_line3_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -> Res
         if secret_sha256.is_none() {
             return Err(no(DeskRefusal::NoSecret));
         }
-        let request = OwnerRequest::Line3(Line3Target::External(ExternalAgent { connector, url: url.clone(), auth, secret_sha256, per_hour }));
+        let request = OwnerRequest::Line3(Line3Target::External(ExternalAgent {
+            connector,
+            url: url.clone(),
+            auth,
+            secret_sha256,
+            per_hour,
+        }));
         if let Err(not) = ask(app, si, s, form, &request, LINE3_ANCHOR, "models") {
             // Not asked, so the secret is not kept either, unless it was there before or what was
             // asked last names it.
@@ -1362,13 +1668,15 @@ fn post_resources(app: &App, si: &SignInApp, form: &[(String, String)]) -> Respo
         let bridge = app.views.bridges.host_resources.as_ref().ok_or_else(|| no(DeskRefusal::NotOffered))?;
         let (revision, edit) = ResourceEdit::parse(form).ok_or_else(|| no(DeskRefusal::BadValue))?;
         audit(app, si, session, "admin_resource_budget", vec![("scope", spud_proto::Value::from(edit.kind()))])?;
-        bridge.save(revision, edit).map_err(|e| no(match e.code() {
-            "resource_plan_changed" => DeskRefusal::PlanChanged,
-            "resource_tuning_off" => DeskRefusal::NotOffered,
-            "too_many_sensor_overrides" => DeskRefusal::BadValue,
-            "database_busy" => DeskRefusal::Busy,
-            _ => DeskRefusal::PlanUnavailable,
-        }))?;
+        bridge.save(revision, edit).map_err(|e| {
+            no(match e.code() {
+                "resource_plan_changed" => DeskRefusal::PlanChanged,
+                "resource_tuning_off" => DeskRefusal::NotOffered,
+                "too_many_sensor_overrides" => DeskRefusal::BadValue,
+                "database_busy" => DeskRefusal::Busy,
+                _ => DeskRefusal::PlanUnavailable,
+            })
+        })?;
         Ok(see_other(back, None))
     })())
 }
@@ -1381,9 +1689,25 @@ pub(super) fn post(app: &App, si: &SignInApp, path: &str, form: &[(String, Strin
         "/settings/resources" => post_resources(app, si, form),
         "/machines/sensor-sheet" => post_sensor_sheet(app, form),
         "/settings/notify-test" => post_notify_test(app, si, form),
-        "/settings/away" => post_request(app, si, form, &["request_id", "state", "hours", "note"], crate::qol::away_from, AWAY_ANCHOR),
-        "/settings/maintenance" => post_request(app, si, form, &["request_id", "state", "minutes", "machine", "note"], crate::qol::maintenance_from, AWAY_ANCHOR),
-        "/settings/quiet-hours" => post_request(app, si, form, &["request_id", "state", "start", "end", "wake_on_high"], crate::qol::quiet_from, QUIET_ANCHOR),
+        "/settings/away" => {
+            post_request(app, si, form, &["request_id", "state", "hours", "note"], crate::qol::away_from, AWAY_ANCHOR)
+        }
+        "/settings/maintenance" => post_request(
+            app,
+            si,
+            form,
+            &["request_id", "state", "minutes", "machine", "note"],
+            crate::qol::maintenance_from,
+            AWAY_ANCHOR,
+        ),
+        "/settings/quiet-hours" => post_request(
+            app,
+            si,
+            form,
+            &["request_id", "state", "start", "end", "wake_on_high"],
+            crate::qol::quiet_from,
+            QUIET_ANCHOR,
+        ),
         "/backups/verify" => post_backup_verify(app, si, form),
         "/playbooks/preview" => post_pack_preview(app, si, form),
         "/playbooks/apply" => post_pack_apply(app, si, form),

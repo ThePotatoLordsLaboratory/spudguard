@@ -1,0 +1,53 @@
+# Opt-in read-only check for newer signed SpudGuard releases.
+# Never modifies binaries or restarts services. Writes a private 0600 status snapshot
+# (`spudguard.update-status.v1`) that `spudctl update status` and the optional Console
+# `/updates` page (`update_status_input`) can read.
+#
+# Disabled by default. Enable only if outbound HTTPS to GitHub (or your configured mirror)
+# is wanted:
+#   systemctl enable --now spudguard-update-check.timer
+[Unit]
+Description=SpudGuard: check for signed updates (read-only)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/spudguard/update.toml
+
+[Service]
+Type=oneshot
+User=spudguard-shadow
+Group=spudguard-shadow
+ExecStart=/usr/local/libexec/spudguard/spudctl update check --config /etc/spudguard/update.toml --status-file /var/lib/spudguard-shadow-reports/update-status.json
+StateDirectory=spudguard-shadow-reports
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=2min
+ReadOnlyPaths=/etc/spudguard
+ReadWritePaths=/var/lib/spudguard-shadow-reports
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=128M
+CPUQuota=25%
+TasksMax=16
+Nice=15
+IOSchedulingClass=idle

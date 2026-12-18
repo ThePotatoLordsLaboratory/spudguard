@@ -150,3 +150,20 @@ fn the_terminal_lines_rebuild_the_code_with_its_light_border() {
         }
     }
 }
+
+#[test]
+fn inline_svg_renders_quiet_zone_and_is_completely_inert() {
+    let url = "https://console.example.test/sign-in";
+    let m = encode(url).unwrap();
+    let side = m.size() + QUIET * 2;
+    let html = svg_markup(url, "Sign-in QR").unwrap().into_string();
+    assert!(html.starts_with("<svg class=\"qr-code\""));
+    assert!(html.contains(&format!("viewBox=\"0 0 {side} {side}\"")));
+    assert!(html.contains("role=\"img\" aria-label=\"Sign-in QR\""));
+    assert!(html.contains("<path d=\"M"));
+    for forbidden in ["<script", " style=", "http://", "https://", "javascript:", "onload="] {
+        assert!(!html.contains(forbidden), "forbidden: {forbidden}");
+    }
+    assert!(svg_markup("", "empty").is_none());
+    assert!(svg_markup(&"a".repeat(MAX_BYTES + 1), "too-long").is_none());
+}

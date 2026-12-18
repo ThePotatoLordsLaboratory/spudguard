@@ -1909,3 +1909,65 @@ async fn proxmox_ssh_release_refuses_empty_legacy_fw_ref() {
     let err2 = driver.release(&nh, &target, Some("fw:../escape"), T0).await.unwrap_err();
     assert_eq!(err2, "proxmox_original_state_missing");
 }
+
+#[test]
+fn driver_safety_guards_enforce_openwrt_ssh_capabilities_alias_exclusions_unifi_ip_and_escape_hatch() {
+    let owrt_ssh = network_host("owrt", NetworkHostKind::Openwrt, "ssh://root@192.0.2.1", NetworkHostAuth::SshForcedCommand, Some("a".repeat(64)));
+    assert_eq!(
+        provider_safety_capabilities(&owrt_ssh),
+        ProviderSafetyCapabilities { native_expiry: true, verified_manager_escape_hatch: true }
+    );
+    let owrt_http = network_host("owrt", NetworkHostKind::Openwrt, "https://192.0.2.1/ubus", NetworkHostAuth::Basic, Some("a".repeat(64)));
+    assert_eq!(
+        provider_safety_capabilities(&owrt_http),
+        ProviderSafetyCapabilities { native_expiry: false, verified_manager_escape_hatch: false }
+    );
+
+    let target = spud_execd::quarantine_host::QuarantineTarget {
+        lease_id: "lease-guard-1".to_owned(),
+        host_id: "web01".to_owned(),
+        target_ip: Some("198.51.100.20".parse().unwrap()),
+        target_mac: Some("02:00:5e:00:53:01".to_owned()),
+        proxmox_vmid: None,
+        proxmox_node: None,
+        lease_secs: 900,
+        manager_ip: "192.0.2.1".parse().unwrap(),
+        manager_allowed_ports: vec![9443],
+        protected_ips: vec!["192.0.2.53".parse().unwrap()],
+        protected_vmids: vec![],
+        reason_code: "malware_exec".to_owned(),
+    };
+
+    // Exact canonical token match: 192.0.2.1 does not falsely match 192.0.2.10.
+    assert!(!drivers::lists_address(br#"{"address":["192.0.2.10"]}"#, "192.0.2.1".parse().unwrap()));
+    assert!(drivers::lists_address(br#"{"address":["192.0.2.1"]}"#, "192.0.2.1".parse().unwrap()));
+
+    // Firewall alias exclusion guard rejects manager or protected IPs.
+    assert!(drivers::check_alias_excludes_protected(r#"{"address":["198.51.100.9"]}"#, &target).is_ok());
+    assert_eq!(
+        drivers::check_alias_excludes_protected(r#"{"address":["192.0.2.1"]}"#, &target).unwrap_err(),
+        "alias_contains_manager_ip"
+    );
+    assert_eq!(
+        drivers::check_alias_excludes_protected(r#"{"address":["192.0.2.53"]}"#, &target).unwrap_err(),
+        "alias_contains_protected_ip"
+    );
+
+    // UniFi station guard rejects a MAC currently holding the manager or a protected IP.
+    assert!(drivers::check_unifi_station_not_protected(&serde_json::json!({"data":[{"ip":"198.51.100.20"}]}), &target).is_ok());
+    assert_eq!(
+        drivers::check_unifi_station_not_protected(&serde_json::json!({"data":[{"ip":"192.0.2.1"}]}), &target).unwrap_err(),
+        "unifi_target_mac_holds_protected_ip"
+    );
+    assert_eq!(
+        drivers::check_unifi_station_not_protected(&serde_json::json!({"data":[{"last_ip":"192.0.2.53"}]}), &target).unwrap_err(),
+        "unifi_target_mac_holds_protected_ip"
+    );
+
+    // Explicit escape-hatch refusal fails closed.
+    assert!(drivers::check_reply_escape_hatch(Some(&serde_json::json!({"escape_hatch_verified": true})), true).is_ok());
+    assert_eq!(
+        drivers::check_reply_escape_hatch(Some(&serde_json::json!({"escape_hatch_applied": false})), true).unwrap_err(),
+        "escape_hatch_not_applied"
+    );
+}

@@ -250,6 +250,7 @@ pub fn input_words(name: &str) -> &'static str {
         "flow" => "The flow input",
         "agents" => "The agents input",
         "netsensor" => "The network sensor input",
+        s if s.starts_with("netsensor:") => "A network sensor input",
         "dns" => "The DNS summary",
         "gateway_settings" => "The gateway settings input",
         "truenas_inventory" => "The storage inventory input",
@@ -276,7 +277,7 @@ pub(crate) fn span_words(seconds: f64) -> String {
 pub fn input_states(feeds: &Json) -> BTreeMap<String, (&'static str, Option<f64>, Option<u64>)> {
     let mut out = BTreeMap::new();
     let Some(map) = feeds.as_object() else { return out };
-    for (name, entry) in map.iter().take(16) {
+    for (name, entry) in map.iter().take(32) {
         let state = entry.get("state").and_then(Json::as_str).unwrap_or("");
         let age = entry
             .get("file_age_seconds")

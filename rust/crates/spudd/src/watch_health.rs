@@ -226,7 +226,8 @@ pub fn backup_stand_back(health: &serde_json::Value, now: u64) -> bool {
 pub fn disk_low(disk: &serde_json::Value) -> (u64, u64) {
     let mut count = 0u64;
     let mut least = 100u64;
-    for place in disk.get("places").and_then(serde_json::Value::as_object).into_iter().flat_map(|m| m.values()).take(4) {
+    for place in disk.get("places").and_then(serde_json::Value::as_object).into_iter().flat_map(|m| m.values()).take(4)
+    {
         if place.get("state").and_then(serde_json::Value::as_str) == Some("low") {
             count += 1;
             let free = place.get("free_percent").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
@@ -306,7 +307,15 @@ fn devices(value: &serde_json::Value) -> (u64, Vec<Device>) {
                     .collect()
             })
             .unwrap_or_default();
-        out.push(Device { key, id: id.to_owned(), name: display_name(name, MAX_NAME_CHARS), silent, never, failing, failing_count });
+        out.push(Device {
+            key,
+            id: id.to_owned(),
+            name: display_name(name, MAX_NAME_CHARS),
+            silent,
+            never,
+            failing,
+            failing_count,
+        });
     }
     (limit, out)
 }
@@ -425,9 +434,8 @@ pub fn feed_stale(feeds: &serde_json::Value) -> u64 {
 /// What `freshness.counts` in `health.json` says: status files old or missing, declared jobs
 /// overdue or never run, dated items run out or within three days. Zeros when absent.
 pub fn freshness_trouble(freshness: &serde_json::Value) -> (u64, u64, u64) {
-    let n = |code: &str| {
-        freshness.get("counts").and_then(|c| c.get(code)).and_then(serde_json::Value::as_u64).unwrap_or(0)
-    };
+    let n =
+        |code: &str| freshness.get("counts").and_then(|c| c.get(code)).and_then(serde_json::Value::as_u64).unwrap_or(0);
     (
         n("status_old").saturating_add(n("status_missing")),
         n("job_overdue").saturating_add(n("job_no_record")),
@@ -477,7 +485,9 @@ pub fn describe(code: &str, value: u64) -> String {
             format!("Sensor records are not being decided: {value} waiting, none decided for several minutes.")
         }
         AGENT_BEHIND_REASON => {
-            format!("Sensor records are piling up. {value} are waiting to be checked. Ask the person who runs SpudGuard to check why processing is slow.")
+            format!(
+                "Sensor records are piling up. {value} are waiting to be checked. Ask the person who runs SpudGuard to check why processing is slow."
+            )
         }
         "feed_trouble" => format!("{value} projected input(s) are missing or failing."),
         "feed_stale" => format!("{value} projected input(s) have had no new upstream data past their freshness limit."),
@@ -499,7 +509,9 @@ pub fn describe(code: &str, value: u64) -> String {
         "pressure_pause" => "The manager is standing back because the host is under pressure.".to_owned(),
         "status_old" => format!("{value} status file(s) are older than their limit or missing."),
         "job_overdue" => format!("{value} declared job(s) have no record of a run within their period."),
-        "expiry_now" => format!("{value} credential(s), certificate(s) or token(s) run out within three days or have run out."),
+        "expiry_now" => {
+            format!("{value} credential(s), certificate(s) or token(s) run out within three days or have run out.")
+        }
         "agent_unnamed_silent" => format!(
             "{value} sensor(s) the site file does not name have sent nothing past the silence limit. Name them, or check the ids in the site file."
         ),
@@ -514,7 +526,9 @@ pub fn describe(code: &str, value: u64) -> String {
             "The network sensor has not written its status for {} minutes: it is gone or stuck.",
             value.div_ceil(60)
         ),
-        "input_waiting" => format!("An input has waited {minutes} min for room to store what it reads. What arrives meanwhile is kept and read later."),
+        "input_waiting" => format!(
+            "An input has waited {minutes} min for room to store what it reads. What arrives meanwhile is kept and read later."
+        ),
         "urgent_waiting" => format!(
             "A high or critical alert is waiting to be stored ({minutes} min so far): the room kept for such alerts is used up."
         ),
@@ -672,8 +686,16 @@ fn check_loss(config: &Config, state: &mut State, unavailable: bool, now: u64, s
     spud_store::fs::write_private_file_atomic(&path, &bytes)?;
     let elapsed = now - first;
     if elapsed >= SUSTAINED_SECONDS && repeat_due(state.sent.get(LOSS_KEY), now, config.repeat_seconds) {
-        let body = format!("The checker has had no usable current manager health for {} minutes. Check the manager. [manager_health_unavailable]", elapsed / 60);
-        let message = OutgoingMessage { title: "SpudGuard monitoring emergency", priority: "high", tags: None, body: body.into_bytes() };
+        let body = format!(
+            "The checker has had no usable current manager health for {} minutes. Check the manager. [manager_health_unavailable]",
+            elapsed / 60
+        );
+        let message = OutgoingMessage {
+            title: "SpudGuard monitoring emergency",
+            priority: "high",
+            tags: None,
+            body: body.into_bytes(),
+        };
         if !sender.publish(&message).is_accepted() {
             return Err(Error::new("watch_publication_failed"));
         }
@@ -682,7 +704,14 @@ fn check_loss(config: &Config, state: &mut State, unavailable: bool, now: u64, s
     Ok(())
 }
 
-fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: u64, sender: &dyn Transport, emergency_only: bool) -> Result<()> {
+fn check_routed(
+    config: &Config,
+    state: &mut State,
+    health: Option<&[u8]>,
+    now: u64,
+    sender: &dyn Transport,
+    emergency_only: bool,
+) -> Result<()> {
     let mut reasons: BTreeMap<&str, u64> = BTreeMap::new();
     // Reasons about one named device: keyed by the name they are remembered under in `sent`.
     let mut device_reasons: BTreeMap<String, String> = BTreeMap::new();
@@ -747,7 +776,9 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
                 && prev.is_some_and(|p| p.agent_undecided > 0 && p.agent_position == agent_position);
             let (agent_stall_since, agent_stall_undecided) = match prev {
                 // A start ahead of `now` (a clock since set back) is started again, not waited for.
-                Some(p) if still && (1..=now).contains(&p.agent_stall_since) => (p.agent_stall_since, p.agent_stall_undecided),
+                Some(p) if still && (1..=now).contains(&p.agent_stall_since) => {
+                    (p.agent_stall_since, p.agent_stall_undecided)
+                }
                 Some(p) if still => (now, p.agent_undecided),
                 _ => (0, 0),
             };
@@ -768,8 +799,8 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             }
             // Unreliable or incomplete health breaks the timers. Only a fresh count below
             // the floor or a fresh explicit off state proves that the backlog reason ended.
-            let fresh = now as f64 - h.generated_at <= config.max_age_seconds as f64
-                && h.generated_at <= now as f64 + 60.0;
+            let fresh =
+                now as f64 - h.generated_at <= config.max_age_seconds as f64 && h.generated_at <= now as f64 + 60.0;
             let waiting = h.agent_cases.get("undecided").and_then(serde_json::Value::as_u64);
             if fresh {
                 match (mode, waiting) {
@@ -778,7 +809,9 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
                         agent_backlog.active = None;
                     }
                     (Some("on" | "shadow"), Some(waiting)) => {
-                        let stretch = state.agent_backlog.trend
+                        let stretch = state
+                            .agent_backlog
+                            .trend
                             .filter(|start| now >= start.since && waiting >= start.undecided)
                             .unwrap_or(BacklogStretch { since: now, undecided: waiting });
                         let floor_since = state.agent_backlog.floor_since.filter(|since| *since <= now).unwrap_or(now);
@@ -787,7 +820,10 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
                         // A kept floor timer also means the preceding sample was eligible.
                         let sustained = now.saturating_sub(floor_since) >= AGENT_BEHIND_SUSTAINED_SECONDS
                             && prev.is_some_and(|p| waiting >= p.agent_undecided);
-                        if agent_backlog.active.is_some() || now - stretch.since >= AGENT_BEHIND_TREND_SECONDS || sustained {
+                        if agent_backlog.active.is_some()
+                            || now - stretch.since >= AGENT_BEHIND_TREND_SECONDS
+                            || sustained
+                        {
                             agent_backlog.active = Some(waiting);
                         }
                     }
@@ -796,14 +832,18 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             }
             // Ageing agent records: the archive filling, and the step failing check after check.
             let ageing = h.feeds.get("agents").and_then(|a| a.get("store")).and_then(|s| s.get("ageing"));
-            let archive_fill = ageing.and_then(|a| a.get("archive_fill")).and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+            let archive_fill =
+                ageing.and_then(|a| a.get("archive_fill")).and_then(serde_json::Value::as_f64).unwrap_or(0.0);
             if archive_fill.is_finite() && archive_fill >= crate::agent_age::ARCHIVE_WARN_FILL {
                 reasons.insert("agent_archive_filling", (archive_fill * 100.0).floor().clamp(0.0, 1000.0) as u64);
             }
             let ageing_failures =
                 ageing.and_then(|a| a.get("failures_in_a_row")).and_then(serde_json::Value::as_u64).unwrap_or(0);
-            let agent_ageing_streak =
-                if ageing_failures > 0 { prev.map(|p| p.agent_ageing_streak).unwrap_or(0).saturating_add(1) } else { 0 };
+            let agent_ageing_streak = if ageing_failures > 0 {
+                prev.map(|p| p.agent_ageing_streak).unwrap_or(0).saturating_add(1)
+            } else {
+                0
+            };
             if agent_ageing_streak >= AGEING_FAILING_CHECKS {
                 reasons.insert("agent_ageing_failing", ageing_failures);
             }
@@ -815,16 +855,41 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             if stale_feeds > 0 && prev.is_some_and(|p| p.feed_stale > 0) {
                 reasons.insert("feed_stale", stale_feeds);
             }
-            // The network sensor's own status record: blind, faulted or dead, two checks in a row.
-            let sensor = h.feeds.get("netsensor").and_then(|n| n.get("sensor_status"));
-            let sensor_state = sensor.and_then(|s| s.get("state")).and_then(serde_json::Value::as_str);
-            let netsensor_bad = u64::from(sensor_state.is_some_and(|s| crate::net_context::BAD_SENSOR_STATES.contains(&s)));
+            // Network sensors' own status records (primary `netsensor` and any `netsensor:*`):
+            // blind, faulted or dead, two checks in a row.
+            let mut netsensor_bad = 0u64;
+            let mut worst_rank = 0u8;
+            let mut worst_state: Option<&str> = None;
+            let mut worst_age = 0u64;
+            if let Some(feeds) = h.feeds.as_object() {
+                for (k, v) in feeds {
+                    if k != "netsensor" && !k.starts_with("netsensor:") {
+                        continue;
+                    }
+                    let Some(sensor) = v.get("sensor_status") else { continue };
+                    let Some(st) = sensor.get("state").and_then(serde_json::Value::as_str) else { continue };
+                    if !crate::net_context::BAD_SENSOR_STATES.contains(&st) {
+                        continue;
+                    }
+                    netsensor_bad = netsensor_bad.saturating_add(1);
+                    let rank = match st {
+                        "faulted" => 3,
+                        "blind" => 2,
+                        _ => 1,
+                    };
+                    let age = sensor.get("age_seconds").and_then(serde_json::Value::as_u64).unwrap_or(0);
+                    if rank > worst_rank || (rank == worst_rank && age > worst_age) {
+                        worst_rank = rank;
+                        worst_state = Some(st);
+                        worst_age = age;
+                    }
+                }
+            }
             if netsensor_bad > 0 && prev.is_some_and(|p| p.netsensor_bad > 0) {
-                let age = sensor.and_then(|s| s.get("age_seconds")).and_then(serde_json::Value::as_u64).unwrap_or(0);
-                match sensor_state {
-                    Some("blind") => reasons.insert("netsensor_blind", 1),
-                    Some("faulted") => reasons.insert("netsensor_faulted", 1),
-                    _ => reasons.insert("netsensor_dead", age),
+                match worst_state {
+                    Some("blind") => reasons.insert("netsensor_blind", netsensor_bad),
+                    Some("faulted") => reasons.insert("netsensor_faulted", netsensor_bad),
+                    _ => reasons.insert("netsensor_dead", worst_age),
                 };
             }
             // Status files, jobs and dates: each on two checks in a row, like the inputs.
@@ -841,11 +906,7 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             if h.holding_batch && prev.is_some_and(|p| p.holding_batch) {
                 reasons.insert("holding_batch", 1);
             }
-            let pressure_paused = h
-                .pressure
-                .get("paused_now")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false);
+            let pressure_paused = h.pressure.get("paused_now").and_then(serde_json::Value::as_bool).unwrap_or(false);
             // A stand-back that overlaps a backup and ends within a bound is the backup's own
             // load: the brief shows it, no message is sent. Longer, or without a backup, as before.
             let busy = serde_json::json!({"backup": h.backup.clone(), "pressure": h.pressure.clone()});
@@ -863,7 +924,12 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             }
             // The owner disagreed with a sampled check of the coordinator: the coordinator's checks
             // stop counting for that closing, and the owner is told at once (review 2026-11-27, B3).
-            let brakes = h.checks.get("coordinator").and_then(|c| c.get("brakes_in_force")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+            let brakes = h
+                .checks
+                .get("coordinator")
+                .and_then(|c| c.get("brakes_in_force"))
+                .and_then(serde_json::Value::as_array)
+                .map_or(0, Vec::len);
             if brakes > 0 {
                 reasons.insert("coordinator_brake", brakes as u64);
             }
@@ -931,11 +997,17 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
                     // A journal source that reads nothing while the journal is written is said at
                     // once, as for a sensor gone quiet (task C3); any other failing source on two
                     // checks in a row.
-                    let silent_source = device.failing.iter().any(|(_, s)| s == crate::agent_watch::JOURNAL_SOURCE_SILENT);
+                    let silent_source =
+                        device.failing.iter().any(|(_, s)| s == crate::agent_watch::JOURNAL_SOURCE_SILENT);
                     if silent_source || prev.is_some_and(|p| p.agent_failing.contains(&device.key)) {
                         device_reasons.insert(
                             format!("agent_source_failing_{}", device.key),
-                            describe_device_ref("agent_source_failing", who(names, device), device.failing_count, &device.failing),
+                            describe_device_ref(
+                                "agent_source_failing",
+                                who(names, device),
+                                device.failing_count,
+                                &device.failing,
+                            ),
                         );
                     }
                 }
@@ -982,7 +1054,9 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
             }
             // Only compare real publisher snapshots from the same manager process. The
             // since-start failed counter counts attempts, including ones that can still retry.
-            let outbox = h.notifications.by_state
+            let outbox = h
+                .notifications
+                .by_state
                 .filter(|_| h.publication.as_deref() == Some("shadow_notify") && h.started_at > 0.0)
                 .map(|counts| OutboxSample { start_bits: h.started_at.to_bits(), counts });
             if let (Some(current), Some(last)) = (&outbox, prev.and_then(|p| p.outbox.as_ref()))
@@ -1067,7 +1141,9 @@ fn check_routed(config: &Config, state: &mut State, health: Option<&[u8]>, now: 
         // in the local log never announces a recovery on return to ordinary delivery, and an
         // announced one that ends here still does. Other reasons are tracked as before.
         let backlog_announced = state.sent.contains_key(AGENT_BEHIND_REASON);
-        state.troubled = pending || !device_reasons.is_empty() || backlog_announced
+        state.troubled = pending
+            || !device_reasons.is_empty()
+            || backlog_announced
             || reasons.keys().any(|&code| !outbox_event(code) && code != AGENT_BEHIND_REASON);
         return Ok(());
     }
@@ -1161,7 +1237,8 @@ pub fn send_test_message(config_path: &Path) -> Result<()> {
 
 /// Read the checker's settings file (owner-only, bounded, strict).
 pub fn load_config(config_path: &Path) -> Result<Config> {
-    spud_proto::from_slice(&private_bytes(config_path)?, &spud_proto::strict::Limits::MANIFEST).map_err(|_| Error::new("watch_config_invalid"))
+    spud_proto::from_slice(&private_bytes(config_path)?, &spud_proto::strict::Limits::MANIFEST)
+        .map_err(|_| Error::new("watch_config_invalid"))
 }
 
 impl Config {
@@ -1187,7 +1264,13 @@ pub fn run(health: &Path, config_path: &Path, now: u64, test_message: bool) -> R
     run_with_policy(health, config_path, now, test_message, false)
 }
 
-pub fn run_with_policy(health: &Path, config_path: &Path, now: u64, test_message: bool, emergency_only: bool) -> Result<()> {
+pub fn run_with_policy(
+    health: &Path,
+    config_path: &Path,
+    now: u64,
+    test_message: bool,
+    emergency_only: bool,
+) -> Result<()> {
     if test_message {
         return send_test_message(config_path);
     }
@@ -1214,7 +1297,14 @@ pub fn run_once(config: &Config, state: &mut State, health: &Path, now: u64, sen
     run_routed(config, state, health, now, sender, false)
 }
 
-pub fn run_routed(config: &Config, state: &mut State, health: &Path, now: u64, sender: &dyn Transport, emergency_only: bool) -> Result<()> {
+pub fn run_routed(
+    config: &Config,
+    state: &mut State,
+    health: &Path,
+    now: u64,
+    sender: &dyn Transport,
+    emergency_only: bool,
+) -> Result<()> {
     if !health.is_absolute() {
         return Err(Error::new("watch_absolute_path"));
     }
@@ -1233,7 +1323,14 @@ pub fn run_routed(config: &Config, state: &mut State, health: &Path, now: u64, s
     }
     if !emergency_only && let (Some(hour), Some(manager_state)) = (config.daily_digest_hour, health.parent()) {
         // A failure is counted in the day file and tried again at the next run.
-        let _ = crate::brief_digest::send_if_due(hour, &mut days, manager_state, now, sender, names_allowed(&config.notify));
+        let _ = crate::brief_digest::send_if_due(
+            hour,
+            &mut days,
+            manager_state,
+            now,
+            sender,
+            names_allowed(&config.notify),
+        );
     }
     if days != original {
         // The day file only feeds the brief and the daily message; failing to write it must not
@@ -1300,7 +1397,8 @@ pub fn decode_state(bytes: &[u8]) -> Option<State> {
     let undecided = state.sent.remove(BACKLOG_UNDECIDED);
     let floor_since = state.sent.remove(BACKLOG_FLOOR_SINCE);
     let active = state.sent.remove(BACKLOG_ACTIVE);
-    let trend = since.zip(undecided)
+    let trend = since
+        .zip(undecided)
         .filter(|(_, undecided)| *undecided >= AGENT_BEHIND_FLOOR && state.previous.is_some())
         .map(|(since, undecided)| BacklogStretch { since, undecided });
     state.agent_backlog = AgentBacklog {

@@ -21,8 +21,8 @@ use std::sync::LazyLock;
 
 mod why_not;
 pub use why_not::{
-    KIND_ORDER, MEMBERS, NearMiss, admin_why_not, audit_why_not, integration_why_not, package_why_not, sessions_why_not,
-    why_not,
+    KIND_ORDER, MEMBERS, NearMiss, admin_why_not, audit_why_not, integration_why_not, package_why_not,
+    sessions_why_not, why_not,
 };
 
 /// `routine_sessions.MAX_SESSIONS`.
@@ -320,6 +320,15 @@ fn service_open_text(text: &str, runas: &str, account: &str) -> bool {
     digits(rest).and_then(|n| rest.get(n..)) == Some(")")
 }
 
+/// Strip sudo's syslog `%8s` username padding (or the legacy 4-space prefix) before comparing the
+/// whole command line. Any other leading whitespace is kept so unexpected padding still fails the
+/// exact line check.
+pub(crate) fn strip_sudo_padding<'a>(text: &'a str, account: &str) -> &'a str {
+    let spaces = text.bytes().take_while(|&b| b == b' ').count();
+    let sudo_pad = 8usize.saturating_sub(account.len());
+    if spaces == 0 || spaces == 4 || spaces == sudo_pad { text.get(spaces..).unwrap_or(text) } else { text }
+}
+
 /// A scheduled service-account sudo run (the `service_sudo` bindings). Three lines of the
 /// program `sudo` make one run: the command line, then the session opening and closing. The
 /// command line is routine only when the whole line is exactly the binding's (so a line with a
@@ -371,9 +380,8 @@ fn classify_service_sudo(
     sessions.retain(|k, at| !is_service_key(k) || (0.0..=SERVICE_SECONDS).contains(&(now - at_f64(at))));
     match rid.as_str() {
         "5402" | "5407" if is_str(decoder, "sudo") => {
-            let line = text.strip_prefix("    ").unwrap_or(text);
             let b = mine.iter().find(|b| {
-                line == b.command_line()
+                strip_sudo_padding(text, &b.account) == b.command_line()
                     && data.len() == 4
                     && user("srcuser", &b.account)
                     && user("dstuser", &b.runas)
@@ -501,7 +509,11 @@ pub fn stopgap_counter_matched(
     };
     if py_str(get(rule, "id")) == "5407" {
         return Ok(runas_data(site, record.get("agent"), data)
-            .then(|| approval().map(|a| ("routine_stopgap_nas_gpu_supervisor_status_retained".to_owned(), binding_id::admin_sudo_match(a))))
+            .then(|| {
+                approval().map(|a| {
+                    ("routine_stopgap_nas_gpu_supervisor_status_retained".to_owned(), binding_id::admin_sudo_match(a))
+                })
+            })
             .flatten());
     }
     if py_str(get(rule, "id")) != "5402" {
@@ -509,7 +521,9 @@ pub fn stopgap_counter_matched(
     }
     let sub = stopgap_subcommand(site, get(record, "agent"), get(data, "srcuser"), get(data, "command"))?;
     Ok(sub.and_then(|s| {
-        approval().map(|a| (format!("routine_stopgap_nas_exec_{}_retained", s.replace('-', "_")), binding_id::admin_sudo_match(a)))
+        approval().map(|a| {
+            (format!("routine_stopgap_nas_exec_{}_retained", s.replace('-', "_")), binding_id::admin_sudo_match(a))
+        })
     }))
 }
 
@@ -590,9 +604,13 @@ fn classify_sudo(
         }
         if !is_str(get(data, "command"), command) {
             let agent_value = Value::Object(agent.clone());
-            return Ok(hit(
-                stopgap_subcommand(site, Some(&agent_value), Some(&Value::from(account)), get(data, "command"))?.is_some(),
-            ));
+            return Ok(hit(stopgap_subcommand(
+                site,
+                Some(&agent_value),
+                Some(&Value::from(account)),
+                get(data, "command"),
+            )?
+            .is_some()));
         }
         if !sessions.contains_key(&key) && sessions.len() >= 32 {
             return Ok(None);
@@ -1020,7 +1038,8 @@ pub fn classify_package_binding(site: &RoutineSite, record: &Map, collector_id: 
         Some(Value::Array(g)) => g.iter().any(|v| is_str(Some(v), "dpkg")),
         Some(_) => false,
     };
-    (py::int_in(get(rule, "level"), 0, 7).is_some() && groups_ok).then(|| binding_id::package_match(site.collector_id()))
+    (py::int_in(get(rule, "level"), 0, 7).is_some() && groups_ok)
+        .then(|| binding_id::package_match(site.collector_id()))
 }
 
 /// `package_context.eligible_seed(event)`.
@@ -1058,7 +1077,14 @@ pub fn package_for_event(site: &RoutineSite, conn: &Connection, event: &Map) -> 
     let limit = i64::try_from(PACKAGE_MAX_ROWS + 1).unwrap_or(257);
     let rows: Vec<String> = stmt
         .query_map(
-            params![site.collector_id(), agent, manager, seed_at - PACKAGE_WINDOW_SECONDS as f64, seed_at + 60.0, limit],
+            params![
+                site.collector_id(),
+                agent,
+                manager,
+                seed_at - PACKAGE_WINDOW_SECONDS as f64,
+                seed_at + 60.0,
+                limit
+            ],
             |r| r.get::<_, String>(0),
         )?
         .collect::<std::result::Result<_, _>>()?;
@@ -1231,9 +1257,7 @@ mod r2_tests {
         {
             let mut item = runas();
             item.insert(key.into(), Value::from(value));
-            assert!(
-                !classify_admin(&site, &item, COLLECTOR, &Value::from(1000), Some(&mut Sessions::new())).unwrap()
-            );
+            assert!(!classify_admin(&site, &item, COLLECTOR, &Value::from(1000), Some(&mut Sessions::new())).unwrap());
         }
         assert!(!classify_admin(&site, &runas(), "other", &Value::from(1000), Some(&mut Sessions::new())).unwrap());
     }
@@ -1274,7 +1298,9 @@ mod integration_binding_tests {
         sessions.pop_last();
         sessions.insert("021:ahead".into(), Value::from(1300));
         assert_eq!(sessions.len(), MAX_SESSIONS);
-        assert!(classify_sessions(&site, &opened(DNS_ACCOUNT, ""), COLLECTOR, &Value::from(1000), &mut sessions).unwrap());
+        assert!(
+            classify_sessions(&site, &opened(DNS_ACCOUNT, ""), COLLECTOR, &Value::from(1000), &mut sessions).unwrap()
+        );
         assert_eq!(sessions.keys().collect::<Vec<_>>(), ["020:123", "021:ahead"]);
         // The administrator's own entries are pruned by the same rule.
         for prefix in [SUDO_PREFIX, ADMIN_PREFIX] {

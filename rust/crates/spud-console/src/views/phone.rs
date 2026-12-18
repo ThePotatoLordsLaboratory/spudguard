@@ -12,8 +12,8 @@ use maud::{Markup, html};
 use super::{line_mark, notice, safe_text};
 use crate::answers::{NOTE_CHARS, StoredAnswer, Wrong};
 use crate::logic::{Tone, format_time};
-use crate::owner_answer::{QuickRuling, Subject, resolve_quick_ruling, ruling_summary, ruling_why};
 use crate::operator::MAX_DEVICE_LABEL;
+use crate::owner_answer::{QuickRuling, Subject, resolve_quick_ruling, ruling_summary, ruling_why};
 use crate::phone::{Device, Via};
 
 /// The few words that say an answer is recorded and not counted.
@@ -206,11 +206,13 @@ pub fn quick_rulings(q: &QuickForms<'_>) -> Markup {
 /// The caption of Line 3's reason, wherever it is shown (Wave 34).
 pub const LINE3_WHY_CAPTION: &str = "Why (Line 3's words \u{2014} it may be wrong)";
 /// What Line 3's ruling is, under its prompt on Needs you.
-pub const LINE3_WATCH_ONLY: &str = "Watch-only advice \u{2014} nothing was blocked or changed. You can override it in one tap.";
+pub const LINE3_WATCH_ONLY: &str =
+    "Watch-only advice \u{2014} nothing was blocked or changed. You can override it in one tap.";
 /// What Line 3's ruling is, under its prompt on a case page, above the rulings.
 pub const LINE3_WATCH_ONLY_CASE: &str = "Watch-only advice \u{2014} tap any ruling below to override.";
 /// What Line 3's ruling is, under its prompt, for a visitor who has no ruling buttons with it.
-pub const LINE3_WATCH_ONLY_SIGNED_OUT: &str = "Watch-only advice \u{2014} nothing was blocked or changed. A ruling of yours replaces it.";
+pub const LINE3_WATCH_ONLY_SIGNED_OUT: &str =
+    "Watch-only advice \u{2014} nothing was blocked or changed. A ruling of yours replaces it.";
 /// Where a case page's Line 3 prompt is (`/cases/<id>#line3-decision`).
 pub const LINE3_DECISION_ANCHOR: &str = "line3-decision";
 
@@ -272,7 +274,12 @@ pub const RULING_PRIORITY: &str = "Your ruling takes priority.";
 /// reads in one order: the verdict as its headline (the one part announced, `role="status"`,
 /// buttons never inside it), Line 3's reason under it, who and when, then that a person's ruling
 /// takes priority; the buttons follow.
-pub fn line3_prompt_at(standing: &StoredAnswer, place: PromptPlace<'_>, overrides: Option<Markup>, now: Option<f64>) -> Markup {
+pub fn line3_prompt_at(
+    standing: &StoredAnswer,
+    place: PromptPlace<'_>,
+    overrides: Option<Markup>,
+    now: Option<f64>,
+) -> Markup {
     let (label, line3) = ruling_summary(standing);
     let case_href = match place {
         PromptPlace::NeedsYou(case_id) => Some(format!("/cases/{case_id}")),
@@ -287,7 +294,9 @@ pub fn line3_prompt_at(standing: &StoredAnswer, place: PromptPlace<'_>, override
     let by = standing.actor.strip_prefix(crate::answers::ADVISORY_PREFIX).filter(|m| !m.is_empty()).unwrap_or("model");
     let heading = html! { "Line 3 decided: " strong { (label) } };
     let when = match now {
-        Some(now) if now >= standing.at as f64 => format!("{} ago", crate::qol::age_words((now - standing.at as f64) as u64)),
+        Some(now) if now >= standing.at as f64 => {
+            format!("{} ago", crate::qol::age_words((now - standing.at as f64) as u64))
+        }
         _ => format_time(Some(standing.at as f64)),
     };
     let body = html! {
@@ -329,8 +338,12 @@ pub fn counting_words(c: crate::checks_reading::Counting) -> &'static str {
     use crate::checks_reading::Counting;
     match c {
         Counting::NotSaid => NOT_COUNTED,
-        Counting::NotCounted => "Recorded. A \"right\" is not counted towards a closing going live until you say so; a \"wrong\" saying it needed you always counts against that kind of closing.",
-        Counting::Counted => "Recorded and counted: on a case the daily sample picked, a \"right\" counts towards that kind of closing; a \"wrong\" saying it needed you always counts against it. Nothing leaves practice without your decision.",
+        Counting::NotCounted => {
+            "Recorded. A \"right\" is not counted towards a closing going live until you say so; a \"wrong\" saying it needed you always counts against that kind of closing."
+        }
+        Counting::Counted => {
+            "Recorded and counted: on a case the daily sample picked, a \"right\" counts towards that kind of closing; a \"wrong\" saying it needed you always counts against it. Nothing leaves practice without your decision."
+        }
     }
 }
 
@@ -351,7 +364,11 @@ pub fn answer_part(offer: &Offer<'_>, recorded: Option<&Recorded<'_>>) -> Markup
 }
 
 /// [`answer_part`], saying what the answer does to counting as the manager says.
-pub fn answer_part_counted(offer: &Offer<'_>, recorded: Option<&Recorded<'_>>, counting: crate::checks_reading::Counting) -> Markup {
+pub fn answer_part_counted(
+    offer: &Offer<'_>,
+    recorded: Option<&Recorded<'_>>,
+    counting: crate::checks_reading::Counting,
+) -> Markup {
     answer_part_quick(offer, recorded, counting, None)
 }
 
@@ -372,7 +389,13 @@ pub fn answer_part_quick(
     let prompt = match recorded {
         Some(Recorded::Read(list)) => crate::answers::ruling_of(list)
             .filter(|standing| crate::answers::is_advisory_actor(&standing.actor))
-            .map(|standing| line3_prompt(standing, PromptPlace::Case { can_rule: quick.is_some() && matches!(offer, Offer::Forms { .. }) }, None)),
+            .map(|standing| {
+                line3_prompt(
+                    standing,
+                    PromptPlace::Case { can_rule: quick.is_some() && matches!(offer, Offer::Forms { .. }) },
+                    None,
+                )
+            }),
         _ => None,
     };
     html! {
@@ -404,7 +427,12 @@ pub fn answer_part_quick(
 }
 
 /// "This was right" and "This was wrong", as before Wave 33.
-fn detailed_forms(subject: &Subject, csrf: &str, request_id: &str, counting: crate::checks_reading::Counting) -> Markup {
+fn detailed_forms(
+    subject: &Subject,
+    csrf: &str,
+    request_id: &str,
+    counting: crate::checks_reading::Counting,
+) -> Markup {
     html! {
         form.answer-form method="post" action="/answers" {
             (hidden_subject(subject, csrf, request_id))
@@ -457,7 +485,13 @@ pub fn wrong_step(subject: &Subject, csrf: &str, request_id: &str) -> Markup {
 
 /// [`wrong_step`], from a check card on Today (`today`: the answer goes back there) and saying
 /// what the answer does to counting.
-pub fn wrong_step_from(subject: &Subject, csrf: &str, request_id: &str, today: bool, counting: crate::checks_reading::Counting) -> Markup {
+pub fn wrong_step_from(
+    subject: &Subject,
+    csrf: &str,
+    request_id: &str,
+    today: bool,
+    counting: crate::checks_reading::Counting,
+) -> Markup {
     let choices = subject.wrong_choices();
     let (model, other): (Vec<Wrong>, Vec<Wrong>) = choices.iter().partition(|w| w.about_model());
     let radio = |w: Wrong, first: bool| {
@@ -612,10 +646,12 @@ impl Line3Outcome<'_> {
 }
 
 /// The words when a person has ruled on the case already.
-pub const LINE3_HUMAN_RULED: &str = "This case already has a person's ruling \u{2014} that ruling stands. Line 3's reading was not recorded.";
+pub const LINE3_HUMAN_RULED: &str =
+    "This case already has a person's ruling \u{2014} that ruling stands. Line 3's reading was not recorded.";
 
 /// The words when Line 3 could not decide.
-pub const LINE3_CANNOT_TELL: &str = "Line 3 could not decide on this case \u{2014} nothing was recorded. Please rule manually.";
+pub const LINE3_CANNOT_TELL: &str =
+    "Line 3 could not decide on this case \u{2014} nothing was recorded. Please rule manually.";
 
 /// The page body after "Ask Line 3 (Auto-decide)" recorded nothing, with the way back.
 pub fn line3_outcome(o: &Line3Outcome<'_>, case_id: &str) -> Markup {
@@ -646,7 +682,22 @@ pub fn line3_outcome(o: &Line3Outcome<'_>, case_id: &str) -> Markup {
 /// The sign-in part of Settings: who is signed in, until when, and the two sign-out buttons.
 /// `devices` are the sign-ins to list under it: `None` when nobody is signed in here, and
 /// `Some(None)` when they could not be read.
-pub fn settings_part(signed_in: Option<(&crate::phone::SignedIn, f64)>, answers: bool, devices: Option<Option<&[Device]>>) -> Markup {
+pub fn settings_part(
+    signed_in: Option<(&crate::phone::SignedIn, f64)>,
+    answers: bool,
+    devices: Option<Option<&[Device]>>,
+) -> Markup {
+    settings_part_with_qr(signed_in, answers, devices, None)
+}
+
+/// [`settings_part`], with an optional inline zero-JS SVG QR code for pairing another phone
+/// (URL only — never carries any ticket or secret).
+pub fn settings_part_with_qr(
+    signed_in: Option<(&crate::phone::SignedIn, f64)>,
+    answers: bool,
+    devices: Option<Option<&[Device]>>,
+    pairing_url: Option<&str>,
+) -> Markup {
     html! {
         section.card id="sign-in" aria-labelledby="sign-in-h" {
             h2 id="sign-in-h" { "Sign-in on this device" }
@@ -670,6 +721,28 @@ pub fn settings_part(signed_in: Option<(&crate::phone::SignedIn, f64)>, answers:
                         input type="hidden" name="csrf" value=(s.csrf.as_str());
                         p.fine { "Ends the sign-in of every device, this one too." }
                         button.button.wide type="submit" { "Sign out everywhere" }
+                    }
+                    @if let Some(url) = pairing_url {
+                        details.fold id="pair-phone-qr" {
+                            summary { "Pair another phone (QR)" }
+                            div.fold-body {
+                                @if let Some(qr_svg) = crate::qr::svg_markup(url, "Console sign-in page QR code") {
+                                    p.fine { "Scan to open this console's sign-in page on another phone. No ticket or secret is in the QR code." }
+                                    (qr_svg)
+                                } @else {
+                                    p.fine { "The sign-in URL is too long to encode as a compact QR code. Open it directly on your other phone:" }
+                                }
+                                p.fine { code.wrap { (url) } }
+                                p.fine { "Mint a one-use sign-in ticket on the manager over SSH: " code { "spudd console-ticket --config /etc/spudguard-shadow/console.toml --label \"Phone\"" } }
+                            }
+                        }
+                    } @else {
+                        details.fold id="pair-phone-qr" {
+                            summary { "Pair another phone" }
+                            div.fold-body {
+                                p.fine { "Cross-device phone pairing needs a reachable " code { "public_host" } " configured in " code { "console.toml" } ". Loopback addresses cannot be scanned from another phone." }
+                            }
+                        }
                     }
                     @if let Some(devices) = devices { (device_list(devices, s.csrf.as_str(), now, answers, s.may_answer(now))) }
                 }

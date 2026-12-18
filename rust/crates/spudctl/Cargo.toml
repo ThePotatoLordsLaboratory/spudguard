@@ -54,6 +54,9 @@ spud-wire.workspace = true
 spud-agent = { path = "../spud-agent" }
 spudd = { path = "../spudd" }
 rustls.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+flate2.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

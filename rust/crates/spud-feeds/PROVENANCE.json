@@ -921,6 +921,44 @@
    "writer_model_basis": "the coordinator's delegation record: the builder task that wrote the file ran on the Codex provider's gpt-6.2-sol, and its hand-back lists the file as new; no Claude session record shows a write of this path; the commit's trailer names the coordinator's model, which committed the work",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/firewall_log.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 52: multi-vendor firewall log parsers (OPNsense/pfSense filterlog, MikroTik, Linux netfilter)",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "e2d51158",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/otlp.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 54: bounded loopback-only OTLP/HTTP JSON log parser for AI agent telemetry",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "96e66d54",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

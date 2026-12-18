@@ -975,6 +975,46 @@
    "writer_model_basis": "recorded by the task that wrote the file",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/gateway_block.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 51: gateway-side dual-stack timed external IP blocklist planner",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "cb54079b",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/rpz.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "RFC 1035"
+   ],
+   "task": {
+    "name": "Wave 51: pure-Rust DNS RPZ and dnsmasq sinkhole zone generator",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "cb54079b",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

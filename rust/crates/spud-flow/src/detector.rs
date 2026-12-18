@@ -7,7 +7,9 @@
 //! exporter timestamps. Nothing here blocks traffic or touches the filesystem.
 
 use crate::error::FlowError;
-use crate::model::{Counter, FlowRecord, SamplingMeta, ScopedRate, format_mac, ip_protocol_name, normalize_ip, parse_mac};
+use crate::model::{
+    Counter, FlowRecord, SamplingMeta, ScopedRate, format_mac, ip_protocol_name, normalize_ip, parse_mac,
+};
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -74,6 +76,32 @@ pub struct DetectorConfig {
     pub rate_seconds: f64,
     /// Cap on tracked keys in every map.
     pub max_tracked: usize,
+    /// Approved internal DNS resolver addresses allowed to query upstream DNS / DoT / DoH.
+    /// Empty disables `rogue_dns_bypass`.
+    pub dns_servers: HashSet<IpAddr>,
+    /// Detect direct DoH (`443` to known public resolvers), DoT (`853`), and rogue external `53`
+    /// traffic bypassing local DNS servers (off by default for legacy parity).
+    pub detect_doh_dot_bypass: bool,
+    /// Detect low-and-slow periodic external C2 beaconing (off by default for legacy parity).
+    pub detect_c2_beaconing: bool,
+    /// Minimum consecutive regular inter-arrival intervals required before alerting `c2_beaconing`.
+    pub beacon_min_samples: usize,
+    /// Minimum inter-arrival interval (seconds) considered a periodic beacon.
+    pub beacon_min_interval_secs: f64,
+    /// Maximum inter-arrival interval (seconds) considered a periodic beacon.
+    pub beacon_max_interval_secs: f64,
+    /// Maximum coefficient of variation (`stddev / mean`) allowed for a periodic beacon (e.g. `0.12`).
+    pub beacon_max_cv: f64,
+}
+
+impl DetectorConfig {
+    /// Enable the Wave 51 network-hardening flow rules (`doh_dot_bypass`, `rogue_dns_bypass`, and
+    /// `c2_beaconing`) without altering any legacy thresholds.
+    pub fn with_network_hardening(mut self) -> Self {
+        self.detect_doh_dot_bypass = true;
+        self.detect_c2_beaconing = true;
+        self
+    }
 }
 
 impl Default for DetectorConfig {
@@ -103,6 +131,13 @@ impl Default for DetectorConfig {
             device_learn_seconds: 3600.0,
             rate_seconds: 3600.0,
             max_tracked: 4096,
+            dns_servers: HashSet::new(),
+            detect_doh_dot_bypass: false,
+            detect_c2_beaconing: false,
+            beacon_min_samples: 6,
+            beacon_min_interval_secs: 15.0,
+            beacon_max_interval_secs: 3600.0,
+            beacon_max_cv: 0.12,
         }
     }
 }
@@ -351,8 +386,8 @@ impl IntelLists {
             max_container_items: MAX_INTEL_IPS,
             ..spud_proto::strict::Limits::with_max_bytes(MAX_INTEL_BYTES)
         };
-        let f: IntelFile = spud_proto::strict::from_slice(bytes, &limits)
-            .map_err(|_| FlowError::Config("intel_invalid"))?;
+        let f: IntelFile =
+            spud_proto::strict::from_slice(bytes, &limits).map_err(|_| FlowError::Config("intel_invalid"))?;
         let mut ips = HashSet::new();
         for v in f.ips.iter().take(MAX_INTEL_IPS) {
             let ip: IpAddr = v.as_str().and_then(|s| s.parse().ok()).ok_or(FlowError::Config("intel_bad_ip"))?;
@@ -570,6 +605,91 @@ struct Uploads {
     last_scaled_at: Option<f64>,
 }
 
+/// Fixed-size ring of recent inter-arrival intervals for periodic C2 beacon detection (zero
+/// per-sample heap allocation).
+const BEACON_RING_CAP: usize = 10;
+
+#[derive(Clone, Copy, Debug)]
+struct BeaconRing {
+    last: f64,
+    intervals: [f64; BEACON_RING_CAP],
+    count: usize,
+    head: usize,
+}
+
+impl BeaconRing {
+    fn new(now: f64) -> Self {
+        Self { last: now, intervals: [0.0; BEACON_RING_CAP], count: 0, head: 0 }
+    }
+
+    fn push(&mut self, now: f64, min_gap: f64, max_gap: f64) {
+        let gap = now - self.last;
+        self.last = now;
+        if !(gap.is_finite() && gap >= min_gap && gap <= max_gap) {
+            if gap > max_gap || gap < 0.0 {
+                self.count = 0;
+                self.head = 0;
+            }
+            return;
+        }
+        if let Some(slot) = self.intervals.get_mut(self.head) {
+            *slot = gap;
+        }
+        self.head = (self.head + 1) % BEACON_RING_CAP;
+        self.count = (self.count + 1).min(BEACON_RING_CAP);
+    }
+
+    /// True when at least `min_samples` recent gaps show tight periodicity (`stddev / mean <= max_cv`).
+    fn is_periodic(&self, min_samples: usize, max_cv: f64) -> bool {
+        let needed = min_samples.clamp(3, BEACON_RING_CAP);
+        if self.count < needed {
+            return false;
+        }
+        let n = self.count as f64;
+        let sum: f64 = self.intervals.iter().take(self.count).copied().sum();
+        let mean = sum / n;
+        if !mean.is_finite() || mean <= 0.0 {
+            return false;
+        }
+        let var: f64 = self.intervals.iter().take(self.count).map(|&x| (x - mean) * (x - mean)).sum::<f64>() / n;
+        let cv = var.sqrt() / mean;
+        cv.is_finite() && cv <= max_cv
+    }
+}
+
+/// True for well-known public DNS-over-HTTPS / DNS-over-TLS resolver IPs (Cloudflare, Google,
+/// Quad9, OpenDNS, AdGuard, NextDNS).
+pub fn is_known_public_doh_dot_ip(ip: IpAddr) -> bool {
+    match normalize_ip(ip) {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            matches!(
+                o,
+                [1, 1, 1, 1]
+                    | [1, 0, 0, 1]
+                    | [8, 8, 8, 8]
+                    | [8, 8, 4, 4]
+                    | [9, 9, 9, 9]
+                    | [149, 112, 112, 112]
+                    | [208, 67, 222, 222]
+                    | [208, 67, 220, 220]
+                    | [94, 140, 14, 14]
+                    | [94, 140, 15, 15]
+                    | [45, 90, 28, _]
+                    | [45, 90, 30, _]
+            )
+        }
+        IpAddr::V6(v6) => matches!(
+            v6.segments(),
+            [0x2606, 0x4700, 0x4700, 0, 0, 0, 0, 0x1111 | 0x1001]
+                | [0x2001, 0x4860, 0x4860, 0, 0, 0, 0, 0x8888 | 0x8844]
+                | [0x2620, 0x00fe, 0, 0, 0, 0, 0, 0x00fe | 0x0009]
+                | [0x2620, 0x0119, 0x0035 | 0x0053, 0, 0, 0, 0, 0x0035 | 0x0053]
+                | [0x2a10, 0x50c0, 0, 0, 0, 0, 0, 0x0ad1 | 0x0ad2]
+        ),
+    }
+}
+
 /// Flows with an unavailable byte count for one source, in slots.
 struct UploadGaps {
     ring: SlotRing,
@@ -590,7 +710,11 @@ fn apart(now: f64, t: f64) -> f64 {
 }
 
 /// Remove `n` entries with the smallest `last` value.
-fn evict_oldest<K: Clone + std::hash::Hash + Eq, V>(map: &mut HashMap<K, V>, n: usize, last: impl Fn(&V) -> f64) -> u64 {
+fn evict_oldest<K: Clone + std::hash::Hash + Eq, V>(
+    map: &mut HashMap<K, V>,
+    n: usize,
+    last: impl Fn(&V) -> f64,
+) -> u64 {
     if n == 0 || map.is_empty() {
         return 0;
     }
@@ -653,6 +777,7 @@ pub struct Detector {
     horizontal: HashMap<(IpAddr, u16), Track<IpAddr>>,
     uploads: HashMap<IpAddr, Uploads>,
     upload_gaps: HashMap<IpAddr, UploadGaps>,
+    beacons: HashMap<(IpAddr, IpAddr, u16), BeaconRing>,
     upload_gap_flows: u64,
     upload_gap_dropped: u64,
     intel: IntelLists,
@@ -697,11 +822,8 @@ impl Detector {
         let st = state.unwrap_or(DetectorState { started: now, device_started: now, ..Default::default() });
         let mut macs: HashSet<[u8; 6]> = st.known_macs.iter().filter_map(|m| parse_mac(m)).collect();
         macs.extend(known_macs.into_iter().filter_map(parse_mac));
-        let admin_paths = st
-            .admin_paths
-            .iter()
-            .filter_map(|(s, d, p)| Some((s.parse().ok()?, d.parse().ok()?, *p)))
-            .collect();
+        let admin_paths =
+            st.admin_paths.iter().filter_map(|(s, d, p)| Some((s.parse().ok()?, d.parse().ok()?, *p))).collect();
         Detector {
             cfg,
             net_ids,
@@ -722,6 +844,7 @@ impl Detector {
             horizontal: HashMap::new(),
             uploads: HashMap::new(),
             upload_gaps: HashMap::new(),
+            beacons: HashMap::new(),
             upload_gap_flows: 0,
             upload_gap_dropped: 0,
             intel: IntelLists::default(),
@@ -778,7 +901,12 @@ impl Detector {
             self.admin_paths.iter().map(|(s, d, p)| (s.to_string(), d.to_string(), *p)).collect();
         paths.sort();
         paths.truncate(MAX_LEARNED);
-        DetectorState { started: self.started, device_started: self.device_started, known_macs: macs, admin_paths: paths }
+        DetectorState {
+            started: self.started,
+            device_started: self.device_started,
+            known_macs: macs,
+            admin_paths: paths,
+        }
     }
 
     /// Select the health projection when assembling a new detector, before its first observation.
@@ -885,7 +1013,15 @@ impl Detector {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn emit(&mut self, now: f64, kind: &'static str, src: IpAddr, key: String, out: &mut Vec<Alert>, fill: impl FnOnce(&mut Alert)) {
+    fn emit(
+        &mut self,
+        now: f64,
+        kind: &'static str,
+        src: IpAddr,
+        key: String,
+        out: &mut Vec<Alert>,
+        fill: impl FnOnce(&mut Alert),
+    ) {
         let mark: Mark = (kind, src, key);
         let rate = self.cfg.rate_seconds;
         if let Some(t) = self.last_alert.get(&mark)
@@ -1092,6 +1228,30 @@ impl Detector {
                     a.dstport = Some(dport);
                 });
             }
+            if self.cfg.detect_doh_dot_bypass && tcp_udp && !self.cfg.dns_servers.contains(&src) {
+                if dport == 853 || (dport == 443 && is_known_public_doh_dot_ip(dst)) {
+                    let d = dst.to_string();
+                    self.emit(now, "doh_dot_bypass", src, format!("{dst}:{dport}"), &mut out, |a| {
+                        a.dstip = Some(d);
+                        a.dstport = Some(dport);
+                    });
+                } else if dport == 53 && !self.cfg.dns_servers.is_empty() {
+                    let d = dst.to_string();
+                    self.emit(now, "rogue_dns_bypass", src, format!("{dst}:53"), &mut out, |a| {
+                        a.dstip = Some(d);
+                        a.dstport = Some(53);
+                    });
+                }
+            }
+            if self.cfg.detect_c2_beaconing
+                && tcp_udp
+                && dport != 0
+                && dport != 53
+                && dport != 123
+                && !self.cfg.dns_servers.contains(&src)
+            {
+                self.record_beacon(src, dst, dport, now, &mut out);
+            }
             if !bytes_available {
                 self.record_upload_gap(src, now);
             }
@@ -1121,7 +1281,11 @@ impl Detector {
             }
         }
         let slot = slot_of(now, slot_width(window));
-        self.upload_gaps.entry(src).or_insert_with(|| UploadGaps { ring: SlotRing::new(slot, now) }).ring.add(slot, now, 1);
+        self.upload_gaps
+            .entry(src)
+            .or_insert_with(|| UploadGaps { ring: SlotRing::new(slot, now) })
+            .ring
+            .add(slot, now, 1);
     }
 
     /// Add `size` bytes, scaled by `rate` (review F8: a 1-in-N exporter shows about 1/N of the bytes).
@@ -1162,6 +1326,39 @@ impl Detector {
             self.emit(now, "large_upload", src, "hour".to_owned(), out, |a| {
                 a.bytes_last_hour = Some(total);
                 a.sampling_rate = scaled_rate;
+            });
+        }
+    }
+
+    fn record_beacon(&mut self, src: IpAddr, dst: IpAddr, dport: u16, now: f64, out: &mut Vec<Alert>) {
+        let key = (src, dst, dport);
+        let cap = self.cfg.max_tracked;
+        let max_gap = self.cfg.beacon_max_interval_secs.max(1.0);
+        if !self.beacons.contains_key(&key) && self.beacons.len() >= cap {
+            self.beacons.retain(|_, b| apart(now, b.last) <= max_gap * 2.0);
+            if self.beacons.len() >= cap {
+                let n = eviction_batch(self.beacons.len() + 1, cap);
+                self.evictions += evict_oldest(&mut self.beacons, n, |b| b.last);
+            }
+        }
+        let min_gap = self.cfg.beacon_min_interval_secs;
+        let min_samples = self.cfg.beacon_min_samples;
+        let max_cv = self.cfg.beacon_max_cv;
+        let triggered = match self.beacons.get_mut(&key) {
+            Some(ring) => {
+                ring.push(now, min_gap, max_gap);
+                ring.is_periodic(min_samples, max_cv)
+            }
+            None => {
+                self.beacons.insert(key, BeaconRing::new(now));
+                false
+            }
+        };
+        if triggered {
+            let d = dst.to_string();
+            self.emit(now, "c2_beaconing", src, format!("{dst}:{dport}"), out, |a| {
+                a.dstip = Some(d);
+                a.dstport = Some(dport);
             });
         }
     }
@@ -1289,7 +1486,8 @@ mod tests {
     #[test]
     fn test_untrusted_device_admin_port() {
         let mut d = det();
-        let (k, out) = kinds(&mut d, &[f("192.0.2.148", "198.51.100.11", 22), f("192.0.2.148", "198.51.100.11", 22)], T0, 0.1);
+        let (k, out) =
+            kinds(&mut d, &[f("192.0.2.148", "198.51.100.11", 22), f("192.0.2.148", "198.51.100.11", 22)], T0, 0.1);
         assert_eq!(k, vec!["untrusted_admin_attempt"]); // rate limited
         assert_eq!(out[0].dstport, Some(22));
         assert_eq!(out[0].src_network, "IoT");
@@ -1315,7 +1513,8 @@ mod tests {
     #[test]
     fn test_admin_workstations_and_same_network_are_quiet() {
         let mut d = det();
-        let (k, _) = kinds(&mut d, &[f("192.0.2.10", "198.51.100.11", 8006), f("198.51.100.11", "198.51.100.13", 22)], T0, 0.1);
+        let (k, _) =
+            kinds(&mut d, &[f("192.0.2.10", "198.51.100.11", 8006), f("198.51.100.11", "198.51.100.13", 22)], T0, 0.1);
         assert!(k.is_empty());
     }
 
@@ -1336,15 +1535,18 @@ mod tests {
     fn test_upload_threshold_is_strictly_greater() {
         let mut d = det();
         let gib3 = 3 * 1024 * 1024 * 1024;
-        let (k, _) = kinds(&mut d, &[flow("192.0.2.50", "8.8.8.8", 443, gib3, "aa:bb:cc:00:00:01", FlowProto::Tcp)], T0, 0.1);
+        let (k, _) =
+            kinds(&mut d, &[flow("192.0.2.50", "8.8.8.8", 443, gib3, "aa:bb:cc:00:00:01", FlowProto::Tcp)], T0, 0.1);
         assert!(k.is_empty());
-        let (k, _) = kinds(&mut d, &[flow("192.0.2.50", "8.8.8.8", 443, 1, "aa:bb:cc:00:00:01", FlowProto::Tcp)], T0 + 1.0, 0.1);
+        let (k, _) =
+            kinds(&mut d, &[flow("192.0.2.50", "8.8.8.8", 443, 1, "aa:bb:cc:00:00:01", FlowProto::Tcp)], T0 + 1.0, 0.1);
         assert_eq!(k, vec!["large_upload"]);
         // outside the hour window the old bytes no longer count: they leave within one slot (a
         // sixtieth of the window) after the window, never before it
         let mut d = det();
         d.observe(&flow("192.0.2.50", "8.8.8.8", 443, gib3, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0);
-        let a = d.observe(&flow("192.0.2.50", "8.8.8.8", 443, 1, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0 + 3600.0 + 60.0);
+        let a =
+            d.observe(&flow("192.0.2.50", "8.8.8.8", 443, 1, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0 + 3600.0 + 60.0);
         assert!(a.is_empty());
         // at exactly the window edge the old entry is still retained (`>` comparison)
         let mut d = det();
@@ -1361,7 +1563,12 @@ mod tests {
         let (k, out) = kinds(&mut d, &[flow("192.0.2.77", "1.1.1.1", 443, 100, m1, FlowProto::Tcp)], T0, 0.1);
         assert_eq!(k, vec!["new_device"]);
         assert_eq!(out[0].mac.as_deref(), Some(m1));
-        let (k, _) = kinds(&mut d, &[flow("198.51.100.100", "1.1.1.1", 443, 100, "de:ad:be:ef:00:02", FlowProto::Tcp)], T0 + 10.0, 0.1);
+        let (k, _) = kinds(
+            &mut d,
+            &[flow("198.51.100.100", "1.1.1.1", 443, 100, "de:ad:be:ef:00:02", FlowProto::Tcp)],
+            T0 + 10.0,
+            0.1,
+        );
         assert_eq!(k, vec!["new_device_sensitive"]);
         let (k, _) = kinds(&mut d, &[flow("192.0.2.77", "1.1.1.1", 443, 100, m1, FlowProto::Tcp)], T0 + 20.0, 0.1);
         assert!(k.is_empty(), "now known");
@@ -1371,7 +1578,8 @@ mod tests {
     #[test]
     fn test_new_devices_during_learning_are_absorbed() {
         let mut d = Detector::new(crate::site::testing::detector_config(), [], T0, None);
-        let (k, _) = kinds(&mut d, &[flow("192.0.2.77", "1.1.1.1", 443, 100, "de:ad:be:ef:00:09", FlowProto::Tcp)], T0, 0.1);
+        let (k, _) =
+            kinds(&mut d, &[flow("192.0.2.77", "1.1.1.1", 443, 100, "de:ad:be:ef:00:09", FlowProto::Tcp)], T0, 0.1);
         assert!(k.is_empty());
         assert!(d.snapshot().known_macs.contains(&"de:ad:be:ef:00:09".to_owned()));
     }
@@ -1392,7 +1600,12 @@ mod tests {
         let (k, _) = kinds(&mut d, &[flow("192.0.2.77", "1.1.1.1", 443, 100, m, FlowProto::Tcp)], T0 + 20.0, 0.1);
         assert!(k.is_empty(), "now known");
         // a device already known from the controller's list stays unreported
-        let (k, _) = kinds(&mut d, &[flow("192.0.2.78", "1.1.1.1", 443, 100, "aa:bb:cc:00:00:01", FlowProto::Tcp)], T0 + 30.0, 0.1);
+        let (k, _) = kinds(
+            &mut d,
+            &[flow("192.0.2.78", "1.1.1.1", 443, 100, "aa:bb:cc:00:00:01", FlowProto::Tcp)],
+            T0 + 30.0,
+            0.1,
+        );
         assert!(k.is_empty(), "known from the list");
     }
 
@@ -1400,13 +1613,20 @@ mod tests {
     #[test]
     fn test_gateway_external_and_malformed_ignored() {
         let mut d = det();
-        assert!(d.observe(&flow("192.0.2.1", "198.51.100.11", 22, 100, "02:00:5e:00:53:c8", FlowProto::Tcp), T0).is_empty());
+        assert!(
+            d.observe(&flow("192.0.2.1", "198.51.100.11", 22, 100, "02:00:5e:00:53:c8", FlowProto::Tcp), T0).is_empty()
+        );
         assert!(d.observe(&f("104.18.32.47", "192.0.2.10", 443), T0).is_empty());
         // gateway exclusion is by the site's exact list, not by the last octet or a string suffix
         let a = d.observe(&f("192.0.2.139", "198.51.100.11", 22), T0);
         assert_eq!(a.len(), 1);
         // malformed lines never reach observe: they are refused by the typed parser
-        for bad in [&b"{\"src_addr\":null}"[..], b"not json", b"[1]", br#"{"src_addr":"192.0.2.130","dst_addr":"198.51.100.11","dst_port":"x"}"#] {
+        for bad in [
+            &b"{\"src_addr\":null}"[..],
+            b"not json",
+            b"[1]",
+            br#"{"src_addr":"192.0.2.130","dst_addr":"198.51.100.11","dst_port":"x"}"#,
+        ] {
             assert!(DetectorFlow::parse_json_line(bad).is_none());
         }
     }
@@ -1432,11 +1652,17 @@ mod tests {
     #[test]
     fn a_noisy_source_does_not_erase_another_sources_scan_count() {
         let mut d = det();
-        let (k, _) = kinds(&mut d, &(1001..=1030).map(|p| f("198.51.100.30", "192.0.2.20", p)).collect::<Vec<_>>(), T0, 0.01);
+        let (k, _) =
+            kinds(&mut d, &(1001..=1030).map(|p| f("198.51.100.30", "192.0.2.20", p)).collect::<Vec<_>>(), T0, 0.01);
         assert!(k.is_empty());
         let noisy: Vec<_> = (1..=5000u32).map(|i| f("192.0.2.50", &format!("2001:db8:50::{i:x}"), 443)).collect();
         kinds(&mut d, &noisy, T0 + 1.0, 0.001);
-        let (k, _) = kinds(&mut d, &(1031..=1040).map(|p| f("198.51.100.30", "192.0.2.20", p)).collect::<Vec<_>>(), T0 + 10.0, 0.01);
+        let (k, _) = kinds(
+            &mut d,
+            &(1031..=1040).map(|p| f("198.51.100.30", "192.0.2.20", p)).collect::<Vec<_>>(),
+            T0 + 10.0,
+            0.01,
+        );
         assert!(k.contains(&"vertical_scan"), "the quiet source's 30 ports were kept: {k:?}");
         assert!(d.tracked().0 <= d.cfg.max_tracked);
     }
@@ -1454,7 +1680,8 @@ mod tests {
         let (k, _) = kinds(&mut d, &[flow], T0, 0.1);
         // The record's own MAC is unknown to the example site, so `new_device` fires as well.
         assert_eq!(k, ["new_device", "untrusted_admin_attempt"]);
-        let line = br#"{"src_addr":"::ffff:192.0.2.148","dst_addr":"::ffff:198.51.100.11","dst_port":22,"proto":"TCP"}"#;
+        let line =
+            br#"{"src_addr":"::ffff:192.0.2.148","dst_addr":"::ffff:198.51.100.11","dst_port":22,"proto":"TCP"}"#;
         assert_eq!(DetectorFlow::parse_json_line(line).unwrap().src.to_string(), "192.0.2.148");
     }
 
@@ -1483,7 +1710,11 @@ mod tests {
         let mut d = det();
         let doc = br#"{"ips":["93.184.216.9"],"networks":["104.18.0.0/16"],"fetched_at":1}"#;
         assert!(d.load_intel(doc, T0));
-        let flows = [f("192.0.2.50", "93.184.216.9", 443), f("192.0.2.132", "104.18.32.7", 80), f("192.0.2.50", "8.8.8.8", 443)];
+        let flows = [
+            f("192.0.2.50", "93.184.216.9", 443),
+            f("192.0.2.132", "104.18.32.7", 80),
+            f("192.0.2.50", "8.8.8.8", 443),
+        ];
         let (k, out) = kinds(&mut d, &flows, T0, 0.1);
         assert_eq!(k, vec!["threat_intel_contact", "threat_intel_contact"]);
         assert_eq!(out.iter().map(|o| o.list.unwrap()).collect::<Vec<_>>(), vec!["c2_ip", "drop_network"]);
@@ -1746,7 +1977,10 @@ mod tests {
         let as_str = br#"{"src_addr":"192.0.2.178","dst_addr":"8.8.8.8","dst_port":"22","bytes":"5"}"#;
         assert_eq!(DetectorFlow::parse_json_line(as_str).unwrap().dst_port, 22);
         assert!(DetectorFlow::parse_json_line(br#"{"src_addr":"192.0.2.178","dst_addr":"nope"}"#).is_none());
-        assert!(DetectorFlow::parse_json_line(br#"{"src_addr":"192.0.2.178","dst_addr":"8.8.8.8","dst_port":70000}"#).is_none());
+        assert!(
+            DetectorFlow::parse_json_line(br#"{"src_addr":"192.0.2.178","dst_addr":"8.8.8.8","dst_port":70000}"#)
+                .is_none()
+        );
         let big = vec![b' '; MAX_LINE_BYTES + 1];
         assert!(DetectorFlow::parse_json_line(&big).is_none());
     }
@@ -1792,7 +2026,10 @@ mod tests {
             let src = format!("192.0.2.{}", 129 + (i % 60));
             let dst = format!("198.51.100.{}", 2 + (i / 250) + (i % 7));
             d.observe(&f(&src, &dst, (1 + i % 1000) as u16), T0 + f64::from(i) * 0.001);
-            d.observe(&flow(&src, &format!("93.184.{}.{}", i % 250, i % 200), 443, 10, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0 + f64::from(i) * 0.001);
+            d.observe(
+                &flow(&src, &format!("93.184.{}.{}", i % 250, i % 200), 443, 10, "aa:bb:cc:00:00:01", FlowProto::Tcp),
+                T0 + f64::from(i) * 0.001,
+            );
             d.observe(&f(&src, "198.51.100.9", 22), T0 + f64::from(i) * 0.001);
         }
         let (v, h, u, a) = d.tracked();
@@ -1840,7 +2077,11 @@ mod tests {
         assert!(d.tracked().2 <= 64);
         assert!(d.health(T0 + 20.0).evictions > 0);
         let a = upload(&mut d, "192.0.2.50", 2 * GIB, Counter::Measured(2 * GIB), T0 + 30.0);
-        assert_eq!(a.iter().map(|a| a.bytes_last_hour).collect::<Vec<_>>(), [Some(4 * GIB)], "the first 2 GiB were kept");
+        assert_eq!(
+            a.iter().map(|a| a.bytes_last_hour).collect::<Vec<_>>(),
+            [Some(4 * GIB)],
+            "the first 2 GiB were kept"
+        );
     }
 
     /// Clock steps: forward past the window clears the source; back re-anchors the ring and keeps its
@@ -1977,7 +2218,18 @@ mod tests {
             let alerts = det().observe_record(&r, T0);
             assert_eq!(alerts.len(), 1);
             let v = serde_json::to_value(&alerts[0]).unwrap();
-            for key in ["srcport", "dstport", "proto", "proto_num", "bytes", "packets", "direction", "tcp_flags", "in_if", "out_if"] {
+            for key in [
+                "srcport",
+                "dstport",
+                "proto",
+                "proto_num",
+                "bytes",
+                "packets",
+                "direction",
+                "tcp_flags",
+                "in_if",
+                "out_if",
+            ] {
                 assert!(v.get(key).is_none(), "unexpected {key} in {v}");
             }
         }
@@ -2014,7 +2266,10 @@ mod tests {
     fn missing_counts_leave_the_total_unchanged_and_mark_it_a_lower_bound() {
         let mut d = det();
         let src: IpAddr = "192.0.2.50".parse().unwrap();
-        assert!(upload(&mut d, "192.0.2.50", 0, Counter::Unavailable, T0).is_empty(), "no alert from a missing count alone");
+        assert!(
+            upload(&mut d, "192.0.2.50", 0, Counter::Unavailable, T0).is_empty(),
+            "no alert from a missing count alone"
+        );
         let e = d.upload_evidence(src, T0);
         assert_eq!((e.bytes_in_window, e.unavailable_flows, e.last_unavailable_at), (0, 1, Some(T0)));
         assert!(e.is_lower_bound(), "a zero built from missing counts is not a clean zero");
@@ -2052,7 +2307,8 @@ mod tests {
         assert!(!line.contains("unavailable") && !line.contains("lower"), "the alert line has no new keys");
         // The same traffic through `observe` gives the same alert.
         let mut plain = det();
-        let b = plain.observe(&flow("192.0.2.50", "8.8.8.8", 443, 4 * GIB, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0 + 60.0);
+        let b =
+            plain.observe(&flow("192.0.2.50", "8.8.8.8", 443, 4 * GIB, "aa:bb:cc:00:00:01", FlowProto::Tcp), T0 + 60.0);
         assert_eq!(a, b);
     }
 
@@ -2145,7 +2401,8 @@ mod tests {
                 upload(&mut d, src, 0, Counter::Unavailable, T0 + f64::from(i));
             }
         }
-        let rows: Vec<String> = d.upload_gaps(T0 + 5.0).iter().map(|(ip, e)| format!("{ip}={}", e.unavailable_flows)).collect();
+        let rows: Vec<String> =
+            d.upload_gaps(T0 + 5.0).iter().map(|(ip, e)| format!("{ip}={}", e.unavailable_flows)).collect();
         assert_eq!(rows, ["192.0.2.61=3", "192.0.2.62=3", "192.0.2.60=1"]);
     }
 
@@ -2191,10 +2448,15 @@ mod tests {
         assert_eq!(h.sink().0.iter().find(|a| a.defense_flow_type == "large_upload").unwrap().sampling_rate, None);
         assert_eq!(h.detector().health(T0).sampled_flows, 0);
         // JSON lines carry GoFlow2's `sampling_rate`; absent or 0 means unsampled.
-        let line = |extra: &str| format!(r#"{{"src_addr":"192.0.2.50","dst_addr":"8.8.8.8","dst_port":443,"bytes":5{extra}}}"#);
+        let line = |extra: &str| {
+            format!(r#"{{"src_addr":"192.0.2.50","dst_addr":"8.8.8.8","dst_port":443,"bytes":5{extra}}}"#)
+        };
         assert_eq!(DetectorFlow::parse_json_line(line("").as_bytes()).unwrap().sampling_rate, 1);
         assert_eq!(DetectorFlow::parse_json_line(line(r#","sampling_rate":0"#).as_bytes()).unwrap().sampling_rate, 1);
-        assert_eq!(DetectorFlow::parse_json_line(line(r#","sampling_rate":100"#).as_bytes()).unwrap().sampling_rate, 100);
+        assert_eq!(
+            DetectorFlow::parse_json_line(line(r#","sampling_rate":100"#).as_bytes()).unwrap().sampling_rate,
+            100
+        );
         assert!(DetectorFlow::parse_json_line(line(r#","sampling_rate":"x""#).as_bytes()).is_none());
     }
 
@@ -2219,5 +2481,54 @@ mod tests {
         rec.byte_count = Counter::Measured(0);
         h.record(&rec).unwrap();
         assert_eq!(h.detector().upload_evidence(rec.src_addr, T0).unavailable_flows, 1, "a measured zero adds none");
+    }
+
+    #[test]
+    fn detects_hardcoded_doh_dot_rogue_dns_and_periodic_c2_beaconing() {
+        let mut cfg = crate::site::testing::detector_config().with_network_hardening();
+        cfg.dns_servers.insert("192.0.2.53".parse().unwrap());
+        let mut d = Detector::new(cfg, [], T0, None);
+
+        // Hardcoded DoH IP (1.1.1.1:443) and DoT (:853) and rogue external :53 from a client alert.
+        let doh = d.observe(&flow("192.0.2.50", "1.1.1.1", 443, 500, "02:00:5e:00:53:01", FlowProto::Tcp), T0);
+        assert!(doh.iter().any(|a| a.defense_flow_type == "doh_dot_bypass"), "{doh:?}");
+        let dot = d.observe(&flow("192.0.2.50", "9.9.9.9", 853, 500, "02:00:5e:00:53:01", FlowProto::Tcp), T0 + 1.0);
+        assert!(dot.iter().any(|a| a.defense_flow_type == "doh_dot_bypass"), "{dot:?}");
+        let rogue = d.observe(&flow("192.0.2.50", "8.8.4.4", 53, 120, "02:00:5e:00:53:01", FlowProto::Udp), T0 + 2.0);
+        assert!(rogue.iter().any(|a| a.defense_flow_type == "rogue_dns_bypass"), "{rogue:?}");
+
+        // The approved internal DNS server (192.0.2.53) is allowed to query upstream DoT/DoH/53.
+        assert!(
+            d.observe(&flow("192.0.2.53", "1.1.1.1", 443, 500, "02:00:5e:00:53:02", FlowProto::Tcp), T0 + 3.0)
+                .is_empty()
+        );
+        assert!(
+            d.observe(&flow("192.0.2.53", "8.8.4.4", 53, 120, "02:00:5e:00:53:02", FlowProto::Udp), T0 + 4.0)
+                .is_empty()
+        );
+
+        // Low-and-slow periodic C2 beacon (~60s interval, tiny jitter) alerts on the 7th packet (6 intervals).
+        let mut beacon_alerts = Vec::new();
+        let mut t = T0 + 100.0;
+        for jitter in [0.0, 60.0, 61.0, 59.0, 60.5, 60.0, 59.5] {
+            t += jitter;
+            beacon_alerts
+                .extend(d.observe(&flow("192.0.2.60", "8.8.4.4", 4444, 180, "02:00:5e:00:53:03", FlowProto::Tcp), t));
+        }
+        assert!(beacon_alerts.iter().any(|a| a.defense_flow_type == "c2_beaconing"), "{beacon_alerts:?}");
+
+        // High-jitter human browsing does NOT alert c2_beaconing, nor does NTP port 123.
+        let mut t_human = T0 + 100.0;
+        for gap in [0.0, 20.0, 140.0, 35.0, 400.0, 18.0, 95.0, 250.0] {
+            t_human += gap;
+            let a = d.observe(&flow("192.0.2.61", "8.8.4.4", 443, 1200, "02:00:5e:00:53:04", FlowProto::Tcp), t_human);
+            assert!(!a.iter().any(|x| x.defense_flow_type == "c2_beaconing"), "{a:?}");
+        }
+        let mut t_ntp = T0 + 100.0;
+        for _ in 0..8 {
+            t_ntp += 64.0;
+            let a = d.observe(&flow("192.0.2.62", "8.8.4.4", 123, 96, "02:00:5e:00:53:05", FlowProto::Udp), t_ntp);
+            assert!(!a.iter().any(|x| x.defense_flow_type == "c2_beaconing"), "{a:?}");
+        }
     }
 }

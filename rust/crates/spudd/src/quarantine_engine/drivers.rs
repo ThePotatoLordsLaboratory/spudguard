@@ -110,18 +110,20 @@ pub struct ProviderSafetyCapabilities {
 pub fn provider_safety_capabilities(host: &NetworkHostConfig) -> ProviderSafetyCapabilities {
     let route = route_of(&host.endpoint).ok();
     let http = matches!(route, Some(Route::Http(_)));
+    let ssh = matches!(route, Some(Route::Ssh(_)));
     let (native_expiry, hatch) = match host.kind {
         // `address-list` entries carry the lease as their router-side timeout.
         NetworkHostKind::Mikrotik => (http, false),
         // One atomic `nft -f` script: the timed set element and the manager's accept rules.
         NetworkHostKind::LinuxNftables => (!http, !http),
+        // OpenWrt over SSH runs the same kernel-timed `nft -f` script (`fw4`); HTTP `ubus`
+        // depends on the site's rpcd plugin.
+        NetworkHostKind::Openwrt => (ssh, ssh),
         // The API route adds the manager's rules, then checks them and the policy.
         NetworkHostKind::Proxmox => (false, http),
-        NetworkHostKind::Unifi
-        | NetworkHostKind::Opnsense
-        | NetworkHostKind::Pfsense
-        | NetworkHostKind::Openwrt
-        | NetworkHostKind::Webhook => (false, false),
+        NetworkHostKind::Unifi | NetworkHostKind::Opnsense | NetworkHostKind::Pfsense | NetworkHostKind::Webhook => {
+            (false, false)
+        }
     };
     ProviderSafetyCapabilities { native_expiry, verified_manager_escape_hatch: hatch }
 }
@@ -135,7 +137,12 @@ pub trait NetworkHostBackend: Send + Sync {
     /// Read (never change) and validate what an exact release will need, before anything is
     /// changed: its `provider_ref` is journaled in the ledger and handed to
     /// [`Self::quarantine`]. The default journals nothing.
-    fn prepare_quarantine<'a>(&'a self, host: &'a NetworkHostConfig, target: &'a QuarantineTarget, now: i64) -> BackendFuture<'a> {
+    fn prepare_quarantine<'a>(
+        &'a self,
+        host: &'a NetworkHostConfig,
+        target: &'a QuarantineTarget,
+        now: i64,
+    ) -> BackendFuture<'a> {
         let _ = (host, target, now);
         Box::pin(async { Ok(outcome(false, false, None, "nothing to journal before the change")) })
     }
@@ -257,14 +264,22 @@ pub fn parse_ssh_destination(rest: &str) -> Result<SshDestination, String> {
 
 /// The argv given to `ssh` for one forced-command call: no user configuration (`-F
 /// /dev/null`), no agent, no forwarding, batch mode, pinned host keys, one identity.
-pub fn ssh_argv(dest: &SshDestination, key_path: &Path, known_hosts: &Path, words: &[&str]) -> Result<Vec<String>, String> {
+pub fn ssh_argv(
+    dest: &SshDestination,
+    key_path: &Path,
+    known_hosts: &Path,
+    words: &[&str],
+) -> Result<Vec<String>, String> {
     let path_ok = |p: &Path| {
-        p.to_str().is_some_and(|s| s.starts_with('/') && !s.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"'))
+        p.to_str()
+            .is_some_and(|s| s.starts_with('/') && !s.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"'))
     };
     if !path_ok(key_path) || !path_ok(known_hosts) {
         return Err("ssh_key_path_invalid".to_owned());
     }
-    let word_ok = |w: &str| !w.is_empty() && !w.starts_with('-') && w.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'));
+    let word_ok = |w: &str| {
+        !w.is_empty() && !w.starts_with('-') && w.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
+    };
     if !words.iter().all(|w| word_ok(w)) {
         return Err("ssh_command_word_invalid".to_owned());
     }
@@ -315,7 +330,12 @@ pub fn ssh_argv(dest: &SshDestination, key_path: &Path, known_hosts: &Path, word
 
 /// Run `program` with `args` (no shell), `stdin` written to it, and at most
 /// [`MAX_PROGRAM_OUTPUT_BYTES`] of its standard output kept. Returns `(exited_zero, exit_code, stdout)`.
-async fn run_program_with_status(program: &Path, args: &[String], stdin: &[u8], timeout: Duration) -> Result<(bool, i32, Vec<u8>), String> {
+async fn run_program_with_status(
+    program: &Path,
+    args: &[String],
+    stdin: &[u8],
+    timeout: Duration,
+) -> Result<(bool, i32, Vec<u8>), String> {
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(args)
         .env_clear()
@@ -348,7 +368,12 @@ async fn run_program_with_status(program: &Path, args: &[String], stdin: &[u8], 
 
 /// Run `program` with `args` (no shell), `stdin` written to it, and at most
 /// [`MAX_PROGRAM_OUTPUT_BYTES`] of its standard output kept. Fails on timeout or a non-zero exit.
-pub(crate) async fn run_program(program: &Path, args: &[String], stdin: &[u8], timeout: Duration) -> Result<Vec<u8>, String> {
+pub(crate) async fn run_program(
+    program: &Path,
+    args: &[String],
+    stdin: &[u8],
+    timeout: Duration,
+) -> Result<Vec<u8>, String> {
     let (ok, code, out) = run_program_with_status(program, args, stdin, timeout).await?;
     if !ok {
         return Err(format!("program_exit_{code}"));
@@ -365,13 +390,23 @@ fn json_of(body: &str) -> Option<serde_json::Value> {
     serde_json::from_str(body).ok()
 }
 
-fn outcome(applied: bool, confirmed: bool, provider_ref: Option<String>, detail: impl Into<String>) -> QuarantineDispatchOutcome {
+fn outcome(
+    applied: bool,
+    confirmed: bool,
+    provider_ref: Option<String>,
+    detail: impl Into<String>,
+) -> QuarantineDispatchOutcome {
     QuarantineDispatchOutcome { applied, confirmed, provider_ref, detail: detail.into() }
 }
 
 /// The outcome of a quarantine (`in force` only when confirmed) or a release (`removed` only
 /// when confirmed).
-fn changed(action: DriverAction, confirmed: bool, provider_ref: Option<String>, detail: impl Into<String>) -> QuarantineDispatchOutcome {
+fn changed(
+    action: DriverAction,
+    confirmed: bool,
+    provider_ref: Option<String>,
+    detail: impl Into<String>,
+) -> QuarantineDispatchOutcome {
     let applied = match action {
         DriverAction::Release => !confirmed,
         DriverAction::Quarantine | DriverAction::Status => confirmed,
@@ -390,7 +425,9 @@ fn affirms_state(a: &serde_json::Map<String, serde_json::Value>, action: DriverA
         return false;
     }
     let (state, contradicted) = match action {
-        DriverAction::Quarantine => ("quarantined", flag("quarantined") == Some(false) || flag("released") == Some(true)),
+        DriverAction::Quarantine => {
+            ("quarantined", flag("quarantined") == Some(false) || flag("released") == Some(true))
+        }
         DriverAction::Release => ("released", flag("quarantined") == Some(true) || flag("released") == Some(false)),
         DriverAction::Status => return false,
     };
@@ -428,7 +465,8 @@ pub(crate) fn confirm_answer(answer: Option<&serde_json::Value>, action: DriverA
 pub(crate) fn confirm_ubus_result(data: &serde_json::Value, action: DriverAction, target: &QuarantineTarget) -> bool {
     let Some(a) = data.as_object() else { return false };
     let Some(want) = target.target_ip.map(|ip| ip.to_canonical()) else { return false };
-    let named = a.get("ip").and_then(serde_json::Value::as_str).and_then(|ip| ip.trim().parse::<std::net::IpAddr>().ok());
+    let named =
+        a.get("ip").and_then(serde_json::Value::as_str).and_then(|ip| ip.trim().parse::<std::net::IpAddr>().ok());
     if named.map(|ip| ip.to_canonical()) != Some(want) {
         return false;
     }
@@ -440,13 +478,69 @@ pub(crate) fn confirm_ubus_result(data: &serde_json::Value, action: DriverAction
     affirms_state(a, action)
 }
 
-/// Whether a listing (an `nft list set` output) names exactly `ip`, token by token.
+/// Whether a listing (an `nft list set` or firewall alias body) names exactly `ip`, token by
+/// token — never a substring like `"192.0.2.1"` matching `"192.0.2.10"`.
 pub(crate) fn lists_address(out: &[u8], ip: std::net::IpAddr) -> bool {
     let text = String::from_utf8_lossy(out);
     let want = ip.to_canonical();
-    text.split(|c: char| c.is_ascii_whitespace() || matches!(c, ',' | '{' | '}' | ';'))
+    text.split(|c: char| c.is_ascii_whitespace() || matches!(c, ',' | '{' | '}' | ';' | '"' | '[' | ']'))
         .filter(|t| !t.is_empty())
         .any(|t| t.parse::<std::net::IpAddr>().is_ok_and(|a| a.to_canonical() == want))
+}
+
+/// Fail closed when a firewall alias already holds `target.manager_ip` or any `protected_ips`.
+pub(crate) fn check_alias_excludes_protected(body: &str, target: &QuarantineTarget) -> Result<(), String> {
+    let bytes = body.as_bytes();
+    if lists_address(bytes, target.manager_ip) {
+        return Err("alias_contains_manager_ip".to_owned());
+    }
+    if target.protected_ips.iter().any(|ip| lists_address(bytes, *ip)) {
+        return Err("alias_contains_protected_ip".to_owned());
+    }
+    Ok(())
+}
+
+/// Fail closed when a UniFi station reply reports that the target MAC currently holds the
+/// manager IP or any protected infrastructure IP.
+pub(crate) fn check_unifi_station_not_protected(
+    answer: &serde_json::Value,
+    target: &QuarantineTarget,
+) -> Result<(), String> {
+    let Some(entry) = answer.get("data").and_then(|d| d.get(0)).and_then(serde_json::Value::as_object) else {
+        return Ok(());
+    };
+    let manager = target.manager_ip.to_canonical();
+    for field in ["ip", "last_ip", "fixed_ip"] {
+        if let Some(ip) =
+            entry.get(field).and_then(serde_json::Value::as_str).and_then(|s| s.trim().parse::<std::net::IpAddr>().ok())
+        {
+            let ip = ip.to_canonical();
+            if ip == manager || target.protected_ips.iter().any(|p| p.to_canonical() == ip) {
+                return Err("unifi_target_mac_holds_protected_ip".to_owned());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Fail closed when a remote webhook or OpenWrt `ubus` handler explicitly reports that the
+/// required manager escape hatch was NOT applied.
+pub(crate) fn check_reply_escape_hatch(
+    answer: Option<&serde_json::Value>,
+    keep_manager_access: bool,
+) -> Result<(), String> {
+    if !keep_manager_access {
+        return Ok(());
+    }
+    let Some(obj) = answer.and_then(serde_json::Value::as_object) else {
+        return Ok(());
+    };
+    for key in ["escape_hatch_applied", "escape_hatch_verified", "keep_manager_access"] {
+        if obj.get(key).and_then(serde_json::Value::as_bool) == Some(false) {
+            return Err("escape_hatch_not_applied".to_owned());
+        }
+    }
+    Ok(())
 }
 
 fn action_word(action: DriverAction) -> &'static str {
@@ -517,7 +611,8 @@ impl UniversalNetworkHostDriver {
     fn load_secret(&self, host: &NetworkHostConfig) -> Result<Option<Zeroizing<Vec<u8>>>, String> {
         let Some(path) = self.key_path(host)? else { return Ok(None) };
         let bytes = Zeroizing::new(
-            read_private_file_bounded(&path, MAX_KEY_FILE_BYTES, ModeRule::OwnerOnly).map_err(|e| format!("key_file_{}", e.code()))?,
+            read_private_file_bounded(&path, MAX_KEY_FILE_BYTES, ModeRule::OwnerOnly)
+                .map_err(|e| format!("key_file_{}", e.code()))?,
         );
         let want = host.secret_sha256.as_deref().unwrap_or_default();
         if sha256_hex(&bytes).as_str() != want {
@@ -553,12 +648,21 @@ impl UniversalNetworkHostDriver {
                     NetworkHostKind::Unifi => "X-API-KEY",
                     _ => "X-API-Key",
                 };
-                NetworkHttpAuth::ApiKeyHeader { header: header.to_owned(), value: Self::secret_text(&Zeroizing::new(need()?))? }
+                NetworkHttpAuth::ApiKeyHeader {
+                    header: header.to_owned(),
+                    value: Self::secret_text(&Zeroizing::new(need()?))?,
+                }
             }
             NetworkHostAuth::Bearer => NetworkHttpAuth::Bearer(Self::secret_text(&Zeroizing::new(need()?))?),
-            NetworkHostAuth::Basic => NetworkHttpAuth::Basic { user_and_pass: Self::secret_text(&Zeroizing::new(need()?))? },
-            NetworkHostAuth::ProxmoxToken => NetworkHttpAuth::ProxmoxToken(Self::secret_text(&Zeroizing::new(need()?))?),
-            NetworkHostAuth::HmacSha256 => NetworkHttpAuth::HmacSha256 { secret: Zeroizing::new(need()?), timestamp: now },
+            NetworkHostAuth::Basic => {
+                NetworkHttpAuth::Basic { user_and_pass: Self::secret_text(&Zeroizing::new(need()?))? }
+            }
+            NetworkHostAuth::ProxmoxToken => {
+                NetworkHttpAuth::ProxmoxToken(Self::secret_text(&Zeroizing::new(need()?))?)
+            }
+            NetworkHostAuth::HmacSha256 => {
+                NetworkHttpAuth::HmacSha256 { secret: Zeroizing::new(need()?), timestamp: now }
+            }
             NetworkHostAuth::SshForcedCommand => return Err("auth_not_http".to_owned()),
         })
     }
@@ -600,7 +704,13 @@ impl UniversalNetworkHostDriver {
         self.send(host, base, spec.method, &spec.path, body, auth).await
     }
 
-    async fn run_ssh_with_status(&self, host: &NetworkHostConfig, dest: &SshDestination, words: &[&str], stdin: &[u8]) -> Result<(bool, i32, Vec<u8>), String> {
+    async fn run_ssh_with_status(
+        &self,
+        host: &NetworkHostConfig,
+        dest: &SshDestination,
+        words: &[&str],
+        stdin: &[u8],
+    ) -> Result<(bool, i32, Vec<u8>), String> {
         let key = self.key_path(host)?.ok_or_else(|| "secret_sha256_required".to_owned())?;
         // The key must exist, be owner-only and match its digest before ssh is handed its path.
         self.load_secret(host)?;
@@ -610,7 +720,13 @@ impl UniversalNetworkHostDriver {
         run_program_with_status(&self.ssh_program, &argv, stdin, self.program_timeout).await
     }
 
-    async fn run_ssh(&self, host: &NetworkHostConfig, dest: &SshDestination, words: &[&str], stdin: &[u8]) -> Result<Vec<u8>, String> {
+    async fn run_ssh(
+        &self,
+        host: &NetworkHostConfig,
+        dest: &SshDestination,
+        words: &[&str],
+        stdin: &[u8],
+    ) -> Result<Vec<u8>, String> {
         let (ok, code, out) = self.run_ssh_with_status(host, dest, words, stdin).await?;
         if !ok {
             return Err(format!("program_exit_{code}"));
@@ -639,7 +755,8 @@ impl UniversalNetworkHostDriver {
         if !ok {
             return Err(format!("program_exit_{code}"));
         }
-        let provider_ref = answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
+        let provider_ref =
+            answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
         Ok((provider_ref, answer))
     }
 
@@ -654,9 +771,16 @@ impl UniversalNetworkHostDriver {
         self.ssh_json_words(host, dest, &[action], request).await
     }
 
-    fn ssh_request(host: &NetworkHostConfig, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>) -> Result<serde_json::Value, String> {
+    fn ssh_request(
+        host: &NetworkHostConfig,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        provider_ref: Option<&str>,
+        now: i64,
+    ) -> Result<serde_json::Value, String> {
         let spec = build_webhook_spec(target, action).map_err(str::to_owned)?;
-        let target_json: serde_json::Value = serde_json::from_str(&spec.body_json).map_err(|_| "ssh_request_invalid".to_owned())?;
+        let target_json: serde_json::Value =
+            serde_json::from_str(&spec.body_json).map_err(|_| "ssh_request_invalid".to_owned())?;
         Ok(json!({
             "schema": SSH_HELPER_SCHEMA,
             "kind": host.kind.code(),
@@ -664,10 +788,11 @@ impl UniversalNetworkHostDriver {
             "group": host.quarantine_vlan_or_group,
             "site_or_node": host.site_or_node,
             "provider_ref": provider_ref,
+            "keep_manager_access": host.keep_manager_access,
+            "expires_at_unix": now.saturating_add(i64::from(target.lease_secs)),
             "target": target_json,
         }))
     }
-
 
     /// Check what every action checks first.
     fn admit(host: &NetworkHostConfig, target: &QuarantineTarget, action: DriverAction) -> Result<Route, String> {
@@ -695,17 +820,28 @@ impl UniversalNetworkHostDriver {
         let route = Self::admit(host, target, action)?;
         match host.kind {
             NetworkHostKind::LinuxNftables => self.nftables(host, &route, target, action, provider_ref, now).await,
+            NetworkHostKind::Openwrt if matches!(route, Route::Ssh(_)) => {
+                self.nftables(host, &route, target, action, provider_ref, now).await
+            }
             NetworkHostKind::Proxmox => self.proxmox(host, &route, target, action, prepared, provider_ref, now).await,
             kind => match route {
                 Route::Ssh(dest) => {
-                    let request = Self::ssh_request(host, target, action, provider_ref)?;
+                    let request = Self::ssh_request(host, target, action, provider_ref, now)?;
                     let (reference, answer) = self.ssh_json(host, &dest, action_word(action), &request).await?;
+                    if action == DriverAction::Quarantine {
+                        check_reply_escape_hatch(answer.as_ref(), host.keep_manager_access)?;
+                    }
                     let confirmed = confirm_answer(answer.as_ref(), action, &target.lease_id);
                     let reference = reference.or_else(|| provider_ref.map(str::to_owned));
-                    let detail = format!("{} helper over SSH: {} (confirmed={confirmed})", kind.label(), action_word(action));
+                    let detail =
+                        format!("{} helper over SSH: {} (confirmed={confirmed})", kind.label(), action_word(action));
                     Ok(match action {
                         DriverAction::Status => {
-                            let on = answer.as_ref().and_then(|a| a.get("quarantined")).and_then(serde_json::Value::as_bool).unwrap_or(false);
+                            let on = answer
+                                .as_ref()
+                                .and_then(|a| a.get("quarantined"))
+                                .and_then(serde_json::Value::as_bool)
+                                .unwrap_or(false);
                             outcome(on, answer.is_some(), reference, detail)
                         }
                         _ => changed(action, confirmed, reference, detail),
@@ -717,10 +853,16 @@ impl UniversalNetworkHostDriver {
                     match kind {
                         NetworkHostKind::Unifi => self.unifi(host, &base, target, action, &auth).await,
                         NetworkHostKind::Opnsense => self.opnsense(host, &base, target, action, &auth).await,
-                        NetworkHostKind::Pfsense => self.pfsense(host, &base, target, action, provider_ref, &auth).await,
-                        NetworkHostKind::Mikrotik => self.mikrotik(host, &base, target, action, provider_ref, &auth).await,
+                        NetworkHostKind::Pfsense => {
+                            self.pfsense(host, &base, target, action, provider_ref, &auth).await
+                        }
+                        NetworkHostKind::Mikrotik => {
+                            self.mikrotik(host, &base, target, action, provider_ref, &auth).await
+                        }
                         NetworkHostKind::Openwrt => self.openwrt(host, &base, target, action, &auth).await,
-                        NetworkHostKind::Webhook => self.webhook(host, &base, target, action, provider_ref, &auth).await,
+                        NetworkHostKind::Webhook => {
+                            self.webhook(host, &base, target, action, provider_ref, &auth).await
+                        }
                         NetworkHostKind::LinuxNftables | NetworkHostKind::Proxmox => Err("unreachable_kind".to_owned()),
                     }
                 }
@@ -730,20 +872,40 @@ impl UniversalNetworkHostDriver {
 
     // ---- UniFi ---------------------------------------------------------------------------
 
-    async fn unifi(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, action: DriverAction, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn unifi(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let site = host.site_or_node.as_deref().unwrap_or(DEFAULT_UNIFI_SITE);
         let spec = build_unifi_spec(site, target, action).map_err(str::to_owned)?;
         let resp = self.send_spec(host, base, &spec, auth).await?;
         let answer = json_of(&resp.body);
         // `{"meta":{"rc":"ok"}}` is the controller's own success; anything else confirms nothing.
-        let rc_ok = answer.as_ref().and_then(|v| v.get("meta")).and_then(|m| m.get("rc")).and_then(|r| r.as_str()) == Some("ok");
+        let rc_ok = answer.as_ref().and_then(|v| v.get("meta")).and_then(|m| m.get("rc")).and_then(|r| r.as_str())
+            == Some("ok");
         Ok(match action {
-            DriverAction::Quarantine => changed(action, rc_ok, None, format!("UniFi site {site}: client block confirmed={rc_ok}")),
-            DriverAction::Release => changed(action, rc_ok, None, format!("UniFi site {site}: client unblock confirmed={rc_ok}")),
+            DriverAction::Quarantine => {
+                changed(action, rc_ok, None, format!("UniFi site {site}: client block confirmed={rc_ok}"))
+            }
+            DriverAction::Release => {
+                changed(action, rc_ok, None, format!("UniFi site {site}: client unblock confirmed={rc_ok}"))
+            }
             DriverAction::Status => {
+                if let Some(a) = &answer {
+                    check_unifi_station_not_protected(a, target)?;
+                }
                 let blocked = answer
                     .as_ref()
-                    .and_then(|v| v.get("data").and_then(|d| d.get(0)).and_then(|c| c.get("blocked")).and_then(serde_json::Value::as_bool))
+                    .and_then(|v| {
+                        v.get("data")
+                            .and_then(|d| d.get(0))
+                            .and_then(|c| c.get("blocked"))
+                            .and_then(serde_json::Value::as_bool)
+                    })
                     .unwrap_or(false);
                 outcome(blocked, rc_ok, None, format!("UniFi site {site}: client blocked={blocked}"))
             }
@@ -752,20 +914,34 @@ impl UniversalNetworkHostDriver {
 
     // ---- OPNsense ------------------------------------------------------------------------
 
-    async fn opnsense(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, action: DriverAction, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn opnsense(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let alias = host.quarantine_vlan_or_group.as_deref().unwrap_or(DEFAULT_FIREWALL_ALIAS);
         let spec = build_opnsense_spec(alias, target, action).map_err(str::to_owned)?;
         let resp = self.send_spec(host, base, &spec, auth).await?;
         // `alias_util/add|delete` answer `{"status":"done"}`.
         let done = json_of(&resp.body)
-            .and_then(|v| v.get("status").and_then(|s| s.as_str()).map(|s| s.eq_ignore_ascii_case("done") || s.eq_ignore_ascii_case("ok")))
+            .and_then(|v| {
+                v.get("status")
+                    .and_then(|s| s.as_str())
+                    .map(|s| s.eq_ignore_ascii_case("done") || s.eq_ignore_ascii_case("ok"))
+            })
             .unwrap_or(false);
         Ok(match action {
-            DriverAction::Quarantine => changed(action, done, None, format!("OPNsense alias {alias}: address add confirmed={done}")),
-            DriverAction::Release => changed(action, done, None, format!("OPNsense alias {alias}: address removal confirmed={done}")),
+            DriverAction::Quarantine => {
+                changed(action, done, None, format!("OPNsense alias {alias}: address add confirmed={done}"))
+            }
+            DriverAction::Release => {
+                changed(action, done, None, format!("OPNsense alias {alias}: address removal confirmed={done}"))
+            }
             DriverAction::Status => {
-                let ip = target.target_ip.map(|i| i.to_canonical().to_string()).unwrap_or_default();
-                let present = !ip.is_empty() && resp.body.contains(&format!("\"{ip}\""));
+                let present = target.target_ip.is_some_and(|ip| lists_address(resp.body.as_bytes(), ip));
                 outcome(present, true, None, format!("OPNsense alias {alias}: present={present}"))
             }
         })
@@ -773,7 +949,14 @@ impl UniversalNetworkHostDriver {
 
     // ---- pfSense -------------------------------------------------------------------------
 
-    async fn pfsense_alias_id(&self, host: &NetworkHostConfig, base: &str, alias: &str, target: &QuarantineTarget, auth: &NetworkHttpAuth) -> Result<(u32, String), String> {
+    async fn pfsense_alias_id(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        alias: &str,
+        target: &QuarantineTarget,
+        auth: &NetworkHttpAuth,
+    ) -> Result<(u32, String), String> {
         let spec = build_pfsense_spec(alias, target, DriverAction::Status).map_err(str::to_owned)?;
         let resp = self.send_spec(host, base, &spec, auth).await?;
         let value = json_of(&resp.body).ok_or_else(|| "pfsense_reply_invalid".to_owned())?;
@@ -786,33 +969,64 @@ impl UniversalNetworkHostDriver {
             .into_iter()
             .find(|e| e.get("name").and_then(|n| n.as_str()).is_none_or(|n| n == alias))
             .ok_or_else(|| "pfsense_alias_not_found".to_owned())?;
-        let id = entry.get("id").and_then(serde_json::Value::as_u64).and_then(|n| u32::try_from(n).ok()).ok_or_else(|| "pfsense_alias_id_invalid".to_owned())?;
+        let id = entry
+            .get("id")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| "pfsense_alias_id_invalid".to_owned())?;
         Ok((id, resp.body))
     }
 
-    async fn pfsense(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn pfsense(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        provider_ref: Option<&str>,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let alias = host.quarantine_vlan_or_group.as_deref().unwrap_or(DEFAULT_FIREWALL_ALIAS);
         match action {
             DriverAction::Status => {
                 let (id, body) = self.pfsense_alias_id(host, base, alias, target, auth).await?;
-                let ip = target.target_ip.map(|i| i.to_canonical().to_string()).unwrap_or_default();
-                let present = !ip.is_empty() && body.contains(&format!("\"{ip}\""));
-                Ok(outcome(present, true, Some(id.to_string()), format!("pfSense alias {alias} (id {id}): present={present}")))
+                let present = target.target_ip.is_some_and(|ip| lists_address(body.as_bytes(), ip));
+                Ok(outcome(
+                    present,
+                    true,
+                    Some(id.to_string()),
+                    format!("pfSense alias {alias} (id {id}): present={present}"),
+                ))
             }
             DriverAction::Quarantine | DriverAction::Release => {
-                let known = provider_ref.and_then(|r| r.parse::<u32>().ok()).filter(|_| action == DriverAction::Release);
+                let known =
+                    provider_ref.and_then(|r| r.parse::<u32>().ok()).filter(|_| action == DriverAction::Release);
                 let id = match known {
                     Some(id) => id,
-                    None => self.pfsense_alias_id(host, base, alias, target, auth).await?.0,
+                    None => {
+                        let (id, body) = self.pfsense_alias_id(host, base, alias, target, auth).await?;
+                        if action == DriverAction::Quarantine {
+                            check_alias_excludes_protected(&body, target)?;
+                        }
+                        id
+                    }
                 };
                 let spec = build_pfsense_change_spec(id, target, action).map_err(str::to_owned)?;
                 let resp = self.send_spec(host, base, &spec, auth).await?;
                 // The v2 API answers `{"code":200,"status":"ok",…}`.
                 let done = json_of(&resp.body)
-                    .map(|v| v.get("code").and_then(serde_json::Value::as_u64) == Some(200) || v.get("status").and_then(|s| s.as_str()) == Some("ok"))
+                    .map(|v| {
+                        v.get("code").and_then(serde_json::Value::as_u64) == Some(200)
+                            || v.get("status").and_then(|s| s.as_str()) == Some("ok")
+                    })
                     .unwrap_or(false);
                 let what = if action == DriverAction::Quarantine { "append" } else { "removal" };
-                Ok(changed(action, done, Some(id.to_string()), format!("pfSense alias {alias} (id {id}): {what} confirmed={done}")))
+                Ok(changed(
+                    action,
+                    done,
+                    Some(id.to_string()),
+                    format!("pfSense alias {alias} (id {id}): {what} confirmed={done}"),
+                ))
             }
         }
     }
@@ -820,11 +1034,20 @@ impl UniversalNetworkHostDriver {
     // ---- MikroTik ------------------------------------------------------------------------
 
     fn mikrotik_entry_id(text: &str) -> Option<String> {
-        let ok = text.strip_prefix('*').is_some_and(|hex| (1..=16).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()));
+        let ok = text
+            .strip_prefix('*')
+            .is_some_and(|hex| (1..=16).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()));
         ok.then(|| text.to_owned())
     }
 
-    async fn mikrotik_lookup(&self, host: &NetworkHostConfig, base: &str, list: &str, target: &QuarantineTarget, auth: &NetworkHttpAuth) -> Result<Option<String>, String> {
+    async fn mikrotik_lookup(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        list: &str,
+        target: &QuarantineTarget,
+        auth: &NetworkHttpAuth,
+    ) -> Result<Option<String>, String> {
         let spec = build_mikrotik_spec(list, target, DriverAction::Status).map_err(str::to_owned)?;
         let resp = self.send_spec(host, base, &spec, auth).await?;
         let value = json_of(&resp.body).ok_or_else(|| "mikrotik_reply_invalid".to_owned())?;
@@ -832,14 +1055,24 @@ impl UniversalNetworkHostDriver {
         Ok(entries.iter().find_map(|e| e.get(".id").and_then(|v| v.as_str()).and_then(Self::mikrotik_entry_id)))
     }
 
-    async fn mikrotik(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn mikrotik(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        provider_ref: Option<&str>,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let list = host.quarantine_vlan_or_group.as_deref().unwrap_or(DEFAULT_MIKROTIK_LIST);
         match action {
             DriverAction::Quarantine => {
                 let spec = build_mikrotik_spec(list, target, action).map_err(str::to_owned)?;
                 let resp = self.send_spec(host, base, &spec, auth).await?;
                 let answered = json_of(&resp.body).and_then(|v| {
-                    ["ret", ".id"].iter().find_map(|k| v.get(*k).and_then(|x| x.as_str()).and_then(Self::mikrotik_entry_id))
+                    ["ret", ".id"]
+                        .iter()
+                        .find_map(|k| v.get(*k).and_then(|x| x.as_str()).and_then(Self::mikrotik_entry_id))
                 });
                 let id = match answered {
                     Some(id) => Some(id),
@@ -847,7 +1080,15 @@ impl UniversalNetworkHostDriver {
                 };
                 // Confirmed only by the entry the router names (in its answer or its list).
                 let confirmed = id.is_some();
-                Ok(changed(action, confirmed, id, format!("MikroTik list {list}: address added with a {} s router timeout (confirmed={confirmed})", target.lease_secs)))
+                Ok(changed(
+                    action,
+                    confirmed,
+                    id,
+                    format!(
+                        "MikroTik list {list}: address added with a {} s router timeout (confirmed={confirmed})",
+                        target.lease_secs
+                    ),
+                ))
             }
             DriverAction::Release => {
                 let id = match provider_ref.and_then(Self::mikrotik_entry_id) {
@@ -895,7 +1136,12 @@ impl UniversalNetworkHostDriver {
         }
     }
 
-    async fn openwrt_session(&self, host: &NetworkHostConfig, base: &str, auth: &NetworkHttpAuth) -> Result<(Zeroizing<String>, NetworkHttpAuth), String> {
+    async fn openwrt_session(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        auth: &NetworkHttpAuth,
+    ) -> Result<(Zeroizing<String>, NetworkHttpAuth), String> {
         match auth {
             NetworkHttpAuth::Basic { user_and_pass } => {
                 let (user, pass) = user_and_pass.split_once(':').ok_or_else(|| "auth_value_invalid".to_owned())?;
@@ -908,17 +1154,31 @@ impl UniversalNetworkHostDriver {
                     }))
                     .map_err(|_| "ubus_login_invalid".to_owned())?,
                 );
-                let resp = self.send(host, base, "POST", "/ubus", Some(login.to_string()), &NetworkHttpAuth::None).await?;
+                let resp =
+                    self.send(host, base, "POST", "/ubus", Some(login.to_string()), &NetworkHttpAuth::None).await?;
                 let data = Self::ubus_result(&resp.body)?;
-                let session = data.get("ubus_rpc_session").and_then(|s| s.as_str()).filter(|s| Self::is_ubus_session(s)).ok_or_else(|| "ubus_login_failed".to_owned())?;
+                let session = data
+                    .get("ubus_rpc_session")
+                    .and_then(|s| s.as_str())
+                    .filter(|s| Self::is_ubus_session(s))
+                    .ok_or_else(|| "ubus_login_failed".to_owned())?;
                 Ok((Zeroizing::new(session.to_owned()), NetworkHttpAuth::None))
             }
-            NetworkHttpAuth::Bearer(token) if Self::is_ubus_session(token) => Ok((token.clone(), NetworkHttpAuth::None)),
+            NetworkHttpAuth::Bearer(token) if Self::is_ubus_session(token) => {
+                Ok((token.clone(), NetworkHttpAuth::None))
+            }
             other => Ok((Zeroizing::new(UBUS_SESSION_PLACEHOLDER.to_owned()), other.clone())),
         }
     }
 
-    async fn openwrt(&self, host: &NetworkHostConfig, endpoint: &str, target: &QuarantineTarget, action: DriverAction, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn openwrt(
+        &self,
+        host: &NetworkHostConfig,
+        endpoint: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let base = Self::openwrt_base(endpoint);
         let spec = build_openwrt_spec(target, action).map_err(str::to_owned)?;
         let (session, call_auth) = self.openwrt_session(host, &base, auth).await?;
@@ -930,8 +1190,16 @@ impl UniversalNetworkHostDriver {
         // requested state.
         Ok(match action {
             DriverAction::Quarantine | DriverAction::Release => {
+                if action == DriverAction::Quarantine {
+                    check_reply_escape_hatch(Some(&data), host.keep_manager_access)?;
+                }
                 let confirmed = confirm_ubus_result(&data, action, target);
-                changed(action, confirmed, None, format!("OpenWrt ubus {OPENWRT_UBUS_OBJECT}: {} confirmed={confirmed}", action_word(action)))
+                changed(
+                    action,
+                    confirmed,
+                    None,
+                    format!("OpenWrt ubus {OPENWRT_UBUS_OBJECT}: {} confirmed={confirmed}", action_word(action)),
+                )
             }
             DriverAction::Status => {
                 let present = data.get("quarantined").and_then(serde_json::Value::as_bool).unwrap_or(false);
@@ -942,20 +1210,36 @@ impl UniversalNetworkHostDriver {
 
     // ---- Signed webhook ------------------------------------------------------------------
 
-    async fn webhook(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>, auth: &NetworkHttpAuth) -> Result<QuarantineDispatchOutcome, String> {
+    async fn webhook(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        provider_ref: Option<&str>,
+        auth: &NetworkHttpAuth,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let spec = build_webhook_spec(target, action).map_err(str::to_owned)?;
         let resp = self.send_spec(host, base, &spec, auth).await?;
         let answer = json_of(&resp.body);
         if answer.as_ref().and_then(|a| a.get("ok")).and_then(serde_json::Value::as_bool) == Some(false) {
             return Err("webhook_refused".to_owned());
         }
-        let reference = answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
+        if action == DriverAction::Quarantine {
+            check_reply_escape_hatch(answer.as_ref(), host.keep_manager_access)?;
+        }
+        let reference =
+            answer.as_ref().and_then(|a| a.get("provider_ref")).and_then(|v| v.as_str()).and_then(bounded_ref);
         let reference = reference.or_else(|| provider_ref.map(str::to_owned));
         let confirmed = confirm_answer(answer.as_ref(), action, &target.lease_id);
         let detail = format!("{}: {} (confirmed={confirmed})", host.kind.label(), action_word(action));
         Ok(match action {
             DriverAction::Status => {
-                let on = answer.as_ref().and_then(|a| a.get("quarantined")).and_then(serde_json::Value::as_bool).unwrap_or(false);
+                let on = answer
+                    .as_ref()
+                    .and_then(|a| a.get("quarantined"))
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
                 outcome(on, answer.is_some(), reference, detail)
             }
             _ => changed(action, confirmed, reference, detail),
@@ -1000,13 +1284,28 @@ impl UniversalNetworkHostDriver {
 
     /// `nft list set` of the quarantine set holding `ip`, run locally.
     async fn nft_local_lists(&self, ip: std::net::IpAddr) -> Result<bool, String> {
-        let set = if ip.is_ipv4() { spud_execd::quarantine_host::NFT_SET_V4 } else { spud_execd::quarantine_host::NFT_SET_V6 };
-        let args: Vec<String> = ["list", "set", "inet", spud_execd::quarantine_host::NFT_QUARANTINE_TABLE, set].iter().map(|s| (*s).to_owned()).collect();
+        let set = if ip.is_ipv4() {
+            spud_execd::quarantine_host::NFT_SET_V4
+        } else {
+            spud_execd::quarantine_host::NFT_SET_V6
+        };
+        let args: Vec<String> = ["list", "set", "inet", spud_execd::quarantine_host::NFT_QUARANTINE_TABLE, set]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
         let out = run_program(&self.nft_program, &args, b"", self.program_timeout).await?;
         Ok(lists_address(&out, ip))
     }
 
-    async fn nftables(&self, host: &NetworkHostConfig, route: &Route, target: &QuarantineTarget, action: DriverAction, provider_ref: Option<&str>, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    async fn nftables(
+        &self,
+        host: &NetworkHostConfig,
+        route: &Route,
+        target: &QuarantineTarget,
+        action: DriverAction,
+        provider_ref: Option<&str>,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let placement = if host.quarantine_vlan_or_group.as_deref() == Some(NFT_HOST_LOCAL_GROUP) {
             NftPlacement::HostLocal
         } else {
@@ -1023,9 +1322,24 @@ impl UniversalNetworkHostDriver {
         match route {
             Route::Local => match script {
                 Some(script) => {
-                    run_program(&self.nft_program, &["-f".to_owned(), "-".to_owned()], script.as_bytes(), self.program_timeout).await?;
+                    run_program(
+                        &self.nft_program,
+                        &["-f".to_owned(), "-".to_owned()],
+                        script.as_bytes(),
+                        self.program_timeout,
+                    )
+                    .await?;
                     let confirmed = matches!(self.nft_local_lists(ip).await, Ok(present) if present == expect_present);
-                    Ok(changed(action, confirmed, None, format!("local nftables: {} ({} s kernel timeout, confirmed={confirmed})", action_word(action), target.lease_secs)))
+                    Ok(changed(
+                        action,
+                        confirmed,
+                        None,
+                        format!(
+                            "local nftables: {} ({} s kernel timeout, confirmed={confirmed})",
+                            action_word(action),
+                            target.lease_secs
+                        ),
+                    ))
                 }
                 None => {
                     let listed = self.nft_local_lists(ip).await;
@@ -1035,7 +1349,8 @@ impl UniversalNetworkHostDriver {
             },
             Route::Ssh(dest) => {
                 let request = Self::nft_ssh_request(target, action, placement, script.as_deref(), provider_ref)?;
-                let (reference, answer) = self.ssh_json_words(host, dest, &["nft", action_word(action)], &request).await?;
+                let (reference, answer) =
+                    self.ssh_json_words(host, dest, &["nft", action_word(action)], &request).await?;
                 let reference = reference.or_else(|| provider_ref.map(str::to_owned));
                 let map = answer.as_ref().and_then(serde_json::Value::as_object);
                 let same_ip = map
@@ -1044,17 +1359,27 @@ impl UniversalNetworkHostDriver {
                     .and_then(|s| s.parse::<std::net::IpAddr>().ok())
                     .is_some_and(|a| a.to_canonical() == ip);
                 if action == DriverAction::Status {
-                    let same_action = map.and_then(|a| a.get("action")).and_then(serde_json::Value::as_str) == Some("status");
-                    let same_lease = map.and_then(|a| a.get("lease_id")).and_then(serde_json::Value::as_str) == Some(target.lease_id.as_str());
-                    let helper_confirmed = map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
+                    let same_action =
+                        map.and_then(|a| a.get("action")).and_then(serde_json::Value::as_str) == Some("status");
+                    let same_lease = map.and_then(|a| a.get("lease_id")).and_then(serde_json::Value::as_str)
+                        == Some(target.lease_id.as_str());
+                    let helper_confirmed =
+                        map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
                     let present_opt = map.and_then(|a| a.get("quarantined")).and_then(serde_json::Value::as_bool);
                     let confirmed = same_action && same_lease && same_ip && helper_confirmed && present_opt.is_some();
                     let present = if confirmed { present_opt.unwrap_or(false) } else { false };
                     return Ok(outcome(present, confirmed, reference, format!("nftables over SSH: present={present}")));
                 }
-                let helper_confirmed = map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
-                let confirmed = same_ip && helper_confirmed && confirm_answer(answer.as_ref(), action, &target.lease_id);
-                Ok(changed(action, confirmed, reference, format!("nftables over SSH: {} (confirmed={confirmed})", action_word(action))))
+                let helper_confirmed =
+                    map.and_then(|a| a.get("confirmed")).and_then(serde_json::Value::as_bool) == Some(true);
+                let confirmed =
+                    same_ip && helper_confirmed && confirm_answer(answer.as_ref(), action, &target.lease_id);
+                Ok(changed(
+                    action,
+                    confirmed,
+                    reference,
+                    format!("nftables over SSH: {} (confirmed={confirmed})", action_word(action)),
+                ))
             }
             Route::Http(base) => {
                 let auth = self.http_auth(host, now)?;
@@ -1067,7 +1392,11 @@ impl UniversalNetworkHostDriver {
 
     fn pve_paths(base: &str, host: &NetworkHostConfig, target: &QuarantineTarget) -> Result<(String, String), String> {
         let vmid = target.proxmox_vmid.ok_or_else(|| "proxmox_vmid_missing".to_owned())?;
-        let node = target.proxmox_node.as_deref().or(host.site_or_node.as_deref()).ok_or_else(|| "proxmox_node_missing".to_owned())?;
+        let node = target
+            .proxmox_node
+            .as_deref()
+            .or(host.site_or_node.as_deref())
+            .ok_or_else(|| "proxmox_node_missing".to_owned())?;
         if !node.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_')) {
             return Err("proxmox_node_invalid".to_owned());
         }
@@ -1099,14 +1428,29 @@ impl UniversalNetworkHostDriver {
     }
 
     /// The guest's firewall options, read and validated.
-    async fn pve_options(&self, host: &NetworkHostConfig, base: &str, options: &str, auth: &NetworkHttpAuth) -> Result<PveOptions, String> {
+    async fn pve_options(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        options: &str,
+        auth: &NetworkHttpAuth,
+    ) -> Result<PveOptions, String> {
         let current = self.send(host, base, "GET", options, None, auth).await?;
-        let data = json_of(&current.body).and_then(|v| v.get("data").cloned()).ok_or_else(|| "proxmox_options_unreadable".to_owned())?;
+        let data = json_of(&current.body)
+            .and_then(|v| v.get("data").cloned())
+            .ok_or_else(|| "proxmox_options_unreadable".to_owned())?;
         PveOptions::from_data(&data)
     }
 
     /// The positions of this lease's rules, and how many rules there are.
-    async fn pve_lease_rules(&self, host: &NetworkHostConfig, base: &str, rules: &str, comment: &str, auth: &NetworkHttpAuth) -> Result<(Vec<u64>, usize), String> {
+    async fn pve_lease_rules(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        rules: &str,
+        comment: &str,
+        auth: &NetworkHttpAuth,
+    ) -> Result<(Vec<u64>, usize), String> {
         let listed = self.send(host, base, "GET", rules, None, auth).await?;
         let all = json_of(&listed.body)
             .and_then(|v| v.get("data").and_then(|d| d.as_array()).cloned())
@@ -1114,7 +1458,11 @@ impl UniversalNetworkHostDriver {
         let mut ours = Vec::new();
         for r in &all {
             if r.get("comment").and_then(|c| c.as_str()) == Some(comment) {
-                ours.push(r.get("pos").and_then(serde_json::Value::as_u64).ok_or_else(|| "proxmox_rules_unreadable".to_owned())?);
+                ours.push(
+                    r.get("pos")
+                        .and_then(serde_json::Value::as_u64)
+                        .ok_or_else(|| "proxmox_rules_unreadable".to_owned())?,
+                );
             }
         }
         Ok((ours, all.len()))
@@ -1138,7 +1486,9 @@ impl UniversalNetworkHostDriver {
         match action {
             DriverAction::Quarantine => {
                 // Nothing is changed without the validated pre-state on record.
-                let journal = prepared.and_then(|r| PveApiJournal::parse(r, target)).ok_or_else(|| "proxmox_original_state_missing".to_owned())?;
+                let journal = prepared
+                    .and_then(|r| PveApiJournal::parse(r, target))
+                    .ok_or_else(|| "proxmox_original_state_missing".to_owned())?;
                 let mut ports = target.manager_allowed_ports.clone();
                 ports.sort_unstable();
                 // `pos: 0` inserts at the top: add in reverse so the final order is in, then
@@ -1154,13 +1504,22 @@ impl UniversalNetworkHostDriver {
                 // Read back: the policy is the isolation's, and every escape-hatch rule is there.
                 let now_opts = self.pve_options(host, base, &options, &auth).await?;
                 let (ours, _) = self.pve_lease_rules(host, base, &rules, &comment, &auth).await?;
-                let isolated = now_opts.enable == Some(1) && now_opts.policy_in.as_deref() == Some("DROP") && now_opts.policy_out.as_deref() == Some("DROP");
+                let isolated = now_opts.enable == Some(1)
+                    && now_opts.policy_in.as_deref() == Some("DROP")
+                    && now_opts.policy_out.as_deref() == Some("DROP");
                 let confirmed = isolated && ours.len() == ports.len().saturating_add(1);
-                Ok(changed(action, confirmed, Some(journal.text), format!("Proxmox VE API: guest firewall isolated, manager ports kept open (confirmed={confirmed})")))
+                Ok(changed(
+                    action,
+                    confirmed,
+                    Some(journal.text),
+                    format!("Proxmox VE API: guest firewall isolated, manager ports kept open (confirmed={confirmed})"),
+                ))
             }
             DriverAction::Release => {
                 // Never a blind reset: without the journaled original state, refuse.
-                let journal = provider_ref.and_then(|r| PveApiJournal::parse(r, target)).ok_or_else(|| "proxmox_original_state_missing".to_owned())?;
+                let journal = provider_ref
+                    .and_then(|r| PveApiJournal::parse(r, target))
+                    .ok_or_else(|| "proxmox_original_state_missing".to_owned())?;
                 // 1. The original options, restored and checked first.
                 let mut restore = serde_json::Map::new();
                 let mut reset: Vec<&str> = Vec::new();
@@ -1170,7 +1529,9 @@ impl UniversalNetworkHostDriver {
                     }
                     None => reset.push("enable"),
                 }
-                for (key, value) in [("policy_in", &journal.original.policy_in), ("policy_out", &journal.original.policy_out)] {
+                for (key, value) in
+                    [("policy_in", &journal.original.policy_in), ("policy_out", &journal.original.policy_out)]
+                {
                     match value {
                         Some(v) => {
                             restore.insert(key.to_owned(), serde_json::Value::from(v.as_str()));
@@ -1181,7 +1542,8 @@ impl UniversalNetworkHostDriver {
                 if !reset.is_empty() {
                     restore.insert("delete".to_owned(), serde_json::Value::from(reset.join(",")));
                 }
-                self.send(host, base, "PUT", &options, Some(serde_json::Value::Object(restore).to_string()), &auth).await?;
+                self.send(host, base, "PUT", &options, Some(serde_json::Value::Object(restore).to_string()), &auth)
+                    .await?;
                 let restored = self.pve_options(host, base, &options, &auth).await?;
                 if restored != journal.original {
                     return Err("proxmox_options_restore_unverified".to_owned());
@@ -1194,7 +1556,15 @@ impl UniversalNetworkHostDriver {
                 }
                 let (left, _) = self.pve_lease_rules(host, base, &rules, &comment, &auth).await?;
                 let confirmed = left.is_empty();
-                Ok(changed(action, confirmed, provider_ref.map(str::to_owned), format!("Proxmox VE API: options restored and verified, {} quarantine rules removed (confirmed={confirmed})", positions.len())))
+                Ok(changed(
+                    action,
+                    confirmed,
+                    provider_ref.map(str::to_owned),
+                    format!(
+                        "Proxmox VE API: options restored and verified, {} quarantine rules removed (confirmed={confirmed})",
+                        positions.len()
+                    ),
+                ))
             }
             DriverAction::Status => {
                 let now_opts = self.pve_options(host, base, &options, &auth).await?;
@@ -1205,16 +1575,28 @@ impl UniversalNetworkHostDriver {
     }
 
     /// Read and validate the guest's original firewall options and rules; change nothing.
-    async fn proxmox_api_prepare(&self, host: &NetworkHostConfig, base: &str, target: &QuarantineTarget, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    async fn proxmox_api_prepare(
+        &self,
+        host: &NetworkHostConfig,
+        base: &str,
+        target: &QuarantineTarget,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let auth = self.http_auth(host, now)?;
         let (options, rules) = Self::pve_paths(base, host, target)?;
         let original = self.pve_options(host, base, &options, &auth).await?;
-        let (ours, rules_before) = self.pve_lease_rules(host, base, &rules, &Self::lease_comment(target), &auth).await?;
+        let (ours, rules_before) =
+            self.pve_lease_rules(host, base, &rules, &Self::lease_comment(target), &auth).await?;
         if !ours.is_empty() {
             return Err("proxmox_lease_rules_already_present".to_owned());
         }
         let journal = PveApiJournal::new(target, original, rules_before)?;
-        Ok(outcome(false, false, Some(journal.text), "Proxmox VE API: original firewall options and rules read and validated"))
+        Ok(outcome(
+            false,
+            false,
+            Some(journal.text),
+            "Proxmox VE API: original firewall options and rules read and validated",
+        ))
     }
 
     fn pve_vlan(host: &NetworkHostConfig) -> Option<u16> {
@@ -1225,7 +1607,13 @@ impl UniversalNetworkHostDriver {
         serde_json::Value::Array(plan_steps.iter().map(|s| json!({"program": s.program, "args": s.args})).collect())
     }
 
-    fn pve_ssh_request(target: &QuarantineTarget, kind: &str, plan: Option<&PveIsolationPlan>, apply: bool, provider_ref: Option<&str>) -> Result<serde_json::Value, String> {
+    fn pve_ssh_request(
+        target: &QuarantineTarget,
+        kind: &str,
+        plan: Option<&PveIsolationPlan>,
+        apply: bool,
+        provider_ref: Option<&str>,
+    ) -> Result<serde_json::Value, String> {
         let vmid = target.proxmox_vmid.ok_or_else(|| "proxmox_vmid_missing".to_owned())?;
         Ok(json!({
             "schema": SSH_HELPER_SCHEMA,
@@ -1246,23 +1634,43 @@ impl UniversalNetworkHostDriver {
     /// the guest's firewall file (`snapshot`: the helper keeps a copy of the file as it is, or
     /// records that there is none, and names that backup). The answer must name this lease and a
     /// valid, non-empty backup reference; otherwise this fails and the guest is never touched.
-    async fn proxmox_ssh_prepare(&self, host: &NetworkHostConfig, dest: &SshDestination, target: &QuarantineTarget) -> Result<QuarantineDispatchOutcome, String> {
+    async fn proxmox_ssh_prepare(
+        &self,
+        host: &NetworkHostConfig,
+        dest: &SshDestination,
+        target: &QuarantineTarget,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let vmid = target.proxmox_vmid.ok_or_else(|| "proxmox_vmid_missing".to_owned())?;
         match Self::pve_vlan(host) {
             Some(tag) => {
-                let (_, answer) = self.ssh_json(host, dest, "status", &Self::pve_ssh_request(target, "status", None, false, None)?).await?;
+                let (_, answer) = self
+                    .ssh_json(host, dest, "status", &Self::pve_ssh_request(target, "status", None, false, None)?)
+                    .await?;
                 let answer = answer.ok_or_else(|| "pve_status_unreadable".to_owned())?;
-                let nic = answer.get("nic_value").and_then(|v| v.as_str()).ok_or_else(|| "pve_nic_value_unknown".to_owned())?;
+                let nic = answer
+                    .get("nic_value")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| "pve_nic_value_unknown".to_owned())?;
                 // The NIC value has to make a valid plan, both ways, before it is journaled.
-                build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(nic)).map_err(str::to_owned)?;
-                let text = bounded_ref(&format!("nic:{nic}")).filter(|t| t.len() == nic.len() + 4).ok_or_else(|| "pve_nic_value_invalid".to_owned())?;
+                build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(nic))
+                    .map_err(str::to_owned)?;
+                let text = bounded_ref(&format!("nic:{nic}"))
+                    .filter(|t| t.len() == nic.len() + 4)
+                    .ok_or_else(|| "pve_nic_value_invalid".to_owned())?;
                 Ok(outcome(false, false, Some(text), "Proxmox VE helper: original NIC value read and validated"))
             }
             None => {
-                let (_reference, answer) = self.ssh_json(host, dest, "snapshot", &Self::pve_ssh_request(target, "snapshot", None, false, None)?).await?;
+                let (_reference, answer) = self
+                    .ssh_json(host, dest, "snapshot", &Self::pve_ssh_request(target, "snapshot", None, false, None)?)
+                    .await?;
                 let answer = answer.ok_or_else(|| "pve_snapshot_unreadable".to_owned())?;
                 let journal = Self::pve_fw_snapshot_journal(&answer, target, vmid)?;
-                Ok(outcome(false, false, Some(journal), "Proxmox VE helper: original firewall file captured and validated"))
+                Ok(outcome(
+                    false,
+                    false,
+                    Some(journal),
+                    "Proxmox VE helper: original firewall file captured and validated",
+                ))
             }
         }
     }
@@ -1271,7 +1679,11 @@ impl UniversalNetworkHostDriver {
     /// name this lease and this exact guest VMID, say whether the file was there (and its SHA-256
     /// when it was), and name a non-empty, validated `backup_ref` (never falling back to
     /// `provider_ref`).
-    fn pve_fw_snapshot_journal(answer: &serde_json::Value, target: &QuarantineTarget, vmid: u32) -> Result<String, String> {
+    fn pve_fw_snapshot_journal(
+        answer: &serde_json::Value,
+        target: &QuarantineTarget,
+        vmid: u32,
+    ) -> Result<String, String> {
         let invalid = || "pve_snapshot_invalid".to_owned();
         let a = answer.as_object().ok_or_else(invalid)?;
         if a.get("lease_id").and_then(serde_json::Value::as_str) != Some(target.lease_id.as_str()) {
@@ -1281,7 +1693,10 @@ impl UniversalNetworkHostDriver {
             return Err(invalid());
         }
         let present = a.get("firewall_present").and_then(serde_json::Value::as_bool).ok_or_else(invalid)?;
-        let sha = a.get("firewall_sha256").and_then(serde_json::Value::as_str).filter(|s| spud_ai::quarantine_http::is_sha256_pin(s));
+        let sha = a
+            .get("firewall_sha256")
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| spud_ai::quarantine_http::is_sha256_pin(s));
         if present && sha.is_none() {
             return Err(invalid());
         }
@@ -1307,7 +1722,8 @@ impl UniversalNetworkHostDriver {
     fn is_backup_ref(r: &str) -> bool {
         (1..=256).contains(&r.len())
             && !r.contains("..")
-            && r.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/' | '@' | '+' | '='))
+            && r.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/' | '@' | '+' | '='))
     }
 
     /// The backup reference of a firewall-file journal; `None` when it has none (a journal from
@@ -1320,7 +1736,9 @@ impl UniversalNetworkHostDriver {
     fn pve_fw_journal(text: &str, target: &QuarantineTarget) -> Option<serde_json::Map<String, serde_json::Value>> {
         let value = json_of(text)?;
         let map = value.as_object()?;
-        let vmid_ok = target.proxmox_vmid.is_some_and(|id| map.get("vmid").and_then(serde_json::Value::as_u64) == Some(u64::from(id)));
+        let vmid_ok = target
+            .proxmox_vmid
+            .is_some_and(|id| map.get("vmid").and_then(serde_json::Value::as_u64) == Some(u64::from(id)));
         (map.get("mode").and_then(|m| m.as_str()) == Some("ssh_fw")
             && map.get("lease_id").and_then(|m| m.as_str()) == Some(target.lease_id.as_str())
             && vmid_ok)
@@ -1340,18 +1758,40 @@ impl UniversalNetworkHostDriver {
         let missing = || "proxmox_original_state_missing".to_owned();
         match action {
             DriverAction::Status => {
-                let (reference, answer) = self.ssh_json(host, dest, "status", &Self::pve_ssh_request(target, "status", None, false, provider_ref)?).await?;
-                let on = answer.as_ref().and_then(|a| a.get("quarantined")).and_then(serde_json::Value::as_bool).unwrap_or(false);
-                Ok(outcome(on, answer.is_some(), reference.or_else(|| provider_ref.map(str::to_owned)), format!("Proxmox VE helper: isolated={on}")))
+                let (reference, answer) = self
+                    .ssh_json(
+                        host,
+                        dest,
+                        "status",
+                        &Self::pve_ssh_request(target, "status", None, false, provider_ref)?,
+                    )
+                    .await?;
+                let on = answer
+                    .as_ref()
+                    .and_then(|a| a.get("quarantined"))
+                    .and_then(serde_json::Value::as_bool)
+                    .unwrap_or(false);
+                Ok(outcome(
+                    on,
+                    answer.is_some(),
+                    reference.or_else(|| provider_ref.map(str::to_owned)),
+                    format!("Proxmox VE helper: isolated={on}"),
+                ))
             }
             DriverAction::Quarantine => match vlan {
                 Some(tag) => {
                     let original = prepared.and_then(|r| r.strip_prefix("nic:")).ok_or_else(missing)?;
-                    let plan = build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(original)).map_err(str::to_owned)?;
+                    let plan = build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(original))
+                        .map_err(str::to_owned)?;
                     let request = Self::pve_ssh_request(target, "quarantine", Some(&plan), true, None)?;
                     let (_, answer) = self.ssh_json(host, dest, "quarantine", &request).await?;
                     let confirmed = confirm_answer(answer.as_ref(), action, &target.lease_id);
-                    Ok(changed(action, confirmed, prepared.map(str::to_owned), format!("Proxmox VE helper: guest moved to the quarantine VLAN (confirmed={confirmed})")))
+                    Ok(changed(
+                        action,
+                        confirmed,
+                        prepared.map(str::to_owned),
+                        format!("Proxmox VE helper: guest moved to the quarantine VLAN (confirmed={confirmed})"),
+                    ))
                 }
                 None => {
                     // The snapshot taken before the change is journaled already; without it
@@ -1359,20 +1799,29 @@ impl UniversalNetworkHostDriver {
                     let journal_text = prepared.ok_or_else(missing)?;
                     let journal = Self::pve_fw_journal(journal_text, target).ok_or_else(missing)?;
                     let backup = Self::pve_fw_backup(&journal).ok_or_else(missing)?.to_owned();
-                    let plan = build_pve_quarantine_plan_with_nic(target, None, DEFAULT_PVE_NIC, None).map_err(str::to_owned)?;
-                    let request = Self::pve_ssh_request(target, "quarantine", Some(&plan), true, Some(&format!("fw:{backup}")))?;
+                    let plan = build_pve_quarantine_plan_with_nic(target, None, DEFAULT_PVE_NIC, None)
+                        .map_err(str::to_owned)?;
+                    let request =
+                        Self::pve_ssh_request(target, "quarantine", Some(&plan), true, Some(&format!("fw:{backup}")))?;
                     let (reference, answer) = self.ssh_json(host, dest, "quarantine", &request).await?;
                     // A helper that names another backup than the journaled one confirms nothing.
                     let same_backup = reference.as_deref().is_none_or(|r| r.strip_prefix("fw:").unwrap_or(r) == backup);
                     let confirmed = confirm_answer(answer.as_ref(), action, &target.lease_id) && same_backup;
-                    Ok(changed(action, confirmed, Some(journal_text.to_owned()), format!("Proxmox VE helper: guest firewall isolated (confirmed={confirmed})")))
+                    Ok(changed(
+                        action,
+                        confirmed,
+                        Some(journal_text.to_owned()),
+                        format!("Proxmox VE helper: guest firewall isolated (confirmed={confirmed})"),
+                    ))
                 }
             },
             DriverAction::Release => {
                 let (plan, helper_ref) = match vlan {
                     Some(tag) => {
                         let original = provider_ref.and_then(|r| r.strip_prefix("nic:")).ok_or_else(missing)?;
-                        let plan = build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(original)).map_err(str::to_owned)?;
+                        let plan =
+                            build_pve_quarantine_plan_with_nic(target, Some(tag), DEFAULT_PVE_NIC, Some(original))
+                                .map_err(str::to_owned)?;
                         (plan, provider_ref.map(str::to_owned))
                     }
                     None => {
@@ -1381,27 +1830,44 @@ impl UniversalNetworkHostDriver {
                             Some(r) if r.starts_with("fw:") => {
                                 r.strip_prefix("fw:").filter(|b| Self::is_backup_ref(b)).map(|b| format!("fw:{b}"))
                             }
-                            Some(r) => Self::pve_fw_journal(r, target).and_then(|j| Self::pve_fw_backup(&j).map(|b| format!("fw:{b}"))),
+                            Some(r) => Self::pve_fw_journal(r, target)
+                                .and_then(|j| Self::pve_fw_backup(&j).map(|b| format!("fw:{b}"))),
                             None => None,
                         };
                         let backup = backup.ok_or_else(missing)?;
-                        (build_pve_quarantine_plan_with_nic(target, None, DEFAULT_PVE_NIC, None).map_err(str::to_owned)?, Some(backup))
+                        (
+                            build_pve_quarantine_plan_with_nic(target, None, DEFAULT_PVE_NIC, None)
+                                .map_err(str::to_owned)?,
+                            Some(backup),
+                        )
                     }
                 };
                 let request = Self::pve_ssh_request(target, "release", Some(&plan), false, helper_ref.as_deref())?;
                 let (_, answer) = self.ssh_json(host, dest, "release", &request).await?;
                 let confirmed = confirm_answer(answer.as_ref(), action, &target.lease_id);
-                Ok(changed(action, confirmed, provider_ref.map(str::to_owned), format!("Proxmox VE helper: original restored (confirmed={confirmed})")))
+                Ok(changed(
+                    action,
+                    confirmed,
+                    provider_ref.map(str::to_owned),
+                    format!("Proxmox VE helper: original restored (confirmed={confirmed})"),
+                ))
             }
         }
     }
 
     /// Read and validate what an exact release will need, before anything changes. Proxmox VE
     /// reads the guest's firewall state; every other kind journals nothing.
-    pub async fn prepare_quarantine(&self, host_cfg: &NetworkHostConfig, target: &QuarantineTarget, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    pub async fn prepare_quarantine(
+        &self,
+        host_cfg: &NetworkHostConfig,
+        target: &QuarantineTarget,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         let route = Self::admit(host_cfg, target, DriverAction::Quarantine)?;
         match (host_cfg.kind, route) {
-            (NetworkHostKind::Proxmox, Route::Http(base)) => self.proxmox_api_prepare(host_cfg, &base, target, now).await,
+            (NetworkHostKind::Proxmox, Route::Http(base)) => {
+                self.proxmox_api_prepare(host_cfg, &base, target, now).await
+            }
             (NetworkHostKind::Proxmox, Route::Ssh(dest)) => self.proxmox_ssh_prepare(host_cfg, &dest, target).await,
             (NetworkHostKind::Proxmox, Route::Local) => Err("endpoint_local_not_allowed".to_owned()),
             _ => Ok(outcome(false, false, None, "nothing to journal before the change")),
@@ -1409,28 +1875,56 @@ impl UniversalNetworkHostDriver {
     }
 
     /// Quarantine `target` on `host`, with what [`Self::prepare_quarantine`] journaled.
-    pub async fn quarantine(&self, host_cfg: &NetworkHostConfig, target: &QuarantineTarget, prepared: Option<&str>, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    pub async fn quarantine(
+        &self,
+        host_cfg: &NetworkHostConfig,
+        target: &QuarantineTarget,
+        prepared: Option<&str>,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         self.dispatch(host_cfg, target, DriverAction::Quarantine, prepared, None, now).await
     }
 
     /// Release `target` on `host`, with the quarantine's `provider_ref`.
-    pub async fn release(&self, host_cfg: &NetworkHostConfig, target: &QuarantineTarget, provider_ref: Option<&str>, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    pub async fn release(
+        &self,
+        host_cfg: &NetworkHostConfig,
+        target: &QuarantineTarget,
+        provider_ref: Option<&str>,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         self.dispatch(host_cfg, target, DriverAction::Release, None, provider_ref, now).await
     }
 
     /// Whether the quarantine is in force.
-    pub async fn status(&self, host_cfg: &NetworkHostConfig, target: &QuarantineTarget, provider_ref: Option<&str>, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    pub async fn status(
+        &self,
+        host_cfg: &NetworkHostConfig,
+        target: &QuarantineTarget,
+        provider_ref: Option<&str>,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         self.dispatch(host_cfg, target, DriverAction::Status, None, provider_ref, now).await
     }
 
     /// Reach the host without changing anything: an HTTP `GET` of its base, `nft --version`, or
     /// the SSH helper's `probe`.
-    pub async fn test_connection(&self, host_cfg: &NetworkHostConfig, now: i64) -> Result<QuarantineDispatchOutcome, String> {
+    pub async fn test_connection(
+        &self,
+        host_cfg: &NetworkHostConfig,
+        now: i64,
+    ) -> Result<QuarantineDispatchOutcome, String> {
         host_cfg.validate().map_err(str::to_owned)?;
         match route_of(&host_cfg.endpoint)? {
             Route::Local => {
                 let out = run_program(&self.nft_program, &["--version".to_owned()], b"", self.program_timeout).await?;
-                let version = String::from_utf8_lossy(&out).lines().next().unwrap_or_default().chars().take(80).collect::<String>();
+                let version = String::from_utf8_lossy(&out)
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(80)
+                    .collect::<String>();
                 Ok(outcome(false, false, None, format!("local nft answered: {version}")))
             }
             Route::Ssh(dest) => {
@@ -1440,7 +1934,7 @@ impl UniversalNetworkHostDriver {
                     if obj.get("ok").and_then(serde_json::Value::as_bool) == Some(false) {
                         return Err("ssh_probe_refused".to_owned());
                     }
-                    if host_cfg.kind == NetworkHostKind::LinuxNftables
+                    if matches!(host_cfg.kind, NetworkHostKind::LinuxNftables | NetworkHostKind::Openwrt)
                         && obj.get("allow_nft").and_then(serde_json::Value::as_bool) == Some(false)
                     {
                         return Err("ssh_nft_mode_disabled".to_owned());
@@ -1451,7 +1945,9 @@ impl UniversalNetworkHostDriver {
             Route::Http(base) => {
                 let base = if host_cfg.kind == NetworkHostKind::Openwrt { Self::openwrt_base(&base) } else { base };
                 let auth = self.http_auth(host_cfg, now)?;
-                let status = probe_network_host_http(&base, &auth, host_cfg.tls_pin_sha256.as_deref(), self.http_timeout_secs).await?;
+                let status =
+                    probe_network_host_http(&base, &auth, host_cfg.tls_pin_sha256.as_deref(), self.http_timeout_secs)
+                        .await?;
                 Ok(outcome(false, false, None, format!("{} answered HTTP {status}", host_cfg.kind.label())))
             }
         }
@@ -1534,19 +2030,42 @@ impl PveApiJournal {
 }
 
 impl NetworkHostBackend for UniversalNetworkHostDriver {
-    fn prepare_quarantine<'a>(&'a self, host: &'a NetworkHostConfig, target: &'a QuarantineTarget, now: i64) -> BackendFuture<'a> {
+    fn prepare_quarantine<'a>(
+        &'a self,
+        host: &'a NetworkHostConfig,
+        target: &'a QuarantineTarget,
+        now: i64,
+    ) -> BackendFuture<'a> {
         Box::pin(UniversalNetworkHostDriver::prepare_quarantine(self, host, target, now))
     }
 
-    fn quarantine<'a>(&'a self, host: &'a NetworkHostConfig, target: &'a QuarantineTarget, prepared: Option<&'a str>, now: i64) -> BackendFuture<'a> {
+    fn quarantine<'a>(
+        &'a self,
+        host: &'a NetworkHostConfig,
+        target: &'a QuarantineTarget,
+        prepared: Option<&'a str>,
+        now: i64,
+    ) -> BackendFuture<'a> {
         Box::pin(UniversalNetworkHostDriver::quarantine(self, host, target, prepared, now))
     }
 
-    fn release<'a>(&'a self, host: &'a NetworkHostConfig, target: &'a QuarantineTarget, provider_ref: Option<&'a str>, now: i64) -> BackendFuture<'a> {
+    fn release<'a>(
+        &'a self,
+        host: &'a NetworkHostConfig,
+        target: &'a QuarantineTarget,
+        provider_ref: Option<&'a str>,
+        now: i64,
+    ) -> BackendFuture<'a> {
         Box::pin(UniversalNetworkHostDriver::release(self, host, target, provider_ref, now))
     }
 
-    fn status<'a>(&'a self, host: &'a NetworkHostConfig, target: &'a QuarantineTarget, provider_ref: Option<&'a str>, now: i64) -> BackendFuture<'a> {
+    fn status<'a>(
+        &'a self,
+        host: &'a NetworkHostConfig,
+        target: &'a QuarantineTarget,
+        provider_ref: Option<&'a str>,
+        now: i64,
+    ) -> BackendFuture<'a> {
         Box::pin(UniversalNetworkHostDriver::status(self, host, target, provider_ref, now))
     }
 

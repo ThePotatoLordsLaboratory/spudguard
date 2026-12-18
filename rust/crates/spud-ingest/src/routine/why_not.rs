@@ -232,7 +232,11 @@ pub fn admin_why_not(site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
                 ("machine", true),
                 ("rule", p.rule_in(&["5715", "5501", "5502"])),
                 ("program", true),
-                ("account", p.data("dstuser", &a.account) || p.text.is_some_and(|t| t.contains(&format!(" for user {}", a.account)))),
+                (
+                    "account",
+                    p.data("dstuser", &a.account)
+                        || p.text.is_some_and(|t| t.contains(&format!(" for user {}", a.account))),
+                ),
             ];
             if p.rule_id == "5715" {
                 checks.push(("source_address", p.data("srcip", &a.source_ip)));
@@ -263,7 +267,7 @@ pub fn sessions_why_not(site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
                 ("run_as", p.data("dstuser", &b.runas)),
             ];
             if command_line {
-                let line = p.text.map(|t| t.strip_prefix("    ").unwrap_or(t));
+                let line = p.text.map(|t| super::strip_sudo_padding(t, &b.account));
                 checks.push(("cwd", p.data("pwd", &b.cwd)));
                 checks.push(("command", p.data("command", &b.command)));
                 checks.push(("line", line == Some(b.command_line().as_str()) && p.data.len() == 4));
@@ -271,8 +275,11 @@ pub fn sessions_why_not(site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
             out.push(finish(BindingKind::ServiceSudo, &checks));
         }
     }
-    if let Some(b) = super::binding(site, record.get("agent").and_then(|a| a.get("id")), record.get("agent").and_then(|a| a.get("name")))
-    {
+    if let Some(b) = super::binding(
+        site,
+        record.get("agent").and_then(|a| a.get("id")),
+        record.get("agent").and_then(|a| a.get("name")),
+    ) {
         if p.is_ssh() {
             let mut checks = vec![
                 ("machine", true),
@@ -314,7 +321,8 @@ pub fn integration_why_not(site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
     if p.agent_id != Some(integration.agent_id.as_str()) || !p.is_ssh() {
         return Vec::new();
     }
-    let account = p.data.get("dstuser").and_then(Value::as_str).is_some_and(|a| integration.accounts.iter().any(|x| x == a));
+    let account =
+        p.data.get("dstuser").and_then(Value::as_str).is_some_and(|a| integration.accounts.iter().any(|x| x == a));
     let mut checks = vec![("machine", true), ("rule", p.rule_in(&["5715", "5501", "5502"])), ("account", account)];
     if p.rule_id == "5715" {
         checks.push(("source_address", p.data("srcip", &integration.source_ip)));
@@ -339,7 +347,8 @@ pub fn audit_why_not(site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
     let shape = py::has_exact_keys(record, &super::AUDIT_RECORD_KEYS) && py::has_exact_keys(audit, &super::AUDIT_KEYS);
     let execve = obj(audit, "execve");
     let argc = execve.get("argc").and_then(Value::as_str).and_then(|a| a.parse::<usize>().ok()).unwrap_or(0);
-    let argv: Vec<&str> = (0..argc.min(9)).filter_map(|i| execve.get(&format!("a{i}")).and_then(Value::as_str)).collect();
+    let argv: Vec<&str> =
+        (0..argc.min(9)).filter_map(|i| execve.get(&format!("a{i}")).and_then(Value::as_str)).collect();
     let family = super::audit_family(h, &argv);
     let (command, cwd) = match family {
         Some(f) => {
@@ -368,7 +377,11 @@ pub fn package_why_not(_site: &RoutineSite, record: &Map) -> Vec<NearMiss> {
     let groups = matches!(rule.get("groups"), Some(Value::Array(g)) if g.iter().any(|v| is_str(Some(v), "dpkg")));
     let checks = vec![
         ("location", true),
-        ("rule", matches!(py_str(get(rule, "id")).as_str(), "2901" | "2902" | "2904") && py::int_in(get(rule, "level"), 0, 7).is_some()),
+        (
+            "rule",
+            matches!(py_str(get(rule, "id")).as_str(), "2901" | "2902" | "2904")
+                && py::int_in(get(rule, "level"), 0, 7).is_some(),
+        ),
         ("groups", groups),
     ];
     vec![finish(BindingKind::Package, &checks)]

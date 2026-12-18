@@ -384,9 +384,13 @@ pub(crate) fn keep_network_secret(keys: &Path, secret: &str) -> std::result::Res
     }
 }
 
+/// Translate ledger lease state for the console. In `quarantine_engine`, `LeaseState::Quarantined`
+/// is only held while provider dispatch is in flight or interrupted before confirmation (once
+/// confirmed, the coordinator transitions immediately to `Repairing` or `AwaitingRelease`), so
+/// expose it conservatively as `pending_reconciliation` rather than confirmed `active`.
 fn lease_state_code(state: LeaseState) -> &'static str {
     match state {
-        LeaseState::Quarantined => "active",
+        LeaseState::Quarantined => "pending_reconciliation",
         other => other.code(),
     }
 }
@@ -677,9 +681,17 @@ impl spud_console::bridges::QuarantineActionsUiBridge for UiQuarantineActions {
             Some(Ok((_, record))) => Ok(session_view(&record)),
             Some(Err(e)) => Err(failed(e)),
             None => {
-                // A tool that outlasted the session's own deadline: the lease waits for the owner
-                // or its end again rather than staying `repairing`.
-                let _ = self.coordinator.store().update_lease_state(lease_id, LeaseState::AwaitingRelease, actor, &LeaseUpdate::default(), unix_now());
+                // A tool that outlasted the session's own deadline: only transition back to
+                // `AwaitingRelease` if this lease actually entered `Repairing` (never promote an
+                // unconfirmed lease that timed out waiting on the lock before validation).
+                let _ = self.coordinator.store().update_lease_state_if(
+                    lease_id,
+                    LeaseState::Repairing,
+                    LeaseState::AwaitingRelease,
+                    actor,
+                    &LeaseUpdate::default(),
+                    unix_now(),
+                );
                 Err(BridgeError("line3_repair_timeout"))
             }
         }

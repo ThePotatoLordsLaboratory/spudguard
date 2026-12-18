@@ -43,14 +43,15 @@ pub mod action_playbooks;
 pub mod admission;
 pub mod allowance;
 pub mod allowlist;
-pub mod auto;
 pub mod approval;
+pub mod auto;
 pub mod caps;
 pub mod containment;
+pub mod deadline;
 pub mod denylist;
 pub mod engine;
-pub mod deadline;
 pub mod error;
+pub mod gateway_block;
 pub mod handoff;
 pub mod intent;
 pub mod linkage;
@@ -60,6 +61,7 @@ pub mod preflight;
 pub mod readiness;
 pub mod receipt;
 pub mod registry;
+pub mod rpz;
 pub mod scenario_playbooks;
 
 #[cfg(feature = "desk")]

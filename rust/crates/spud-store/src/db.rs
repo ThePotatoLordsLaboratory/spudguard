@@ -378,7 +378,7 @@ pub fn open_rw(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     check_companions(path)?;
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_NOFOLLOW;
     // Declare the lease first: on every error/unwind, conn closes before it.
-    let guard = Arc::new(op.database(path, identity)?);
+    let mut guard = op.database(path, identity)?;
     #[cfg(test)]
     crate::concurrency_tests::hook("db_checked");
     let conn = Connection::open_with_flags(path.as_path(), flags)?;
@@ -392,6 +392,9 @@ pub fn open_rw(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     }
     harden(&conn, opts)?;
     apply_journal_mode(&conn, opts.journal_mode)?;
+    if opts.journal_mode == JournalMode::Delete {
+        guard.release_shm_if_absent(path);
+    }
     let sync = match opts.synchronous {
         Synchronous::Normal => "NORMAL",
         Synchronous::Full => "FULL",
@@ -399,7 +402,15 @@ pub fn open_rw(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     };
     conn.pragma_update(None, "synchronous", sync)?;
     apply_budget(&conn, opts.max_bytes)?;
-    Ok(Db { conn: Some(conn), attached: Vec::new(), inode: guard.inode(), guard: Some(guard), path: path.clone(), read_only: false })
+    let guard = Arc::new(guard);
+    Ok(Db {
+        conn: Some(conn),
+        attached: Vec::new(),
+        inode: guard.inode(),
+        guard: Some(guard),
+        path: path.clone(),
+        read_only: false,
+    })
 }
 
 /// Open an existing database read-only (`query_only=ON`). Never creates and
@@ -418,7 +429,14 @@ pub fn open_ro(path: &DbPath, opts: &OpenOptions) -> Result<Db, StoreError> {
     verify_identity(path, identity)?;
     harden(&conn, opts)?;
     conn.pragma_update(None, "query_only", true)?;
-    Ok(Db { conn: Some(conn), attached: Vec::new(), inode: guard.inode(), guard: Some(guard), path: path.clone(), read_only: true })
+    Ok(Db {
+        conn: Some(conn),
+        attached: Vec::new(),
+        inode: guard.inode(),
+        guard: Some(guard),
+        path: path.clone(),
+        read_only: true,
+    })
 }
 
 fn valid_alias(alias: &str) -> bool {
@@ -510,6 +528,11 @@ impl Db {
                     self.conn().query_row(&format!("PRAGMA {alias}.journal_mode={mode}"), [], |r| r.get(0))?;
                 if !set.eq_ignore_ascii_case(mode) {
                     return Err(StoreError::JournalMode);
+                }
+                if opts.journal_mode == JournalMode::Delete
+                    && let Some((_, guard)) = self.attached.last_mut()
+                {
+                    guard.release_shm_if_absent(path);
                 }
             }
         }

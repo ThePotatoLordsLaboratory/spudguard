@@ -115,7 +115,10 @@ fn storage_audit_records_are_named_by_what_they_did() {
         (middleware(&id(1), "METHOD_CALL", true, Some("pool.snapshot.delete"), "198.51.100.20", T), "nas-delete"),
         (middleware(&id(2), "METHOD_CALL", true, Some("pool.dataset.delete"), "198.51.100.20", T), "nas-delete"),
         // Look-alike: an update of a snapshot task is not a delete.
-        (middleware(&id(3), "METHOD_CALL", true, Some("pool.snapshottask.update"), "198.51.100.20", T), "nas-admin-change"),
+        (
+            middleware(&id(3), "METHOD_CALL", true, Some("pool.snapshottask.update"), "198.51.100.20", T),
+            "nas-admin-change",
+        ),
         (middleware(&id(4), "AUTHENTICATION", false, None, "198.51.100.20", T), "nas-signin-failure"),
         (middleware(&id(5), "AUTHENTICATION", true, None, "198.51.100.20", T), "nas-signin-success"),
     ];
@@ -144,7 +147,9 @@ fn a_task_gone_and_snapshots_past_their_schedule_give_a_daily_line_once() {
     let mut views = BTreeMap::new();
     let day = 86_400;
     // First sight: nothing to compare, nothing found.
-    assert!(inventory_findings(&inventory(T, 1_000, 400, T - 600, &[(3, "0"), (4, "0")]), &mut views, &notes).is_empty());
+    assert!(
+        inventory_findings(&inventory(T, 1_000, 400, T - 600, &[(3, "0"), (4, "0")]), &mut views, &notes).is_empty()
+    );
     // A day later, task 4 gone and the snapshots fresh: one line for the task.
     let found = inventory_findings(&inventory(T + day, 1_000, 400, T + day - 600, &[(3, "0")]), &mut views, &notes);
     assert_eq!(rules(&found), ["nas-snapshot-task-gone"]);
@@ -154,7 +159,8 @@ fn a_task_gone_and_snapshots_past_their_schedule_give_a_daily_line_once() {
     let at = T + 3 * day;
     let stale = inventory_findings(&inventory(at, 1_000, 400, at - day - 7 * 3_600, &[(3, "0")]), &mut views, &notes);
     assert_eq!(rules(&stale), ["nas-snapshot-stale"]);
-    let again = inventory_findings(&inventory(at + 3_600, 1_000, 400, at - day - 7 * 3_600, &[(3, "0")]), &mut views, &notes);
+    let again =
+        inventory_findings(&inventory(at + 3_600, 1_000, 400, at - day - 7 * 3_600, &[(3, "0")]), &mut views, &notes);
     assert_eq!(again[0].get("event_id"), stale[0].get("event_id"), "the same task and day: one case");
     // Look-alike: a snapshot inside the period and grace is not stale.
     let fresh = inventory(at + 2 * 3_600, 1_000, 400, at, &[(3, "0")]);
@@ -170,7 +176,10 @@ fn free_space_rising_by_more_than_a_fifth_of_used_within_two_hours_is_found() {
     let mut views = BTreeMap::new();
     inventory_findings(&inventory(T, 1_000, 400, T, &[]), &mut views, &notes);
     // Used 600; free up by 130 (over 120) within the hour.
-    assert_eq!(rules(&inventory_findings(&inventory(T + 3_600, 1_000, 530, T, &[]), &mut views, &notes)), ["nas-free-space-jump"]);
+    assert_eq!(
+        rules(&inventory_findings(&inventory(T + 3_600, 1_000, 530, T, &[]), &mut views, &notes)),
+        ["nas-free-space-jump"]
+    );
     // Look-alike: up by 90 of 470 used, under a fifth.
     assert!(inventory_findings(&inventory(T + 7_200, 1_000, 620, T, &[]), &mut views, &notes).is_empty());
     // Look-alike: a large rise, but over more than two hours.
@@ -225,7 +234,11 @@ fn outcome(conn: &Connection, event: &Map) -> (String, String, Option<String>) {
 }
 
 fn end(conn: &Connection, step: &mut Step, event: &Map, details: Option<Details>, at: i64) {
-    let kept = if crate::agent_decide::is_agent_case(event) { Kept::Facts(crate::closing::RecordFacts::NOT_SUPPLIED) } else { Kept::NotAgent };
+    let kept = if crate::agent_decide::is_agent_case(event) {
+        Kept::Facts(crate::closing::RecordFacts::NOT_SUPPLIED)
+    } else {
+        Kept::NotAgent
+    };
     let ending = Ending { kept, details, would_be: true, real_end: "would_be".into() };
     crate::playbook_shadow::on_end(conn, step, event, ending, ts(at));
 }
@@ -262,10 +275,15 @@ fn secret_reads_are_never_excused_and_told_now_and_a_uid_switch_is_told_now() {
     let (_d, conn) = queue();
     let mut step = Step::for_site(&site());
     let at = T + 60;
-    for (id, rule) in [("s1", pb::SECRET_DECOY_RULE), ("s2", pb::SECRET_TOUCH_RULE), ("s3", pb::SECRET_UNRESOLVED_RULE)] {
+    for (id, rule) in [("s1", pb::SECRET_DECOY_RULE), ("s2", pb::SECRET_TOUCH_RULE), ("s3", pb::SECRET_UNRESOLVED_RULE)]
+    {
         let e = sensor(id, rule, None, at);
         end(&conn, &mut step, &e, None, at);
-        assert_eq!(outcome(&conn, &e), ("secret_path_read".into(), "now".into(), Some("secret_path_read".into())), "{rule}");
+        assert_eq!(
+            outcome(&conn, &e),
+            ("secret_path_read".into(), "now".into(), Some("secret_path_read".into())),
+            "{rule}"
+        );
     }
     let uid = sensor("s4", pb::UID_CHANGE_RULE, None, at);
     end(&conn, &mut step, &uid, Some(Details { uid_change: Some(true), ..Default::default() }), at);
@@ -315,8 +333,12 @@ fn a_product_sign_in_from_a_new_address_is_listed_and_told_now_while_away() {
     end(&conn, &mut step, &seen, product("vaultwarden"), T + 601);
     assert_eq!(outcome(&conn, &seen).1, "close_routine", "seen before");
     // Away: a new address is told now; a known one (the look-alike) is still counted.
-    crate::announce_away::announce(&state, crate::announce_away::Request::Until { until: T + 30 * 86_400, reason: "travel" }, T + 700)
-        .unwrap();
+    crate::announce_away::announce(
+        &state,
+        crate::announce_away::Request::Until { until: T + 30 * 86_400, reason: "travel" },
+        T + 700,
+    )
+    .unwrap();
     let new_away = sensor("ok3", pb::PRODUCT_LOGIN_SUCCESS_RULE, Some("198.51.100.77"), T + 1_000);
     end(&conn, &mut step, &new_away, product("vaultwarden"), T + 1_001);
     assert_eq!(outcome(&conn, &new_away).1, "now");
@@ -343,12 +365,21 @@ fn a_gateway_settings_change_is_told_now_unless_announced() {
     // Look-alike: the same change, announced the evening before the read: listed daily.
     crate::announce_settings::announce(
         &state,
-        crate::announce_settings::Request::Until { kind: "gateway_settings", until: T - 40_000, reason: "UPnP for a console" },
+        crate::announce_settings::Request::Until {
+            kind: "gateway_settings",
+            until: T - 40_000,
+            reason: "UPnP for a console",
+        },
         T - 50_000,
     )
     .unwrap();
     notes.refresh(&state);
-    let r2 = gateway_change(T + 1, "forward_added", "null", r#"{"enabled":true,"inside_address":"192.0.2.41","inside_port":"8080","interface":"wan","name":"web-b","outside_port":"80","protocol":"tcp","source":"any"}"#);
+    let r2 = gateway_change(
+        T + 1,
+        "forward_added",
+        "null",
+        r#"{"enabled":true,"inside_address":"192.0.2.41","inside_port":"8080","interface":"wan","name":"web-b","outside_port":"80","protocol":"tcp","source":"any"}"#,
+    );
     let found = gateway_findings(&r2, &notes);
     end(&conn, &mut step, &found[0], None, T + 60);
     assert_eq!(outcome(&conn, &found[0]), ("gateway_settings_change".into(), "daily".into(), None));
@@ -360,16 +391,23 @@ fn storage_deletes_are_told_now_and_sign_ins_counted() {
     let mut step = Step::for_site(&site());
     let notes = Notes::default();
     let id = |n: u8| format!("00000000-0000-4000-8000-0000000001{n:02x}");
-    let del = middleware_findings(&middleware(&id(1), "METHOD_CALL", true, Some("pool.snapshot.delete"), "192.0.2.5", T), &notes);
+    let del = middleware_findings(
+        &middleware(&id(1), "METHOD_CALL", true, Some("pool.snapshot.delete"), "192.0.2.5", T),
+        &notes,
+    );
     end(&conn, &mut step, &del[0], None, T + 10);
     assert_eq!(outcome(&conn, &del[0]), ("storage_delete".into(), "now".into(), None));
     // Look-alike: another watched call is listed.
-    let other = middleware_findings(&middleware(&id(2), "METHOD_CALL", true, Some("user.create"), "192.0.2.5", T), &notes);
+    let other =
+        middleware_findings(&middleware(&id(2), "METHOD_CALL", true, Some("user.create"), "192.0.2.5", T), &notes);
     end(&conn, &mut step, &other[0], None, T + 10);
     assert_eq!(outcome(&conn, &other[0]), ("storage_admin_change".into(), "daily".into(), None));
     // Sign-in failures: counted, then told now at five from one address in ten minutes.
     for n in 0..5u8 {
-        let f = middleware_findings(&middleware(&id(10 + n), "AUTHENTICATION", false, None, "192.0.2.5", T + i64::from(n) * 30), &notes);
+        let f = middleware_findings(
+            &middleware(&id(10 + n), "AUTHENTICATION", false, None, "192.0.2.5", T + i64::from(n) * 30),
+            &notes,
+        );
         end(&conn, &mut step, &f[0], None, T + 200);
         assert_eq!(outcome(&conn, &f[0]).1, if n == 4 { "now" } else { "close_routine" }, "failure {n}");
     }
@@ -462,6 +500,7 @@ fn an_input_learns_nothing_from_a_record_dated_ahead_of_now() {
         path,
         stale_after_seconds: None,
         new_path_at_end: false,
+        promote_high_impact_to_cases: false,
         follower: None,
         store: FollowStore::open(&state.join("follow.sqlite"), "feed:dns_counters", T as f64).unwrap(),
         state: "waiting_for_file",
@@ -516,6 +555,9 @@ fn a_call_of_a_method_this_build_does_not_know_is_told_apart() {
     assert_eq!(method_not_known(text("pool.snapshot.delete", audit).as_bytes()), None);
     assert_eq!(method_not_known(text("cronjob.create", audit).replace("store-a", "store-b").as_bytes()), None);
     assert_eq!(method_not_known(text("Cronjob Create", audit).as_bytes()), None);
-    assert_eq!(method_not_known(text("cronjob.create", audit).replace("METHOD_CALL", "AUTHENTICATION").as_bytes()), None);
+    assert_eq!(
+        method_not_known(text("cronjob.create", audit).replace("METHOD_CALL", "AUTHENTICATION").as_bytes()),
+        None
+    );
     assert_eq!(method_not_known(b"not json"), None);
 }

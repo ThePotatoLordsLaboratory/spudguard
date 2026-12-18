@@ -783,7 +783,7 @@ impl QuarantineCoordinator {
             return Err("emergency_stop_active".to_owned());
         }
         let lease = self.store.get_lease(lease_id)?.ok_or_else(|| "lease_unknown".to_owned())?;
-        if lease.mode != LeaseMode::Live || !matches!(lease.state, LeaseState::Quarantined | LeaseState::AwaitingRelease) {
+        if lease.mode != LeaseMode::Live || lease.state != LeaseState::AwaitingRelease {
             return Err("lease_not_active".to_owned());
         }
         if lease.expires_at <= now {

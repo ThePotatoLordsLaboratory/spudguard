@@ -61,7 +61,8 @@ pub const REQUEST_SECONDS: u64 = 15;
 /// seconds for any request ([`crate::listener::DEFAULT_REQUEST_SECONDS`]; 30 seconds here, and 35
 /// there, in Wave 33 pass 2 only).
 pub const LINE3_REQUEST_SECONDS: u64 = 18;
-const _: () = assert!(REQUEST_SECONDS < LINE3_REQUEST_SECONDS && crate::bridges::LINE3_DECIDE_SECONDS < LINE3_REQUEST_SECONDS);
+const _: () =
+    assert!(REQUEST_SECONDS < LINE3_REQUEST_SECONDS && crate::bridges::LINE3_DECIDE_SECONDS < LINE3_REQUEST_SECONDS);
 // Complete layout success bound; allocation happens before this check.
 const MAX_OFFLINE_CASE_PAGE_BYTES: usize = 256 * 1024;
 
@@ -81,7 +82,10 @@ pub enum CasePageMode {
 
 // Reserved selectors are checked while borrowed, before owning URI input.
 enum PageTarget {
-    Existing { path: String, query: String },
+    Existing {
+        path: String,
+        query: String,
+    },
     OfflineCase(EventId),
     /// A display switch: set the cookie, go back.
     Display(crate::display::Change),
@@ -137,18 +141,37 @@ enum PageTarget {
     /// The Settings page of either console: what to look for and which group to open.
     Settings(crate::settings::SettingsQuery),
     /// The phone's sign-in page (live console with sign-in only).
-    SignIn { back: String, message: Option<&'static str> },
+    SignIn {
+        back: String,
+        message: Option<&'static str>,
+    },
     /// The "This was wrong" step of a case (live console with sign-in only).
-    Wrong { id: String, shown: String, today: bool },
+    Wrong {
+        id: String,
+        shown: String,
+        today: bool,
+    },
     /// The page that follows a community batch being built, by its job token (Wave 39N; live
     /// console with sign-in only).
     BatchStatus(String),
     /// The confirm step of a change of a setting (live console with sign-in only): it writes
     /// nothing.
-    ChangeConfirm { setting: String, old: String, value: String },
+    ChangeConfirm {
+        setting: String,
+        old: String,
+        value: String,
+    },
+    /// Isolated WebAuthn passkey & hardware-key ceremony page (only when `admin_passkeys_file` is set).
+    PasskeyCeremony {
+        back: Option<String>,
+    },
 }
 
-enum TrafficFormat { Html, Json, Csv }
+enum TrafficFormat {
+    Html,
+    Json,
+    Csv,
+}
 
 /// Whether a query tries to ask for the timed view in any way but the one exact `live=1`: a field
 /// whose name, percent-decoded and in any case, begins with `live`. Such a query is refused, even
@@ -220,10 +243,13 @@ impl PageTarget {
     fn shared(pages: CasePageMode, uri: &axum::http::Uri) -> Result<Option<Self>> {
         use crate::playbooks::PackFormat;
         let path = uri.path();
-        let file = |target: Self| if uri.query().is_some() { Err(ConsoleError::invalid_query()) } else { Ok(Some(target)) };
+        let file =
+            |target: Self| if uri.query().is_some() { Err(ConsoleError::invalid_query()) } else { Ok(Some(target)) };
         match path {
             // The studio's choice is read leniently: what it does not know is left out.
-            "/models" => return Ok(Some(Self::AiModels(crate::views::provider_studio::StudioQuery::parse(uri.query())))),
+            "/models" => {
+                return Ok(Some(Self::AiModels(crate::views::provider_studio::StudioQuery::parse(uri.query()))));
+            }
             "/models/studio/callback" => return Ok(Some(Self::StudioCallback(uri.query().map(str::to_owned)))),
             "/playbooks" => return Ok(Some(Self::Playbooks)),
             "/backups" => return Ok(Some(Self::Backups)),
@@ -234,7 +260,9 @@ impl PageTarget {
         if path.strip_prefix("/models/sign-in/").is_some_and(crate::validate::is_sha256_hex) {
             return file(Self::ProviderVisit(path.to_owned()));
         }
-        let Some(rest) = path.strip_prefix("/cases/").filter(|_| pages != CasePageMode::Disabled) else { return Ok(None) };
+        let Some(rest) = path.strip_prefix("/cases/").filter(|_| pages != CasePageMode::Disabled) else {
+            return Ok(None);
+        };
         let (id, html) = match (rest.strip_suffix("/export.json"), rest.strip_suffix("/export.html")) {
             (Some(id), _) => (id, false),
             (_, Some(id)) => (id, true),
@@ -247,9 +275,19 @@ impl PageTarget {
     }
 
     /// Pages of a live-shadow console. Every query is validated against allowlists.
-    fn live(uri: &axum::http::Uri, sign_in: bool, admin: bool) -> Result<Option<Self>> {
+    fn live(uri: &axum::http::Uri, sign_in: bool, admin: bool, passkeys: bool) -> Result<Option<Self>> {
         let query = uri.query().unwrap_or("");
         Ok(Some(match uri.path() {
+            "/settings/passkey" if sign_in && passkeys => {
+                let back = if query.is_empty() {
+                    None
+                } else if query == "back=models" {
+                    Some("models".to_owned())
+                } else {
+                    return Err(ConsoleError::invalid_query());
+                };
+                Self::PasskeyCeremony { back }
+            }
             "/sign-in" if sign_in => {
                 // What the page does not understand is left out; `back` must be a console path.
                 let params = crate::api::parse_query(query).unwrap_or_default();
@@ -270,7 +308,10 @@ impl PageTarget {
                     Some(rest) => (rest, true),
                     None => (query, false),
                 };
-                let shown = shown.strip_prefix("shown=").filter(|h| crate::answers::is_sha256(h)).ok_or(ConsoleError::invalid_query())?;
+                let shown = shown
+                    .strip_prefix("shown=")
+                    .filter(|h| crate::answers::is_sha256(h))
+                    .ok_or(ConsoleError::invalid_query())?;
                 Self::Wrong { id: id.to_owned(), shown: shown.to_owned(), today }
             }
             "/settings/change" if sign_in => {
@@ -280,7 +321,9 @@ impl PageTarget {
                 let (Some(setting), Some(old), Some(value)) = (field("setting"), field("old"), field("value")) else {
                     return Err(ConsoleError::invalid_query());
                 };
-                let number = crate::changes::is_number_setting(&setting) && crate::changes::is_old_code(&old) && crate::changes::is_number_code(&value);
+                let number = crate::changes::is_number_setting(&setting)
+                    && crate::changes::is_old_code(&old)
+                    && crate::changes::is_number_code(&value);
                 let switch = admin
                     && crate::changes::SWITCHES.contains(&setting.as_str())
                     && crate::changes::is_switch_code(&old)
@@ -291,7 +334,9 @@ impl PageTarget {
                 Self::ChangeConfirm { setting, old, value }
             }
             // Exactly `job=` and a job token; anything else is refused, never guessed.
-            crate::phone::COMMUNITY_BATCH_STATUS_PATH if sign_in => Self::BatchStatus(quarantine_routes::batch_status_query(query).ok_or(ConsoleError::invalid_query())?),
+            crate::phone::COMMUNITY_BATCH_STATUS_PATH if sign_in => {
+                Self::BatchStatus(quarantine_routes::batch_status_query(query).ok_or(ConsoleError::invalid_query())?)
+            }
             "/" => Self::LiveOverview,
             // Only `decided=<case id>` is read (Wave 34); anything else is left out, as before.
             "/needs-you" => Self::LiveNeedsYou(decided_query(query)),
@@ -320,12 +365,20 @@ impl PageTarget {
         }))
     }
 
-    fn from_uri(pages: CasePageMode, uri: &axum::http::Uri, sign_in: bool, admin: bool, network_configured: bool, desk: bool, config: &crate::api::Config) -> Result<Self> {
+    fn from_uri(app: &App, uri: &axum::http::Uri) -> Result<Self> {
+        let pages = app.pages;
+        let sign_in = app.sign_in.is_some();
+        let admin = app.sign_in.as_ref().is_some_and(|s| s.admin.is_some());
+        let passkeys =
+            app.sign_in.as_ref().and_then(|s| s.admin.as_ref()).is_some_and(|a| a.settings.passkeys_file.is_some());
+        let network_configured = app.views.network_summary_dir.is_some();
+        let desk = app.views.desk.is_some();
+        let config = &app.api.config;
         if let Some(target) = Self::shared(pages, uri)? {
             return Ok(target);
         }
         if pages == CasePageMode::LiveShadow
-            && let Some(target) = Self::live(uri, sign_in, admin)?
+            && let Some(target) = Self::live(uri, sign_in, admin, passkeys)?
         {
             return Ok(target);
         }
@@ -381,7 +434,9 @@ impl PageTarget {
             if uri.query().is_some() {
                 return Err(ConsoleError::invalid_query());
             }
-            let id = path.strip_prefix("/cases/").filter(|id| id.len() == 68)
+            let id = path
+                .strip_prefix("/cases/")
+                .filter(|id| id.len() == 68)
                 .ok_or(ConsoleError::new(400, "invalid_event_id"))?;
             // Exact canonical EventId rejects escapes, extra segments and UUIDs.
             let event = EventId::parse(id).map_err(|_| ConsoleError::new(400, "invalid_event_id"))?;
@@ -545,7 +600,9 @@ fn health_frame(title: &str, sub: &str, nav: &'static str, app: &App) -> crate::
     if let Some(live) = app.views.live.as_ref() {
         let now = (app.api.clock)();
         let health = match live.health() {
-            crate::live::LiveReading::Available(h) => crate::live::LiveReading::Available(crate::live::Overview::from_health(&h, now)),
+            crate::live::LiveReading::Available(h) => {
+                crate::live::LiveReading::Available(crate::live::Overview::from_health(&h, now))
+            }
             crate::live::LiveReading::Busy => crate::live::LiveReading::Busy,
             crate::live::LiveReading::Unavailable(code) => crate::live::LiveReading::Unavailable(code),
         };
@@ -584,7 +641,10 @@ fn live_page(app: &App, target: PageTarget) -> String {
             let mut f = live_frame("Cases", "", "cases", app);
             f.sub = None;
             f.here = query.href();
-            (f, maud::html! { (crate::views::case_list::render(&listing)) (quarantine_routes::case_list_part(app, now)) })
+            (
+                f,
+                maud::html! { (crate::views::case_list::render(&listing)) (quarantine_routes::case_list_part(app, now)) },
+            )
         }
         PageTarget::LiveCase(id) => {
             let mut f = live_frame("Case", "", "cases", app);
@@ -596,7 +656,12 @@ fn live_page(app: &App, target: PageTarget) -> String {
             crate::views::live::render_notifications(&query, &live.notifications(&query)),
         ),
         PageTarget::LiveSource => (
-            live_frame("Sensors and inputs", "Where the manager is in each input, the sensors it has heard from, and what it did not read", "source", app),
+            live_frame(
+                "Sensors and inputs",
+                "Where the manager is in each input, the sensors it has heard from, and what it did not read",
+                "source",
+                app,
+            ),
             maud::html! {
                 (crate::views::live::render_source(&live.source(), now))
                 (crate::views::sensors::coverage_card(&app.views.coverage.coverage()))
@@ -605,14 +670,23 @@ fn live_page(app: &App, target: PageTarget) -> String {
         PageTarget::LiveModel => {
             let briefs = live.briefs(crate::model::WEEK);
             let check = live.qualification();
-            let page = crate::model::ModelPage::live_from(&crate::model::LiveInputs { health: &day.health, brief: &day.brief, briefs: &briefs, check: &check, now });
+            let page = crate::model::ModelPage::live_from(&crate::model::LiveInputs {
+                health: &day.health,
+                brief: &day.brief,
+                briefs: &briefs,
+                check: &check,
+                now,
+            });
             let mut f = live_frame("Model", "", "model", app);
             f.sub = None;
             let choose = app.sign_in.as_ref().is_some_and(|si| si.admin.is_some());
-            (f, maud::html! {
-                @if choose { p { a.button href=(crate::views::admin::MODELS_ANCHOR) { "Choose the models in Settings" } } }
-                (crate::views::model::render(&page))
-            })
+            (
+                f,
+                maud::html! {
+                    @if choose { p { a.button href=(crate::views::admin::MODELS_ANCHOR) { "Choose the models in Settings" } } }
+                    (crate::views::model::render(&page))
+                },
+            )
         }
         PageTarget::Brief(asked) => (
             live_frame("Daily brief", BRIEF_SUB, "brief", app),
@@ -623,20 +697,41 @@ fn live_page(app: &App, target: PageTarget) -> String {
             desk_forms::machines_page(app, live.as_ref(), &day.health, sheet.as_ref(), now),
         ),
         PageTarget::Settings(query) => {
-            let reading = crate::views::settings::with_geoip_setting(live.settings(), app.views.geoip_dir.as_deref(), app.views.geoip_status.as_deref());
+            let reading = crate::views::settings::with_geoip_setting(
+                live.settings(),
+                app.views.geoip_dir.as_deref(),
+                app.views.geoip_status.as_deref(),
+            );
             let mut f = live_frame("Settings", SETTINGS_SUB, "settings", app);
             f.here = query.href();
             // The requests the change inbox holds, read-only (a missing inbox has none).
-            let asked = app.sign_in.as_ref().and_then(|si| si.settings.change_inbox.as_ref()).map(|p| crate::changes::newest_asked(p));
+            let asked = app
+                .sign_in
+                .as_ref()
+                .and_then(|si| si.settings.change_inbox.as_ref())
+                .map(|p| crate::changes::newest_asked(p));
             let asked = asked.as_ref().map(|a| a.as_ref().ok().map(Vec::as_slice));
             let change = change_access(app, now, asked);
-            let view = crate::views::settings::SettingsView { reading: &reading, query: &query, display: app.display, change };
+            let view =
+                crate::views::settings::SettingsView { reading: &reading, query: &query, display: app.display, change };
             let sign_in = app.sign_in.as_ref().map(|si| {
-                let signed = match &app.access { Access::Session(s) => Some((s.as_ref(), now)), _ => None };
+                let signed = match &app.access {
+                    Access::Session(s) => Some((s.as_ref(), now)),
+                    _ => None,
+                };
                 // Who is signed in is for a signed-in device only; nothing is read for anyone else.
-                let devices = signed.map(|(s, _)| crate::phone::devices(&si.settings.operator_store, &s.token, now).ok());
+                let devices =
+                    signed.map(|(s, _)| crate::phone::devices(&si.settings.operator_store, &s.token, now).ok());
                 let answers = si.settings.answer_inbox.is_some();
-                crate::views::phone::settings_part(signed, answers, devices.as_ref().map(Option::as_deref))
+                // Cross-device QR pairing only makes sense when a reachable public_host is
+                // configured; never emit an unreachable loopback http://127.0.0.1 URL in a QR code.
+                let pairing_url = si.settings.public_host.as_deref().map(|h| format!("https://{h}/sign-in"));
+                crate::views::phone::settings_part_with_qr(
+                    signed,
+                    answers,
+                    devices.as_ref().map(Option::as_deref),
+                    pairing_url.as_deref(),
+                )
             });
             let parts = desk_forms::settings_parts(app, now, sign_in);
             let admin = app.sign_in.as_ref().and_then(|si| si.admin.as_ref().map(|desk| (si, desk)));
@@ -644,7 +739,12 @@ fn live_page(app: &App, target: PageTarget) -> String {
                 Some((si, desk)) => admin_forms::settings_page_live(app, si, desk, &view, asked.flatten(), now, &parts),
                 None => {
                     let modes = admin_forms::modes_now(app);
-                    let card = crate::views::settings::ModeCard { modes: modes.as_ref(), access: crate::views::settings::ModeAccess::Off, asked: None, now };
+                    let card = crate::views::settings::ModeCard {
+                        modes: modes.as_ref(),
+                        access: crate::views::settings::ModeAccess::Off,
+                        asked: None,
+                        now,
+                    };
                     crate::views::settings::render_page(&view, None, Some(&card), &parts)
                 }
             };
@@ -659,26 +759,34 @@ fn live_page(app: &App, target: PageTarget) -> String {
                 _ => None,
             };
             let inbox = app.sign_in.as_ref().and_then(|si| si.settings.answer_inbox.as_deref());
-            let cards = crate::check_cards::CheckCards::read(live.as_ref(), health.as_ref(), inbox, card_access(app, now), now);
+            let cards =
+                crate::check_cards::CheckCards::read(live.as_ref(), health.as_ref(), inbox, card_access(app, now), now);
             // What waits and the five lines, once for the hero, Today and the figures.
             let needs = day.needs();
             let lines = day.lines(&needs);
             let today = crate::views::today_live::today_parts_of(&day, &needs, &lines, Some(&cards));
             // The answer first, then the four figures, then Today and the panels (Wave 30E).
-            let parts = desk_forms::overview_parts(app, desk_forms::OverviewInput {
-                health: &day.health,
-                marks: crate::views::machines::fleet_marks(&day.health),
-                needs: &needs,
-                model: lines.iter().find(|l| l.key == "model"),
-                record: day.record_signal(),
-                review: day.review_today(),
-                today,
-            }, now);
+            let parts = desk_forms::overview_parts(
+                app,
+                desk_forms::OverviewInput {
+                    health: &day.health,
+                    marks: crate::views::machines::fleet_marks(&day.health),
+                    needs: &needs,
+                    model: lines.iter().find(|l| l.key == "model"),
+                    record: day.record_signal(),
+                    review: day.review_today(),
+                    today,
+                },
+                now,
+            );
             f.hero = Some(crate::views::overview::hero(&lines, parts.marks, parts.chips));
-            (f, maud::html! {
-                (parts.body)
-                (crate::opt_in::links(&app.api.config))
-            })
+            (
+                f,
+                maud::html! {
+                    (parts.body)
+                    (crate::opt_in::links(&app.api.config))
+                },
+            )
         }
     };
     frame.needs = day.needs().count();
@@ -700,11 +808,21 @@ fn brief_body(source: &dyn crate::live::LiveSource, asked: Option<&str>, now: f6
     };
     let day = asked.map(str::to_owned).or(newest);
     let brief = day.as_deref().map(|d| source.brief_of(d));
-    crate::views::brief::render(&crate::views::brief::BriefPage { days: &days, day: day.as_deref(), brief: brief.as_ref(), now })
+    crate::views::brief::render(&crate::views::brief::BriefPage {
+        days: &days,
+        day: day.as_deref(),
+        brief: brief.as_ref(),
+        now,
+    })
 }
 
 /// The Machines page outside the live console.
-fn machines_body(app: &App, source: &dyn crate::live::LiveSource, sheet: Option<&(String, String)>, now: f64) -> maud::Markup {
+fn machines_body(
+    app: &App,
+    source: &dyn crate::live::LiveSource,
+    sheet: Option<&(String, String)>,
+    now: f64,
+) -> maud::Markup {
     desk_forms::machines_page(app, source, &desk_forms::overview_of(app, now), sheet, now)
 }
 
@@ -743,7 +861,8 @@ pub(crate) fn case_view(
     live: &dyn crate::live::LiveSource,
     id: &str,
     now: f64,
-) -> std::result::Result<crate::views::case_live::CaseView, Box<crate::live::LiveReading<Option<crate::live::LiveCase>>>> {
+) -> std::result::Result<crate::views::case_live::CaseView, Box<crate::live::LiveReading<Option<crate::live::LiveCase>>>>
+{
     match live.case(id) {
         crate::live::LiveReading::Available(Some(case)) if case.id != id => {
             Err(Box::new(crate::live::LiveReading::Unavailable("case_identity_mismatch")))
@@ -784,22 +903,31 @@ fn needs_review_reading(api: &Api, limit: u32) -> Reading<crate::views::home::Ca
 fn home_page(app: &App) -> String {
     let day = OfflineDay::read(app);
     let input = day.input();
-    let today = crate::views::today_offline::today_parts(&input, &day.review, crate::views::pages::detail_folds(&day.status));
+    let today =
+        crate::views::today_offline::today_parts(&input, &day.review, crate::views::pages::detail_folds(&day.status));
     let needs = day.needs();
     let lines = crate::views::today_offline::lines(&input, &crate::views::home::build(&input), &needs);
     // The answer first, then the four figures, then Today and the panels (Wave 30E). The offline
     // console reads a snapshot: its configured model jobs are no answers, and today's review
     // counts are not in what it reads.
     let health = desk_forms::overview_of(app, day.now);
-    let parts = desk_forms::overview_parts(app, desk_forms::OverviewInput {
-        health: &health,
-        marks: desk_forms::offline_marks(app, &health, &day.sensors, day.now),
-        needs: &needs,
-        model: None,
-        record: crate::views::overview::RecordSignal::Snapshot,
-        review: crate::views::overview::ReviewToday { answers_state: "not known", decided_state: "not known", ..Default::default() },
-        today,
-    }, day.now);
+    let parts = desk_forms::overview_parts(
+        app,
+        desk_forms::OverviewInput {
+            health: &health,
+            marks: desk_forms::offline_marks(app, &health, &day.sensors, day.now),
+            needs: &needs,
+            model: None,
+            record: crate::views::overview::RecordSignal::Snapshot,
+            review: crate::views::overview::ReviewToday {
+                answers_state: "not known",
+                decided_state: "not known",
+                ..Default::default()
+            },
+            today,
+        },
+        day.now,
+    );
     let body = maud::html! {
         (parts.body)
         (crate::opt_in::links(&app.api.config))
@@ -815,25 +943,34 @@ fn case_list_page(app: &App, query: &crate::case_list::ListQuery) -> String {
     let listing = crate::case_list::read_offline(&app.api, query, now);
     let mut f = frame("Cases", None, "cases", app);
     f.here = query.href();
-    crate::views::layout(&f, maud::html! { (crate::views::case_list::render(&listing)) (quarantine_routes::case_list_part(app, now)) }).into_string()
+    crate::views::layout(
+        &f,
+        maud::html! { (crate::views::case_list::render(&listing)) (quarantine_routes::case_list_part(app, now)) },
+    )
+    .into_string()
 }
 
 fn sensors_page(app: &App) -> String {
     let now = (app.api.clock)();
-    let body = crate::views::sensors::render_sensors(
-        &app.views.sensors.sensors(now),
-        &app.views.coverage.coverage(),
-        now,
-    );
-    crate::views::layout(&shared_frame("Sensors", "Who is watching, and what can they recognise?", "sensors", app), body)
-        .into_string()
+    let body =
+        crate::views::sensors::render_sensors(&app.views.sensors.sensors(now), &app.views.coverage.coverage(), now);
+    crate::views::layout(
+        &shared_frame("Sensors", "Who is watching, and what can they recognise?", "sensors", app),
+        body,
+    )
+    .into_string()
 }
 
 fn inventory_page(app: &App) -> String {
     let now = (app.api.clock)();
     let body = crate::views::inventory::render_inventory(&app.views.inventory.inventory(now), now);
     crate::views::layout(
-        &shared_frame("Inventory", "Which packages and listening ports are known, and how complete is that?", "inventory", app),
+        &shared_frame(
+            "Inventory",
+            "Which packages and listening ports are known, and how complete is that?",
+            "inventory",
+            app,
+        ),
         body,
     )
     .into_string()
@@ -853,7 +990,11 @@ fn setup_page(app: &App) -> String {
 const SETTINGS_SUB: &str = "Every setting the system has, the ones that matter most first.";
 
 fn settings_page(app: &App, query: &crate::settings::SettingsQuery) -> String {
-    let reading = crate::views::settings::with_geoip_setting(app.views.settings.settings(), app.views.geoip_dir.as_deref(), app.views.geoip_status.as_deref());
+    let reading = crate::views::settings::with_geoip_setting(
+        app.views.settings.settings(),
+        app.views.geoip_dir.as_deref(),
+        app.views.geoip_status.as_deref(),
+    );
     let mut f = frame("Settings", Some(SETTINGS_SUB), "settings", app);
     f.here = query.href();
     let view = crate::views::settings::SettingsView {
@@ -936,7 +1077,9 @@ async fn export_headers(req: Request, next: Next) -> Response {
 fn apply_export_headers(mut res: Response, headers: Vec<(&'static str, String)>) -> Response {
     let checked: Option<Vec<(axum::http::HeaderName, HeaderValue)>> = headers
         .into_iter()
-        .map(|(name, value)| Some((axum::http::HeaderName::from_bytes(name.as_bytes()).ok()?, HeaderValue::from_str(&value).ok()?)))
+        .map(|(name, value)| {
+            Some((axum::http::HeaderName::from_bytes(name.as_bytes()).ok()?, HeaderValue::from_str(&value).ok()?))
+        })
         .collect();
     match checked {
         Some(pairs) => {
@@ -970,27 +1113,40 @@ fn offline_case_page(app: &App, event: EventId) -> Result<String> {
     let file = views.case_detail.case_file(&event);
     let (card, card_note) = crate::views::case_page::resolve_card(&selected, &file)
         .map_err(|_| ConsoleError::new(503, "offline_case_page_unavailable"))?;
-    let body = crate::views::case_decision::summary_with_card(&selected, &detail, &card)
-        .map_err(|error| match error.code() {
-            code @ ("unsupported_selected_case" | "case_decision_detail_format"
-                | "case_decision_detail_bound" | "case_decision_event_mismatch"
-                | "case_decision_envelope_unsupported" | "case_decision_summary_invalid"
-                | "decision_card_case_mismatch" | "decision_card_view_format"
+    let body =
+        crate::views::case_decision::summary_with_card(&selected, &detail, &card).map_err(|error| {
+            match error.code() {
+                code @ ("unsupported_selected_case"
+                | "case_decision_detail_format"
+                | "case_decision_detail_bound"
+                | "case_decision_event_mismatch"
+                | "case_decision_envelope_unsupported"
+                | "case_decision_summary_invalid"
+                | "decision_card_case_mismatch"
+                | "decision_card_view_format"
                 | "case_decision_html_bound") => ConsoleError::new(409, code),
-            _ => ConsoleError::new(503, "offline_case_page_unavailable"),
+                _ => ConsoleError::new(503, "offline_case_page_unavailable"),
+            }
         })?;
     // Pure time fields from the SAME already fetched detail; no new source read.
     // Keep the complete existing summary/card and its refusal precedence above.
-    let milestones = crate::views::case_milestones::render_case_milestones(&selected, &detail)
-        .map_err(|error| match error.code() {
-            code @ ("unsupported_selected_case" | "case_decision_detail_format"
-                | "case_decision_detail_bound" | "case_decision_event_mismatch"
-                | "case_decision_envelope_unsupported" | "case_decision_summary_invalid"
-                | "case_milestones_context_invalid" | "case_milestones_context_bound"
-                | "case_milestones_context_unsupported" | "case_milestones_time_invalid"
-                | "case_milestones_number_unsupported" | "case_milestones_html_bound") => ConsoleError::new(409, code),
+    let milestones = crate::views::case_milestones::render_case_milestones(&selected, &detail).map_err(|error| {
+        match error.code() {
+            code @ ("unsupported_selected_case"
+            | "case_decision_detail_format"
+            | "case_decision_detail_bound"
+            | "case_decision_event_mismatch"
+            | "case_decision_envelope_unsupported"
+            | "case_decision_summary_invalid"
+            | "case_milestones_context_invalid"
+            | "case_milestones_context_bound"
+            | "case_milestones_context_unsupported"
+            | "case_milestones_time_invalid"
+            | "case_milestones_number_unsupported"
+            | "case_milestones_html_bound") => ConsoleError::new(409, code),
             _ => ConsoleError::new(503, "offline_case_page_unavailable"),
-        })?;
+        }
+    })?;
     let panels = crate::views::case_page::decision_panels(
         &file,
         &crate::views::case_page::fix_glance(&card),
@@ -1003,7 +1159,9 @@ fn offline_case_page(app: &App, event: EventId) -> Result<String> {
     let planned = matches!(crate::views::case_page::fix_glance(&card), crate::views::case_page::FixGlance::Plan { .. });
     // What a console that offers it adds: the case as a document to keep. Elsewhere the page is
     // as it was.
-    let keep = (views.bridges.case_export.is_some() || views.bridges.quarantine_actions.is_some() || views.bridges.preview).then(|| desk_forms::case_part(app, event.as_str(), (api.clock)()));
+    let keep =
+        (views.bridges.case_export.is_some() || views.bridges.quarantine_actions.is_some() || views.bridges.preview)
+            .then(|| desk_forms::case_part(app, event.as_str(), (api.clock)()));
     let body = maud::html! {
         (panels)
         @if planned { (crate::views::approval_helper::folded()) }
@@ -1011,24 +1169,27 @@ fn offline_case_page(app: &App, event: EventId) -> Result<String> {
         (milestones)
         @if let Some(keep) = keep { (keep) }
     };
-    let with = |sections: maud::Markup| crate::views::layout(
-        &crate::views::Frame {
-            title: "Offline case snapshot".into(),
-            sub: Some("Private, read-only review".into()),
-            nav: "cases",
-            network: views.network_summary_dir.is_some(),
-            desk: views.desk.is_some(),
-            operator_enabled: false,
-            operator: None,
-            refresh: None,
-            banner: views.banner,
-            display: app.display,
-            here: app.here.as_ref().clone(),
-            // The case page reads its one case and nothing else, so it shows no count.
-            ..Default::default()
-        },
-        maud::html! { (body) (sections) },
-    ).into_string();
+    let with = |sections: maud::Markup| {
+        crate::views::layout(
+            &crate::views::Frame {
+                title: "Offline case snapshot".into(),
+                sub: Some("Private, read-only review".into()),
+                nav: "cases",
+                network: views.network_summary_dir.is_some(),
+                desk: views.desk.is_some(),
+                operator_enabled: false,
+                operator: None,
+                refresh: None,
+                banner: views.banner,
+                display: app.display,
+                here: app.here.as_ref().clone(),
+                // The case page reads its one case and nothing else, so it shows no count.
+                ..Default::default()
+            },
+            maud::html! { (body) (sections) },
+        )
+        .into_string()
+    };
     let mut page = with(crate::case_sections::offline(&api.config, event.as_str(), &file));
     // Opt-in sections never cost the page itself: said to be left out, not a refusal.
     if page.len() > MAX_OFFLINE_CASE_PAGE_BYTES && crate::case_sections::enabled(&api.config) {
@@ -1120,6 +1281,13 @@ pub struct Config {
     /// The SSH public keys that may sign.
     #[serde(default)]
     pub admin_ssh_keys_file: Option<std::path::PathBuf>,
+    /// Pinned WebAuthn passkeys and FIDO2 hardware security keys (`spudguard.admin-passkeys.v1`).
+    #[serde(default)]
+    pub admin_passkeys_file: Option<std::path::PathBuf>,
+    /// Require a hardware security key or WebAuthn passkey unlock before switching Quarantine to
+    /// Live mode, editing the quarantine allowlist, or releasing a quarantine lease.
+    #[serde(default)]
+    pub require_hardware_key_for_live_quarantine: bool,
     /// The folder of the custom models' API keys (0700): the one `[console_changes]
     /// model_keys_dir` of the manager's site file names.
     #[serde(default)]
@@ -1159,6 +1327,9 @@ pub struct Config {
     /// `/custody`: a [`crate::custody_audit`] report.
     #[serde(default)]
     pub case_custody_audit_input: Option<std::path::PathBuf>,
+    /// `/updates`: a [`crate::update_status`] snapshot.
+    #[serde(default)]
+    pub update_status_input: Option<std::path::PathBuf>,
     /// Opt-in sections of a case page ([`crate::case_sections`]). `true`: the incident timeline.
     #[serde(default)]
     pub incident_timeline: bool,
@@ -1254,6 +1425,7 @@ impl Config {
                 &self.backup_posture_input,
                 &self.posture_pack_input,
                 &self.case_custody_audit_input,
+                &self.update_status_input,
                 &self.retrospective_report,
             ]
             .into_iter()
@@ -1277,7 +1449,9 @@ impl Config {
 
     /// The paths the opt-in bridges read.
     pub fn bridge_paths(&self) -> impl Iterator<Item = &std::path::PathBuf> {
-        [&self.oauth_providers_file, &self.notify_config_file, &self.backup_dir, &self.blackbox_pull_inbox_dir].into_iter().flatten()
+        [&self.oauth_providers_file, &self.notify_config_file, &self.backup_dir, &self.blackbox_pull_inbox_dir]
+            .into_iter()
+            .flatten()
     }
 
     /// Whether any opt-in bridge is turned on.
@@ -1301,8 +1475,13 @@ impl Config {
         if !self.any_bridge() {
             return Ok(());
         }
-        let path_ok = |p: &std::path::PathBuf| p.is_absolute() && !p.components().any(|c| c == std::path::Component::ParentDir);
-        let gateway = [self.sensor_gateway_host.is_some(), self.sensor_gateway_port.is_some(), self.sensor_gateway_key_sha256.is_some()];
+        let path_ok =
+            |p: &std::path::PathBuf| p.is_absolute() && !p.components().any(|c| c == std::path::Component::ParentDir);
+        let gateway = [
+            self.sensor_gateway_host.is_some(),
+            self.sensor_gateway_port.is_some(),
+            self.sensor_gateway_key_sha256.is_some(),
+        ];
         let fine = self.operator_store.is_some()
             && self.bridge_paths().all(path_ok)
             // Sign-in at a provider: its file and the switch, together, and somewhere to keep the tokens.
@@ -1325,8 +1504,13 @@ impl Config {
         let host = self.sensor_gateway_host.as_ref()?;
         let port = self.sensor_gateway_port.filter(|p| *p != 0)?;
         let key = self.sensor_gateway_key_sha256.as_ref()?;
-        let host_ok = host.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| !ip.is_unspecified()) || crate::validate::is_dns_name(host);
-        (host_ok && crate::validate::is_sha256_hex(key)).then(|| crate::bridges::SensorGateway { host: host.clone(), port, key_sha256: key.clone() })
+        let host_ok = host.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| !ip.is_unspecified())
+            || crate::validate::is_dns_name(host);
+        (host_ok && crate::validate::is_sha256_hex(key)).then(|| crate::bridges::SensorGateway {
+            host: host.clone(),
+            port,
+            key_sha256: key.clone(),
+        })
     }
 
     /// The admin settings' files and the bridges' files are never in the manager's state
@@ -1342,7 +1526,9 @@ impl Config {
             key_file: self.admin_key_file.clone(),
             totp_file: self.admin_totp_file.clone(),
             ssh_keys_file: self.admin_ssh_keys_file.clone(),
+            passkeys_file: self.admin_passkeys_file.clone(),
             model_keys_dir: self.model_keys_dir.clone(),
+            require_hardware_key_for_live_quarantine: self.require_hardware_key_for_live_quarantine,
         }
     }
 
@@ -1362,6 +1548,7 @@ impl Config {
             backup_posture_input: self.backup_posture_input.clone(),
             posture_pack_input: self.posture_pack_input.clone(),
             case_custody_audit_input: self.case_custody_audit_input.clone(),
+            update_status_input: self.update_status_input.clone(),
             incident_timeline: self.incident_timeline,
             retrospective_report: self.retrospective_report.clone(),
             ..base
@@ -1495,7 +1682,9 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
         return StatusCode::BAD_REQUEST.into_response();
     };
     let read = req.method() == axum::http::Method::GET || req.method() == axum::http::Method::HEAD;
-    let form_post = app.sign_in.as_ref().is_some_and(|si| req.method() == axum::http::Method::POST && crate::phone::is_post_path(req.uri().path(), si.admin.is_some()));
+    let form_post = app.sign_in.as_ref().is_some_and(|si| {
+        req.method() == axum::http::Method::POST && crate::phone::is_post_path(req.uri().path(), si.admin.is_some())
+    });
     let auth = req
         .headers()
         .get("authorization")
@@ -1507,7 +1696,8 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
         // An opt-in page that is on reads only, and says so to whoever holds the token; anyone
         // else gets the answer every path gives, which does not tell which pages are on.
         if bearer && crate::opt_in::OptInPage::at(req.uri().path(), &app.api.config).is_some() {
-            return (StatusCode::METHOD_NOT_ALLOWED, [(axum::http::header::ALLOW, "GET, HEAD")], "method_not_allowed").into_response();
+            return (StatusCode::METHOD_NOT_ALLOWED, [(axum::http::header::ALLOW, "GET, HEAD")], "method_not_allowed")
+                .into_response();
         }
         return (StatusCode::FORBIDDEN, "csrf_required").into_response();
     }
@@ -1515,11 +1705,24 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
     if read && let Some((kind, bytes)) = crate::assets::lookup(req.uri().path()) {
         return ([(axum::http::header::CONTENT_TYPE, kind)], bytes).into_response();
     }
+    if read
+        && req.uri().path() == "/static/passkey.js"
+        && app.sign_in.as_ref().and_then(|s| s.admin.as_ref()).is_some_and(|a| a.settings.passkeys_file.is_some())
+    {
+        return (
+            [(axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
+            crate::webauthn::PASSKEY_JS.as_bytes(),
+        )
+            .into_response();
+    }
     if form_post {
         // A form posts only from a page of this console, reached the same way.
         let origin = req.headers().get("origin").and_then(|v| v.to_str().ok());
         let site = req.headers().get("sec-fetch-site").and_then(|v| v.to_str().ok());
-        if origin.is_none() || origin.map(str::to_owned) != via.origin(&app.host, public) || site.is_some_and(|s| s != "same-origin") {
+        if origin.is_none()
+            || origin.map(str::to_owned) != via.origin(&app.host, public)
+            || site.is_some_and(|s| s != "same-origin")
+        {
             return (StatusCode::FORBIDDEN, "origin_refused").into_response();
         }
     }
@@ -1554,7 +1757,8 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
             } else {
                 crate::display::here(req.uri().path(), req.uri().query())
             };
-            let location = format!("/sign-in?back={}", crate::display::percent_encode(&crate::phone::back_target(Some(&back))));
+            let location =
+                format!("/sign-in?back={}", crate::display::percent_encode(&crate::phone::back_target(Some(&back))));
             return see_other(&location, had_cookie.then(|| via.clear_cookie()).as_deref());
         }
     }
@@ -1568,13 +1772,19 @@ async fn guard(State(app): State<App>, mut req: Request, next: Next) -> Response
 /// answered 503 and its connection's place is free again. Work already handed to the blocking
 /// pool finishes there and keeps its permit until then.
 async fn request_time_limit(req: Request, next: Next) -> Response {
-    let line3 = req.method() == axum::http::Method::POST && (crate::phone::ask_line3_case(req.uri().path()).is_some() || req.uri().path() == quarantine_routes::REPAIR_PATH);
+    let line3 = req.method() == axum::http::Method::POST
+        && (crate::phone::ask_line3_case(req.uri().path()).is_some()
+            || req.uri().path() == quarantine_routes::REPAIR_PATH);
     let seconds = if line3 { LINE3_REQUEST_SECONDS } else { REQUEST_SECONDS };
     match tokio::time::timeout(std::time::Duration::from_secs(seconds), next.run(req)).await {
         Ok(res) => res,
         // A form may still have been recorded; sending the same form again is safe (its request
         // id returns the first result).
-        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "The console took too long to answer. If you sent a form, look at the page again before sending it again.").into_response(),
+        Err(_) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The console took too long to answer. If you sent a form, look at the page again before sending it again.",
+        )
+            .into_response(),
     }
 }
 
@@ -1594,7 +1804,9 @@ async fn strict_transport(State(public): State<Option<Arc<str>>>, req: Request, 
 
 /// A 303 to a console path, optionally setting a cookie.
 fn see_other(location: &str, cookie: Option<&str>) -> Response {
-    let Ok(location) = HeaderValue::from_str(location) else { return console_error(ConsoleError::new(400, "invalid_back")) };
+    let Ok(location) = HeaderValue::from_str(location) else {
+        return console_error(ConsoleError::new(400, "invalid_back"));
+    };
     let mut res = (StatusCode::SEE_OTHER, [(axum::http::header::LOCATION, location)]).into_response();
     if let Some(c) = cookie.and_then(|c| HeaderValue::from_str(c).ok()) {
         res.headers_mut().insert(axum::http::header::SET_COOKIE, c);
@@ -1610,7 +1822,7 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
     if req.method() == axum::http::Method::POST {
         return form_post(app, req).await;
     }
-    let target = match PageTarget::from_uri(app.pages, req.uri(), app.sign_in.is_some(), app.sign_in.as_ref().is_some_and(|s| s.admin.is_some()), app.views.network_summary_dir.is_some(), app.views.desk.is_some(), &app.api.config) {
+    let target = match PageTarget::from_uri(&app, req.uri()) {
         Ok(target) => target,
         Err(error) => return console_error(error),
     };
@@ -1621,10 +1833,11 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
         // The browser keeps the choice; nothing is written here. No store read, no permit.
         let display = change.apply(app.display);
         return match (HeaderValue::from_str(&change.back), HeaderValue::from_str(&display.set_cookie())) {
-            (Ok(location), Ok(cookie)) => {
-                (StatusCode::SEE_OTHER, [(axum::http::header::LOCATION, location), (axum::http::header::SET_COOKIE, cookie)])
-                    .into_response()
-            }
+            (Ok(location), Ok(cookie)) => (
+                StatusCode::SEE_OTHER,
+                [(axum::http::header::LOCATION, location), (axum::http::header::SET_COOKIE, cookie)],
+            )
+                .into_response(),
             _ => console_error(ConsoleError::new(400, "invalid_back")),
         };
     }
@@ -1633,7 +1846,8 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
     } else {
         crate::display::here(req.uri().path(), req.uri().query())
     });
-    let host_header = req.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
+    let host_header =
+        req.headers().get(axum::http::header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("").to_owned();
     if let PageTarget::Network(day, live) = target {
         return network_response(app, day, live).await;
     }
@@ -1645,47 +1859,81 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
     // even if its request future is cancelled. Busy admission does not queue.
     let result = tokio::task::spawn_blocking(move || {
         let _job_permit = job_permit;
-        if matches!(target, PageTarget::AiModels(_) | PageTarget::ProviderVisit(_) | PageTarget::StudioCallback(_) | PageTarget::Backups
-            | PageTarget::CaseExport(_, _) | PageTarget::Brief(_) | PageTarget::Machines(_) | PageTarget::Settings(_)
-            | PageTarget::Playbooks | PageTarget::PlaybooksExport(_) | PageTarget::BlackboxPulls(_)
-            | PageTarget::LiveCase(_) | PageTarget::OfflineCase(_) | PageTarget::LiveNeedsYou(_) | PageTarget::NeedsYou)
-        {
+        if matches!(
+            target,
+            PageTarget::AiModels(_)
+                | PageTarget::ProviderVisit(_)
+                | PageTarget::StudioCallback(_)
+                | PageTarget::Backups
+                | PageTarget::CaseExport(_, _)
+                | PageTarget::Brief(_)
+                | PageTarget::Machines(_)
+                | PageTarget::Settings(_)
+                | PageTarget::Playbooks
+                | PageTarget::PlaybooksExport(_)
+                | PageTarget::BlackboxPulls(_)
+                | PageTarget::LiveCase(_)
+                | PageTarget::OfflineCase(_)
+                | PageTarget::LiveNeedsYou(_)
+                | PageTarget::NeedsYou
+        ) {
             app.views.bridges.recheck_site();
         }
         let (path, query) = match target {
-            PageTarget::OfflineCase(event) => return match offline_case_page(&app, event) {
-                Ok(page) => Html(page).into_response(),
-                Err(error) => console_error(error),
-            },
+            PageTarget::OfflineCase(event) => {
+                return match offline_case_page(&app, event) {
+                    Ok(page) => Html(page).into_response(),
+                    Err(error) => console_error(error),
+                };
+            }
             PageTarget::Home => return Html(home_page(&app)).into_response(),
             PageTarget::CaseList(q) => return Html(case_list_page(&app, &q)).into_response(),
             PageTarget::Sensors => return Html(sensors_page(&app)).into_response(),
             PageTarget::Inventory => return Html(inventory_page(&app)).into_response(),
             PageTarget::Setup => return Html(setup_page(&app)).into_response(),
-            PageTarget::ApprovalSetup => return Html(crate::views::layout(&shared_frame("Choose how you approve", "Approval setup, read-only", "approvals", &app), crate::views::approval_setup::render(None)).into_string()).into_response(),
+            PageTarget::ApprovalSetup => {
+                return Html(
+                    crate::views::layout(
+                        &shared_frame("Choose how you approve", "Approval setup, read-only", "approvals", &app),
+                        crate::views::approval_setup::render(None),
+                    )
+                    .into_string(),
+                )
+                .into_response();
+            }
             PageTarget::Models => return Html(models_page(&app)).into_response(),
             PageTarget::AiModels(q) => return Html(desk_forms::ai_models_page(&app, &q)).into_response(),
             PageTarget::Playbooks => return Html(desk_forms::playbooks_page(&app)).into_response(),
             PageTarget::PlaybooksExport(format) => return desk_forms::playbooks_export(&app, format),
             PageTarget::Backups => return Html(desk_forms::backups_page(&app)).into_response(),
             PageTarget::ProviderVisit(path) => return desk_forms::provider_visit(&app, &path),
-            PageTarget::StudioCallback(query) => return desk_forms::studio_callback(&app, &host_header, query.as_deref()),
+            PageTarget::StudioCallback(query) => {
+                return desk_forms::studio_callback(&app, &host_header, query.as_deref());
+            }
             PageTarget::CaseExport(id, html) => return desk_forms::case_export(&app, &id, html),
             PageTarget::BlackboxPulls(q) => return desk_forms::blackbox_page(&app, &q),
             PageTarget::Traffic(filter, format, live) => return traffic_response(&app, &filter, format, live),
             PageTarget::Network(..) => return StatusCode::NOT_FOUND.into_response(),
             PageTarget::PrintableExport => return printable_export_response(&app),
-            PageTarget::OptIn(page) => return match opt_in_page(&app, page) {
-                Ok(page) => Html(page).into_response(),
-                Err(error) => console_error(error),
-            },
+            PageTarget::OptIn(page) => {
+                return match opt_in_page(&app, page) {
+                    Ok(page) => Html(page).into_response(),
+                    Err(error) => console_error(error),
+                };
+            }
             PageTarget::NeedsYou => return Html(needs_you_page(&app)).into_response(),
-            PageTarget::Settings(q) if app.pages != CasePageMode::LiveShadow => return Html(settings_page(&app, &q)).into_response(),
-            PageTarget::Brief(day) if app.pages != CasePageMode::LiveShadow => return offline_desk_page(&app, "Daily brief", BRIEF_SUB, "brief", |source, now| {
-                maud::html! { (brief_body(source, day.as_deref(), now)) (desk_forms::brief_extras(&app, now)) }
-            }),
+            PageTarget::Settings(q) if app.pages != CasePageMode::LiveShadow => {
+                return Html(settings_page(&app, &q)).into_response();
+            }
+            PageTarget::Brief(day) if app.pages != CasePageMode::LiveShadow => {
+                return offline_desk_page(&app, "Daily brief", BRIEF_SUB, "brief", |source, now| {
+                    maud::html! { (brief_body(source, day.as_deref(), now)) (desk_forms::brief_extras(&app, now)) }
+                });
+            }
             PageTarget::Machines(sheet) if app.pages != CasePageMode::LiveShadow => {
-                return offline_desk_page(&app, "Machines", MACHINES_SUB, "machines", |source, now| machines_body(&app, source, sheet.as_ref(), now));
+                return offline_desk_page(&app, "Machines", MACHINES_SUB, "machines", |source, now| {
+                    machines_body(&app, source, sheet.as_ref(), now)
+                });
             }
             target @ (PageTarget::LiveOverview
             | PageTarget::LiveNeedsYou(_)
@@ -1701,7 +1949,12 @@ async fn page(State(mut app): State<App>, req: Request) -> Response {
             PageTarget::SignIn { back, message } => return Html(sign_in_page(&app, &back, message)).into_response(),
             PageTarget::Wrong { id, shown, today } => return wrong_page(&app, &id, &shown, today),
             PageTarget::BatchStatus(token) => return quarantine_routes::batch_status(&app, &token),
-            PageTarget::ChangeConfirm { setting, old, value } => return change_confirm_page(&app, &setting, &old, &value),
+            PageTarget::ChangeConfirm { setting, old, value } => {
+                return change_confirm_page(&app, &setting, &old, &value);
+            }
+            PageTarget::PasskeyCeremony { back } => {
+                return admin_forms::passkey_ceremony_response(&app, back.as_deref());
+            }
             PageTarget::Existing { path, query } => (path, query),
         };
         match app.api.route(&path, &query) {
@@ -1784,7 +2037,9 @@ fn answer_part(app: &App, si: &SignInApp, view: &crate::views::case_live::CaseVi
     let offer = match (&app.access, &request_id) {
         (Access::Session(s), _) if !s.may_answer(now) => Offer::Stale { back: &back },
         (Access::Session(_), _) if !subject.answerable() => Offer::NothingToAnswer,
-        (Access::Session(s), Ok(rid)) => Offer::Forms { subject: &subject, csrf: s.csrf.as_str(), request_id: rid.clone() },
+        (Access::Session(s), Ok(rid)) => {
+            Offer::Forms { subject: &subject, csrf: s.csrf.as_str(), request_id: rid.clone() }
+        }
         (Access::Session(_), Err(_)) => Offer::NotSetUp,
         _ => Offer::SignedOut { back: &back },
     };
@@ -1799,7 +2054,12 @@ fn answer_part(app: &App, si: &SignInApp, view: &crate::views::case_live::CaseVi
 /// The 1-tap ruling forms of a case for a signed-in visitor who may answer: four fresh request
 /// ids, and Line 3's button when its bridge is wired and on. `None` when no request id could be
 /// made.
-fn quick_forms<'a>(app: &App, subject: &'a crate::owner_answer::Subject, csrf: &'a str, back: &'static str) -> Option<crate::views::phone::QuickForms<'a>> {
+fn quick_forms<'a>(
+    app: &App,
+    subject: &'a crate::owner_answer::Subject,
+    csrf: &'a str,
+    back: &'static str,
+) -> Option<crate::views::phone::QuickForms<'a>> {
     let mut ids = Vec::with_capacity(4);
     for _ in 0..4 {
         ids.push(crate::phone::new_request_id().ok()?);
@@ -1830,7 +2090,9 @@ fn needs_rulings(
     use crate::views::needs_you::Rulings;
     let mut out = Rulings::default();
     let Some(inbox) = app.sign_in.as_ref().and_then(|si| si.settings.answer_inbox.as_deref()) else { return out };
-    let (prompt, prompt_rules) = decided.and_then(|id| decided_prompt(app, live, inbox, id, now)).map_or((None, false), |(p, rules)| (Some(p), rules));
+    let (prompt, prompt_rules) = decided
+        .and_then(|id| decided_prompt(app, live, inbox, id, now))
+        .map_or((None, false), |(p, rules)| (Some(p), rules));
     out.prompt = prompt;
     let mut ids: Vec<&str> = Vec::new();
     for n in &needs.items {
@@ -1849,11 +2111,15 @@ fn needs_rulings(
     let session = match &app.access {
         Access::Session(s) if s.may_answer(now) => Some(s.as_ref()),
         Access::Session(_) => {
-            out.note = Some(maud::html! { p.quick-lead { a href="/sign-in?back=%2Fneeds-you" { "Sign in again to rule on cases" } ": ruling needs a sign-in in the last 14 days." } });
+            out.note = Some(
+                maud::html! { p.quick-lead { a href="/sign-in?back=%2Fneeds-you" { "Sign in again to rule on cases" } ": ruling needs a sign-in in the last 14 days." } },
+            );
             None
         }
         _ => {
-            out.note = Some(maud::html! { p.quick-lead { a href="/sign-in?back=%2Fneeds-you" { "Sign in to rule on cases" } ". Nothing is recorded without it." } });
+            out.note = Some(
+                maud::html! { p.quick-lead { a href="/sign-in?back=%2Fneeds-you" { "Sign in to rule on cases" } ". Nothing is recorded without it." } },
+            );
             None
         }
     };
@@ -1864,11 +2130,17 @@ fn needs_rulings(
     };
     if broken {
         // Nothing is shown from an inbox whose chain does not hold, and nothing can be added.
-        out.note = Some(crate::views::notice(crate::logic::Tone::Bad, crate::views::phone::INBOX_BROKEN, "No ruling can be recorded until it is looked after."));
+        out.note = Some(crate::views::notice(
+            crate::logic::Tone::Bad,
+            crate::views::phone::INBOX_BROKEN,
+            "No ruling can be recorded until it is looked after.",
+        ));
         return out;
     }
     if session.is_some() && out.note.is_none() {
-        out.note = Some(maud::html! { p.quick-lead { "Rule on a case in one tap. " (crate::views::phone::QUICK_IS_A_LABEL) } });
+        out.note = Some(
+            maud::html! { p.quick-lead { "Rule on a case in one tap. " (crate::views::phone::QUICK_IS_A_LABEL) } },
+        );
     }
     for id in ids {
         let pill = latest.get(id).map(crate::views::phone::ruling_pill);
@@ -1884,7 +2156,10 @@ fn needs_rulings(
             Some(crate::views::phone::quick_rulings(&q))
         });
         if pill.is_some() || forms.is_some() {
-            out.per_case.insert(format!("/cases/{id}"), maud::html! { div.need-ruling { @if let Some(p) = pill { (p) } @if let Some(f) = forms { (f) } } });
+            out.per_case.insert(
+                format!("/cases/{id}"),
+                maud::html! { div.need-ruling { @if let Some(p) = pill { (p) } @if let Some(f) = forms { (f) } } },
+            );
         }
     }
     out
@@ -1917,7 +2192,9 @@ fn needs_net_glances(
             continue;
         }
         let doc = match live.case_evidence(id) {
-            crate::live::LiveReading::Available(Some(sent)) if sent.digest_verified => crate::case_detail::Evidence::read(&sent.document).ok(),
+            crate::live::LiveReading::Available(Some(sent)) if sent.digest_verified => {
+                crate::case_detail::Evidence::read(&sent.document).ok()
+            }
             _ => None,
         };
         let ev = crate::views::net_evidence::gather(&case, doc.as_ref());
@@ -1935,14 +2212,21 @@ fn needs_net_glances(
 /// within 14 days, the case's 1-tap rulings to override it, and whether it carries them (its
 /// case's row then does not repeat them, Wave 36A). `None` when the inbox holds no answer about
 /// the case or cannot be read (a broken chain shows nothing from it).
-fn decided_prompt(app: &App, live: &dyn crate::live::LiveSource, inbox: &std::path::Path, case_id: &str, now: f64) -> Option<(maud::Markup, bool)> {
+fn decided_prompt(
+    app: &App,
+    live: &dyn crate::live::LiveSource,
+    inbox: &std::path::Path,
+    case_id: &str,
+    now: f64,
+) -> Option<(maud::Markup, bool)> {
     use crate::views::phone::{PromptPlace, line3_prompt_at, quick_rulings};
     let answers = crate::answers::for_case(inbox, case_id).ok()?;
     let standing = crate::answers::ruling_of(&answers)?;
     let overrides = match &app.access {
         Access::Session(s) if s.may_answer(now) && crate::answers::is_advisory_actor(&standing.actor) => {
             let view = case_view(live, case_id, now).ok();
-            let subject = view.as_ref().map(crate::owner_answer::Subject::of).filter(crate::owner_answer::Subject::answerable);
+            let subject =
+                view.as_ref().map(crate::owner_answer::Subject::of).filter(crate::owner_answer::Subject::answerable);
             subject.and_then(|subject| {
                 let mut q = quick_forms(app, &subject, s.csrf.as_str(), "needs-you")?;
                 // The prompt's own buttons: the three rulings, not Line 3's again.
@@ -1998,7 +2282,9 @@ fn may_not_answer(app: &App, si: &SignInApp, now: f64) -> Option<crate::views::p
 /// The "This was wrong" step (GET): it writes nothing.
 fn wrong_page(app: &App, id: &str, shown: &str, today: bool) -> Response {
     use crate::views::phone::Refusal;
-    let (Some(si), Some(live)) = (app.sign_in.as_ref(), app.views.live.as_ref()) else { return StatusCode::NOT_FOUND.into_response() };
+    let (Some(si), Some(live)) = (app.sign_in.as_ref(), app.views.live.as_ref()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     let now = (app.api.clock)();
     let case = format!("/cases/{id}");
     if let Some(r) = may_not_answer(app, si, now) {
@@ -2039,10 +2325,15 @@ async fn form_post(mut app: App, req: Request) -> Response {
         }
     }
     let form_type = req.headers().get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
-    let urlencoded = form_type.split(';').next().is_some_and(|t| t.trim().eq_ignore_ascii_case("application/x-www-form-urlencoded"));
+    let urlencoded =
+        form_type.split(';').next().is_some_and(|t| t.trim().eq_ignore_ascii_case("application/x-www-form-urlencoded"));
     // A body that comes slowly holds one of a few places for bodies, and only for so long.
     let Ok(body_place) = app.form_bodies.clone().try_acquire_owned() else {
-        return (StatusCode::SERVICE_UNAVAILABLE, "The console is busy with other forms. Nothing was recorded. Try again in a moment.").into_response();
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The console is busy with other forms. Nothing was recorded. Try again in a moment.",
+        )
+            .into_response();
     };
     let stopping = req.extensions().get::<Stopping>().cloned();
     let stopped = async {
@@ -2052,8 +2343,15 @@ async fn form_post(mut app: App, req: Request) -> Response {
         }
     };
     // Only the two forms that carry a playbook pack may be longer than any other form.
-    let max_form = if crate::phone::PACK_POST_PATHS.contains(&path.as_str()) { crate::phone::MAX_PACK_FORM_BYTES } else { crate::phone::MAX_FORM_BYTES };
-    let read = tokio::time::timeout(std::time::Duration::from_secs(BODY_SECONDS), axum::body::to_bytes(req.into_body(), max_form));
+    let max_form = if crate::phone::PACK_POST_PATHS.contains(&path.as_str()) {
+        crate::phone::MAX_PACK_FORM_BYTES
+    } else {
+        crate::phone::MAX_FORM_BYTES
+    };
+    let read = tokio::time::timeout(
+        std::time::Duration::from_secs(BODY_SECONDS),
+        axum::body::to_bytes(req.into_body(), max_form),
+    );
     // A form that is here is handled, also while the console stops; a half-sent one is not waited for.
     let body = tokio::select! {
         biased;
@@ -2062,32 +2360,57 @@ async fn form_post(mut app: App, req: Request) -> Response {
     };
     drop(body_place);
     let form = match body {
-        Ok(Ok(bytes)) if urlencoded => crate::phone::parse_form_fields(&bytes, max_form, crate::phone::max_form_fields(&path)),
+        Ok(Ok(bytes)) if urlencoded => {
+            crate::phone::parse_form_fields(&bytes, max_form, crate::phone::max_form_fields(&path))
+        }
         Ok(_) => None,
-        Err(_) => return (StatusCode::REQUEST_TIMEOUT, "The form took too long to arrive. Nothing was recorded. Try again.").into_response(),
+        Err(_) => {
+            return (StatusCode::REQUEST_TIMEOUT, "The form took too long to arrive. Nothing was recorded. Try again.")
+                .into_response();
+        }
     };
     let (jobs, busy) = match path.as_str() {
-        "/settings/models/test" => (&app.model_test_job, "Another model is being tried. Nothing was asked. Try again in a moment."),
-        "/backups/verify" => (&app.verify_job, "The backups are being checked already. Nothing was started. Try again in a moment."),
-        "/models/line3/test" | "/models/oauth/start" | "/models/oauth/paste" | "/models/oauth/poll" | "/models/oauth/disconnect" | "/settings/notify-test" | "/machines/blackbox-audit"
-        | "/machines/blackbox-pull" => {
-            (&app.probe_job, "Another request is on its way out of the console. Nothing was sent. Try again in a moment.")
+        "/settings/models/test" => {
+            (&app.model_test_job, "Another model is being tried. Nothing was asked. Try again in a moment.")
         }
-        path if path.starts_with("/models/studio/") => {
-            (&app.probe_job, "Another request is on its way out of the console. Nothing was sent. Try again in a moment.")
+        "/backups/verify" => {
+            (&app.verify_job, "The backups are being checked already. Nothing was started. Try again in a moment.")
         }
+        "/models/line3/test"
+        | "/models/oauth/start"
+        | "/models/oauth/paste"
+        | "/models/oauth/poll"
+        | "/models/oauth/disconnect"
+        | "/settings/notify-test"
+        | "/machines/blackbox-audit"
+        | "/machines/blackbox-pull" => (
+            &app.probe_job,
+            "Another request is on its way out of the console. Nothing was sent. Try again in a moment.",
+        ),
+        path if path.starts_with("/models/studio/") => (
+            &app.probe_job,
+            "Another request is on its way out of the console. Nothing was sent. Try again in a moment.",
+        ),
         path if crate::phone::ask_line3_case(path).is_some() => (&app.line3_decide_permit, LINE3_BUSY),
         // Line 3 asked to inspect or repair a quarantined machine takes Line 3's one place too.
         quarantine_routes::REPAIR_PATH => (&app.line3_decide_permit, LINE3_BUSY),
         // A test of a network host's connection reaches outside the console.
-        "/actions/network-host/test" => (&app.probe_job, "Another request is on its way out of the console. Nothing was sent. Try again in a moment."),
+        "/actions/network-host/test" => (
+            &app.probe_job,
+            "Another request is on its way out of the console. Nothing was sent. Try again in a moment.",
+        ),
         // A community batch reads and scrubs up to 5,000 cases: two at most at a time.
-        crate::phone::COMMUNITY_BATCH_PATH => (&app.community_batch_job, "A batch of cases is being prepared already. Nothing was started. Try again in a moment."),
+        crate::phone::COMMUNITY_BATCH_PATH => (
+            &app.community_batch_job,
+            "A batch of cases is being prepared already. Nothing was started. Try again in a moment.",
+        ),
         _ => (&app.read_jobs, "console_readers_busy"),
     };
     let job_permit = match jobs.clone().try_acquire_owned() {
         Ok(permit) => permit,
-        Err(_) if busy == LINE3_BUSY => return (StatusCode::TOO_MANY_REQUESTS, [(axum::http::header::RETRY_AFTER, "5")], busy).into_response(),
+        Err(_) if busy == LINE3_BUSY => {
+            return (StatusCode::TOO_MANY_REQUESTS, [(axum::http::header::RETRY_AFTER, "5")], busy).into_response();
+        }
         Err(_) => return (StatusCode::SERVICE_UNAVAILABLE, busy).into_response(),
     };
     tokio::task::spawn_blocking(move || {
@@ -2118,7 +2441,10 @@ async fn form_post(mut app: App, req: Request) -> Response {
             "/settings/models/apply" => admin_forms::post_apply(&app, &si, &form),
             "/settings/mode" => admin_forms::post_mode(&app, &si, &form),
             path if crate::phone::ask_line3_case(path).is_some() => post_ask_line3(&app, &si, path, &form),
-            path if crate::phone::QUARANTINE_POST_PATHS.contains(&path) || crate::phone::community_export_case(path).is_some() || path == crate::phone::COMMUNITY_BATCH_PATH => {
+            path if crate::phone::QUARANTINE_POST_PATHS.contains(&path)
+                || crate::phone::community_export_case(path).is_some()
+                || path == crate::phone::COMMUNITY_BATCH_PATH =>
+            {
                 quarantine_routes::post(&app, &si, path, &form).unwrap_or_else(|| StatusCode::NOT_FOUND.into_response())
             }
             path => desk_forms::post(&app, &si, path, &form).unwrap_or_else(|| StatusCode::NOT_FOUND.into_response()),
@@ -2129,13 +2455,20 @@ async fn form_post(mut app: App, req: Request) -> Response {
 }
 
 fn operator_store(app: &App, si: &SignInApp) -> Result<crate::operator::OperatorStore> {
-    crate::operator::OperatorStore::open(&si.settings.operator_store, Arc::new(crate::cases::Unconfigured), None, app.api.clock.clone())
+    crate::operator::OperatorStore::open(
+        &si.settings.operator_store,
+        Arc::new(crate::cases::Unconfigured),
+        None,
+        app.api.clock.clone(),
+    )
 }
 
 fn post_sign_in(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = crate::phone::back_target(crate::phone::field(form, "back"));
     let refused = |status: u16, message: &'static str| html_status(status, sign_in_page(app, &back, Some(message)));
-    let Some(ticket) = crate::phone::field(form, "ticket").map(str::trim_ascii).filter(|t| crate::validate::is_token(t)) else {
+    let Some(ticket) =
+        crate::phone::field(form, "ticket").map(str::trim_ascii).filter(|t| crate::validate::is_token(t))
+    else {
         return refused(401, "refused");
     };
     // A read-only look first: a ticket that is not waiting opens nothing for writing.
@@ -2147,7 +2480,9 @@ fn post_sign_in(app: &App, si: &SignInApp, form: &[(String, String)]) -> Respons
         }
         Err(_) => return refusal(app, crate::views::phone::Refusal::Unavailable, None),
     }
-    let Ok(mut store) = operator_store(app, si) else { return refusal(app, crate::views::phone::Refusal::Unavailable, None) };
+    let Ok(mut store) = operator_store(app, si) else {
+        return refusal(app, crate::views::phone::Refusal::Unavailable, None);
+    };
     match store.login_on_route(ticket, app.via.view_seconds(), Some(app.via.route())) {
         Ok((token, _, _)) => {
             // Signing in again on this device ends the sign-in it had.
@@ -2176,7 +2511,11 @@ fn post_sign_out(app: &App, si: &SignInApp, form: &[(String, String)], everywher
         return refusal(app, Refusal::Csrf, None);
     }
     let Ok(mut store) = operator_store(app, si) else { return refusal(app, Refusal::Unavailable, None) };
-    let done = if everywhere { store.logout_everywhere(&s.token, csrf).map(|_| ()) } else { store.logout(&s.token, csrf).map(|_| ()) };
+    let done = if everywhere {
+        store.logout_everywhere(&s.token, csrf).map(|_| ())
+    } else {
+        store.logout(&s.token, csrf).map(|_| ())
+    };
     if done.is_ok() {
         admin_forms::relay(si, &mut store);
     }
@@ -2231,7 +2570,8 @@ const ANSWER_BACKS: [&str; 3] = ["today", "needs-you", "case"];
 fn answer_from(form: &[(String, String)]) -> Option<crate::answers::NewAnswer> {
     use crate::answers::{About, Answer, NewAnswer, Wrong, clean_note, is_about_code, is_case_id, is_sha256};
     let f = |k: &str| crate::phone::field(form, k);
-    const KEYS: [&str; 12] = ["csrf", "request_id", "case", "shown", "rules", "front", "second", "answer", "wrong", "note", "back", "quick"];
+    const KEYS: [&str; 12] =
+        ["csrf", "request_id", "case", "shown", "rules", "front", "second", "answer", "wrong", "note", "back", "quick"];
     if form.iter().any(|(k, _)| !KEYS.contains(&k.as_str())) {
         return None;
     }
@@ -2262,7 +2602,8 @@ fn answer_from(form: &[(String, String)]) -> Option<crate::answers::NewAnswer> {
 fn post_answer(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     use crate::views::phone::Refusal;
     let now = (app.api.clock)();
-    let case_path = crate::phone::field(form, "case").filter(|c| crate::answers::is_case_id(c)).map(|c| format!("/cases/{c}"));
+    let case_path =
+        crate::phone::field(form, "case").filter(|c| crate::answers::is_case_id(c)).map(|c| format!("/cases/{c}"));
     let case = case_path.as_deref();
     // The session and its token first: nothing about the case is read for a stranger.
     let Access::Session(s) = &app.access else { return refusal(app, Refusal::SignedOut, case) };
@@ -2272,17 +2613,23 @@ fn post_answer(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response
     if let Some(r) = may_not_answer(app, si, now) {
         return refusal(app, r, case);
     }
-    let (Some(answer), Some(inbox_path), Some(live)) = (answer_from(form), si.settings.answer_inbox.as_ref(), app.views.live.as_ref()) else {
+    let (Some(answer), Some(inbox_path), Some(live)) =
+        (answer_from(form), si.settings.answer_inbox.as_ref(), app.views.live.as_ref())
+    else {
         return refusal(app, Refusal::BadForm, case);
     };
-    let Ok(mut inbox) = crate::answers::AnswerInbox::open(inbox_path) else { return refusal(app, Refusal::Unavailable, case) };
+    let Ok(mut inbox) = crate::answers::AnswerInbox::open(inbox_path) else {
+        return refusal(app, Refusal::Unavailable, case);
+    };
     // A request recorded before returns its first result, whatever the case looks like now.
     let seen = match inbox.has_request(&answer.request_id) {
         Ok(seen) => seen,
         Err(_) => return refusal(app, Refusal::Unavailable, case),
     };
     if !seen {
-        let Ok(view) = case_view(live.as_ref(), &answer.case_id, now) else { return refusal(app, Refusal::Changed, case) };
+        let Ok(view) = case_view(live.as_ref(), &answer.case_id, now) else {
+            return refusal(app, Refusal::Changed, case);
+        };
         let subject = crate::owner_answer::Subject::of(&view);
         if subject.shown_sha256 != answer.shown_sha256 || subject.about != answer.about {
             return refusal(app, Refusal::Changed, case);
@@ -2296,7 +2643,9 @@ fn post_answer(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response
         Ok(_) if crate::phone::field(form, "back") == Some("today") => see_other("/#checks", None),
         // A 1-tap ruling: back to the list, or to the case, where the ruling now shows.
         Ok(_) if crate::phone::field(form, "back") == Some("needs-you") => see_other("/needs-you", None),
-        Ok(_) if crate::phone::field(form, "back") == Some("case") => see_other(&format!("/cases/{}", answer.case_id), None),
+        Ok(_) if crate::phone::field(form, "back") == Some("case") => {
+            see_other(&format!("/cases/{}", answer.case_id), None)
+        }
         Ok(_) => see_other(&next_card(live.as_ref(), &answer.case_id, now), None),
         Err(e) => match e.code() {
             "request_conflict" => refusal(app, Refusal::Conflict, case),
@@ -2315,7 +2664,10 @@ const LINE3_BUSY: &str = "Line 3 is already reviewing a case. Try again in a mom
 /// Take a turn to ask Line 3: at most [`LINE3_PER_HOUR`] in any hour, none closer than
 /// [`LINE3_SPACING_SECONDS`] to the one before. A clock that goes back frees nothing; a lock that
 /// cannot be taken is a limit that is reached.
-fn take_line3_turn(asked: &std::sync::Mutex<std::collections::VecDeque<f64>>, now: f64) -> std::result::Result<(), crate::views::phone::Line3Outcome<'static>> {
+fn take_line3_turn(
+    asked: &std::sync::Mutex<std::collections::VecDeque<f64>>,
+    now: f64,
+) -> std::result::Result<(), crate::views::phone::Line3Outcome<'static>> {
     use crate::views::phone::Line3Outcome;
     let Ok(mut q) = asked.lock() else { return Err(Line3Outcome::Hour) };
     let latest = q.back().copied();
@@ -2333,7 +2685,8 @@ fn take_line3_turn(asked: &std::sync::Mutex<std::collections::VecDeque<f64>>, no
 }
 
 fn line3_page(app: &App, outcome: &crate::views::phone::Line3Outcome<'_>, case_id: &str) -> Response {
-    let page = phone_shell(app, "Ask Line 3", None, "needs-you", true, crate::views::phone::line3_outcome(outcome, case_id));
+    let page =
+        phone_shell(app, "Ask Line 3", None, "needs-you", true, crate::views::phone::line3_outcome(outcome, case_id));
     let mut res = html_status(outcome.status(), page);
     if outcome.status() == 429 {
         res.headers_mut().insert(axum::http::header::RETRY_AFTER, HeaderValue::from_static(LINE3_RETRY_AFTER));
@@ -2379,7 +2732,9 @@ fn post_ask_line3(app: &App, si: &SignInApp, path: &str, form: &[(String, String
         f("shown").filter(|h| is_sha256(h)),
         code("rules").zip(code("front")).zip(code("second")),
     );
-    let (Some(request_id), Some(shown), Some(((rules, front), second))) = fields else { return refusal(app, Refusal::BadForm, case) };
+    let (Some(request_id), Some(shown), Some(((rules, front), second))) = fields else {
+        return refusal(app, Refusal::BadForm, case);
+    };
     if form.iter().any(|(k, _)| !KEYS.contains(&k.as_str()))
         || f("case") != Some(case_id)
         || f("back").is_some_and(|b| !["needs-you", "case"].contains(&b))
@@ -2405,7 +2760,9 @@ fn post_ask_line3(app: &App, si: &SignInApp, path: &str, form: &[(String, String
         Some("needs-you") => format!("/needs-you?decided={case_id}"),
         _ => format!("{case_page}#{}", crate::views::phone::LINE3_DECISION_ANCHOR),
     };
-    let Ok(mut inbox) = crate::answers::AnswerInbox::open(inbox_path) else { return refusal(app, Refusal::Unavailable, case) };
+    let Ok(mut inbox) = crate::answers::AnswerInbox::open(inbox_path) else {
+        return refusal(app, Refusal::Unavailable, case);
+    };
     // The same form again: Line 3 was asked and its ruling recorded already; it is not asked twice.
     match inbox.has_request(request_id) {
         Ok(true) => return see_other(&back, None),
@@ -2434,7 +2791,9 @@ fn post_ask_line3(app: &App, si: &SignInApp, path: &str, form: &[(String, String
             return line3_page(app, &Line3Outcome::CannotTell { model: &model, words: &decision.summary }, case_id);
         }
     };
-    let Some((answer, _)) = crate::owner_answer::resolve_quick_ruling(&subject, ruling) else { return refusal(app, Refusal::Nothing, case) };
+    let Some((answer, _)) = crate::owner_answer::resolve_quick_ruling(&subject, ruling) else {
+        return refusal(app, Refusal::Nothing, case);
+    };
     // "Right" or "wrong", the note is the ruling's 1-tap note and then Line 3's short reason, its
     // words redacted and bounded (Wave 34): `"<quick ruling note> — <why>"`, the one longer note
     // the inbox takes on Line 3's "right" (`answers::is_valid_right_note`). It reads back as the
@@ -2466,7 +2825,11 @@ fn post_ask_line3(app: &App, si: &SignInApp, path: &str, form: &[(String, String
 /// Whether this visitor may change settings here: never without a change inbox; a form only for
 /// a session signed in within 14 days. `asked` is what the inbox holds (`None`: no inbox;
 /// `Some(None)`: it could not be read).
-fn change_access<'a>(app: &App, now: f64, asked: Option<Option<&'a [crate::changes::Asked]>>) -> crate::views::settings::ChangeAccess<'a> {
+fn change_access<'a>(
+    app: &App,
+    now: f64,
+    asked: Option<Option<&'a [crate::changes::Asked]>>,
+) -> crate::views::settings::ChangeAccess<'a> {
     use crate::views::settings::ChangeAccess;
     let Some(asked) = asked else { return ChangeAccess::Off };
     match &app.access {
@@ -2516,7 +2879,9 @@ fn check_change(
 /// The confirm step (GET): it writes nothing.
 fn change_confirm_page(app: &App, setting: &str, old: &str, value: &str) -> Response {
     use crate::views::phone::Refusal;
-    let (Some(si), Some(live)) = (app.sign_in.as_ref(), app.views.live.as_ref()) else { return StatusCode::NOT_FOUND.into_response() };
+    let (Some(si), Some(live)) = (app.sign_in.as_ref(), app.views.live.as_ref()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     if crate::changes::is_admin_setting(setting) {
         return admin_forms::switch_confirm(app, si, setting, old, value);
     }
@@ -2544,7 +2909,12 @@ fn change_from(form: &[(String, String)]) -> Option<crate::changes::NewChange> {
         return None;
     }
     let f = |k: &str| crate::phone::field(form, k).map(str::to_owned);
-    let change = crate::changes::NewChange { setting: f("setting")?, old_value: f("old")?, new_value: f("value")?, request_id: f("request_id")? };
+    let change = crate::changes::NewChange {
+        setting: f("setting")?,
+        old_value: f("old")?,
+        new_value: f("value")?,
+        request_id: f("request_id")?,
+    };
     change.check().ok()?;
     Some(change)
 }
@@ -2586,7 +2956,9 @@ fn post_change(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response
     {
         return see_other(&crate::views::admin::limit_back(setting), None);
     }
-    let (Some(change), Some(inbox_path), Some(live)) = (change_from(form), si.settings.change_inbox.as_ref(), app.views.live.as_ref()) else {
+    let (Some(change), Some(inbox_path), Some(live)) =
+        (change_from(form), si.settings.change_inbox.as_ref(), app.views.live.as_ref())
+    else {
         return change_refusal(app, Refusal::BadForm);
     };
     // Only a number setting comes back elsewhere; a switch keeps its own way.
@@ -2600,7 +2972,9 @@ fn post_change(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response
         Some(crate::views::admin::LIMIT_NEXT) => crate::views::admin::limit_back(&change.setting),
         _ => crate::views::settings::change_back(&change.setting),
     };
-    let Ok(mut inbox) = crate::changes::ChangeInbox::open(inbox_path) else { return change_refusal(app, Refusal::Unavailable) };
+    let Ok(mut inbox) = crate::changes::ChangeInbox::open(inbox_path) else {
+        return change_refusal(app, Refusal::Unavailable);
+    };
     // A request recorded before returns its first result, whatever the settings look like now.
     let seen = match inbox.has_request(&change.request_id) {
         Ok(seen) => seen,
@@ -2707,11 +3081,16 @@ async fn network_extras(app: &App, by: std::time::Instant) -> NetworkExtras {
     let live = app.pages == CasePageMode::LiveShadow;
     let connected = app.views.live.is_some();
     // That no manager is connected is known without reading anything.
-    let unread_mode = move || live.then(|| if connected { ModeMarker::not_read() } else { ModeMarker::not_connected() });
+    let unread_mode =
+        move || live.then(|| if connected { ModeMarker::not_read() } else { ModeMarker::not_connected() });
     let not_read = || NetworkExtras {
         mode: unread_mode(),
         day_cards: crate::views::overview::traffic_cards(&crate::live::LiveReading::Busy),
-        sensors: if live && connected { crate::views::machines::sensor_topology(&crate::live::LiveReading::Busy).0 } else { maud::html! {} },
+        sensors: if live && connected {
+            crate::views::machines::sensor_topology(&crate::live::LiveReading::Busy).0
+        } else {
+            maud::html! {}
+        },
         sensors_current: false,
     };
     let Ok(permit) = app.read_jobs.clone().try_acquire_owned() else { return not_read() };
@@ -2734,11 +3113,7 @@ async fn network_extras(app: &App, by: std::time::Instant) -> NetworkExtras {
     }
 }
 
-async fn network_worker<F, Fut>(
-    jobs: Arc<Semaphore>,
-    deadline: std::time::Instant,
-    work: F,
-) -> Response
+async fn network_worker<F, Fut>(jobs: Arc<Semaphore>, deadline: std::time::Instant, work: F) -> Response
 where
     F: FnOnce(tokio::sync::oneshot::Receiver<()>) -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Option<String>> + Send + 'static,
@@ -2785,7 +3160,12 @@ fn report_frame(app: &App, title: &str, nav: &'static str) -> crate::views::Fram
 }
 
 /// The Network page: the report's fragment, as it is, in the console's shell.
-fn network_page(app: &App, mode: Option<crate::views::mode::ModeMarker>, fragment: maud::Markup, reloads: bool) -> String {
+fn network_page(
+    app: &App,
+    mode: Option<crate::views::mode::ModeMarker>,
+    fragment: maud::Markup,
+    reloads: bool,
+) -> String {
     let mut frame = report_frame(app, "Traffic", "network");
     frame.mode = mode;
     frame.refresh = timed_refresh(&frame, reloads);
@@ -2816,7 +3196,8 @@ fn traffic_response(app: &App, filter: &crate::traffic::TrafficFilter, format: T
     if matches!(format, TrafficFormat::Html) {
         use crate::views::traffic::TrafficView;
         let view = if live { TrafficView::Timed } else { TrafficView::Manual };
-        let page = crate::views::traffic::page_with_intel(&reading, filter, (app.api.clock)(), view, &app.views.ip_intel);
+        let page =
+            crate::views::traffic::page_with_intel(&reading, filter, (app.api.clock)(), view, &app.views.ip_intel);
         let mut frame = shared_frame("Connections", "Recorded metadata; source trust unverified", "traffic", app);
         frame.refresh = timed_refresh(&frame, page.may_reload);
         return Html(crate::views::layout(&frame, page.body).into_string()).into_response();
@@ -2826,10 +3207,13 @@ fn traffic_response(app: &App, filter: &crate::traffic::TrafficFilter, format: T
     };
     match format {
         TrafficFormat::Csv => (
-            [(axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8"),
-             (axum::http::header::CONTENT_DISPOSITION, "attachment; filename=traffic.csv")],
+            [
+                (axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+                (axum::http::header::CONTENT_DISPOSITION, "attachment; filename=traffic.csv"),
+            ],
             crate::traffic::csv(&snapshot, filter),
-        ).into_response(),
+        )
+            .into_response(),
         TrafficFormat::Json => {
             // Preserve complete epoch/capacity context; filtering never changes the source totals.
             let rows: Vec<_> = snapshot.rows.iter().filter(|r| filter.matches(r)).collect();
@@ -2840,8 +3224,9 @@ fn traffic_response(app: &App, filter: &crate::traffic::TrafficFilter, format: T
                 "source_records_seen": snapshot.records_seen, "source_omitted_records": snapshot.omitted_records,
                 "source_retained_rows": snapshot.rows.len(), "sampling_scaled": false,
                 "filter": filter.query(), "rows": rows,
-            })).into_response()
-        },
+            }))
+            .into_response()
+        }
         TrafficFormat::Html => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -2958,7 +3343,10 @@ pub fn router_with_admin(
     }
     let (login_per_minute, now) = (api.config.login_per_minute, (api.clock)());
     let public_host: Option<Arc<str>> = sign_in.as_ref().and_then(|si| si.public_host.as_deref()).map(Arc::from);
-    let app = App { api, token: Arc::new(zeroize::Zeroizing::new(token)), host: Arc::new(bind.to_string()),
+    let app = App {
+        api,
+        token: Arc::new(zeroize::Zeroizing::new(token)),
+        host: Arc::new(bind.to_string()),
         read_jobs: Arc::new(Semaphore::new(MAX_BLOCKING_READ_JOBS)),
         network_job: Arc::new(Semaphore::new(1)),
         model_test_job: Arc::new(Semaphore::new(1)),
@@ -2966,14 +3354,29 @@ pub fn router_with_admin(
         verify_job: Arc::new(Semaphore::new(1)),
         line3_decide_permit: Arc::new(Semaphore::new(1)),
         community_previews: Arc::new(std::sync::Mutex::new(quarantine_routes::CommunityPreviewCache::default())),
-        community_batch_previews: Arc::new(std::sync::Mutex::new(quarantine_routes::CommunityBatchPreviewCache::default())),
+        community_batch_previews: Arc::new(std::sync::Mutex::new(
+            quarantine_routes::CommunityBatchPreviewCache::default(),
+        )),
         community_batch_job: Arc::new(Semaphore::new(MAX_COMMUNITY_BATCH_JOBS)),
         community_batch_builds: Arc::new(quarantine_routes::BatchBuilds::new()),
         line3_asked: Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new())),
-        form_bodies: Arc::new(Semaphore::new(MAX_FORM_BODIES)), pages, views,
-        display: crate::display::Display::default(), here: Arc::new("/".to_owned()),
-        sign_in: sign_in.map(|settings| Arc::new(SignInApp { settings, limit: crate::sign_in_limit::SignInLimit::new(login_per_minute, now), admin, test_limit: Default::default(), desk_limits: Default::default() })),
-        via: crate::phone::Via::Loopback, access: Access::Bearer };
+        form_bodies: Arc::new(Semaphore::new(MAX_FORM_BODIES)),
+        pages,
+        views,
+        display: crate::display::Display::default(),
+        here: Arc::new("/".to_owned()),
+        sign_in: sign_in.map(|settings| {
+            Arc::new(SignInApp {
+                settings,
+                limit: crate::sign_in_limit::SignInLimit::new(login_per_minute, now),
+                admin,
+                test_limit: Default::default(),
+                desk_limits: Default::default(),
+            })
+        }),
+        via: crate::phone::Via::Loopback,
+        access: Access::Bearer,
+    };
     // Test-only observation of this exact shared budget; no alternate router or
     // production accessor. Unset task-local means ordinary tests are unaffected.
     #[cfg(test)]
@@ -2983,8 +3386,12 @@ pub fn router_with_admin(
     // Every path is behind the guard and a limit on its body. The two forms that carry a playbook
     // pack have a larger limit of their own; nothing else about them differs, and the guard still
     // answers first for anyone who may not send them.
-    let guarded = |routes: Router<App>, body_limit: usize| routes.layer(middleware::from_fn_with_state(app.clone(), guard)).layer(RequestBodyLimitLayer::new(body_limit));
-    let packs = crate::phone::PACK_POST_PATHS.iter().fold(Router::new(), |routes, path| routes.route(path, axum::routing::any(page)));
+    let guarded = |routes: Router<App>, body_limit: usize| {
+        routes.layer(middleware::from_fn_with_state(app.clone(), guard)).layer(RequestBodyLimitLayer::new(body_limit))
+    };
+    let packs = crate::phone::PACK_POST_PATHS
+        .iter()
+        .fold(Router::new(), |routes, path| routes.route(path, axum::routing::any(page)));
     let routes = guarded(Router::new().fallback(page), 16 * 1024)
         .merge(guarded(packs, crate::phone::MAX_PACK_FORM_BYTES))
         .layer(middleware::from_fn(exactly_one_host))
@@ -3064,7 +3471,8 @@ mod tests {
             (&[], 400),
         ] {
             for path in ["/api/v1/overview", "/static/console.css"] {
-                let mut req = axum::http::Request::builder().uri(path).header("authorization", format!("Bearer {token}"));
+                let mut req =
+                    axum::http::Request::builder().uri(path).header("authorization", format!("Bearer {token}"));
                 for host in hosts {
                     req = req.header("host", *host);
                 }
@@ -3123,7 +3531,10 @@ mod tests {
             });
             served.unwrap();
             let last = answer.rfind("HTTP/1.1 ").map(|at| &answer[at..]).unwrap_or_default();
-            assert!(last.starts_with("HTTP/1.1 200") && last.ends_with(&format!("\r\n\r\ndone:{rest}")), "{sent:?}: {answer:?}");
+            assert!(
+                last.starts_with("HTTP/1.1 200") && last.ends_with(&format!("\r\n\r\ndone:{rest}")),
+                "{sent:?}: {answer:?}"
+            );
         }
     }
 
@@ -3161,7 +3572,10 @@ mod tests {
         };
         // A good pair before a bad value, and a bad name: neither is half applied.
         for bad in [
-            vec![("cache-control", "no-store, private".to_owned()), ("content-disposition", "inline; filename=\"a\nb\"".to_owned())],
+            vec![
+                ("cache-control", "no-store, private".to_owned()),
+                ("content-disposition", "inline; filename=\"a\nb\"".to_owned()),
+            ],
             vec![("referrer-policy", "no-referrer".to_owned()), ("bad header", "x".to_owned())],
         ] {
             let res = apply_export_headers(inner(), bad);
@@ -3177,7 +3591,10 @@ mod tests {
             assert_eq!((h("content-length"), h("content-disposition")), (None, None));
         }
         // Every pair valid: all are applied, the rest kept.
-        let res = apply_export_headers(inner(), vec![("cache-control", "no-store, private".to_owned()), ("pragma", "no-cache".to_owned())]);
+        let res = apply_export_headers(
+            inner(),
+            vec![("cache-control", "no-store, private".to_owned()), ("pragma", "no-cache".to_owned())],
+        );
         assert_eq!(res.status().as_u16(), 200);
         assert_eq!(res.headers().get("cache-control").unwrap(), "no-store, private");
         assert_eq!(res.headers().get("pragma").unwrap(), "no-cache");
@@ -3198,7 +3615,9 @@ mod live_tests {
     }
     impl LiveSource for Fake {
         fn health(&self) -> LiveReading<serde_json::Value> {
-            LiveReading::Available(serde_json::json!({"generated_at": 1000.0, "mode": "shadow_live", "publication": "none"}))
+            LiveReading::Available(
+                serde_json::json!({"generated_at": 1000.0, "mode": "shadow_live", "publication": "none"}),
+            )
         }
         fn cases(&self, _: &LiveCaseQuery) -> LiveReading<LiveCasePage> {
             if self.busy {
@@ -3213,7 +3632,12 @@ mod live_tests {
             LiveReading::Unavailable("store_unavailable")
         }
         fn source(&self) -> LiveReading<LiveSourceReport> {
-            LiveReading::Available(LiveSourceReport { inputs: vec![], gaps: vec![], gaps_total: 0, devices: LiveReading::Available(vec![]) })
+            LiveReading::Available(LiveSourceReport {
+                inputs: vec![],
+                gaps: vec![],
+                gaps_total: 0,
+                devices: LiveReading::Available(vec![]),
+            })
         }
     }
 
@@ -3273,29 +3697,66 @@ mod live_tests {
     async fn live_source_shows_static_census_and_missing_is_unknown() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("census.json");
-        let entries: Vec<_> = ["implemented", "implemented", "adapter_signature", "blocked", "blocked", "blocked", "not-yet", "not-yet", "not-yet", "not-yet"]
-            .into_iter().enumerate().map(|(id, status)| serde_json::json!({"id": id.to_string(), "status": status})).collect();
-        std::fs::write(&path, serde_json::json!({
-            "schema": crate::census::CENSUS_SCHEMA, "source_sha256": "a".repeat(64), "entries": entries,
-            "limitations": ["Synthetic source scope only."]
-        }).to_string()).unwrap();
+        let entries: Vec<_> = [
+            "implemented",
+            "implemented",
+            "adapter_signature",
+            "blocked",
+            "blocked",
+            "blocked",
+            "not-yet",
+            "not-yet",
+            "not-yet",
+            "not-yet",
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(id, status)| serde_json::json!({"id": id.to_string(), "status": status}))
+        .collect();
+        std::fs::write(
+            &path,
+            serde_json::json!({
+                "schema": crate::census::CENSUS_SCHEMA, "source_sha256": "a".repeat(64), "entries": entries,
+                "limitations": ["Synthetic source scope only."]
+            })
+            .to_string(),
+        )
+        .unwrap();
         let make = |path| {
             let api = Api {
-                config: Arc::new(Default::default()), cases: Arc::new(crate::cases::Unconfigured),
-                telemetry: Arc::new(crate::telemetry::NoFeeds), clock: Arc::new(|| 1060.0),
+                config: Arc::new(Default::default()),
+                cases: Arc::new(crate::cases::Unconfigured),
+                telemetry: Arc::new(crate::telemetry::NoFeeds),
+                clock: Arc::new(|| 1060.0),
             };
-            let views = Views { live: Some(Arc::new(Fake { busy: false })),
-                coverage: Arc::new(crate::census::CensusFile::new(path)), ..Views::unwired() };
+            let views = Views {
+                live: Some(Arc::new(Fake { busy: false })),
+                coverage: Arc::new(crate::census::CensusFile::new(path)),
+                ..Views::unwired()
+            };
             let token = "x".repeat(43);
-            let app = router_with_views(api, token.clone(), "127.0.0.1:8080".parse().unwrap(), CasePageMode::LiveShadow, views).unwrap();
+            let app = router_with_views(
+                api,
+                token.clone(),
+                "127.0.0.1:8080".parse().unwrap(),
+                CasePageMode::LiveShadow,
+                views,
+            )
+            .unwrap();
             (app, token)
         };
         let (app, token) = make(path);
         let (status, page) = get(&app, "/source", &token).await;
         assert_eq!(status, 200);
-        for text in ["Detection coverage", "3</strong> of <strong>10</strong>", "Blocked", "Not written yet",
-                     "Synthetic source scope only.", "Unknown. No live rule list is connected.",
-                     "Unknown. Written and tested is not the same as working here."] {
+        for text in [
+            "Detection coverage",
+            "3</strong> of <strong>10</strong>",
+            "Blocked",
+            "Not written yet",
+            "Synthetic source scope only.",
+            "Unknown. No live rule list is connected.",
+            "Unknown. Written and tested is not the same as working here.",
+        ] {
             assert!(page.contains(text), "missing {text}");
         }
         let (missing, token) = make(dir.path().join("absent.json"));

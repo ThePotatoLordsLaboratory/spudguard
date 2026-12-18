@@ -110,12 +110,21 @@ const TABLES: &str = "CREATE TABLE IF NOT EXISTS net_records(id INTEGER PRIMARY 
      CREATE INDEX IF NOT EXISTS net_records_resp ON net_records(resp_h,at);\
      CREATE TABLE IF NOT EXISTS net_cursor(id INTEGER PRIMARY KEY CHECK(id=1), dev TEXT NOT NULL, ino TEXT NOT NULL, \
      offset INTEGER NOT NULL, discarding INTEGER NOT NULL, anchor TEXT NOT NULL, updated REAL NOT NULL);\
-     CREATE TABLE IF NOT EXISTS net_counters(name TEXT PRIMARY KEY, value INTEGER NOT NULL);";
+     CREATE TABLE IF NOT EXISTS net_counters(name TEXT PRIMARY KEY, value INTEGER NOT NULL);\
+     CREATE TABLE IF NOT EXISTS net_agent_counters(agent TEXT NOT NULL, name TEXT NOT NULL, value INTEGER NOT NULL, \
+     PRIMARY KEY(agent, name)) WITHOUT ROWID;";
 
-/// `[feeds.netsensor]` in the site file. One network sensor for now; a later build may also take
-/// a list (`[[feeds.netsensor]]`, an array of these tables) under the same key, and this table
-/// form stays valid then. Every stored record already carries its machine, so the store needs no
-/// change for a list.
+/// Extra cursor table for secondary multi-host `[[feeds.netsensors]]` entries so `[feeds.netsensor]`
+/// keeps its legacy singleton `net_cursor(id=1)` invariant untouched.
+const MULTI_CURSOR_TABLE: &str = "CREATE TABLE IF NOT EXISTS net_cursors(agent TEXT PRIMARY KEY, \
+     dev TEXT NOT NULL, ino TEXT NOT NULL, offset INTEGER NOT NULL, discarding INTEGER NOT NULL, \
+     anchor TEXT NOT NULL, updated REAL NOT NULL);";
+
+/// Most secondary `[[feeds.netsensors]]` entries accepted beside `[feeds.netsensor]`.
+pub const MAX_EXTRA_NETSENSORS: usize = 16;
+
+/// `[feeds.netsensor]` (or `[[feeds.netsensors]]`) in the site file. Every stored record carries
+/// its machine (`agent_id`), so the store supports multiple network sensors cleanly.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NetInput {
@@ -134,6 +143,11 @@ pub struct NetInput {
     /// `stale: true`. 60 to 604800.
     #[serde(default)]
     pub stale_after_seconds: Option<u64>,
+    /// Opt-in (default `false`): promote high-signal `spud-netsensor` metadata anomalies
+    /// (deprecated TLS/weak ciphers, `S0`/`REJ` scan bursts, DNS `NXDOMAIN`/`SERVFAIL` spikes,
+    /// HTTP `CONNECT` tunneling) into triaged cases.
+    #[serde(default)]
+    pub enable_alerts: bool,
 }
 
 impl NetInput {
@@ -212,6 +226,17 @@ fn add(tx: &Transaction<'_>, name: &str, amount: u64) -> Result<()> {
     Ok(())
 }
 
+fn add_agent(tx: &Transaction<'_>, agent: &str, name: &str, amount: u64) -> Result<()> {
+    if amount > 0 {
+        tx.execute(
+            "INSERT INTO net_agent_counters(agent,name,value) VALUES(?1,?2,?3) \
+             ON CONFLICT(agent,name) DO UPDATE SET value=value+excluded.value",
+            params![agent, name, range(amount)?],
+        )?;
+    }
+    Ok(())
+}
+
 fn take_away(tx: &Transaction<'_>, name: &str, amount: u64) -> Result<()> {
     if amount > 0 {
         tx.execute("UPDATE net_counters SET value=max(value-?2,0) WHERE name=?1", params![name, range(amount)?])?;
@@ -222,6 +247,37 @@ fn take_away(tx: &Transaction<'_>, name: &str, amount: u64) -> Result<()> {
 fn counters(conn: &Connection) -> Result<BTreeMap<String, u64>> {
     let mut statement = conn.prepare("SELECT name,value FROM net_counters ORDER BY name LIMIT 128")?;
     let rows = statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+    let mut out = BTreeMap::new();
+    for row in rows {
+        let (name, value) = row?;
+        out.insert(name, u64::try_from(value).unwrap_or(0));
+    }
+    Ok(out)
+}
+
+fn has_any_agent_counters(conn: &Connection) -> Result<bool> {
+    let exists: bool =
+        conn.query_row("SELECT EXISTS(SELECT 1 FROM net_agent_counters LIMIT 1)", [], |r| r.get(0))?;
+    Ok(exists)
+}
+
+fn has_any_secondary_cursors(conn: &Connection) -> Result<bool> {
+    let table_exists: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='net_cursors')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !table_exists {
+        return Ok(false);
+    }
+    let has_rows: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM net_cursors LIMIT 1)", [], |r| r.get(0))?;
+    Ok(has_rows)
+}
+
+fn agent_counters(conn: &Connection, agent: &str) -> Result<BTreeMap<String, u64>> {
+    let mut statement =
+        conn.prepare("SELECT name,value FROM net_agent_counters WHERE agent=?1 ORDER BY name LIMIT 128")?;
+    let rows = statement.query_map([agent], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
     let mut out = BTreeMap::new();
     for row in rows {
         let (name, value) = row?;
@@ -257,36 +313,260 @@ fn cursor(conn: &Connection) -> Result<Option<Position>> {
     }))
 }
 
-/// Gaps are counted by reason (`gap_<reason>`) and in all (`gaps`).
-fn put_gaps(tx: &Transaction<'_>, gaps: &[Gap]) -> Result<()> {
-    for gap in gaps {
-        add(tx, &format!("gap_{}", gap.reason.code()), 1)?;
-    }
-    add(tx, "gaps", gaps.len() as u64)
+fn put_agent_cursor(tx: &Transaction<'_>, agent: &str, p: &Position, now: f64) -> Result<()> {
+    tx.execute(
+        "INSERT INTO net_cursors(agent,dev,ino,offset,discarding,anchor,updated) VALUES(?1,?2,?3,?4,?5,?6,?7) \
+         ON CONFLICT(agent) DO UPDATE SET dev=excluded.dev,ino=excluded.ino,offset=excluded.offset,\
+         discarding=excluded.discarding,anchor=excluded.anchor,updated=excluded.updated",
+        params![agent, p.dev.to_string(), p.ino.to_string(), range(p.offset)?, p.discarding, p.anchor, now],
+    )?;
+    Ok(())
 }
 
-/// The oldest records (by record time) removed until at most `rows` records and `bytes` bytes of
-/// record text are held; returns how many records and bytes went.
-fn trim(tx: &Transaction<'_>, rows: u64, bytes: u64) -> Result<(u64, u64)> {
-    let held = |name: &str| -> Result<u64> {
-        let v: Option<i64> = tx.query_row("SELECT value FROM net_counters WHERE name=?1", [name], |r| r.get(0)).optional()?;
-        Ok(v.and_then(|v| u64::try_from(v).ok()).unwrap_or(0))
-    };
-    let (mut gone_rows, mut gone_bytes) = (0u64, 0u64);
-    loop {
-        let (n, b) = (held("held_records")?, held("held_bytes")?);
-        if n <= rows && b <= bytes {
-            break;
+fn agent_cursor(conn: &Connection, agent: &str) -> Result<Option<Position>> {
+    let row: Option<(String, String, i64, bool, String)> = conn
+        .query_row("SELECT dev,ino,offset,discarding,anchor FROM net_cursors WHERE agent=?1", [agent], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .optional()?;
+    let Some((dev, ino, offset, discarding, anchor)) = row else { return Ok(None) };
+    let bad = || Error::new("net_cursor_invalid");
+    Ok(Some(Position {
+        dev: dev.parse().map_err(|_| bad())?,
+        ino: ino.parse().map_err(|_| bad())?,
+        offset: u64::try_from(offset).map_err(|_| bad())?,
+        discarding,
+        anchor,
+    }))
+}
+
+/// Bounded in-memory anomaly detector over projected `spud-netsensor` metadata records
+/// (`conn`, `dns`, `tls`, `http`), producing triaged alert records when `enable_alerts = true`.
+#[derive(Debug, Default)]
+pub struct NetAnomalyDetector {
+    /// Per-source `S0`/`REJ` distinct `(resp_h, resp_p)` scan burst tracker (60s window).
+    scans: BTreeMap<String, (f64, std::collections::BTreeSet<(String, u16)>)>,
+    /// Per-client `NXDOMAIN`/`SERVFAIL` DNS error burst tracker (60s window).
+    dns_errs: BTreeMap<String, (f64, u32)>,
+    /// Rate-limit cooldown per `(rule_code, src_ip)` (300s).
+    cooldowns: BTreeMap<(&'static str, String), f64>,
+    /// Pending alert records waiting for manager admission (capped at 64).
+    pending: std::collections::VecDeque<Value>,
+    /// Alerts dropped because the pending buffer was already full (no silent eviction, no false cooldown).
+    dropped_overflow: u64,
+}
+
+const NET_ANOMALY_WINDOW_SECS: f64 = 60.0;
+const NET_ANOMALY_COOLDOWN_SECS: f64 = 300.0;
+const NET_ANOMALY_MAX_TRACKED: usize = 512;
+const NET_ANOMALY_MAX_PENDING: usize = 64;
+const NET_SCAN_THRESHOLD: usize = 15;
+const NET_DNS_ERR_THRESHOLD: u32 = 25;
+
+impl NetAnomalyDetector {
+    /// Inspect one validated projected `spud-netsensor` JSON record and queue any triggered alert.
+    pub fn observe(&mut self, agent_id: &str, record: &Value, now: f64) -> Option<&'static str> {
+        let obj = record.as_object()?;
+        let kind = obj.get("kind").and_then(Value::as_str)?;
+        let orig_h = obj.get("orig_h").and_then(Value::as_str)?;
+        let resp_h = obj.get("resp_h").and_then(Value::as_str)?;
+        let resp_p = obj.get("resp_p").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).unwrap_or(0);
+        let at = obj
+            .get("ts")
+            .or_else(|| obj.get("recorded_at"))
+            .and_then(Value::as_f64)
+            .filter(|t| t.is_finite())
+            .unwrap_or(now);
+
+        let triggered: Option<(&'static str, i64, &'static str)> = match kind {
+            "tls" => {
+                let ver = obj.get("version").and_then(Value::as_str).unwrap_or_default();
+                let cipher = obj.get("cipher").and_then(Value::as_str).unwrap_or_default();
+                let deprecated_ver = matches!(
+                    ver,
+                    "SSLv3" | "TLSv1.0" | "TLSv1.1" | "TLSv10" | "TLSv11" | "0x0300" | "0x0301" | "0x0302"
+                );
+                let weak_cipher = ["RC4", "3DES", "DES_", "NULL", "EXPORT", "ANON", "MD5"]
+                    .iter()
+                    .any(|w| cipher.to_ascii_uppercase().contains(w));
+                if deprecated_ver || weak_cipher {
+                    Some((
+                        "netsensor_deprecated_tls",
+                        7,
+                        "Deprecated TLS version or weak cipher suite observed on the wire",
+                    ))
+                } else {
+                    None
+                }
+            }
+            "conn" => {
+                let state = obj.get("conn_state").and_then(Value::as_str).unwrap_or_default();
+                if matches!(state, "S0" | "REJ") {
+                    if !self.scans.contains_key(orig_h) && self.scans.len() >= NET_ANOMALY_MAX_TRACKED {
+                        self.scans.retain(|_, (t, _)| (at - *t).abs() <= NET_ANOMALY_WINDOW_SECS);
+                        if self.scans.len() >= NET_ANOMALY_MAX_TRACKED
+                            && let Some(first) = self.scans.keys().next().cloned()
+                        {
+                            self.scans.remove(&first);
+                        }
+                    }
+                    let entry = self.scans.entry(orig_h.to_owned()).or_insert_with(|| (at, Default::default()));
+                    if (at - entry.0).abs() > NET_ANOMALY_WINDOW_SECS {
+                        entry.0 = at;
+                        entry.1.clear();
+                    }
+                    if entry.1.len() < 128 {
+                        entry.1.insert((resp_h.to_owned(), resp_p));
+                    }
+                    if entry.1.len() >= NET_SCAN_THRESHOLD {
+                        Some((
+                            "netsensor_scan_burst",
+                            8,
+                            "Rapid burst of unanswered or rejected TCP probes (S0/REJ) observed by network sensor",
+                        ))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            "dns" => {
+                let rcode_str = obj.get("rcode").and_then(Value::as_str).unwrap_or_default();
+                let rcode_num = obj.get("rcode").and_then(Value::as_u64);
+                let is_err = matches!(rcode_str, "NXDOMAIN" | "SERVFAIL") || matches!(rcode_num, Some(2 | 3));
+                if is_err {
+                    if !self.dns_errs.contains_key(orig_h) && self.dns_errs.len() >= NET_ANOMALY_MAX_TRACKED {
+                        self.dns_errs.retain(|_, (t, _)| (at - *t).abs() <= NET_ANOMALY_WINDOW_SECS);
+                        if self.dns_errs.len() >= NET_ANOMALY_MAX_TRACKED
+                            && let Some(first) = self.dns_errs.keys().next().cloned()
+                        {
+                            self.dns_errs.remove(&first);
+                        }
+                    }
+                    let entry = self.dns_errs.entry(orig_h.to_owned()).or_insert((at, 0));
+                    if (at - entry.0).abs() > NET_ANOMALY_WINDOW_SECS {
+                        *entry = (at, 0);
+                    }
+                    entry.1 = entry.1.saturating_add(1);
+                    if entry.1 >= NET_DNS_ERR_THRESHOLD {
+                        Some((
+                            "netsensor_dns_nxdomain_spike",
+                            7,
+                            "High burst of DNS NXDOMAIN/SERVFAIL answers observed (possible DGA or tunnel)",
+                        ))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            }
+            "http" => {
+                let method = obj.get("method").and_then(Value::as_str).unwrap_or_default();
+                if method.eq_ignore_ascii_case("CONNECT") {
+                    Some(("netsensor_http_connect_tunnel", 8, "HTTP CONNECT proxy tunnel observed by network sensor"))
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+
+        let (code, level, desc) = triggered?;
+        let cd_key = (code, orig_h.to_owned());
+        if self.cooldowns.get(&cd_key).is_some_and(|t| (at - *t).abs() < NET_ANOMALY_COOLDOWN_SECS) {
+            return None;
         }
+        // Check pending capacity BEFORE recording a cooldown so a full pending buffer never
+        // silently drops an older pending alert or suppresses a future retry with a false cooldown.
+        if self.pending.len() >= NET_ANOMALY_MAX_PENDING {
+            self.dropped_overflow = self.dropped_overflow.saturating_add(1);
+            return None;
+        }
+        if self.cooldowns.len() >= NET_ANOMALY_MAX_TRACKED {
+            self.cooldowns.retain(|_, t| (at - *t).abs() < NET_ANOMALY_COOLDOWN_SECS);
+        }
+        self.cooldowns.insert(cd_key, at);
+        let mut data = spud_proto::Map::new();
+        data.insert("srcip".into(), Value::from(orig_h));
+        data.insert("dstip".into(), Value::from(resp_h));
+        data.insert("dstport".into(), Value::from(resp_p.to_string()));
+        data.insert("netsensor_kind".into(), Value::from(kind));
+        let at_secs = at.max(0.0) as i64;
+        let id = spud_proto::digest::sha256_hex(
+            format!("{code}:{agent_id}:{orig_h}:{resp_h}:{resp_p}:{at_secs}").as_bytes(),
+        );
+        let id_short = id.as_str().get(..24).unwrap_or(id.as_str());
+        let mut rec = spud_proto::Map::new();
+        rec.insert("id".into(), Value::from(format!("ns-{id_short}")));
+        rec.insert("timestamp".into(), Value::from(at_secs));
+        rec.insert("location".into(), Value::from("spud-netsensor"));
+        rec.insert(
+            "agent".into(),
+            Value::Object(crate::object([("id", Value::from(agent_id)), ("name", Value::from(agent_id))])),
+        );
+        rec.insert("decoder".into(), Value::Object(crate::object([("name", Value::from("spud-netsensor"))])));
+        rec.insert("data".into(), Value::Object(data));
+        rec.insert(
+            "rule".into(),
+            Value::Object(crate::object([
+                ("id", Value::from(code)),
+                ("level", Value::from(level)),
+                ("description", Value::from(desc)),
+                ("groups", Value::Array(vec![Value::from("network"), Value::from("netsensor")])),
+            ])),
+        );
+        self.pending.push_back(Value::Object(rec));
+        Some(code)
+    }
+
+    /// Drain queued alerts for admission into the manager.
+    pub fn take_alerts(&mut self) -> Vec<Value> {
+        self.pending.drain(..).collect()
+    }
+
+    /// Count of anomaly alerts dropped because the pending queue reached `NET_ANOMALY_MAX_PENDING`.
+    pub fn dropped_overflow(&self) -> u64 {
+        self.dropped_overflow
+    }
+}
+
+/// Gaps are counted by reason (`gap_<reason>`) and in all (`gaps`), both globally and per agent.
+fn put_gaps(tx: &Transaction<'_>, agent: &str, gaps: &[Gap]) -> Result<()> {
+    for gap in gaps {
+        let key = format!("gap_{}", gap.reason.code());
+        add(tx, &key, 1)?;
+        add_agent(tx, agent, &key, 1)?;
+    }
+    add(tx, "gaps", gaps.len() as u64)?;
+    add_agent(tx, agent, "gaps", gaps.len() as u64)
+}
+
+/// The oldest records (by record time) for `agent` removed until that sensor holds at most `rows`
+/// records and `bytes` bytes of record text; returns how many records and bytes went.
+/// Global `net_counters` (`held_records`, `held_bytes`) remain exact for `verify-backup`.
+fn trim(tx: &Transaction<'_>, agent: &str, rows: u64, bytes: u64) -> Result<(u64, u64)> {
+    let (n_raw, b_raw): (i64, i64) = tx.query_row(
+        "SELECT count(*),coalesce(sum(length(record)),0) FROM net_records WHERE agent=?1",
+        [agent],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    let mut n = u64::try_from(n_raw).unwrap_or(0);
+    let mut b = u64::try_from(b_raw).unwrap_or(0);
+    let (mut gone_rows, mut gone_bytes) = (0u64, 0u64);
+    while n > rows || b > bytes {
         let want = n.saturating_sub(rows).max(if b > bytes { 256 } else { 1 }).min(1024);
-        let mut statement = tx.prepare("SELECT id,length(record) FROM net_records ORDER BY at,id LIMIT ?1")?;
-        let victims: Vec<(i64, i64)> =
-            statement.query_map([range(want)?], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<std::result::Result<_, _>>()?;
+        let mut statement =
+            tx.prepare("SELECT id,length(record) FROM net_records WHERE agent=?1 ORDER BY at,id LIMIT ?2")?;
+        let victims: Vec<(i64, i64)> = statement
+            .query_map(params![agent, range(want)?], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<std::result::Result<_, _>>()?;
         drop(statement);
         if victims.is_empty() {
             return Err(Error::new("net_store_counters"));
         }
-        // Over the byte bound only: as few as needed, oldest first.
+        // Over the byte bound only: as few as needed, oldest first for this sensor only.
         let mut count = 0u64;
         let mut freed = 0u64;
         for (id, len) in &victims {
@@ -299,6 +579,8 @@ fn trim(tx: &Transaction<'_>, rows: u64, bytes: u64) -> Result<(u64, u64)> {
         }
         take_away(tx, "held_records", count)?;
         take_away(tx, "held_bytes", freed)?;
+        n = n.saturating_sub(count);
+        b = b.saturating_sub(freed);
         gone_rows += count;
         gone_bytes = gone_bytes.saturating_add(freed);
     }
@@ -368,14 +650,16 @@ fn read_status(path: &Path, examined: &std::fs::Metadata) -> std::result::Result
 /// A short code from the record, as health may show it: 1 to 48 of `[a-z0-9_]`, else `other`.
 fn status_code(value: Option<&spud_proto::Value>) -> Option<String> {
     let text = value?.as_str()?;
-    let ok = (1..=48).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+    let ok = (1..=48).contains(&text.len())
+        && text.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
     Some(if ok { text.to_owned() } else { "other".to_owned() })
 }
 
 fn status_of(bytes: &[u8], now: f64) -> std::result::Result<serde_json::Value, &'static str> {
     use spud_proto::Value;
-    let value = spud_proto::strict::parse(bytes, &spud_proto::strict::Limits::with_max_bytes(MAX_STATUS_BYTES as usize))
-        .map_err(|_| "status_not_json")?;
+    let value =
+        spud_proto::strict::parse(bytes, &spud_proto::strict::Limits::with_max_bytes(MAX_STATUS_BYTES as usize))
+            .map_err(|_| "status_not_json")?;
     let record = value.as_object().ok_or("status_shape")?;
     if record.get("schema").and_then(Value::as_str) != Some(spud_netsensor::service::STATUS_SCHEMA) {
         return Err("status_schema");
@@ -405,6 +689,8 @@ fn status_of(bytes: &[u8], now: f64) -> std::result::Result<serde_json::Value, &
 /// The input as the live loop holds it.
 pub(crate) struct NetFeed {
     input: NetInput,
+    /// When `true` (secondary `[[feeds.netsensors]]`), persist reading offset in `net_cursors` keyed by `agent_id`.
+    use_agent_cursor: bool,
     /// The machine's address in the site, if it gives one.
     address: Option<String>,
     keep_days: u64,
@@ -413,6 +699,10 @@ pub(crate) struct NetFeed {
     state: &'static str,
     error: Option<&'static str>,
     age_error: Option<&'static str>,
+    anomalies: NetAnomalyDetector,
+    alerts_admitted: u64,
+    alerts_refused: u64,
+    last_alert_error: Option<&'static str>,
 }
 
 /// This input's side tables in the evidence store, created when absent. Also run by the upgrade
@@ -423,8 +713,22 @@ pub(crate) fn create_tables(conn: &spud_store::rusqlite::Connection) -> Result<(
 }
 
 impl NetFeed {
-    /// Open the side tables in the evidence store (the agents input opened it first).
+    /// Open the primary `[feeds.netsensor]` input in the evidence store.
     pub(crate) fn open(input: &NetInput, agents: &crate::agent_feed::AgentInput, state: &Path) -> Result<Self> {
+        Self::open_with_cursor(input, agents, state, false)
+    }
+
+    /// Open a secondary `[[feeds.netsensors]]` input using a per-agent cursor row.
+    pub(crate) fn open_multi(input: &NetInput, agents: &crate::agent_feed::AgentInput, state: &Path) -> Result<Self> {
+        Self::open_with_cursor(input, agents, state, true)
+    }
+
+    fn open_with_cursor(
+        input: &NetInput,
+        agents: &crate::agent_feed::AgentInput,
+        state: &Path,
+        use_agent_cursor: bool,
+    ) -> Result<Self> {
         input.validate(Some(agents))?;
         if input.path.starts_with(state) {
             return Err(Error::new("feed_netsensor_in_state"));
@@ -438,9 +742,13 @@ impl NetFeed {
         let mut db = open_rw(&DbPath::new(&path)?, &opts)?;
         crate::count_commits(db.conn_mut())?;
         create_tables(db.conn())?;
+        if use_agent_cursor {
+            db.conn().execute_batch(MULTI_CURSOR_TABLE)?;
+        }
         let address = agents.devices.values().find(|d| d.agent_id == input.agent_id).and_then(|d| d.address.clone());
         Ok(Self {
             input: input.clone(),
+            use_agent_cursor,
             address,
             keep_days: agents.ageing()?.keep_ordinary_days,
             db,
@@ -448,7 +756,36 @@ impl NetFeed {
             state: "waiting_for_file",
             error: None,
             age_error: None,
+            anomalies: NetAnomalyDetector::default(),
+            alerts_admitted: 0,
+            alerts_refused: 0,
+            last_alert_error: None,
         })
+    }
+
+    /// Authenticated agent id bound to this network sensor input.
+    pub(crate) fn agent_id(&self) -> &str {
+        &self.input.agent_id
+    }
+
+    /// Drain opt-in `spud-netsensor` anomaly alerts generated during the last poll.
+    pub(crate) fn take_alerts(&mut self) -> Vec<Value> {
+        self.anomalies.take_alerts()
+    }
+
+    /// Record the outcome of admitting opt-in anomaly alerts for health visibility.
+    pub(crate) fn record_alert_admission(&mut self, admitted: u64, refused: u64, err: Option<&'static str>) {
+        self.alerts_admitted = self.alerts_admitted.saturating_add(admitted);
+        self.alerts_refused = self.alerts_refused.saturating_add(refused);
+        if let Some(code) = err {
+            self.last_alert_error = Some(code);
+        } else if admitted > 0 {
+            self.last_alert_error = None;
+        }
+    }
+
+    fn read_cursor(&self) -> Result<Option<Position>> {
+        if self.use_agent_cursor { agent_cursor(self.db.conn(), &self.input.agent_id) } else { cursor(self.db.conn()) }
     }
 
     pub(crate) fn poll(&mut self, now: Timestamp) {
@@ -476,10 +813,15 @@ impl NetFeed {
 
     fn save_position(&mut self, p: &Position, gaps: &[Gap], counters: &[(&str, u64)], now: f64) -> Result<()> {
         let tx = self.db.immediate()?;
-        put_cursor(&tx, p, now)?;
-        put_gaps(&tx, gaps)?;
+        if self.use_agent_cursor {
+            put_agent_cursor(&tx, &self.input.agent_id, p, now)?;
+        } else {
+            put_cursor(&tx, p, now)?;
+        }
+        put_gaps(&tx, &self.input.agent_id, gaps)?;
         for (name, n) in counters {
             add(&tx, name, *n)?;
+            add_agent(&tx, &self.input.agent_id, name, *n)?;
         }
         tx.commit()?;
         Ok(())
@@ -492,7 +834,7 @@ impl NetFeed {
             self.state = "waiting_for_file";
             return Ok(false);
         };
-        let saved = cursor(self.db.conn())?;
+        let saved = self.read_cursor()?;
         let mut counters: Vec<(&str, u64)> = Vec::new();
         let (target, resume) = match &saved {
             None => (oldest.clone(), None),
@@ -538,14 +880,21 @@ impl NetFeed {
     /// file whose inode was recycled by the filesystem while the manager was stopped: an older
     /// rotated file (or a rotated `oldest` file itself) carries a valid record that was never
     /// stored here.
-    fn inode_reused_across_rotation(&self, files: &[ChainFile], target_index: usize, oldest_index: usize, now: f64) -> Result<bool> {
+    fn inode_reused_across_rotation(
+        &self,
+        files: &[ChainFile],
+        target_index: usize,
+        oldest_index: usize,
+        now: f64,
+    ) -> Result<bool> {
         if target_index == 0 && oldest_index == 0 {
             return Ok(false);
         }
-        let min_at: Option<f64> = self
-            .db
-            .conn()
-            .query_row("SELECT min(at) FROM net_records WHERE agent=?1", [&self.input.agent_id], |r| r.get(0))?;
+        let min_at: Option<f64> = self.db.conn().query_row(
+            "SELECT min(at) FROM net_records WHERE agent=?1",
+            [&self.input.agent_id],
+            |r| r.get(0),
+        )?;
         let candidates = files.iter().filter(|f| {
             if target_index < oldest_index {
                 f.index > target_index
@@ -588,8 +937,9 @@ impl NetFeed {
         let Some(follower) = self.follower.as_mut() else { return Ok(false) };
         let here = follower.position();
         match std::fs::symlink_metadata(&self.input.path) {
-            Ok(meta) if std::os::unix::fs::MetadataExt::dev(&meta) == here.dev
-                && std::os::unix::fs::MetadataExt::ino(&meta) == here.ino =>
+            Ok(meta)
+                if std::os::unix::fs::MetadataExt::dev(&meta) == here.dev
+                    && std::os::unix::fs::MetadataExt::ino(&meta) == here.ino =>
             {
                 return Ok(false);
             }
@@ -662,6 +1012,11 @@ impl NetFeed {
                         "INSERT INTO net_records(agent,kind,at,orig_h,resp_h,remote,record,stored) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
                         params![self.input.agent_id, k.kind, k.at, k.orig_h, k.resp_h, remote, line, now],
                     )?;
+                    if self.input.enable_alerts
+                        && let Ok(parsed) = spud_netsensor::projected::parse_projected_record(line, None)
+                    {
+                        self.anomalies.observe(&self.input.agent_id, &parsed, now);
+                    }
                     kept += 1;
                     kept_bytes = kept_bytes.saturating_add(line.len() as u64);
                 }
@@ -672,7 +1027,11 @@ impl NetFeed {
                         .chain(counts.keys())
                         .filter(|k| k.starts_with("rejected_") && k.as_str() != "rejected_other")
                         .collect::<std::collections::BTreeSet<_>>();
-                    let key = if named.contains(&key) || named.len() < MAX_CODE_KEYS - 1 { key } else { "rejected_other".into() };
+                    let key = if named.contains(&key) || named.len() < MAX_CODE_KEYS - 1 {
+                        key
+                    } else {
+                        "rejected_other".into()
+                    };
                     *counts.entry(key).or_default() += 1;
                 }
             }
@@ -686,38 +1045,49 @@ impl NetFeed {
         *counts.entry("held_bytes".into()).or_default() += kept_bytes;
         for (name, n) in &counts {
             add(&tx, name, *n)?;
+            if name != "held_records" && name != "held_bytes" {
+                add_agent(&tx, &self.input.agent_id, name, *n)?;
+            }
         }
-        let (gone, gone_bytes) = trim(&tx, rows, bytes)?;
+        let (gone, gone_bytes) = trim(&tx, &self.input.agent_id, rows, bytes)?;
         add(&tx, "dropped_by_bound", gone)?;
         add(&tx, "dropped_bytes", gone_bytes)?;
-        put_gaps(&tx, &gaps)?;
-        put_cursor(&tx, &position, now)?;
+        add_agent(&tx, &self.input.agent_id, "dropped_by_bound", gone)?;
+        add_agent(&tx, &self.input.agent_id, "dropped_bytes", gone_bytes)?;
+        put_gaps(&tx, &self.input.agent_id, &gaps)?;
+        if self.use_agent_cursor {
+            put_agent_cursor(&tx, &self.input.agent_id, &position, now)?;
+        } else {
+            put_cursor(&tx, &position, now)?;
+        }
         tx.commit()?;
         Ok(true)
     }
 
-    /// One bounded ageing pass. Never fails: an error is kept for the health record.
+    /// One bounded ageing pass for this sensor's records. Never fails: an error is kept for the health record.
     pub(crate) fn age(&mut self, now: Timestamp) {
         let cutoff = now.as_f64() - (self.keep_days as f64) * 86_400.0;
         let result = (|| -> Result<()> {
             let tx = self.db.immediate()?;
             let (n, b): (i64, i64) = tx.query_row(
                 "SELECT count(*),coalesce(sum(length(record)),0) FROM \
-                 (SELECT record FROM net_records WHERE at<?1 ORDER BY at LIMIT ?2)",
-                params![cutoff, AGE_PER_PASS],
+                 (SELECT record FROM net_records WHERE agent=?1 AND at<?2 ORDER BY at LIMIT ?3)",
+                params![&self.input.agent_id, cutoff, AGE_PER_PASS],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?;
             if n == 0 {
                 return Ok(());
             }
             tx.execute(
-                "DELETE FROM net_records WHERE id IN (SELECT id FROM net_records WHERE at<?1 ORDER BY at LIMIT ?2)",
-                params![cutoff, AGE_PER_PASS],
+                "DELETE FROM net_records WHERE id IN \
+                 (SELECT id FROM net_records WHERE agent=?1 AND at<?2 ORDER BY at LIMIT ?3)",
+                params![&self.input.agent_id, cutoff, AGE_PER_PASS],
             )?;
             let (n, b) = (u64::try_from(n).unwrap_or(0), u64::try_from(b).unwrap_or(0));
             take_away(&tx, "held_records", n)?;
             take_away(&tx, "held_bytes", b)?;
             add(&tx, "aged", n)?;
+            add_agent(&tx, &self.input.agent_id, "aged", n)?;
             tx.commit()?;
             Ok(())
         })();
@@ -737,20 +1107,38 @@ impl NetFeed {
 
     pub(crate) fn health(&self, now: Timestamp) -> Result<serde_json::Value> {
         let conn = self.db.conn();
-        let counts = counters(conn)?;
+        let per_agent = agent_counters(conn, &self.input.agent_id)?;
+        // Use per-sensor counters whenever populated, whenever any sensor uses `net_agent_counters`
+        // or secondary `net_cursors` history exists (so an idle primary sensor on a multi-sensor or
+        // upgraded multi-sensor store never inherits global totals), or always for secondary
+        // multi-host sensors. Only fall back to legacy global `net_counters` on a genuinely
+        // single-sensor legacy store where both `net_agent_counters` and `net_cursors` are empty.
+        let counts = if !per_agent.is_empty()
+            || self.use_agent_cursor
+            || has_any_agent_counters(conn)?
+            || has_any_secondary_cursors(conn)?
+        {
+            per_agent
+        } else {
+            counters(conn)?
+        };
         let get = |name: &str| counts.get(name).copied().unwrap_or(0);
         let rejected: BTreeMap<_, _> =
             counts.iter().filter_map(|(k, v)| k.strip_prefix("rejected_").map(|k| (k, *v))).collect();
         let gaps: BTreeMap<_, _> = counts.iter().filter_map(|(k, v)| k.strip_prefix("gap_").map(|k| (k, *v))).collect();
-        let (oldest, newest): (Option<f64>, Option<f64>) =
-            conn.query_row("SELECT min(at),max(at) FROM net_records", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let (agent_rows, agent_bytes, oldest, newest): (i64, i64, Option<f64>, Option<f64>) = conn.query_row(
+            "SELECT count(*),coalesce(sum(length(record)),0),min(at),max(at) FROM net_records WHERE agent=?1",
+            [&self.input.agent_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
         let (bytes_behind, files_behind) = self.behind();
-        let offset = cursor(conn)?.map(|p| p.offset).unwrap_or(0);
+        let offset = self.read_cursor()?.map(|p| p.offset).unwrap_or(0);
         let mut out = serde_json::json!({
             "path": self.input.path, "agent_id": self.input.agent_id, "state": self.state, "offset": offset,
             "bytes_behind": bytes_behind, "files_behind": files_behind,
             "lines_read": get("lines"), "kept": get("kept"), "rejected": rejected,
-            "records": get("held_records"), "bytes": get("held_bytes"),
+            "records": u64::try_from(agent_rows).unwrap_or(0),
+            "bytes": u64::try_from(agent_bytes).unwrap_or(0),
             "max_records": self.input.records_limit(), "max_bytes": self.input.bytes_limit(),
             "oldest_record_at": oldest, "newest_record_at": newest,
             "dropped_by_bound": get("dropped_by_bound"), "dropped_bytes": get("dropped_bytes"),
@@ -758,10 +1146,26 @@ impl NetFeed {
             "gaps": get("gaps"), "gaps_by_reason": gaps,
             "files_finished": get("files_finished"), "files_lost": get("files_lost"),
             "last_error": self.error, "last_age_error": self.age_error,
+            "enable_alerts": self.input.enable_alerts,
             // The sensor's own status record beside its records (spud-netsensor 3d8e3e3).
             "sensor_status": sensor_status(&self.input.path, now.as_f64()),
         });
-        crate::feeds::mark_staleness(&mut out, &self.input.path, self.input.stale_after_seconds, self.state, bytes_behind, now);
+        if self.input.enable_alerts
+            && let Some(obj) = out.as_object_mut()
+        {
+            obj.insert("alerts_admitted".into(), self.alerts_admitted.into());
+            obj.insert("alerts_refused".into(), self.alerts_refused.into());
+            obj.insert("alerts_dropped_overflow".into(), self.anomalies.dropped_overflow().into());
+            obj.insert("last_alert_error".into(), self.last_alert_error.into());
+        }
+        crate::feeds::mark_staleness(
+            &mut out,
+            &self.input.path,
+            self.input.stale_after_seconds,
+            self.state,
+            bytes_behind,
+            now,
+        );
         Ok(out)
     }
 }
@@ -782,7 +1186,9 @@ pub(crate) fn check_copy(conn: &Connection) -> Result<()> {
         return Ok(());
     }
     let (rows, bytes): (i64, i64) =
-        conn.query_row("SELECT count(*),coalesce(sum(length(record)),0) FROM net_records", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        conn.query_row("SELECT count(*),coalesce(sum(length(record)),0) FROM net_records", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })?;
     let counted = counters(conn)?;
     let get = |name: &str| counted.get(name).copied().unwrap_or(0);
     let cursors: i64 = conn.query_row("SELECT count(*) FROM net_cursor", [], |r| r.get(0))?;
@@ -820,7 +1226,8 @@ impl Key {
                 .collect();
             return (!addresses.is_empty()).then_some(Key::Addresses { addresses, at });
         }
-        let agent = event.get("source_metadata").and_then(|m| m.get("agent_id_claim")).and_then(serde_json::Value::as_str)?;
+        let agent =
+            event.get("source_metadata").and_then(|m| m.get("agent_id_claim")).and_then(serde_json::Value::as_str)?;
         ((3..=8).contains(&agent.len()) && agent.bytes().all(|b| b.is_ascii_digit()))
             .then(|| Key::Machine { agent: agent.to_owned(), at })
     }
@@ -977,8 +1384,9 @@ pub(crate) struct Peer {
 
 fn small_code(v: Option<&serde_json::Value>, max: usize) -> Option<String> {
     let s = v.and_then(serde_json::Value::as_str)?;
-    ((1..=max).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b'+' | b'/' | b':')))
-        .then(|| s.to_owned())
+    ((1..=max).contains(&s.len())
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-' | b'+' | b'/' | b':')))
+    .then(|| s.to_owned())
 }
 
 fn insert_bounded<T: Ord>(set: &mut std::collections::BTreeSet<T>, v: T) {
@@ -1000,7 +1408,12 @@ fn add_port(map: &mut BTreeMap<u16, u64>, port: Option<u64>) {
 /// tables. Each record's own JSON (`record`) gives the ports, transport, byte and packet
 /// counts, state and protocol facts; a record that is too large or does not parse still counts
 /// by its columns.
-pub(crate) fn peers(conn: &Connection, key: PeerKey<'_>, from: f64, until: f64) -> spud_store::rusqlite::Result<Vec<Peer>> {
+pub(crate) fn peers(
+    conn: &Connection,
+    key: PeerKey<'_>,
+    from: f64,
+    until: f64,
+) -> spud_store::rusqlite::Result<Vec<Peer>> {
     if !has_tables(conn)? {
         return Ok(Vec::new());
     }
@@ -1203,14 +1616,20 @@ impl Peer {
 
 /// A peer of the evidence document for one address, with what is known offline about it: the
 /// scope, RIR region, country, AS number, place name and AS organisation (Wave 39D).
-pub(crate) fn address_peer(role: &str, ip: Option<std::net::IpAddr>, geoip: &crate::site::GeoIp) -> spud_ai::evidence_v2::NetworkPeer {
+pub(crate) fn address_peer(
+    role: &str,
+    ip: Option<std::net::IpAddr>,
+    geoip: &crate::site::GeoIp,
+) -> spud_ai::evidence_v2::NetworkPeer {
     let mut peer = spud_ai::evidence_v2::NetworkPeer { role: role.to_owned(), address: ip, ..Default::default() };
     if let Some(ip) = ip {
         let intel = geoip.resolve(ip);
         peer.scope = Some(intel.scope.code().to_owned());
         peer.region = intel.rir.map(|r| r.code().to_owned());
         let geo = intel.geo.as_ref();
-        peer.country = geo.and_then(|g| g.country_iso.clone()).filter(|c| (1..=8).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_alphanumeric()));
+        peer.country = geo
+            .and_then(|g| g.country_iso.clone())
+            .filter(|c| (1..=8).contains(&c.len()) && c.bytes().all(|b| b.is_ascii_alphanumeric()));
         peer.location = geo.and_then(spud_proto::ip_intel::GeoLocation::place_label);
         peer.asn = intel.asn.as_ref().map(|a| a.asn);
         peer.as_org = intel.asn.as_ref().and_then(|a| a.org.clone());
@@ -1220,9 +1639,15 @@ pub(crate) fn address_peer(role: &str, ip: Option<std::net::IpAddr>, geoip: &cra
 
 /// The console's rows of a case's peers (Wave 39D): one row per peer, the busiest first, at
 /// most [`MAX_ENDPOINTS`].
-pub(crate) fn peer_rows(conn: &Connection, key: &Key, geoip: &crate::site::GeoIp) -> spud_store::rusqlite::Result<Vec<(&'static str, String)>> {
+pub(crate) fn peer_rows(
+    conn: &Connection,
+    key: &Key,
+    geoip: &crate::site::GeoIp,
+) -> spud_store::rusqlite::Result<Vec<(&'static str, String)>> {
     let found = match key {
-        Key::Machine { agent, at } => peers(conn, PeerKey::Machine(agent), at - WINDOW_BEFORE_SECONDS, at + WINDOW_AFTER_SECONDS)?,
+        Key::Machine { agent, at } => {
+            peers(conn, PeerKey::Machine(agent), at - WINDOW_BEFORE_SECONDS, at + WINDOW_AFTER_SECONDS)?
+        }
         Key::Addresses { addresses, at } => {
             peers(conn, PeerKey::Addresses(addresses), at - WINDOW_BEFORE_SECONDS, at + WINDOW_AFTER_SECONDS)?
         }
@@ -1256,7 +1681,10 @@ mod tests {
         assert_eq!(Key::of(&machine), Some(Key::Machine { agent: "002".into(), at: 100.5 }));
         let flow = serde_json::json!({"observed_at": 100, "source_format": crate::flow_alerts::FORMAT,
             "src_ip": "192.0.2.10", "dst_ip": "2001:db8::7"});
-        assert_eq!(Key::of(&flow), Some(Key::Addresses { addresses: vec!["192.0.2.10".into(), "2001:db8::7".into()], at: 100.0 }));
+        assert_eq!(
+            Key::of(&flow),
+            Some(Key::Addresses { addresses: vec!["192.0.2.10".into(), "2001:db8::7".into()], at: 100.0 })
+        );
         for other in [
             serde_json::json!({"observed_at": 100, "source_metadata": {"agent_id_claim": "02"}}),
             serde_json::json!({"observed_at": 100, "source_metadata": {"agent_id_claim": "00x"}}),
@@ -1284,7 +1712,10 @@ mod tests {
         assert_eq!(
             rows,
             vec![
-                ("Network records", "machine 002, 900 s before to 300 s after: 2 (conn 1, dns 1, tls 0, http 0)".to_owned()),
+                (
+                    "Network records",
+                    "machine 002, 900 s before to 300 s after: 2 (conn 1, dns 1, tls 0, http 0)".to_owned()
+                ),
                 ("Network endpoints", "198.51.100.7 1, 203.0.113.53 1".to_owned()),
             ]
         );
@@ -1332,14 +1763,19 @@ mod tests {
         let spaced = String::from_utf8(line.to_vec()).unwrap().replacen(',', ", ", 1);
         assert_eq!(check_line(spaced.as_bytes(), 200.0).err(), Some("record_not_canonical"));
         let without = String::from_utf8(line.to_vec()).unwrap().replace(r#""recorded_at":100.5,"#, "");
-        assert_eq!(check_line(without.as_bytes(), 200.0).unwrap().at, 100.25, "the start time without an emission time");
-        let named = String::from_utf8(line.to_vec()).unwrap().replace(r#""qtype":1,"#, r#""qname":"example","qtype":1,"#);
+        assert_eq!(
+            check_line(without.as_bytes(), 200.0).unwrap().at,
+            100.25,
+            "the start time without an emission time"
+        );
+        let named =
+            String::from_utf8(line.to_vec()).unwrap().replace(r#""qtype":1,"#, r#""qname":"example","qtype":1,"#);
         assert!(check_line(named.as_bytes(), 200.0).is_err(), "a name is never kept");
     }
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod status_tests {
     use super::*;
 
@@ -1362,7 +1798,10 @@ mod status_tests {
             std::fs::write(&path, status(state, 1000, 60)).unwrap();
             let s = sensor_status(&records, 1100.0);
             assert_eq!((s["state"].as_str(), s["sensor_state"].as_str()), (Some(state), Some(state)), "{s}");
-            assert_eq!((s["age_seconds"].as_u64(), s["interval_secs"].as_u64(), s["link_state"].as_str()), (Some(100), Some(60), Some("up")));
+            assert_eq!(
+                (s["age_seconds"].as_u64(), s["interval_secs"].as_u64(), s["link_state"].as_str()),
+                (Some(100), Some(60), Some("up"))
+            );
             assert!(s["fault"].is_null());
         }
         // Older than three intervals: dead, whatever it says.
@@ -1381,7 +1820,10 @@ mod status_tests {
         for (text, code) in [
             (status("running", 1000, 60).replace("netsensor-status.v1", "other.v1"), "status_schema"),
             ("{not json".to_owned(), "status_not_json"),
-            (status("running", 1000, 60).replace(r#""state":"running""#, r#""state":"running","state":"blind""#), "status_not_json"),
+            (
+                status("running", 1000, 60).replace(r#""state":"running""#, r#""state":"running","state":"blind""#),
+                "status_not_json",
+            ),
         ] {
             std::fs::write(&path, text).unwrap();
             let s = sensor_status(&records, 1000.0);
@@ -1396,5 +1838,168 @@ mod status_tests {
         std::fs::remove_file(&path).unwrap();
         std::fs::write(&path, vec![b' '; MAX_STATUS_BYTES as usize + 1]).unwrap();
         assert_eq!(sensor_status(&records, 1000.0)["error"], "status_oversize");
+    }
+
+    #[test]
+    fn net_anomaly_detector_flags_deprecated_tls_scan_burst_dns_spike_and_http_connect() {
+        let mut det = NetAnomalyDetector::default();
+        let now = 1_700_000_500.0;
+
+        // 1. Deprecated TLSv1.0 triggers immediately.
+        let tls_old: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "tls", "ts": now, "orig_h": "192.0.2.10", "resp_h": "198.51.100.5", "resp_p": 443,
+            "version": "TLSv1.0", "cipher": "TLS_RSA_WITH_AES_128_CBC_SHA"
+        }))
+        .unwrap();
+        assert_eq!(det.observe("018", &tls_old, now), Some("netsensor_deprecated_tls"));
+
+        // Modern TLS 1.3 does not trigger.
+        let tls_ok: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "tls", "ts": now, "orig_h": "192.0.2.11", "resp_h": "198.51.100.5", "resp_p": 443,
+            "version": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384"
+        }))
+        .unwrap();
+        assert_eq!(det.observe("018", &tls_ok, now), None);
+
+        // 2. S0/REJ TCP scan burst (>= 15 distinct targets in 60s).
+        let mut scan_hit = None;
+        for port in 1..=15u16 {
+            let conn: Value = spud_proto::to_value(&serde_json::json!({
+                "kind": "conn", "ts": now, "orig_h": "192.0.2.20", "resp_h": "192.0.2.99", "resp_p": port, "conn_state": "S0"
+            }))
+            .unwrap();
+            scan_hit = det.observe("018", &conn, now);
+        }
+        assert_eq!(scan_hit, Some("netsensor_scan_burst"));
+
+        // 3. DNS NXDOMAIN burst (>= 25 in 60s).
+        let mut dns_hit = None;
+        for _ in 0..25 {
+            let dns: Value = spud_proto::to_value(&serde_json::json!({
+                "kind": "dns", "ts": now, "orig_h": "192.0.2.30", "resp_h": "192.0.2.53", "resp_p": 53, "rcode": "NXDOMAIN"
+            }))
+            .unwrap();
+            dns_hit = det.observe("018", &dns, now);
+        }
+        assert_eq!(dns_hit, Some("netsensor_dns_nxdomain_spike"));
+
+        // 4. HTTP CONNECT tunnel.
+        let http: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "http", "ts": now, "orig_h": "192.0.2.40", "resp_h": "198.51.100.80", "resp_p": 8080, "method": "CONNECT"
+        }))
+        .unwrap();
+        assert_eq!(det.observe("018", &http, now), Some("netsensor_http_connect_tunnel"));
+
+        assert_eq!(det.take_alerts().len(), 4);
+    }
+
+    #[test]
+    fn netsensor_anomaly_alert_admits_into_manager_queue_and_dedups_and_backlog_replay_does_not_burst() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let state = dir.path().join("offline-manager-net-alert");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut manager = crate::runtime::Manager::open(&state).unwrap();
+        let now = Timestamp::from_secs_f64(1_700_000_500.0).unwrap();
+
+        let mut det = NetAnomalyDetector::default();
+        let tls_old: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "tls", "ts": 1_700_000_450.0, "orig_h": "192.0.2.10", "resp_h": "198.51.100.5", "resp_p": 443,
+            "version": "TLSv1.0", "cipher": "TLS_RSA_WITH_AES_128_CBC_SHA"
+        }))
+        .unwrap();
+        assert_eq!(det.observe("018", &tls_old, now.as_f64()), Some("netsensor_deprecated_tls"));
+        let alert = det.take_alerts().pop().expect("alert");
+        // Real end-to-end manager admission must succeed (numeric timestamp, valid schema) and dedup on replay.
+        let ack1 = crate::pipeline::admit_from(&mut manager, "spud-netsensor", Some("netsensor"), alert.clone(), now)
+            .expect("netsensor alert must admit");
+        assert_eq!(ack1.accepted, 1);
+        let ack2 = crate::pipeline::admit_from(&mut manager, "spud-netsensor", Some("netsensor"), alert, now)
+            .expect("replay must dedup cleanly");
+        assert_eq!(ack2.accepted, 0);
+
+        // Replaying 20 S0 probes spaced 120s apart in event time (`ts`) all during one poll (`now`)
+        // MUST NOT fabricate a 60s scan burst!
+        let mut det2 = NetAnomalyDetector::default();
+        for i in 0..20u16 {
+            let conn: Value = spud_proto::to_value(&serde_json::json!({
+                "kind": "conn", "ts": 1_700_000_000.0 + f64::from(i) * 120.0,
+                "orig_h": "192.0.2.20", "resp_h": "192.0.2.99", "resp_p": i + 1, "conn_state": "S0"
+            }))
+            .unwrap();
+            assert_eq!(det2.observe("018", &conn, 1_700_005_000.0), None);
+        }
+        assert!(det2.take_alerts().is_empty());
+    }
+
+    #[test]
+    fn secondary_netsensor_small_bound_never_evicts_primary_records_and_health_is_per_sensor() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let state = dir.path().join("state");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+
+        let p1 = dir.path().join("ns1.jsonl");
+        let p2 = dir.path().join("ns2.jsonl");
+        let make_line = |uid: &str, at: f64| {
+            format!(
+                r#"{{"kind":"dns","orig_h":"192.0.2.10","orig_p":40000,"qtype":1,"rcode":0,"recorded_at":{at},"rejected":false,"resp_h":"198.51.100.53","resp_p":53,"schema_version":1,"transport":"udp","ts":{at},"uid":"{uid}"}}"#
+            )
+        };
+        std::fs::write(
+            &p1,
+            format!("{}\n{}\n{}\n", make_line("A1", 100.5), make_line("A2", 101.5), make_line("A3", 102.5)),
+        )
+        .unwrap();
+        std::fs::write(
+            &p2,
+            format!("{}\n{}\n{}\n", make_line("B1", 200.5), make_line("B2", 201.5), make_line("B3", 202.5)),
+        )
+        .unwrap();
+
+        let agents: crate::agent_feed::AgentInput = toml::from_str(&format!(
+            "path = \"{}\"\nack = \"{}\"\n[devices.{}]\nagent_id = \"018\"\nname = \"primary\"\n[devices.{}]\nagent_id = \"019\"\nname = \"secondary\"\n",
+            dir.path().join("agent.jsonl").display(),
+            dir.path().join("agent.ack").display(),
+            "a".repeat(64),
+            "b".repeat(64),
+        ))
+        .unwrap();
+        let in1 = NetInput {
+            path: p1,
+            agent_id: "018".into(),
+            max_records: Some(10),
+            max_bytes: None,
+            stale_after_seconds: None,
+            enable_alerts: false,
+        };
+        let in2 = NetInput {
+            path: p2,
+            agent_id: "019".into(),
+            max_records: Some(1),
+            max_bytes: None,
+            stale_after_seconds: None,
+            enable_alerts: false,
+        };
+
+        let mut f1 = NetFeed::open(&in1, &agents, &state).unwrap();
+        let mut f2 = NetFeed::open_multi(&in2, &agents, &state).unwrap();
+        let now = Timestamp::from_secs_f64(300.0).unwrap();
+        f1.poll(now);
+        f2.poll(now);
+
+        let h1 = f1.health(now).unwrap();
+        let h2 = f2.health(now).unwrap();
+        assert_eq!(h1["records"], 3, "primary sensor records must not be evicted by secondary sensor limit: {h1}");
+        assert_eq!(h2["records"], 1, "secondary sensor trims only its own rows: {h2}");
+        assert_eq!(h1["newest_record_at"], 102.5);
+        assert_eq!(h2["oldest_record_at"], 202.5);
+        assert_eq!(h1["lines_read"], 3, "primary per-agent lines_read must be isolated: {h1}");
+        assert_eq!(h2["lines_read"], 3, "secondary per-agent lines_read must be isolated: {h2}");
+        assert_eq!(h1["dropped_by_bound"], 0, "primary must have 0 bound drops: {h1}");
+        assert_eq!(h2["dropped_by_bound"], 2, "secondary must have 2 bound drops: {h2}");
+        check_copy(f1.db.conn()).expect("global verify-backup counters must remain exact");
     }
 }

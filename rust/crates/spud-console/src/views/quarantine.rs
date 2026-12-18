@@ -17,8 +17,9 @@ use spud_proto::types::Severity;
 use super::desk::{Desk, Draw, Field};
 use super::{badge, line_mark, notice};
 use crate::bridges::{
-    ActionPlaybook, AllowedActionHost, CommunityBatchExportArtifact, CommunityExportArtifact, HostActionPermission, NetworkHostAuth, NetworkHostConfig, NetworkHostKind, QuarantineDashboardSnapshot,
-    QuarantineLeaseView, QuarantineToolVerb, RepairSessionView, SiteOperatingMode,
+    ActionPlaybook, AllowedActionHost, CommunityBatchExportArtifact, CommunityExportArtifact, HostActionPermission,
+    NetworkHostAuth, NetworkHostConfig, NetworkHostKind, QuarantineDashboardSnapshot, QuarantineLeaseView,
+    QuarantineToolVerb, RepairSessionView, SiteOperatingMode,
 };
 use crate::logic::Tone;
 use spud_response::action_playbooks::PlaybookStepKind;
@@ -179,7 +180,9 @@ pub fn mode_words(mode: SiteOperatingMode, stop: bool) -> (&'static str, Tone) {
 /// The plain-English explanation of each mode.
 pub fn mode_explanation(mode: SiteOperatingMode) -> &'static str {
     match mode {
-        SiteOperatingMode::Trial => "The default. Watch-only with test alerts: SpudGuard takes no action and simulates none.",
+        SiteOperatingMode::Trial => {
+            "The default. Watch-only with test alerts: SpudGuard takes no action and simulates none."
+        }
         SiteOperatingMode::Learning => {
             "Live sensors, cases and routines. Action playbooks run as dry-run \u{201c}would act\u{201d} simulations: no machine and no network is changed."
         }
@@ -342,10 +345,71 @@ pub fn held(s: &QuarantineDashboardSnapshot, now: f64) -> Vec<&QuarantineLeaseVi
 
 /// What the cards say when the bridge could not be read.
 fn unread(code: &str) -> Markup {
-    notice(Tone::Unknown, "Not known.", &format!("Actions & Quarantine could not be read ({}). Nothing is shown as on.", crate::bridges::code_or(Some(code), "not_known")))
+    notice(
+        Tone::Unknown,
+        "Not known.",
+        &format!(
+            "Actions & Quarantine could not be read ({}). Nothing is shown as on.",
+            crate::bridges::code_or(Some(code), "not_known")
+        ),
+    )
 }
 
 // ------------------------------------------------------------------- Settings: operating mode
+
+/// Truthful provider-specific auto-expiry and manager-reachability guarantees shown before and
+/// after saving a network host.
+fn provider_guarantees(kind: NetworkHostKind, endpoint: &str) -> &'static str {
+    let is_http = endpoint.starts_with("http://") || endpoint.starts_with("https://");
+    let is_ssh = endpoint.starts_with("ssh://");
+    match kind {
+        NetworkHostKind::LinuxNftables if !is_http => {
+            "Native nftables timeout and verified manager escape hatch (keeps loopback and manager ports open)."
+        }
+        NetworkHostKind::LinuxNftables => {
+            "HTTP route is not supported for native nftables auto-expiry or escape hatch; use local or ssh://."
+        }
+        NetworkHostKind::Openwrt if is_ssh => {
+            "Native nftables timeout and verified manager escape hatch over forced-command SSH."
+        }
+        NetworkHostKind::Openwrt => {
+            "Manager-timed release over HTTP ubus; router firewall rules must keep the manager reachable (use ssh:// for native nftables auto-expiry and escape hatch)."
+        }
+        NetworkHostKind::Mikrotik if is_http => {
+            "Router-side address-list timeout auto-expiry; place an allow rule to the manager above the quarantine block rule (no automatic manager escape hatch)."
+        }
+        NetworkHostKind::Mikrotik => {
+            "Manager-timed release; place an allow rule to the manager above the quarantine block rule."
+        }
+        NetworkHostKind::Proxmox if is_http => {
+            "Manager-timed guest firewall policy; the Proxmox API route adds and verifies manager escape-hatch allow rules."
+        }
+        NetworkHostKind::Proxmox => {
+            "Manager-timed guest firewall policy; verify a Proxmox allow rule keeps the manager IP reachable."
+        }
+        NetworkHostKind::Unifi => {
+            "Manager-timed client block; ensure the manager sits outside the blocked client/VLAN scope."
+        }
+        NetworkHostKind::Opnsense | NetworkHostKind::Pfsense => {
+            "Manager-timed firewall alias block; place an allow rule to the manager above the quarantine block rule."
+        }
+        NetworkHostKind::Webhook => {
+            "Manager-timed signed webhook; the receiving system is responsible for keeping the manager reachable and honoring release."
+        }
+    }
+}
+
+/// Notice rendered when Admin Mode is unlocked with a non-hardware method while
+/// `require_hardware_key_for_live_quarantine` is enabled.
+fn hardware_key_needed_note(what: &str) -> Markup {
+    notice(
+        Tone::Warn,
+        "Security key or passkey unlock required.",
+        &format!(
+            "{what} requires Admin Mode unlocked with a WebAuthn passkey, YubiKey, or hardware SSH key. Lock Admin Mode and re-unlock at Settings → Admin access."
+        ),
+    )
+}
 
 /// The site's operating mode on Settings (`#site-mode`): any stop first, then the three
 /// segments once, the active mode's explanation, and the other two folded under "Compare
@@ -356,6 +420,9 @@ pub fn site_mode_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot,
         section.card.sg-site-mode id="site-mode" aria-labelledby="site-mode-h" {
             h2 id="site-mode-h" { "Operating mode" }
             p { "How far SpudGuard may go. Live starts actions: it may quarantine a machine through your own network host, then let Line 3 inspect and repair it while it is apart." }
+            @if desk.needs_hardware_key() {
+                (hardware_key_needed_note("Switching Quarantine to Live mode"))
+            }
             @if let Some(Draw::Preview) = draw { (notice(Tone::Info, "A sample of the card.", "Nothing here can be pressed.")) }
             @match snap {
                 Err(code) => (unread(code)),
@@ -392,6 +459,9 @@ pub fn actions_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot, &
         section.card.sg-actions id="actions-quarantine" aria-labelledby="actions-quarantine-h" {
             h2 id="actions-quarantine-h" { "Actions & Quarantine" }
             p { "Use whatever network host you have \u{2014} a router, firewall, hypervisor or controller \u{2014} to isolate a machine that shows positive signs of attack, then let Line 3 inspect and repair it with confined, reversible tools while it is apart." }
+            @if desk.needs_hardware_key() {
+                (hardware_key_needed_note("Editing the allowlist, releasing a quarantine lease, or undoing a Line 3 repair"))
+            }
             @if let Some(Draw::Preview) = draw { (notice(Tone::Info, "A sample of the page.", "Nothing here can be pressed.")) }
             (desk.admin_note(ACTIONS_ANCHOR))
             @match snap {
@@ -409,7 +479,12 @@ pub fn actions_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot, &
 
 fn leases_summary(draw: Option<Draw<'_>>, s: &QuarantineDashboardSnapshot, now: f64) -> Markup {
     let holding = held(s, now);
-    let rest: Vec<&QuarantineLeaseView> = s.active_leases.iter().chain(&s.recent_leases).filter(|l| !holding.iter().any(|h| h.lease_id == l.lease_id)).collect();
+    let rest: Vec<&QuarantineLeaseView> = s
+        .active_leases
+        .iter()
+        .chain(&s.recent_leases)
+        .filter(|l| !holding.iter().any(|h| h.lease_id == l.lease_id))
+        .collect();
     let (mode, tone) = mode_words(s.operating_mode, s.emergency_stop);
     html! {
         section.sg-leases id="quarantine-leases" aria-labelledby="quarantine-leases-h" {
@@ -425,7 +500,7 @@ fn network_hosts_panel(draw: Option<Draw<'_>>, s: &QuarantineDashboardSnapshot) 
     html! {
         section.sg-network-hosts id="network-hosts" aria-labelledby="network-hosts-h" {
             h3 id="network-hosts-h" { "Network hosts \u{2014} use whatever network host you have" }
-            p.small { "A network host isolates a machine under a lease of 1 to 60 minutes. Every quarantine keeps SpudGuard's manager reachable (the management escape hatch), so the sensor keeps reporting and Line 3 can still repair." }
+            p.small { "A network host isolates a machine under a lease of 1 to 60 minutes. Auto-expiry and manager reachability depend on the host driver shown on each card below." }
             @if s.network_hosts.is_empty() { p { (line_mark(Tone::Info)) "None yet. Add the one your network already has below." } }
             ul.sg-host-list {
                 @for h in &s.network_hosts {
@@ -442,7 +517,7 @@ fn network_hosts_panel(draw: Option<Draw<'_>>, s: &QuarantineDashboardSnapshot) 
                             @if let Some(site) = &h.site_or_node { div { dt { "Site or node" } dd { (site) } } }
                             @if let Some(group) = &h.quarantine_vlan_or_group { div { dt { "Quarantine VLAN or group" } dd { (group) } } }
                             div { dt { "TLS pin" } dd { (if h.tls_pin_sha256.is_some() { "Pinned" } else { "Not pinned" }) } }
-                            div { dt { "Management escape hatch" } dd { "Locked on: the manager stays reachable from a quarantined machine." } }
+                            div { dt { "Isolation guarantees" } dd { (provider_guarantees(h.kind, &h.endpoint)) } }
                         }
                         div.sg-row-actions {
                             (switch(draw, "/actions/network-host/toggle", &[("id", &h.id)], h.enabled, &format!("Use {}", super::safe_text(&h.label, 64))))
@@ -510,13 +585,13 @@ fn network_host_add_form(draw: Option<Draw<'_>>) -> Markup {
                     (d.select("nh-kind", "kind", "Kind", &kinds, "unifi"))
                     (d.field(&Field::text("nh-endpoint", "endpoint", "Endpoint", 256).required().help("https and a host name or address, a loopback port, ssh with a host, or local for this machine's nftables. No password in it.")))
                     (d.select("nh-auth", "auth", "Signed in with", &AUTH_CHOICES, "api_key_header"))
-                    (d.field(&Field::text("nh-secret", "secret", "Key, token or password", 512).kind("password").help("Write only: kept by the manager, never shown again. Needed for every sign-in method but none.")))
+                    (d.field(&Field::text("nh-secret", "secret", "Key, token, password, or SSH key path", 512).kind("password").help("Write only: kept by the manager, never shown again. For SSH forced command, enter the pre-provisioned private-key path on the manager host (never paste a raw multiline private key). Leave blank for none.")))
                     (d.field(&Field::text("nh-site", "site_or_node", "Site, node, address list or alias", 64)))
                     (d.field(&Field::text("nh-group", "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64).help("Use host_local for host-local Linux nftables; leave blank for gateway forward, or name a VLAN, bridge or group.")))
                     (d.field(&Field::number("nh-lease", "default_lease_secs", "Default lease", "seconds").value(Some("1800")).help("60 to 3600 seconds.")))
                     (d.field(&Field::text("nh-pin", "tls_pin_sha256", "TLS certificate SHA-256 pin (optional)", 64).help("64 hex digits, for a controller with its own certificate.")))
                 }
-                p.small { (line_mark(Tone::Info)) "A new network host starts switched off. The management escape hatch is locked on: no quarantine may cut the manager off." }
+                p.small { (line_mark(Tone::Info)) "A new network host starts switched off. Provider safety differs by driver and route: Linux nftables and OpenWrt over ssh:// enforce native timeout auto-expiry and a verified manager escape hatch; MikroTik HTTP sets router-side address-list timeouts (requires your manager allow rule); Proxmox API adds and verifies manager allow rules (manager-timed release); other HTTP/API drivers rely on manager-timed release and your firewall's manager allow rule." }
                 div.acts { (d.main_button("Add network host")) }
             }))
         }
@@ -530,7 +605,8 @@ fn network_host_edit_form(draw: Option<Draw<'_>>, h: &NetworkHostConfig) -> Mark
     let id = |what: &str| format!("nh-{}-{what}", h.id);
     let lease = h.default_lease_secs.to_string();
     let (shown, how) = endpoint_shown(&h.endpoint);
-    let endpoint_help = format!("Now: {shown} ({how}). Leave it empty to keep it; a new endpoint needs the credentials again.");
+    let endpoint_help =
+        format!("Now: {shown} ({how}). Leave it empty to keep it; a new endpoint needs the credentials again.");
     html! {
         details.sg-add id={ "edit-network-host-" (h.id) } {
             summary { "Edit network host" }
@@ -543,7 +619,13 @@ fn network_host_edit_form(draw: Option<Draw<'_>>, h: &NetworkHostConfig) -> Mark
                     (d.select(&id("kind"), "kind", "Kind", &kinds, h.kind.code()))
                     (d.field(&Field::text(&id("endpoint"), "endpoint", "New endpoint (optional)", 256).help(&endpoint_help)))
                     (d.select(&id("auth"), "auth", "Signed in with", &AUTH_CHOICES, auth_code(h.auth)))
-                    (d.field(&Field::text(&id("secret"), "secret", "Key, token or password", 512).kind("password").help(EDIT_SECRET_HELP)))
+                    @let is_ssh_host = h.endpoint.starts_with("ssh://") || h.auth == NetworkHostAuth::SshForcedCommand;
+                    @let edit_secret_help = if is_ssh_host {
+                        "Leave empty to keep the current manager SSH identity path; do not paste a raw private key."
+                    } else {
+                        EDIT_SECRET_HELP
+                    };
+                    (d.field(&Field::text(&id("secret"), "secret", if is_ssh_host { "Manager SSH identity path" } else { "Key, token or password" }, 512).kind("password").help(edit_secret_help)))
                     (d.field(&Field::text(&id("site"), "site_or_node", "Site, node, address list or alias", 64).value(h.site_or_node.as_deref())))
                     (d.field(&Field::text(&id("group"), "quarantine_vlan_or_group", "Quarantine VLAN, bridge or group", 64).value(h.quarantine_vlan_or_group.as_deref()).help("Use host_local for host-local Linux nftables; leave blank for gateway forward, or name a VLAN, bridge or group.")))
                     (d.field(&Field::number(&id("lease"), "default_lease_secs", "Default lease", "seconds").value(Some(lease.as_str())).help("60 to 3600 seconds.")))
@@ -641,25 +723,31 @@ fn allowlist_form(draw: Option<Draw<'_>>, s: &QuarantineDashboardSnapshot) -> Ma
 
 // ----------------------------------------------------------------------------- a lease's card
 
-/// How a lease's state is said. A lease whose release is not confirmed is still held, whatever
-/// its clock says: overdue, it says so (Wave 36A, Astra P1 #7).
+/// How a lease's state is said. Uses an explicit state mapping so a failed quarantine or an
+/// unconfirmed state is never presented as a confirmed isolation.
 pub fn lease_state(l: &QuarantineLeaseView, now: f64) -> (&'static str, Tone) {
     match l.state.as_str() {
         "released" | "emergency_released" => ("Released", Tone::Ok),
         "dry_run" => ("Learning Dry-Run", Tone::Info),
         "expired" => ("Expired", Tone::Unknown),
-        "pending_release" => ("Release pending", Tone::Warn),
-        "pending_reconciliation" => ("Release not confirmed", Tone::Warn),
-        _ if l.overdue(now) => ("Overdue \u{2014} still held", Tone::Bad),
-        "repairing" => ("Line 3 Repairing", Tone::Warn),
+        "failed" => ("Isolation failed", Tone::Bad),
+        "pending_release" => ("Release could not be confirmed", Tone::Warn),
+        "pending_reconciliation" => ("Isolation could not be confirmed", Tone::Warn),
+        "active" | "awaiting_release" | "repairing" if l.overdue(now) => ("Overdue \u{2014} still held", Tone::Bad),
+        "repairing" => ("Repair in progress", Tone::Warn),
         "awaiting_release" => ("Awaiting Release", Tone::Warn),
-        _ => ("Quarantined", Tone::Bad),
+        "active" => ("Quarantined", Tone::Bad),
+        _ => ("Isolation status unknown", Tone::Unknown),
     }
 }
 
-/// The release button's words: a retry while a release is pending.
+/// The release button's words: conservative recovery wording when isolation or release was not confirmed.
 pub fn release_label(l: &QuarantineLeaseView) -> &'static str {
-    if matches!(l.state.as_str(), "pending_release" | "pending_reconciliation") { "Retry release" } else { "Release from Quarantine" }
+    match l.state.as_str() {
+        "pending_release" => "Retry release",
+        "pending_reconciliation" => "Release if necessary",
+        _ => "Release from Quarantine",
+    }
 }
 
 /// One quarantine lease: what holds it, how long is left, Line 3's verdict and every confined
@@ -669,14 +757,20 @@ pub fn lease_card(draw: Option<Draw<'_>>, l: &QuarantineLeaseView, hosts: &[Netw
     lease_card_at(draw, l, hosts, now, 4)
 }
 
-fn lease_card_at(draw: Option<Draw<'_>>, l: &QuarantineLeaseView, hosts: &[NetworkHostConfig], now: f64, level: u8) -> Markup {
+fn lease_card_at(
+    draw: Option<Draw<'_>>,
+    l: &QuarantineLeaseView,
+    hosts: &[NetworkHostConfig],
+    now: f64,
+    level: u8,
+) -> Markup {
     let (state, tone) = lease_state(l, now);
     let holds = l.holds(now);
     let host = hosts.iter().find(|h| h.id == l.network_host_id);
     let provider = kind_of_code(&l.provider_kind).map_or("Network host", kind_pill);
     let left = l.expires_at as f64 - now;
     let case_ok = crate::answers::is_case_id(&l.case_id);
-    let pending = matches!(l.state.as_str(), "pending_release" | "pending_reconciliation");
+    let repair_eligible = matches!(l.state.as_str(), "active" | "awaiting_release") && !l.overdue(now);
     let name = super::safe_text(&l.host_id, 64);
     html! {
         article.sg-quarantine-card id={ "lease-" (l.lease_id) } {
@@ -687,8 +781,12 @@ fn lease_card_at(draw: Option<Draw<'_>>, l: &QuarantineLeaseView, hosts: &[Netwo
             dl.sg-facts {
                 div { dt { "Network host" } dd { (host.map_or_else(|| super::safe_text(&l.network_host_id, 64), |h| super::safe_text(&h.label, 64))) " " span.sg-pill { (provider) } } }
                 div { dt { "Time left" } dd.sg-num {
-                    @if holds && left > 0.0 { (span(left as i64)) " of the lease" }
-                    @else if holds { "Overdue by " (span(-left as i64)) ": release not confirmed" }
+                    @if l.state == "failed" { "Isolation failed: no active quarantine was confirmed" }
+                    @else if l.state == "pending_reconciliation" { "SpudGuard could not confirm whether the machine was isolated" }
+                    @else if l.state == "pending_release" { "Release was asked for, but the network host has not confirmed it yet" }
+                    @else if holds && left > 0.0 { (span(left as i64)) " of the lease" }
+                    @else if holds && matches!(l.state.as_str(), "active" | "awaiting_release" | "repairing") { "Overdue by " (span(-left as i64)) ": release not confirmed" }
+                    @else if holds { "Unknown state past lease time" }
                     @else if l.state == "dry_run" { "Simulated only: nothing was changed" }
                     @else { "Ended" }
                 } }
@@ -702,7 +800,7 @@ fn lease_card_at(draw: Option<Draw<'_>>, l: &QuarantineLeaseView, hosts: &[Netwo
             @if holds {
                 div.sg-row-actions {
                     (action_button(draw, "/actions/quarantine/release", &[("lease_id", &l.lease_id)], release_label(l), "sg-release"))
-                    @if !pending { (action_button(draw, "/actions/quarantine/repair", &[("lease_id", &l.lease_id)], "Ask Line 3 to Inspect/Repair", "sg-repair-action")) }
+                    @if repair_eligible { (action_button(draw, "/actions/quarantine/repair", &[("lease_id", &l.lease_id)], "Ask Line 3 to Inspect/Repair", "sg-repair-action")) }
                 }
             }
         }
@@ -810,7 +908,12 @@ fn playbook(draw: Option<Draw<'_>>, p: &ActionPlaybook) -> Markup {
 // --------------------------------------------------------------------------- the Machines page
 
 /// Each machine's quarantine and allowlist state on Machines.
-pub fn machines_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot, &str>, names: &[String], now: f64) -> Markup {
+pub fn machines_card(
+    desk: Desk<'_>,
+    snap: Result<&QuarantineDashboardSnapshot, &str>,
+    names: &[String],
+    now: f64,
+) -> Markup {
     let draw = desk.admin();
     html! {
         section.card.sg-machine-actions id="machine-actions" aria-labelledby="machine-actions-h" {
@@ -821,6 +924,9 @@ pub fn machines_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot, 
                     @let rows = machine_rows(s, names);
                     @if rows.is_empty() { p { (line_mark(Tone::Info)) "No machine is known to Actions & Quarantine yet: every machine is watch-only." } }
                     @let holding = held(s, now);
+                    @if desk.needs_hardware_key() && !holding.is_empty() {
+                        (hardware_key_needed_note("Releasing a quarantined machine"))
+                    }
                     ul.sg-host-list {
                         @for host in &rows {
                             @let lease = holding.iter().find(|l| &l.host_id == host);
@@ -829,7 +935,8 @@ pub fn machines_card(desk: Desk<'_>, snap: Result<&QuarantineDashboardSnapshot, 
                                 div.sg-host-head {
                                     h3 { (super::safe_text(host, 64)) }
                                     @if let Some(l) = lease {
-                                        (badge(Tone::Bad, "QUARANTINED")) " "
+                                        @let (l_state, l_tone) = lease_state(l, now);
+                                        (badge(l_tone, l_state)) " "
                                         span.sg-pill.sg-num { @if l.overdue(now) { "Overdue" } @else { (span(l.expires_at - now as i64)) " left" } }
                                         " " a href={ (ACTIONS_PATH) "#lease-" (l.lease_id) } { "View lease" }
                                     }
@@ -890,6 +997,9 @@ pub fn needs_card(desk: Desk<'_>, snap: &QuarantineDashboardSnapshot, now: f64) 
     html! {
         section.card.sg-quarantine-needs id="quarantine-needs" aria-labelledby="quarantine-needs-h" {
             h2 id="quarantine-needs-h" { "Quarantine & Line 3 repair" }
+            @if desk.needs_hardware_key() {
+                (hardware_key_needed_note("Releasing a quarantine lease or undoing a Line 3 repair"))
+            }
             (desk.admin_note("/needs-you"))
             @for l in holding.iter().chain(&dry) { (lease_card_at(draw, l, &snap.network_hosts, now, 3)) }
         }
@@ -899,13 +1009,17 @@ pub fn needs_card(desk: Desk<'_>, snap: &QuarantineDashboardSnapshot, now: f64) 
 /// The quarantine card of one case: its leases, held or ended. Nothing when it has none.
 pub fn case_card(desk: Desk<'_>, snap: &QuarantineDashboardSnapshot, case_id: &str, now: f64) -> Markup {
     let draw = desk.admin();
-    let mine: Vec<&QuarantineLeaseView> = snap.active_leases.iter().chain(&snap.recent_leases).filter(|l| l.case_id == case_id).collect();
+    let mine: Vec<&QuarantineLeaseView> =
+        snap.active_leases.iter().chain(&snap.recent_leases).filter(|l| l.case_id == case_id).collect();
     if mine.is_empty() {
         return html! {};
     }
     html! {
         section.card.sg-quarantine-case id="case-quarantine" aria-labelledby="case-quarantine-h" {
             h2 id="case-quarantine-h" { "Live quarantine & Line 3 repair" }
+            @if desk.needs_hardware_key() {
+                (hardware_key_needed_note("Releasing a quarantine lease or undoing a Line 3 repair"))
+            }
             (desk.admin_note(&format!("/cases/{case_id}")))
             @for l in mine { (lease_card_at(draw, l, &snap.network_hosts, now, 3)) }
         }
@@ -930,7 +1044,11 @@ pub struct CommunityAsked {
 /// The community share of a case page ("Prepare a case for sharing"): the form, and, once
 /// built, the scrubbed preview, the checklist next to it and the files to keep, each download
 /// bound to the exact bytes of this preview (`expected_sha256`, Wave 36A).
-pub fn community_card(desk: Desk<'_>, case_id: &str, built: Option<(&CommunityAsked, &CommunityExportArtifact)>) -> Markup {
+pub fn community_card(
+    desk: Desk<'_>,
+    case_id: &str,
+    built: Option<(&CommunityAsked, &CommunityExportArtifact)>,
+) -> Markup {
     let draw = desk.signed();
     let action = format!("/cases/{case_id}/community-export");
     let asked = built.map(|b| b.0.clone()).unwrap_or_default();
@@ -982,7 +1100,12 @@ pub fn redaction_words(code: &str) -> String {
     }
 }
 
-fn community_preview(draw: Option<Draw<'_>>, action: &str, asked: &CommunityAsked, a: &CommunityExportArtifact) -> Markup {
+fn community_preview(
+    draw: Option<Draw<'_>>,
+    action: &str,
+    asked: &CommunityAsked,
+    a: &CommunityExportArtifact,
+) -> Markup {
     let review = crate::bridges::community_review_sha256(a);
     let download = |format: &str, label: &str| {
         let fields = [
@@ -1045,14 +1168,21 @@ pub struct CommunityBatchAsked {
 
 impl Default for CommunityBatchAsked {
     fn default() -> Self {
-        CommunityBatchAsked { limit: crate::bridges::DEFAULT_COMMUNITY_BATCH_CASES.to_string(), filter: "all".into(), terms: String::new() }
+        CommunityBatchAsked {
+            limit: crate::bridges::DEFAULT_COMMUNITY_BATCH_CASES.to_string(),
+            filter: "all".into(),
+            terms: String::new(),
+        }
     }
 }
 
 /// The batch export of the case list ("Batch export sanitized cases for sharing"): the form, and,
 /// once built, what was scrubbed and left out, the first lines of the file, the checklist and
 /// the download, bound to the exact bytes of this preview (`expected_sha256`).
-pub fn community_batch_card(desk: Desk<'_>, built: Option<(&CommunityBatchAsked, &CommunityBatchExportArtifact)>) -> Markup {
+pub fn community_batch_card(
+    desk: Desk<'_>,
+    built: Option<(&CommunityBatchAsked, &CommunityBatchExportArtifact)>,
+) -> Markup {
     let draw = desk.signed();
     let asked = built.map(|b| b.0.clone()).unwrap_or_default();
     let filter = if crate::bridges::is_batch_filter(&asked.filter) { asked.filter.as_str() } else { "all" };
@@ -1110,7 +1240,11 @@ fn size_words(bytes: usize) -> String {
     }
 }
 
-fn community_batch_preview(draw: Option<Draw<'_>>, asked: &CommunityBatchAsked, a: &CommunityBatchExportArtifact) -> Markup {
+fn community_batch_preview(
+    draw: Option<Draw<'_>>,
+    asked: &CommunityBatchAsked,
+    a: &CommunityBatchExportArtifact,
+) -> Markup {
     let review = crate::bridges::community_batch_review_sha256(a);
     let fields = [
         ("limit", asked.limit.as_str()),
@@ -1121,7 +1255,13 @@ fn community_batch_preview(draw: Option<Draw<'_>>, asked: &CommunityBatchAsked, 
     ];
     let filter = crate::bridges::COMMUNITY_BATCH_FILTERS.iter().find(|(c, _)| *c == a.filter).map_or("", |(_, l)| *l);
     let plural = |n: usize, one: &'static str, many: &'static str| if n == 1 { one } else { many };
-    let shown = a.preview_lines.iter().take(crate::bridges::MAX_COMMUNITY_BATCH_PREVIEW_LINES).cloned().collect::<Vec<_>>().join("\n");
+    let shown = a
+        .preview_lines
+        .iter()
+        .take(crate::bridges::MAX_COMMUNITY_BATCH_PREVIEW_LINES)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
     html! {
         section.sg-community-preview id="community-batch-preview" aria-labelledby="community-batch-preview-h" {
             h3 id="community-batch-preview-h" { "Sanitized batch preview" }
@@ -1197,28 +1337,57 @@ mod tests {
 
     #[test]
     fn the_switches_are_buttons_with_aria_pressed_and_forms_only_when_unlocked() {
-        let on = switch(Some(Draw::Form("tok")), "/actions/playbook/toggle", &[("playbook_id", "p1")], true, "Playbook enabled").into_string();
+        let on = switch(
+            Some(Draw::Form("tok")),
+            "/actions/playbook/toggle",
+            &[("playbook_id", "p1")],
+            true,
+            "Playbook enabled",
+        )
+        .into_string();
         hygienic(&on);
-        assert!(on.contains("method=\"post\" action=\"/actions/playbook/toggle\"") && on.contains("name=\"csrf\" value=\"tok\""));
-        assert!(on.contains("name=\"enabled\" value=\"false\"") && on.contains("aria-pressed=\"true\"") && on.contains(">ON<"));
+        assert!(
+            on.contains("method=\"post\" action=\"/actions/playbook/toggle\"")
+                && on.contains("name=\"csrf\" value=\"tok\"")
+        );
+        assert!(
+            on.contains("name=\"enabled\" value=\"false\"")
+                && on.contains("aria-pressed=\"true\"")
+                && on.contains(">ON<")
+        );
         assert!(!on.contains("sg-switch-why"), "a switch that can be pressed gives no lock reason: {on}");
         let off = switch(Some(Draw::Form("tok")), "/a", &[], false, "x").into_string();
-        assert!(off.contains("name=\"enabled\" value=\"true\"") && off.contains("aria-pressed=\"false\"") && off.contains(">OFF<"));
+        assert!(
+            off.contains("name=\"enabled\" value=\"true\"")
+                && off.contains("aria-pressed=\"false\"")
+                && off.contains(">OFF<")
+        );
         // Wave 36A: a pill that cannot be pressed says why, under its label.
         for (draw, why) in [(None, UNLOCK_LOCK), (Some(Draw::Preview), SAMPLE_LOCK)] {
             let look = switch(draw, "/a", &[], true, "x").into_string();
             hygienic(&look);
-            assert!(!look.contains("<form") && !look.contains("<button") && look.contains("data-on=\"true\" aria-disabled=\"true\""), "{look}");
+            assert!(
+                !look.contains("<form")
+                    && !look.contains("<button")
+                    && look.contains("data-on=\"true\" aria-disabled=\"true\""),
+                "{look}"
+            );
             assert!(look.contains(&format!("<span class=\"sg-switch-why\">{why}</span>")), "{look}");
         }
         assert!(locked_switch("x").into_string().contains(PROTECTED_LOCK));
         let bar = mode_bar(Some(Draw::Form("tok")), SiteOperatingMode::Learning).into_string();
         hygienic(&bar);
         assert_eq!(bar.matches("name=\"mode\"").count(), 3);
-        assert!(bar.contains("value=\"learning\" aria-pressed=\"true\"") && bar.contains("value=\"live\" aria-pressed=\"false\""));
+        assert!(
+            bar.contains("value=\"learning\" aria-pressed=\"true\"")
+                && bar.contains("value=\"live\" aria-pressed=\"false\"")
+        );
         // One check mark, on the selected segment, drawn by the stylesheet: no character in it.
         assert_eq!(bar.matches("<span class=\"sg-mode-check\" aria-hidden=\"true\"></span>").count(), 1, "{bar}");
-        assert!(bar.find("sg-mode-check").unwrap() > bar.find("value=\"learning\"").unwrap() && bar.find("sg-mode-check").unwrap() < bar.find("value=\"live\"").unwrap());
+        assert!(
+            bar.find("sg-mode-check").unwrap() > bar.find("value=\"learning\"").unwrap()
+                && bar.find("sg-mode-check").unwrap() < bar.find("value=\"live\"").unwrap()
+        );
     }
 
     #[test]
@@ -1234,10 +1403,28 @@ mod tests {
             }
             // The other two modes are folded under "Compare modes"; the active one is said once.
             let compare = &mode[mode.find("sg-mode-compare").unwrap()..];
-            assert!(compare.contains("<dt>Trial</dt>") && compare.contains("<dt>Live</dt>") && !compare.contains("<dt>Learning</dt>"), "{compare}");
+            assert!(
+                compare.contains("<dt>Trial</dt>")
+                    && compare.contains("<dt>Live</dt>")
+                    && !compare.contains("<dt>Learning</dt>"),
+                "{compare}"
+            );
             for words in [
-                "UniFi", "Proxmox VE", "router.example.test:8443", "Test connection", "demo-sandbox", PROTECTED, "Release from Quarantine", "Undo Line 3 Change", "Ask Line 3 to Inspect/Repair",
-                "Awaiting Release", "Learning Dry-Run", "Emergency stop", STOP_LABEL, "Allow actions on demo-sandbox", "Use UniFi gateway (sample)",
+                "UniFi",
+                "Proxmox VE",
+                "router.example.test:8443",
+                "Test connection",
+                "demo-sandbox",
+                PROTECTED,
+                "Release from Quarantine",
+                "Undo Line 3 Change",
+                "Ask Line 3 to Inspect/Repair",
+                "Awaiting Release",
+                "Learning Dry-Run",
+                "Emergency stop",
+                STOP_LABEL,
+                "Allow actions on demo-sandbox",
+                "Use UniFi gateway (sample)",
             ] {
                 assert!(actions.contains(&maud::html! { (words) }.into_string()), "{words}");
             }
@@ -1246,7 +1433,10 @@ mod tests {
             // only links to it.
             assert_eq!(actions.matches("id=\"emergency-stop\"").count(), 1, "{actions}");
             assert!(actions.find("id=\"emergency-stop\"").unwrap() < actions.find("id=\"quarantine-leases\"").unwrap());
-            assert!(!mode.contains("id=\"emergency-stop\"") && !mode.contains("action=\"/actions/emergency-stop\""), "{mode}");
+            assert!(
+                !mode.contains("id=\"emergency-stop\"") && !mode.contains("action=\"/actions/emergency-stop\""),
+                "{mode}"
+            );
             let forms = desk == unlocked();
             assert_eq!(actions.contains("action=\"/actions/network-host/toggle\""), forms);
             assert_eq!(actions.contains("action=\"/actions/network-host/save\""), forms);
@@ -1254,7 +1444,10 @@ mod tests {
             assert_eq!(actions.contains("action=\"/actions/emergency-stop\""), forms);
             // A protected machine's switch is never a form.
             let protected = &actions[actions.find("sg-protected").unwrap()..];
-            assert!(protected[..protected.find("</li>").unwrap()].contains("<span class=\"sg-switch sg-switch-locked\" data-on=\"false\" aria-disabled=\"true\""));
+            assert!(
+                protected[..protected.find("</li>").unwrap()]
+                    .contains("<span class=\"sg-switch sg-switch-locked\" data-on=\"false\" aria-disabled=\"true\"")
+            );
         }
         // Every network host kind can be chosen in the form.
         let actions = actions_card(unlocked(), Ok(&s), NOW).into_string();
@@ -1274,7 +1467,11 @@ mod tests {
         let actions = actions_card(unlocked(), Ok(&s), NOW).into_string();
         let add = &actions[actions.find("id=\"add-network-host\"").expect("the add form")..];
         let add = &add[..add.find("</details>").unwrap()];
-        assert!(add.contains("<input type=\"hidden\" name=\"action\" value=\"add\">") && add.contains(">Add network host</button>"), "{add}");
+        assert!(
+            add.contains("<input type=\"hidden\" name=\"action\" value=\"add\">")
+                && add.contains(">Add network host</button>"),
+            "{add}"
+        );
         assert!(!add.contains("name=\"id\" value=\"") && !add.contains("value=\"edit\""), "a blank id: {add}");
         assert_eq!(actions.matches("<details class=\"sg-add\" id=\"edit-network-host-").count(), s.network_hosts.len());
         for h in &s.network_hosts {
@@ -1282,15 +1479,29 @@ mod tests {
             let edit = &actions[at..at + actions[at..].find("</details>").unwrap()];
             assert!(edit.contains("<input type=\"hidden\" name=\"action\" value=\"edit\">"), "{edit}");
             assert!(edit.contains(&format!("<input type=\"hidden\" name=\"id\" value=\"{}\">", h.id)), "{edit}");
-            assert!(!edit.contains(&format!("value=\"{}\"", h.endpoint)) && !edit.contains("name=\"secret\" value="), "{edit}");
-            assert!(edit.contains(&maud::html! { (EDIT_SECRET_HELP) }.into_string()) && edit.contains(">Save changes</button>"), "{edit}");
-            assert!(edit.contains(&format!("value=\"{}\"", maud::html! { (h.label) }.into_string())), "prefilled: {edit}");
+            assert!(
+                !edit.contains(&format!("value=\"{}\"", h.endpoint)) && !edit.contains("name=\"secret\" value="),
+                "{edit}"
+            );
+            assert!(
+                edit.contains(&maud::html! { (EDIT_SECRET_HELP) }.into_string())
+                    && edit.contains(">Save changes</button>"),
+                "{edit}"
+            );
+            assert!(
+                edit.contains(&format!("value=\"{}\"", maud::html! { (h.label) }.into_string())),
+                "prefilled: {edit}"
+            );
         }
         // Without a live unlock, neither form.
         let locked_actions = actions_card(locked(), Ok(&s), NOW).into_string();
         assert!(!locked_actions.contains("edit-network-host-") && !locked_actions.contains("value=\"add\""));
         // The allowlist form asks for a MAC, and says which providers need what.
-        assert!(actions.contains("name=\"target_mac\"") && actions.contains("required for UniFi") && actions.contains("required for Proxmox VE"));
+        assert!(
+            actions.contains("name=\"target_mac\"")
+                && actions.contains("required for UniFi")
+                && actions.contains("required for Proxmox VE")
+        );
         assert!(actions.contains("00:00:5e:00:53:20"), "the allowlisted MAC is shown");
         // The repair-door setup guide is read-only, visible even when locked, and passes HTML hygiene.
         for rendered in [&actions, &locked_actions] {
@@ -1298,7 +1509,12 @@ mod tests {
             let guide = &rendered[at..at + rendered[at..].find("</details>").unwrap()];
             hygienic(guide);
             assert!(!guide.contains("<form"), "guide must be read-only: {guide}");
-            assert!(guide.contains("spudd repair-door") && guide.contains("--allow-nft") && guide.contains("host_local") && guide.contains("spudguard-network-host probe"));
+            assert!(
+                guide.contains("spudd repair-door")
+                    && guide.contains("--allow-nft")
+                    && guide.contains("host_local")
+                    && guide.contains("spudguard-network-host probe")
+            );
         }
     }
 
@@ -1308,21 +1524,46 @@ mod tests {
     fn the_emergency_stop_says_what_it_does_and_what_is_still_pending() {
         let running = kill_switch(Some(Draw::Form("tok")), false, 2).into_string();
         hygienic(&running);
-        assert!(running.contains(&format!(">{STOP_LABEL}</button>")) && running.contains("name=\"stop\" value=\"true\"") && running.contains("release the 2 machines"), "{running}");
+        assert!(
+            running.contains(&format!(">{STOP_LABEL}</button>"))
+                && running.contains("name=\"stop\" value=\"true\"")
+                && running.contains("release the 2 machines"),
+            "{running}"
+        );
         assert!(!running.contains("Actions stopped") && !running.contains("Retry release"));
         let stopped = kill_switch(Some(Draw::Form("tok")), true, 2).into_string();
         hygienic(&stopped);
-        assert!(stopped.contains("role=\"status\"") && stopped.contains("<strong>Actions stopped</strong> \u{b7} 2 releases pending"), "{stopped}");
-        assert!(stopped.contains(">Retry release</button>") && stopped.contains(">Turn the emergency stop off</button>") && !stopped.contains(STOP_LABEL), "{stopped}");
+        assert!(
+            stopped.contains("role=\"status\"")
+                && stopped.contains("<strong>Actions stopped</strong> \u{b7} 2 releases pending"),
+            "{stopped}"
+        );
+        assert!(
+            stopped.contains(">Retry release</button>")
+                && stopped.contains(">Turn the emergency stop off</button>")
+                && !stopped.contains(STOP_LABEL),
+            "{stopped}"
+        );
         let done = kill_switch(Some(Draw::Form("tok")), true, 0).into_string();
-        assert!(done.contains("<strong>Actions stopped</strong></p>") && !done.contains("Retry release") && done.contains("Turn the emergency stop off"), "{done}");
+        assert!(
+            done.contains("<strong>Actions stopped</strong></p>")
+                && !done.contains("Retry release")
+                && done.contains("Turn the emergency stop off"),
+            "{done}"
+        );
         let one = kill_switch(None, true, 1).into_string();
         assert!(one.contains("1 release pending") && !one.contains("<form"), "{one}");
         // The Mode card's banner says the same, and leads to it.
         let mut s = snap();
         s.emergency_stop = true;
         let mode = site_mode_card(unlocked(), Ok(&s), NOW).into_string();
-        assert!(mode.contains("sg-stop-banner") && mode.contains("Actions stopped") && mode.contains("1 release pending") && mode.contains(">Go to the emergency stop</a>"), "{mode}");
+        assert!(
+            mode.contains("sg-stop-banner")
+                && mode.contains("Actions stopped")
+                && mode.contains("1 release pending")
+                && mode.contains(">Go to the emergency stop</a>"),
+            "{mode}"
+        );
     }
 
     /// Astra P1 #7: an overdue lease, or one whose release is pending or not reconciled, still
@@ -1332,19 +1573,37 @@ mod tests {
         let mut s = snap();
         let overdue = NOW + 99_999.0;
         let cards = |s: &QuarantineDashboardSnapshot, now: f64| {
-            (actions_card(unlocked(), Ok(s), now).into_string(), needs_card(unlocked(), s, now).into_string(), machines_card(unlocked(), Ok(s), &[], now).into_string())
+            (
+                actions_card(unlocked(), Ok(s), now).into_string(),
+                needs_card(unlocked(), s, now).into_string(),
+                machines_card(unlocked(), Ok(s), &[], now).into_string(),
+            )
         };
         let (actions, needs, machines) = cards(&s, overdue);
         for page in [&actions, &needs] {
-            assert!(page.contains("Overdue \u{2014} still held") && page.contains("Overdue by ") && page.contains(">Release from Quarantine</button>"), "{page}");
+            assert!(
+                page.contains("Overdue \u{2014} still held")
+                    && page.contains("Overdue by ")
+                    && page.contains(">Release from Quarantine</button>"),
+                "{page}"
+            );
         }
-        assert!(machines.contains("QUARANTINED") && machines.contains(">Overdue<") && machines.contains("#lease-") && machines.contains(">Release from Quarantine</button>"), "{machines}");
-        for state in ["pending_release", "pending_reconciliation"] {
+        assert!(
+            machines.contains("Overdue \u{2014} still held")
+                && machines.contains(">Overdue<")
+                && machines.contains("#lease-")
+                && machines.contains(">Release from Quarantine</button>"),
+            "{machines}"
+        );
+        for (state, btn) in [("pending_release", "Retry release"), ("pending_reconciliation", "Release if necessary")] {
             s.active_leases[0].state = state.into();
             let (actions, needs, machines) = cards(&s, NOW);
             for page in [&actions, &needs, &machines] {
-                assert!(page.contains(">Retry release</button>"), "{state}: {page}");
-                assert!(!page.contains("action=\"/actions/quarantine/repair\""), "no repair while a release is pending: {page}");
+                assert!(page.contains(&format!(">{btn}</button>")), "{state}: {page}");
+                assert!(
+                    !page.contains("action=\"/actions/quarantine/repair\""),
+                    "no repair while isolation/release is unconfirmed: {page}"
+                );
             }
         }
         // Moved to the recent list but not confirmed: still held, once.
@@ -1352,12 +1611,14 @@ mod tests {
         s.recent_leases.insert(0, lease.clone());
         s.recent_leases.insert(1, lease);
         assert_eq!(held(&s, NOW).len(), 1);
-        assert_eq!(needs_card(unlocked(), &s, NOW).into_string().matches(">Retry release</button>").count(), 1);
+        assert_eq!(needs_card(unlocked(), &s, NOW).into_string().matches(">Release if necessary</button>").count(), 1);
         // Confirmed released: no button.
         s.recent_leases[0].state = "released".into();
         s.recent_leases[1].state = "released".into();
         assert!(held(&s, NOW).is_empty());
-        assert!(!actions_card(unlocked(), Ok(&s), NOW).into_string().contains("action=\"/actions/quarantine/release\""));
+        assert!(
+            !actions_card(unlocked(), Ok(&s), NOW).into_string().contains("action=\"/actions/quarantine/release\"")
+        );
     }
 
     #[test]
@@ -1365,11 +1626,25 @@ mod tests {
         let s = snap();
         let pb = action_playbooks_section(unlocked(), Ok(&s)).into_string();
         hygienic(&pb);
-        for id in ["quarantine_and_line3_inspect", "persistence_quarantine_and_repair", "lateral_movement_quarantine", "forensic_capture_only"] {
+        for id in [
+            "quarantine_and_line3_inspect",
+            "persistence_quarantine_and_repair",
+            "lateral_movement_quarantine",
+            "forensic_capture_only",
+        ] {
             assert!(pb.contains(&format!("id=\"ap-{id}\"")), "{id}");
         }
         assert_eq!(pb.matches("action=\"/actions/playbook/toggle\"").count(), 4);
-        for words in ["Learning \u{2014} Dry-Run", "Network-Host Quarantine", "Black-Box Capture", "Owner/TTL Release", "stop_and_disable_unit", "Corroborated signals", "Positive attack confirmation", "Line 3 tools ("] {
+        for words in [
+            "Learning \u{2014} Dry-Run",
+            "Network-Host Quarantine",
+            "Black-Box Capture",
+            "Owner/TTL Release",
+            "stop_and_disable_unit",
+            "Corroborated signals",
+            "Positive attack confirmation",
+            "Line 3 tools (",
+        ] {
             assert!(pb.contains(words), "{words}");
         }
         assert!(pb.contains("<span class=\"sg-switch-label\">Enable "), "{pb}");
@@ -1380,7 +1655,16 @@ mod tests {
 
         let m = machines_card(unlocked(), Ok(&s), &["demo-nas".to_owned()], NOW).into_string();
         hygienic(&m);
-        for words in ["QUARANTINED", "20 min left", "View lease", "demo-nas", "Watch-only", PROTECTED, "Release from Quarantine", ALLOWLIST_ANCHOR] {
+        for words in [
+            "Awaiting Release",
+            "20 min left",
+            "View lease",
+            "demo-nas",
+            "Watch-only",
+            PROTECTED,
+            "Release from Quarantine",
+            ALLOWLIST_ANCHOR,
+        ] {
             assert!(m.contains(&maud::html! { (words) }.into_string()), "{words}: {m}");
         }
         let needs = needs_card(locked(), &s, NOW).into_string();
@@ -1390,11 +1674,24 @@ mod tests {
         // Under the card's h2, each machine is an h3 and its repair an h4.
         assert!(needs.contains("<h3>demo-sandbox</h3>") && !needs.contains("<h4>demo-sandbox</h4>"), "{needs}");
         let case = case_card(unlocked(), &s, crate::demo::DEMO_CASE, NOW).into_string();
-        for words in ["Line 3", "Stop and disable a unit", "undo-demo-0001", "action=\"/actions/quarantine/undo\"", "action=\"/actions/quarantine/release\"", "action=\"/actions/quarantine/repair\""] {
+        for words in [
+            "Line 3",
+            "Stop and disable a unit",
+            "undo-demo-0001",
+            "action=\"/actions/quarantine/undo\"",
+            "action=\"/actions/quarantine/release\"",
+            "action=\"/actions/quarantine/repair\"",
+        ] {
             assert!(case.contains(words), "{words}");
         }
         // The repair reads as a timeline: each call with its outcome chip, its output folded.
-        assert!(case.contains("<ol class=\"sg-transcript\"") && case.contains("class=\"sg-turn-head\"") && case.contains(">View output<") && case.contains("class=\"sg-undo-row\""), "{case}");
+        assert!(
+            case.contains("<ol class=\"sg-transcript\"")
+                && case.contains("class=\"sg-turn-head\"")
+                && case.contains(">View output<")
+                && case.contains("class=\"sg-undo-row\""),
+            "{case}"
+        );
         assert_eq!(case_card(unlocked(), &s, "evt-other", NOW).into_string(), "");
         let mut quiet = s.clone();
         quiet.active_leases.clear();
@@ -1405,22 +1702,55 @@ mod tests {
     #[test]
     fn the_community_card_offers_its_form_to_a_session_and_its_preview_once_built() {
         let case = crate::demo::DEMO_CASE;
-        let card = community_card(Desk { who: Looker::Session("tok"), lock: AdminLock::Locked }, case, None).into_string();
+        let card =
+            community_card(Desk { who: Looker::Session("tok"), lock: AdminLock::Locked }, case, None).into_string();
         hygienic(&card);
-        assert!(card.contains(&maud::html! { (COMMUNITY_PROMISE) }.into_string()) && card.contains(COMMUNITY_HEADING) && card.contains(COMMUNITY_LEAD));
+        assert!(
+            card.contains(&maud::html! { (COMMUNITY_PROMISE) }.into_string())
+                && card.contains(COMMUNITY_HEADING)
+                && card.contains(COMMUNITY_LEAD)
+        );
         assert!(!card.contains("100%"), "no promise the scrub cannot keep: {card}");
-        assert!(card.contains(&format!("action=\"/cases/{case}/community-export\"")) && card.contains(">Build sanitized preview</button>"));
+        assert!(
+            card.contains(&format!("action=\"/cases/{case}/community-export\""))
+                && card.contains(">Build sanitized preview</button>")
+        );
         for (code, _) in crate::bridges::COMMUNITY_CONTRIBUTION_KINDS {
             assert!(card.contains(&format!("option value=\"{code}\"")));
         }
-        let signed_out = community_card(Desk { who: Looker::SignedOut, lock: AdminLock::Locked }, case, None).into_string();
+        let signed_out =
+            community_card(Desk { who: Looker::SignedOut, lock: AdminLock::Locked }, case, None).into_string();
         assert!(!signed_out.contains("<form") && signed_out.contains("Sign in"));
-        let asked = CommunityAsked { kind: "true_attack".into(), ruling: "suspicious".into(), note: "n".into(), terms: "t".into() };
-        let req = crate::bridges::CommunityExportRequest { case_id: case.into(), contribution_kind: "true_attack".into(), owner_ruling: "suspicious".into(), operator_context: None, extra_private_terms: vec![] };
+        let asked = CommunityAsked {
+            kind: "true_attack".into(),
+            ruling: "suspicious".into(),
+            note: "n".into(),
+            terms: "t".into(),
+        };
+        let req = crate::bridges::CommunityExportRequest {
+            case_id: case.into(),
+            contribution_kind: "true_attack".into(),
+            owner_ruling: "suspicious".into(),
+            operator_context: None,
+            extra_private_terms: vec![],
+        };
         let a = crate::demo::community_artifact(&req).unwrap();
-        let built = community_card(Desk { who: Looker::Session("tok"), lock: AdminLock::Locked }, case, Some((&asked, &a))).into_string();
+        let built =
+            community_card(Desk { who: Looker::Session("tok"), lock: AdminLock::Locked }, case, Some((&asked, &a)))
+                .into_string();
         hygienic(&built);
-        for words in ["Sanitized preview", "values replaced", "What the scrub replaced", "Before you share it", "Download .json", "Download .md", "textarea class=\"sg-copy\" id=\"cs-markdown\" readonly", "Share a Sanitized Case", "value=\"markdown\"", "value=\"json\""] {
+        for words in [
+            "Sanitized preview",
+            "values replaced",
+            "What the scrub replaced",
+            "Before you share it",
+            "Download .json",
+            "Download .md",
+            "textarea class=\"sg-copy\" id=\"cs-markdown\" readonly",
+            "Share a Sanitized Case",
+            "value=\"markdown\"",
+            "value=\"json\"",
+        ] {
             assert!(built.contains(words), "{words}");
         }
         assert!(built.contains("<details class=\"card sg-community-card\" id=\"community-share\" open"));
@@ -1428,17 +1758,31 @@ mod tests {
         // downloads after it, each download bound to this preview's digest.
         let tallies = built.find("<dl class=\"sg-facts sg-tallies\">").expect("the tallies");
         for (code, n) in &a.redaction_tallies {
-            assert!(built[tallies..].contains(&format!("<dt>{}</dt><dd class=\"sg-num\">{n}</dd>", maud::html! { (redaction_words(code)) }.into_string())), "{code}");
+            assert!(
+                built[tallies..].contains(&format!(
+                    "<dt>{}</dt><dd class=\"sg-num\">{n}</dd>",
+                    maud::html! { (redaction_words(code)) }.into_string()
+                )),
+                "{code}"
+            );
         }
-        let (text, check) = (built.find("id=\"cs-markdown\"").unwrap(), built.find("class=\"sg-share-check\"").unwrap());
+        let (text, check) =
+            (built.find("id=\"cs-markdown\"").unwrap(), built.find("class=\"sg-share-check\"").unwrap());
         assert!(tallies < text && text < check && check < built.find("Download .json").unwrap(), "{built}");
         let review = crate::bridges::community_review_sha256(&a);
-        assert_eq!(built.matches(&format!("<input type=\"hidden\" name=\"expected_sha256\" value=\"{review}\">")).count(), 2, "{built}");
+        assert_eq!(
+            built.matches(&format!("<input type=\"hidden\" name=\"expected_sha256\" value=\"{review}\">")).count(),
+            2,
+            "{built}"
+        );
     }
 
     #[test]
     fn small_words() {
-        assert_eq!((span(40), span(600), span(3600), span(3900), span(-5)), ("40 s".into(), "10 min".into(), "1 h".into(), "1 h 5 min".into(), "0 s".into()));
+        assert_eq!(
+            (span(40), span(600), span(3600), span(3900), span(-5)),
+            ("40 s".into(), "10 min".into(), "1 h".into(), "1 h 5 min".into(), "0 s".into())
+        );
         assert_eq!(endpoint_shown("https://fw.example.test/api").0, "fw.example.test/api");
         assert_eq!(endpoint_shown("http://127.0.0.1:9000/q"), ("127.0.0.1:9000/q".into(), "loopback, plain"));
         assert_eq!(endpoint_shown("local").1, "on this machine");
@@ -1454,17 +1798,50 @@ mod tests {
         // A release time alone does not end it; the confirmed state does.
         l.released_at = Some(1);
         assert_eq!(lease_state(&l, NOW).0, "Awaiting Release");
-        for (state, words) in [("released", "Released"), ("emergency_released", "Released"), ("expired", "Expired"), ("dry_run", "Learning Dry-Run")] {
+        for (state, words) in [
+            ("released", "Released"),
+            ("emergency_released", "Released"),
+            ("expired", "Expired"),
+            ("dry_run", "Learning Dry-Run"),
+            ("failed", "Isolation failed"),
+        ] {
             l.state = state.into();
             assert_eq!(lease_state(&l, NOW + 99_999.0).0, words, "{state}");
             assert!(!l.holds(NOW), "{state}");
         }
-        for (state, words) in [("pending_release", "Release pending"), ("pending_reconciliation", "Release not confirmed")] {
+        // A failed lease MUST NOT appear in held(), MUST say "Isolation failed", and MUST NOT render Release/Repair controls!
+        let mut failed_snap = snap();
+        failed_snap.active_leases.clear();
+        let mut fl = snap().active_leases.remove(0);
+        fl.state = "failed".into();
+        failed_snap.recent_leases.push(fl.clone());
+        assert!(held(&failed_snap, NOW).is_empty(), "failed lease must not count as held");
+        let fl_html = lease_card(Some(Draw::Form("csrf")), &fl, &failed_snap.network_hosts, NOW).into_string();
+        assert!(fl_html.contains("Isolation failed") && !fl_html.contains(">Quarantined<"));
+        assert!(!fl_html.contains("/actions/quarantine/release") && !fl_html.contains("/actions/quarantine/repair"));
+
+        for (state, words, btn) in [
+            ("pending_release", "Release could not be confirmed", "Retry release"),
+            ("pending_reconciliation", "Isolation could not be confirmed", "Release if necessary"),
+        ] {
             l.state = state.into();
-            assert_eq!((lease_state(&l, NOW + 99_999.0).0, release_label(&l)), (words, "Retry release"), "{state}");
+            assert_eq!((lease_state(&l, NOW + 99_999.0).0, release_label(&l)), (words, btn), "{state}");
             assert!(l.holds(NOW), "{state}");
         }
-        assert_eq!((redaction_words("ip"), redaction_words("extra_term"), redaction_words("Weird Code!")), ("Addresses".into(), "Your extra words".into(), "other".into()));
+        // Unknown state past expiry must stay "Isolation status unknown", not "Overdue — still held".
+        l.state = "future_unknown_state".into();
+        assert_eq!(lease_state(&l, NOW + 99_999.0), ("Isolation status unknown", Tone::Unknown));
+        // Overdue active lease must NOT offer Line 3 Repair (engine rejects expired repairs).
+        l.state = "active".into();
+        let overdue_html = lease_card(Some(Draw::Form("csrf")), &l, &snap().network_hosts, NOW + 99_999.0).into_string();
+        assert!(overdue_html.contains("/actions/quarantine/release") && !overdue_html.contains("/actions/quarantine/repair"));
+        // Provider guarantees match drivers.rs route-specific capabilities.
+        assert!(provider_guarantees(NetworkHostKind::Mikrotik, "https://router.example/rest").contains("address-list timeout"));
+        assert!(provider_guarantees(NetworkHostKind::Proxmox, "https://pve.example:8006/api2/json").contains("adds and verifies manager escape-hatch"));
+        assert_eq!(
+            (redaction_words("ip"), redaction_words("extra_term"), redaction_words("Weird Code!")),
+            ("Addresses".into(), "Your extra words".into(), "other".into())
+        );
         assert!(allowed(&snap(), "demo-sandbox").is_some());
     }
 }

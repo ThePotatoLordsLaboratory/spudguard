@@ -10,6 +10,7 @@
 //! passive), so `established` means "both directions went encrypted", nothing stronger.
 
 use crate::util::{Budget, be16, be24, byte_at, window};
+use sha2::{Digest, Sha256};
 
 /// Largest ClientHello/ServerHello body captured (larger hellos are skipped and counted).
 pub const MAX_HELLO_BYTES: usize = 8_192;
@@ -25,6 +26,9 @@ const REC_APPDATA: u8 = 23;
 const HS_CLIENT_HELLO: u8 = 1;
 const HS_SERVER_HELLO: u8 = 2;
 const HS_CLIENT_KEY_EXCHANGE: u8 = 16;
+const EXT_SNI: u16 = 0;
+const EXT_SIG_ALGS: u16 = 13;
+const EXT_ALPN: u16 = 16;
 const EXT_SESSION_TICKET: u16 = 35;
 const EXT_PRE_SHARED_KEY: u16 = 41;
 const EXT_SUPPORTED_VERSIONS: u16 = 43;
@@ -286,6 +290,7 @@ pub struct TlsFlow {
     first_ts: Option<u64>,
     version: Option<u16>,
     cipher: Option<u16>,
+    ja4: Option<String>,
     resumed: bool,
     ticket_pending: bool,
     psk_offered: bool,
@@ -320,6 +325,7 @@ impl TlsFlow {
             first_ts: None,
             version: None,
             cipher: None,
+            ja4: None,
             resumed: false,
             ticket_pending: false,
             psk_offered: false,
@@ -372,6 +378,11 @@ impl TlsFlow {
     /// True once a hello message parsed (the handshake is confirmed to be TLS).
     pub fn confirmed(&self) -> bool {
         self.first_ts.is_some()
+    }
+
+    /// Privacy-safe FoxIO JA4 fingerprint computed transiently from ClientHello metadata, if seen.
+    pub fn ja4(&self) -> Option<&str> {
+        self.ja4.as_deref()
     }
 
     /// Whether this flow still wants bytes.
@@ -552,6 +563,9 @@ impl TlsFlow {
         self.psk_offered = hello.psk_offered;
         self.ticket_pending = hello.ticket_nonempty && hello.sid.len == 0;
         self.client_sid = hello.sid;
+        if self.ja4.is_none() {
+            self.ja4 = compute_ja4(body, false);
+        }
         true
     }
 
@@ -599,6 +613,331 @@ impl TlsFlow {
         }
         self.client_sid.wipe();
     }
+}
+
+/// True when `v` is a RFC 8701 GREASE placeholder (`0x?a?a` with matching nibbles).
+const fn is_grease(v: u16) -> bool {
+    (v & 0x0f0f) == 0x0a0a && (v >> 8) == (v & 0x00ff)
+}
+
+const fn ja4_version_code(v: u16) -> &'static str {
+    match v {
+        0x0304 => "13",
+        0x0303 => "12",
+        0x0302 => "11",
+        0x0301 => "10",
+        0x0300 => "s3",
+        0x0200 => "s2",
+        0xfeff => "d1",
+        0xfefd => "d2",
+        0xfefc => "d3",
+        _ => "00",
+    }
+}
+
+fn sha256_trunc12(input: &str) -> String {
+    if input.is_empty() {
+        return "000000000000".to_owned();
+    }
+    let digest = Sha256::digest(input.as_bytes());
+    let encoded = hex::encode(digest);
+    encoded.get(..12).unwrap_or("000000000000").to_owned()
+}
+
+fn ja4_alpn_pair(proto: &[u8]) -> [char; 2] {
+    let (Some(&first), Some(&last)) = (proto.first(), proto.last()) else {
+        return ['0', '0'];
+    };
+    if first.is_ascii_alphanumeric() && last.is_ascii_alphanumeric() {
+        [char::from(first), char::from(last)]
+    } else {
+        let hex_digit = |n: u8| char::from_digit(u32::from(n & 0x0f), 16).unwrap_or('0');
+        [hex_digit(first >> 4), hex_digit(last)]
+    }
+}
+
+/// Compute a privacy-safe FoxIO **JA4** fingerprint (`<a:10>_<b:12>_<c:12>`) from a TLS
+/// ClientHello handshake body (without the 4-byte handshake header).
+///
+/// Zero SNI text, session IDs, or key shares are retained: only the boolean presence of a DNS
+/// hostname in SNI (`d` vs `i`), non-GREASE version/counts, first ALPN 2-char pair, and
+/// truncated SHA-256 digests of sorted cipher suites and extensions + signature algorithms.
+pub fn compute_ja4(body: &[u8], is_quic: bool) -> Option<String> {
+    let legacy_version = be16(body, 0)?;
+    let sid_len = usize::from(byte_at(body, 34)?);
+    if sid_len > 32 {
+        return None;
+    }
+    let mut off = 35usize.checked_add(sid_len)?;
+    let cs_len = usize::from(be16(body, off)?);
+    if cs_len == 0 || !cs_len.is_multiple_of(2) {
+        return None;
+    }
+    let cs_bytes = window(body, off.checked_add(2)?, cs_len)?;
+    let mut ciphers: Vec<u16> = Vec::with_capacity(cs_len / 2);
+    let mut cpos = 0usize;
+    while cpos < cs_bytes.len() {
+        let suite = be16(cs_bytes, cpos)?;
+        if !is_grease(suite) {
+            ciphers.push(suite);
+        }
+        cpos = cpos.checked_add(2)?;
+    }
+    off = off.checked_add(2)?.checked_add(cs_len)?;
+    let comp_len = usize::from(byte_at(body, off)?);
+    if comp_len == 0 {
+        return None;
+    }
+    off = off.checked_add(1)?.checked_add(comp_len)?;
+
+    let mut highest_ver = legacy_version;
+    let mut has_dns_sni = false;
+    let mut first_alpn = ['0', '0'];
+    let mut alpn_seen = false;
+    let mut total_exts: usize = 0;
+    let mut hash_exts: Vec<u16> = Vec::new();
+    let mut sig_algs: Vec<u16> = Vec::new();
+
+    walk_extensions(body, off, |typ, data| {
+        if is_grease(typ) {
+            return;
+        }
+        total_exts = total_exts.saturating_add(1);
+        match typ {
+            EXT_SNI => {
+                // Inspect only the 1-byte name_type (0 = host_name); never retain the name bytes.
+                if let Some(list_len) = be16(data, 0)
+                    && usize::from(list_len) >= 3
+                    && data.len() >= 2 + usize::from(list_len)
+                    && byte_at(data, 2) == Some(0)
+                {
+                    let name_len = usize::from(be16(data, 3).unwrap_or(0));
+                    if name_len > 0 && 5 + name_len <= data.len() {
+                        has_dns_sni = true;
+                    }
+                }
+            }
+            EXT_ALPN => {
+                if !alpn_seen
+                    && let Some(list_len) = be16(data, 0)
+                    && usize::from(list_len) >= 2
+                    && data.len() >= 2 + usize::from(list_len)
+                    && let Some(first_len) = byte_at(data, 2)
+                    && let Some(proto) = window(data, 3, usize::from(first_len))
+                    && !proto.is_empty()
+                {
+                    first_alpn = ja4_alpn_pair(proto);
+                    alpn_seen = true;
+                }
+            }
+            EXT_SUPPORTED_VERSIONS => {
+                hash_exts.push(typ);
+                if let Some(vlen) = byte_at(data, 0) {
+                    let vlen = usize::from(vlen);
+                    if vlen.is_multiple_of(2) && vlen < data.len() {
+                        let mut p = 1usize;
+                        let mut best: Option<u16> = None;
+                        while p < vlen {
+                            if let Some(v) = be16(data, p)
+                                && !is_grease(v)
+                                && best.is_none_or(|b| v > b)
+                            {
+                                best = Some(v);
+                            }
+                            p += 2;
+                        }
+                        if let Some(v) = best {
+                            highest_ver = v;
+                        }
+                    }
+                }
+            }
+            EXT_SIG_ALGS => {
+                hash_exts.push(typ);
+                if let Some(slen) = be16(data, 0) {
+                    let slen = usize::from(slen);
+                    if slen.is_multiple_of(2) && 2 + slen <= data.len() {
+                        let mut p = 2usize;
+                        while p <= slen {
+                            if let Some(alg) = be16(data, p)
+                                && !is_grease(alg)
+                            {
+                                sig_algs.push(alg);
+                            }
+                            p += 2;
+                        }
+                    }
+                }
+            }
+            other => hash_exts.push(other),
+        }
+    })?;
+
+    let proto_ch = if is_quic { 'q' } else { 't' };
+    let ver_str = ja4_version_code(highest_ver);
+    let sni_ch = if has_dns_sni { 'd' } else { 'i' };
+    let c_count = ciphers.len().min(99);
+    let e_count = total_exts.min(99);
+    let [a0, a1] = first_alpn;
+
+    ciphers.sort_unstable();
+    let cipher_list: String = ciphers.iter().map(|c| format!("{c:04x}")).collect::<Vec<_>>().join(",");
+    let ja4_b = sha256_trunc12(&cipher_list);
+
+    hash_exts.sort_unstable();
+    let ext_list: String = hash_exts.iter().map(|e| format!("{e:04x}")).collect::<Vec<_>>().join(",");
+    let ja4_c_input = if sig_algs.is_empty() {
+        ext_list
+    } else {
+        let sig_list: String = sig_algs.iter().map(|s| format!("{s:04x}")).collect::<Vec<_>>().join(",");
+        format!("{ext_list}_{sig_list}")
+    };
+    let ja4_c = sha256_trunc12(&ja4_c_input);
+
+    Some(format!("{proto_ch}{ver_str}{sni_ch}{c_count:02}{e_count:02}{a0}{a1}_{ja4_b}_{ja4_c}"))
+}
+
+/// Structural metadata flags extracted from an unencrypted TLS 1.2 `Certificate` handshake
+/// message without retaining any subject, issuer, SAN, or raw certificate text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TlsCertFlags {
+    /// Number of certificates in the chain (capped at 16).
+    pub cert_count: u8,
+    /// Byte length of the leaf X.509 DER certificate.
+    pub leaf_der_len: u32,
+    /// True when leaf Issuer DER equals Subject DER (self-signed leaf).
+    pub self_signed: bool,
+    /// Certificate validity window in whole days, if parseable from ASN.1 `Validity`.
+    pub validity_days: Option<u32>,
+    /// True when `validity_days <= 7`.
+    pub short_lived: bool,
+    /// True when `validity_days > 825` (exceeds modern public-CA maximums).
+    pub excessive_validity: bool,
+}
+
+/// Read one ASN.1 DER TLV at `off`, returning `(tag, full_tlv_slice, value_slice, next_off)`.
+fn der_tlv(buf: &[u8], off: usize) -> Option<(u8, &[u8], &[u8], usize)> {
+    let tag = byte_at(buf, off)?;
+    let len_byte = byte_at(buf, off.checked_add(1)?)?;
+    let (len, val_off) = if (len_byte & 0x80) == 0 {
+        (usize::from(len_byte), off.checked_add(2)?)
+    } else {
+        let n = usize::from(len_byte & 0x7f);
+        if n == 0 || n > 3 {
+            return None;
+        }
+        let mut v = 0usize;
+        for i in 0..n {
+            v = (v << 8) | usize::from(byte_at(buf, off.checked_add(2)?.checked_add(i)?)?);
+        }
+        (v, off.checked_add(2)?.checked_add(n)?)
+    };
+    let end = val_off.checked_add(len)?;
+    let value = buf.get(val_off..end)?;
+    let full = buf.get(off..end)?;
+    Some((tag, full, value, end))
+}
+
+/// Parse ASN.1 `UTCTime` (`0x17`) or `GeneralizedTime` (`0x18`) into days since Unix epoch (rough civil day).
+fn der_time_days(tag: u8, value: &[u8]) -> Option<i64> {
+    let text = std::str::from_utf8(value).ok()?;
+    let (year, month, day): (i64, i64, i64) = match tag {
+        0x17 if text.len() >= 12 => {
+            let yy: i64 = text.get(0..2)?.parse().ok()?;
+            let year = if yy >= 50 { 1900 + yy } else { 2000 + yy };
+            (year, text.get(2..4)?.parse().ok()?, text.get(4..6)?.parse().ok()?)
+        }
+        0x18 if text.len() >= 14 => {
+            (text.get(0..4)?.parse().ok()?, text.get(4..6)?.parse().ok()?, text.get(6..8)?.parse().ok()?)
+        }
+        _ => return None,
+    };
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    // Howard Hinnant civil-to-days algorithm (exact Gregorian days since 1970-01-01).
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let m = month + if month > 2 { -3 } else { 9 };
+    let doy = (153 * m + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+/// Inspect structural flags of a TLS 1.2 `Certificate` handshake body (without the 4-byte
+/// handshake header). Never retains any certificate strings, names, or key bytes.
+pub fn parse_tls_certificate_flags(cert_msg_body: &[u8]) -> Option<TlsCertFlags> {
+    let list_len = be24(cert_msg_body, 0)? as usize;
+    let chain = window(cert_msg_body, 3, list_len)?;
+    if chain.is_empty() {
+        return None;
+    }
+    let mut pos = 0usize;
+    let mut count = 0u8;
+    let mut first_leaf: Option<&[u8]> = None;
+    while pos < chain.len() && count < 16 {
+        let clen = be24(chain, pos)? as usize;
+        let cert = window(chain, pos.checked_add(3)?, clen)?;
+        if first_leaf.is_none() {
+            first_leaf = Some(cert);
+        }
+        count = count.saturating_add(1);
+        pos = pos.checked_add(3)?.checked_add(clen)?;
+    }
+    let leaf = first_leaf?;
+    // X.509 Certificate ::= SEQUENCE { tbsCertificate SEQUENCE { ... }, ... }
+    let (cert_tag, _, cert_seq, _) = der_tlv(leaf, 0)?;
+    if cert_tag != 0x30 {
+        return None;
+    }
+    let (tbs_tag, _, tbs, _) = der_tlv(cert_seq, 0)?;
+    if tbs_tag != 0x30 {
+        return None;
+    }
+    let mut off = 0usize;
+    // Optional explicit [0] version
+    if byte_at(tbs, off) == Some(0xa0) {
+        let (_, _, _, next) = der_tlv(tbs, off)?;
+        off = next;
+    }
+    // serialNumber
+    let (_, _, _, next) = der_tlv(tbs, off)?;
+    off = next;
+    // signature AlgorithmIdentifier
+    let (_, _, _, next) = der_tlv(tbs, off)?;
+    off = next;
+    // issuer Name
+    let (_, issuer_tlv, _, next) = der_tlv(tbs, off)?;
+    off = next;
+    // validity SEQUENCE { notBefore, notAfter }
+    let (val_tag, _, validity_seq, next) = der_tlv(tbs, off)?;
+    off = next;
+    // subject Name
+    let (_, subject_tlv, _, _) = der_tlv(tbs, off)?;
+
+    let validity_days = if val_tag == 0x30 {
+        if let Some((t1, _, v1, p2)) = der_tlv(validity_seq, 0)
+            && let Some((t2, _, v2, _)) = der_tlv(validity_seq, p2)
+            && let (Some(d1), Some(d2)) = (der_time_days(t1, v1), der_time_days(t2, v2))
+            && d2 >= d1
+        {
+            u32::try_from(d2 - d1).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    Some(TlsCertFlags {
+        cert_count: count,
+        leaf_der_len: u32::try_from(leaf.len()).unwrap_or(u32::MAX),
+        self_signed: issuer_tlv == subject_tlv,
+        validity_days,
+        short_lived: validity_days.is_some_and(|d| d <= 7),
+        excessive_validity: validity_days.is_some_and(|d| d > 825),
+    })
 }
 
 #[cfg(test)]
@@ -713,7 +1052,15 @@ mod tests {
     const C: usize = 0;
     const S: usize = 1;
 
-    fn feed(flow: &mut TlsFlow, budget: &mut Budget, out: &mut Vec<TlsDone>, dir: usize, ts: u64, bytes: &[u8], step: usize) {
+    fn feed(
+        flow: &mut TlsFlow,
+        budget: &mut Budget,
+        out: &mut Vec<TlsDone>,
+        dir: usize,
+        ts: u64,
+        bytes: &[u8],
+        step: usize,
+    ) {
         for chunk in bytes.chunks(step.max(1)) {
             flow.on_stream(dir, ts, chunk, budget, out);
         }
@@ -736,7 +1083,10 @@ mod tests {
         let (flow, budget, out) = tls13_flow(1_000);
         assert_eq!(budget.used(), 0);
         assert_eq!(out.len(), 1);
-        assert_eq!(out[0], TlsDone { ts_ns: 100, version: Some(0x0304), cipher: Some(0x1301), resumed: false, established: true });
+        assert_eq!(
+            out[0],
+            TlsDone { ts_ns: 100, version: Some(0x0304), cipher: Some(0x1301), resumed: false, established: true }
+        );
         assert!(!flow.active());
     }
 
@@ -812,7 +1162,15 @@ mod tests {
             let mut out = Vec::new();
             let hello = Hello { sid: vec![], ticket: false, psk: true, extra_ext: vec![] };
             feed(&mut flow, &mut budget, &mut out, C, 1, &hello.record(), 64);
-            feed(&mut flow, &mut budget, &mut out, S, 2, &server_hello(0x0303, &[], 0x1301, Some(0x0304), accepted), 64);
+            feed(
+                &mut flow,
+                &mut budget,
+                &mut out,
+                S,
+                2,
+                &server_hello(0x0303, &[], 0x1301, Some(0x0304), accepted),
+                64,
+            );
             feed(&mut flow, &mut budget, &mut out, S, 3, &appdata(10), 64);
             feed(&mut flow, &mut budget, &mut out, C, 4, &ccs(), 64);
             assert_eq!(out[0].resumed, expect);
@@ -829,7 +1187,10 @@ mod tests {
         assert!(out.is_empty());
         flow.finish(99, &mut budget, &mut out);
         flow.finish(100, &mut budget, &mut out);
-        assert_eq!(out, vec![TlsDone { ts_ns: 5, version: Some(0x0303), cipher: Some(0xc030), resumed: false, established: false }]);
+        assert_eq!(
+            out,
+            vec![TlsDone { ts_ns: 5, version: Some(0x0303), cipher: Some(0xc030), resumed: false, established: false }]
+        );
         assert_eq!(budget.used(), 0);
     }
 
@@ -1122,6 +1483,90 @@ mod tests {
         assert_eq!(looks_like_tls(b"GET / HTTP/1.1"), Some(false));
         assert_eq!(looks_like_tls(&[0x16, 3, 9]), Some(false));
         assert_eq!(looks_like_tls(&[]), None);
+    }
+
+    #[test]
+    fn ja4_and_tls12_cert_flags_are_deterministic_and_never_retain_sni_or_names() {
+        // Build a realistic TLS 1.3 ClientHello with GREASE, SNI, ALPN(h2), supported_versions, sig_algs.
+        let alpn_ext = {
+            let mut d = vec![0u8, 3, 2, b'h', b'2'];
+            let mut e = EXT_ALPN.to_be_bytes().to_vec();
+            e.extend_from_slice(&(d.len() as u16).to_be_bytes());
+            e.append(&mut d);
+            e
+        };
+        let sv_ext = {
+            // GREASE 0x0a0a + TLS 1.3 (0x0304) + TLS 1.2 (0x0303)
+            let d = [6u8, 0x0a, 0x0a, 0x03, 0x04, 0x03, 0x03];
+            let mut e = EXT_SUPPORTED_VERSIONS.to_be_bytes().to_vec();
+            e.extend_from_slice(&(d.len() as u16).to_be_bytes());
+            e.extend_from_slice(&d);
+            e
+        };
+        let sig_ext = {
+            let d = [0u8, 4, 0x04, 0x03, 0x08, 0x04];
+            let mut e = EXT_SIG_ALGS.to_be_bytes().to_vec();
+            e.extend_from_slice(&(d.len() as u16).to_be_bytes());
+            e.extend_from_slice(&d);
+            e
+        };
+        let hello = Hello {
+            sid: vec![],
+            ticket: false,
+            psk: false,
+            extra_ext: vec![sni_ext(SENTINEL_SNI.as_bytes()), alpn_ext, sv_ext, sig_ext],
+        };
+        let body = hello.body();
+        let ja4_tcp = compute_ja4(&body, false).expect("ja4 tcp");
+        let ja4_quic = compute_ja4(&body, true).expect("ja4 quic");
+        assert!(ja4_tcp.starts_with("t13d0204h2_"), "got {ja4_tcp}");
+        assert!(ja4_quic.starts_with("q13d0204h2_"), "got {ja4_quic}");
+        assert_eq!(ja4_tcp.len(), 36);
+        assert!(!ja4_tcp.contains(SENTINEL_SNI));
+
+        // TlsFlow populates ja4 during handshake without altering TlsDone.
+        let mut flow = TlsFlow::new();
+        let mut budget = Budget::new(64 * 1024);
+        let mut out = Vec::new();
+        feed(&mut flow, &mut budget, &mut out, C, 100, &hello.record(), 256);
+        assert_eq!(flow.ja4(), Some(ja4_tcp.as_str()));
+
+        // Minimal synthetic DER self-signed short-lived X.509 certificate inside TLS Certificate body.
+        fn der_wrap(tag: u8, body: &[u8]) -> Vec<u8> {
+            let mut out = vec![tag];
+            if body.len() < 128 {
+                out.push(body.len() as u8);
+            } else {
+                out.push(0x82);
+                out.extend_from_slice(&(body.len() as u16).to_be_bytes());
+            }
+            out.extend_from_slice(body);
+            out
+        }
+        let mut tbs = Vec::new();
+        tbs.extend_from_slice(&der_wrap(0xa0, &der_wrap(0x02, &[2]))); // v3
+        tbs.extend_from_slice(&der_wrap(0x02, &[1])); // serial
+        tbs.extend_from_slice(&der_wrap(0x30, &[0x06, 0x01, 0x00])); // sig alg
+        let name = der_wrap(0x30, b"CN=sentinel-cert");
+        tbs.extend_from_slice(&name); // issuer
+        let mut validity = Vec::new();
+        validity.extend_from_slice(&der_wrap(0x17, b"261201000000Z"));
+        validity.extend_from_slice(&der_wrap(0x17, b"261204000000Z"));
+        tbs.extend_from_slice(&der_wrap(0x30, &validity));
+        tbs.extend_from_slice(&name); // subject == issuer -> self_signed
+        let leaf = der_wrap(0x30, &der_wrap(0x30, &tbs));
+        let mut cert_msg = Vec::new();
+        let chain_len = 3 + leaf.len();
+        cert_msg.extend_from_slice(&[(chain_len >> 16) as u8, (chain_len >> 8) as u8, chain_len as u8]);
+        cert_msg.extend_from_slice(&[(leaf.len() >> 16) as u8, (leaf.len() >> 8) as u8, leaf.len() as u8]);
+        cert_msg.extend_from_slice(&leaf);
+
+        let flags = parse_tls_certificate_flags(&cert_msg).expect("cert flags");
+        assert_eq!(flags.cert_count, 1);
+        assert!(flags.self_signed);
+        assert_eq!(flags.validity_days, Some(3));
+        assert!(flags.short_lived);
+        assert!(!flags.excessive_validity);
     }
 
     proptest! {

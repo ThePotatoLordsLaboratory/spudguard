@@ -69,4 +69,12 @@ TOTP admin unlock cannot substitute for the physical approval drill. Phone passk
 `exact_undo_fix` and `collect_evidence`: Stage A4 remains on HOLD. Offline library helpers require the applicable verified lease or Q2 hold and fresh owner hardware approval. No shipped program registers them. Autonomous enforcement remains disabled. That hold covers the `spud-execd` path only; opt-in network host quarantine is described above.
 Keep both manager and gateway backups outside the running system.
 
+## Known dependency advisories
+
+Automated lockfile scanners (such as `osv-scanner` or `cargo audit`) report three transitive upstream advisories in `rust/Cargo.lock`. Each has been reviewed against the compiled release binaries for both Linux targets (`x86_64` and `aarch64`):
+
+- **`RUSTSEC-2023-0071` (`rsa 0.9.10`):** Listed in `Cargo.lock` as an optional dependency of `ssh-key`, but feature-gated out and not compiled into any shipped binary.
+- **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking upstream migration to `5.1.0+`.
+- **`RUSTSEC-2026-0387` (`crypto-bigint 0.5.5`):** Pulled in via `p256 0.13.2` and `ssh-key 0.6.7`. Shipped binaries use P-256 only for public-key signature verification (no production P-256 private-key signing or secret-scalar derivation). Tracking upstream migration to `p256 0.14` / `crypto-bigint 0.7.6+`.
+
 Read the [README](README.md) for setup and current limits. The [Apache License 2.0](LICENSE) includes the warranty disclaimer.

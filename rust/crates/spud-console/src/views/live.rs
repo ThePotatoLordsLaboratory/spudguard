@@ -12,9 +12,9 @@ use super::{badge, card, kv, notice, safe_text, stat};
 use crate::live::{
     AgentAgeing, AgentAgeingReading, AgentAnnouncementsReading, AgentCases, AgentCasesMode, AgentCasesReading,
     AgentDeviceHealth, AgentDeviceView, AgentDevices, AgentDevicesReading, AgentEventTime, AgentEventTimeReading,
-    AgentNativeReading, AgentRoutineBindingsReading, Closing, ClosingClassView, ClosingDeferredReading,
-    ClosingMode, ClosingProgressReading, ClosingReading, FeedView, Freshness, LiveCase, LiveDevice, LiveInput, LiveNotificationQuery, LiveNotifications, LiveReading,
-    LiveSourceReport, Overview, STALE_AFTER_SECONDS,
+    AgentNativeReading, AgentRoutineBindingsReading, Closing, ClosingClassView, ClosingDeferredReading, ClosingMode,
+    ClosingProgressReading, ClosingReading, FeedView, Freshness, LiveCase, LiveDevice, LiveInput,
+    LiveNotificationQuery, LiveNotifications, LiveReading, LiveSourceReport, Overview, STALE_AFTER_SECONDS,
 };
 use crate::logic::{
     Tone, UNAVAILABLE, format_age, format_bytes, format_duration, format_time, severity_tone, state_label, state_tone,
@@ -213,16 +213,19 @@ fn state_text(state: &str) -> String {
 }
 
 fn feed(f: &FeedView) -> Markup {
-    let tone = match (f.state.as_deref(), f.last_error.is_some()) {
-        (_, true) | (Some("error"), _) => Tone::Bad,
-        (Some("stale"), _) => Tone::Warn,
-        (Some("following"), _) => Tone::Ok,
-        (Some(_), _) => Tone::Info,
-        (None, _) => Tone::Unknown,
+    let sensor_bad = f.sensor_state.as_deref().is_some_and(|s| matches!(s, "blind" | "faulted" | "dead" | "stopped"));
+    let sensor_warn = f.sensor_state.as_deref() == Some("degraded");
+    let tone = match (f.state.as_deref(), f.last_error.is_some(), sensor_bad, sensor_warn) {
+        (_, true, _, _) | (Some("error"), _, _, _) | (_, _, true, _) => Tone::Bad,
+        (Some("stale"), _, _, _) | (_, _, _, true) => Tone::Warn,
+        (Some("following"), _, _, _) => Tone::Ok,
+        (Some(_), _, _, _) => Tone::Info,
+        (None, _, _, _) => Tone::Unknown,
     };
-    let mut rows = vec![
-        ("Behind the file", html! { (f.bytes_behind.map_or_else(|| UNAVAILABLE.to_owned(), |b| format_bytes(Some(b as f64)))) }),
-    ];
+    let mut rows = vec![(
+        "Behind the file",
+        html! { (f.bytes_behind.map_or_else(|| UNAVAILABLE.to_owned(), |b| format_bytes(Some(b as f64)))) },
+    )];
     if f.file_age_seconds.is_some() {
         rows.push((
             "Upstream file age",
@@ -235,6 +238,35 @@ fn feed(f: &FeedView) -> Markup {
     if let Some(heard) = f.receiver_heard_seconds {
         rows.push(("Receiver last heard something", html! { (format_age(Some(heard as f64))) }));
     }
+    if let Some(sensor_st) = f.sensor_state.as_deref() {
+        let s_tone = match sensor_st {
+            "running" | "quiet" => Tone::Ok,
+            "degraded" => Tone::Warn,
+            "blind" | "faulted" | "dead" | "stopped" => Tone::Bad,
+            _ => Tone::Unknown,
+        };
+        rows.push((
+            "Network sensor status",
+            html! {
+                (badge(s_tone, &safe_text(sensor_st, 32)))
+                @if let Some(age) = f.sensor_age_seconds { " · " (format_age(Some(age as f64))) }
+            },
+        ));
+    }
+    if f.alerts_admitted.is_some() || f.alerts_refused.is_some() || f.alerts_dropped_overflow.is_some() {
+        let adm = f.alerts_admitted.unwrap_or(0);
+        let refu = f.alerts_refused.unwrap_or(0);
+        let ovf = f.alerts_dropped_overflow.unwrap_or(0);
+        rows.push((
+            "Wire anomaly alerts",
+            html! {
+                (adm) " admitted"
+                @if refu > 0 { ", " (badge(Tone::Warn, &format!("{refu} refused"))) }
+                @if ovf > 0 { ", " (badge(Tone::Warn, &format!("{ovf} overflow-dropped"))) }
+                @if let Some(err) = f.last_alert_error.as_deref() { " · last: " code { (safe_text(err, 48)) } }
+            },
+        ));
+    }
     rows.extend([
         ("Lines read", html! { (count(f.lines_read)) }),
         ("Cases admitted", html! { (count(f.admitted)) }),
@@ -243,9 +275,13 @@ fn feed(f: &FeedView) -> Markup {
         ("Gaps recorded", html! { (count(f.gaps)) }),
         ("Last error", code_or_none(f.last_error.as_deref())),
     ]);
+    let heading = match f.name.strip_prefix("netsensor:").filter(|s| !s.is_empty()) {
+        Some(id) => format!("Network sensor · {}", safe_text(id, 32)),
+        None => safe_text(crate::live::input_words(&f.name), 40),
+    };
     html! {
         div.host {
-            div.host-head { h3 { (safe_text(crate::live::input_words(&f.name), 40)) } (badge(tone, &f.state.as_deref().map_or_else(|| "Not reported".to_owned(), |s| safe_text(s, 40)))) }
+            div.host-head { h3 { (heading) } (badge(tone, &f.state.as_deref().map_or_else(|| "Not reported".to_owned(), |s| safe_text(s, 40)))) }
             (kv(rows))
         }
     }
@@ -477,10 +513,14 @@ fn event_time_section(c: &AgentCases) -> Markup {
 
 /// The engine's own event-time totals, when it reported any of them.
 fn engine_counts(e: &AgentEventTime) -> Option<Markup> {
-    let reported =
-        e.late_events.is_some() || e.forced_releases.is_some() || e.asset_evictions.is_some() || e.ahead_events.is_some()
-            || e.ignored_results.is_some() || e.engine_errors.is_some() || e.read_through.is_some()
-            || e.decided_beyond_position.is_some();
+    let reported = e.late_events.is_some()
+        || e.forced_releases.is_some()
+        || e.asset_evictions.is_some()
+        || e.ahead_events.is_some()
+        || e.ignored_results.is_some()
+        || e.engine_errors.is_some()
+        || e.read_through.is_some()
+        || e.decided_beyond_position.is_some();
     if !reported {
         return None;
     }
@@ -615,7 +655,9 @@ pub(crate) fn never_fact(kind: &str) -> String {
 pub(crate) fn never_unknown_clause(kind: &str) -> Option<&'static str> {
     Some(match kind {
         "never_first_appearance" => "it is the first time this was seen on this machine",
-        "never_keys_tasks_services_or_accounts" => "it changes keys, scheduled tasks, services, or login or account files",
+        "never_keys_tasks_services_or_accounts" => {
+            "it changes keys, scheduled tasks, services, or login or account files"
+        }
         "never_login_by_no_login_account" => "the account that logged in is one that should never log in",
         "never_root_shell_without_session" => "a root shell was opened outside any login session",
         "never_about_the_sensors" => "it is about the sensors themselves",
@@ -638,7 +680,9 @@ pub(crate) fn never_unknown(kind: &str) -> String {
 /// its fact sentence.
 pub(crate) fn never_either(kind: &str) -> String {
     match never_unknown_clause(kind) {
-        Some(clause) => format!("Either the record says so or it does not say whether {clause}; this manager does not tell which. No fixed rule may close it either way."),
+        Some(clause) => format!(
+            "Either the record says so or it does not say whether {clause}; this manager does not tell which. No fixed rule may close it either way."
+        ),
         None => never_fact(kind),
     }
 }
@@ -937,7 +981,9 @@ fn closing_by_class(reading: &ClosingReading, scope: &str) -> Option<Markup> {
                 "The health record's closing member is there but could not be read. This page shows no guess.",
             ),
         )),
-        ClosingReading::Reported(c) => Some(card("Closing cases without a person (trial)", Some(scope), closing_body(c))),
+        ClosingReading::Reported(c) => {
+            Some(card("Closing cases without a person (trial)", Some(scope), closing_body(c)))
+        }
     }
 }
 
@@ -949,23 +995,30 @@ fn brief_writer_card(w: &crate::live::BriefWriter, scope: &str) -> Markup {
     let not_reported = || "Not reported".to_owned();
     let n = |v: Option<u64>| v.map_or_else(not_reported, |n| n.to_string());
     let improve = w.improve.clone().unwrap_or_default();
-    let tries_label = format!("Tries today to improve the stored brief of {}", improve.tries_for_day.clone().unwrap_or_else(|| "yesterday".to_owned()));
-    card("The daily brief", Some(scope), html! {
-        @if let Some(code) = &improve.state_error {
-            (notice(Tone::Warn, "Needs a look.", "The brief's writer could not read the record of its tries to improve yesterday's brief, so it started them again."))
-            p.fine { "Code: " code { (safe_text(code, 64)) } }
-        }
-        (kv(vec![
-            ("Newest day written", html! { (w.last_day.clone().unwrap_or_else(not_reported)) }),
-            ("Failed writes since start", html! { (n(w.failures)) }),
-            ("Last error", if w.last_error_read { code_or_none(w.last_error.as_deref()) } else { html! { (not_reported()) } }),
-            ("Days not written again because the stored brief was more complete", html! { (n(w.rejected_rewrites)) }),
-            (tries_label.as_str(), html! { (if w.improve.is_some() { n(improve.tries_today) } else { not_reported() }) }),
-            ("Times a stored brief was improved since start", html! { (if w.improve.is_some() { n(improve.improved_since_start) } else { not_reported() }) }),
-            // "None yet" only for an explicit null; absent or unreadable is not reported.
-            ("Last day improved", html! { (improve.last_improved_day.clone().unwrap_or_else(|| if improve.none_improved { "None yet".to_owned() } else { not_reported() })) }),
-        ]))
-    })
+    let tries_label = format!(
+        "Tries today to improve the stored brief of {}",
+        improve.tries_for_day.clone().unwrap_or_else(|| "yesterday".to_owned())
+    );
+    card(
+        "The daily brief",
+        Some(scope),
+        html! {
+            @if let Some(code) = &improve.state_error {
+                (notice(Tone::Warn, "Needs a look.", "The brief's writer could not read the record of its tries to improve yesterday's brief, so it started them again."))
+                p.fine { "Code: " code { (safe_text(code, 64)) } }
+            }
+            (kv(vec![
+                ("Newest day written", html! { (w.last_day.clone().unwrap_or_else(not_reported)) }),
+                ("Failed writes since start", html! { (n(w.failures)) }),
+                ("Last error", if w.last_error_read { code_or_none(w.last_error.as_deref()) } else { html! { (not_reported()) } }),
+                ("Days not written again because the stored brief was more complete", html! { (n(w.rejected_rewrites)) }),
+                (tries_label.as_str(), html! { (if w.improve.is_some() { n(improve.tries_today) } else { not_reported() }) }),
+                ("Times a stored brief was improved since start", html! { (if w.improve.is_some() { n(improve.improved_since_start) } else { not_reported() }) }),
+                // "None yet" only for an explicit null; absent or unreadable is not reported.
+                ("Last day improved", html! { (improve.last_improved_day.clone().unwrap_or_else(|| if improve.none_improved { "None yet".to_owned() } else { not_reported() })) }),
+            ]))
+        },
+    )
 }
 
 // ---------------------------------------------------------------- devices
@@ -993,12 +1046,18 @@ pub(crate) fn unrecovered_words(h: &AgentDeviceHealth) -> String {
     let what = if kinds.is_empty() {
         "a loss it did not name".to_owned()
     } else {
-        kinds.iter().map(|(kind, n, ago, _)| {
-            let when = ago.map_or_else(String::new, |a| format!(", last {}", format_age(Some(a as f64))));
-            format!("{} ({}{when})", fault_kind_sentence(kind), plural_words(*n, "time", "times"))
-        }).collect::<Vec<_>>().join("; ")
+        kinds
+            .iter()
+            .map(|(kind, n, ago, _)| {
+                let when = ago.map_or_else(String::new, |a| format!(", last {}", format_age(Some(a as f64))));
+                format!("{} ({}{when})", fault_kind_sentence(kind), plural_words(*n, "time", "times"))
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     };
-    let mut out = format!("It is sending, but it says it has not recovered from this: {what}. Something it should have recorded may be missing.");
+    let mut out = format!(
+        "It is sending, but it says it has not recovered from this: {what}. Something it should have recorded may be missing."
+    );
     if let Some(causes) = loss_cause_sentence(&h.fim_loss_causes) {
         out.push(' ');
         out.push_str(&causes);
@@ -1012,7 +1071,9 @@ fn loss_cause(code: &str) -> Option<(bool, &'static str)> {
     Some(match code.strip_prefix("fim_").unwrap_or(code) {
         "dir_truncated" => (true, "a folder holds more entries than the sensor reads"),
         "scan_truncated" => (true, "a watched place holds more files than the sensor reads"),
-        "inventory_full" | "inventory_evicted" | "baseline_not_stored" => (true, "the sensor's list of watched files is full"),
+        "inventory_full" | "inventory_evicted" | "baseline_not_stored" => {
+            (true, "the sensor's list of watched files is full")
+        }
         "path_too_long" => (true, "a path is too long for the sensor to read"),
         "watch_capacity" => (true, "there are more folders than the sensor may watch"),
         "watch_failed" => (true, "a folder could not be watched"),
@@ -1049,10 +1110,17 @@ pub(crate) fn loss_cause_sentence(causes: &[(String, u64)]) -> Option<String> {
     }
     let mut out = Vec::new();
     if !standing.is_empty() {
-        out.push(format!("The sensor's file watch cannot cover everything it is set to watch: {}.", standing.join("; ")));
+        out.push(format!(
+            "The sensor's file watch cannot cover everything it is set to watch: {}.",
+            standing.join("; ")
+        ));
     }
     if !burst.is_empty() {
-        let lead = if standing.is_empty() { "The sensor's file watch lost changes".to_owned() } else { "It also lost changes".to_owned() };
+        let lead = if standing.is_empty() {
+            "The sensor's file watch lost changes".to_owned()
+        } else {
+            "It also lost changes".to_owned()
+        };
         out.push(format!("{lead} when {}.", burst.join(", and when ")));
     }
     if unknown {
@@ -1141,10 +1209,14 @@ pub(super) fn device_failing_sources(h: Option<&AgentDeviceHealth>) -> Markup {
 
 fn device_fault_latched(r: &Reading<'_>) -> Markup {
     let h = r.health();
-    let kinds = h.map(|h| h.fault_kinds.iter().map(|(k, n, _, _)| format!("{} ({n})", fault_kind_words(k))).collect::<Vec<_>>()).unwrap_or_default();
+    let kinds = h
+        .map(|h| h.fault_kinds.iter().map(|(k, n, _, _)| format!("{} ({n})", fault_kind_words(k))).collect::<Vec<_>>())
+        .unwrap_or_default();
     let which = if kinds.is_empty() { String::new() } else { format!(": {}", kinds.join(", ")) };
     match h.and_then(|h| h.fault_latched) {
-        Some(true) if h.and_then(|h| h.fault_recovered) == Some(false) => badge(Tone::Warn, &format!("Yes, not recovered{which}")),
+        Some(true) if h.and_then(|h| h.fault_recovered) == Some(false) => {
+            badge(Tone::Warn, &format!("Yes, not recovered{which}"))
+        }
         // History only for a sensor read as fine (`sensor_state`).
         Some(true) if r.passed => badge(Tone::Info, &format!("An earlier interruption, recorded{which}")),
         Some(true) => badge(Tone::Warn, &format!("Yes{which}")),
@@ -1171,7 +1243,9 @@ pub(super) fn device_health_note(h: Option<&AgentDeviceHealth>) -> Markup {
     let Some(h) = h else { return html! {} };
     let seen = match (h.seen, h.age_seconds) {
         (Some(false), _) => html! { p.fine { "The sensor has never reported its own health." } },
-        (_, Some(age)) => html! { p.fine { "The sensor's own health record was read " (format_age(Some(age as f64))) "." } },
+        (_, Some(age)) => {
+            html! { p.fine { "The sensor's own health record was read " (format_age(Some(age as f64))) "." } }
+        }
         _ => html! {},
     };
     html! {
@@ -1210,7 +1284,12 @@ pub(super) fn device_shortened(d: &AgentDeviceView) -> Markup {
 
 /// The sensors input's named machines, as the health record reports them. A device in trouble is
 /// listed first.
-fn devices_from_health(reading: &AgentDevicesReading, scope: &str, totals: Option<(Option<u64>, Option<u64>)>, fresh: bool) -> Option<Markup> {
+fn devices_from_health(
+    reading: &AgentDevicesReading,
+    scope: &str,
+    totals: Option<(Option<u64>, Option<u64>)>,
+    fresh: bool,
+) -> Option<Markup> {
     match reading {
         AgentDevicesReading::Absent => None,
         AgentDevicesReading::Unreadable => Some(card(
@@ -1223,7 +1302,9 @@ fn devices_from_health(reading: &AgentDevicesReading, scope: &str, totals: Optio
             ),
         )),
         // Anchored, so a sensor's row on Needs you leads to the table that shows its condition.
-        AgentDevicesReading::Reported(d) => Some(html! { div #devices { (card("Devices", Some(scope), devices_body(d, totals, fresh))) } }),
+        AgentDevicesReading::Reported(d) => {
+            Some(html! { div #devices { (card("Devices", Some(scope), devices_body(d, totals, fresh))) } })
+        }
     }
 }
 
@@ -1545,52 +1626,60 @@ fn input_title(name: &str) -> String {
 }
 
 fn input_card(i: &LiveInput) -> Markup {
-    card(&input_title(&i.name), None, html! {
-        (kv(vec![
-            ("Read position", html! { (i.offset) " bytes" }),
-            ("Not yet read (lag)", html! { (i.behind.map_or_else(|| UNAVAILABLE.to_owned(), |b| format_bytes(Some(b as f64)))) }),
-            ("Skipping an over-long line", html! { (if i.discarding { "Yes" } else { "No" }) }),
-            ("Position saved", html! { (format_time(i.updated)) }),
-        ]))
-        @if !i.counters.is_empty() { h3 { "Counters" } (counters(&i.counters)) }
-    })
+    card(
+        &input_title(&i.name),
+        None,
+        html! {
+            (kv(vec![
+                ("Read position", html! { (i.offset) " bytes" }),
+                ("Not yet read (lag)", html! { (i.behind.map_or_else(|| UNAVAILABLE.to_owned(), |b| format_bytes(Some(b as f64)))) }),
+                ("Skipping an over-long line", html! { (if i.discarding { "Yes" } else { "No" }) }),
+                ("Position saved", html! { (format_time(i.updated)) }),
+            ]))
+            @if !i.counters.is_empty() { h3 { "Counters" } (counters(&i.counters)) }
+        },
+    )
 }
 
 /// The agents input, one row per device. `now` is the console's clock, for the age of the last record.
 fn devices_card(reading: &LiveReading<Vec<LiveDevice>>, now: f64) -> Markup {
-    card("Sensors", Some("What the manager has stored from each device"), html! {
-        @if let Some(m) = unreadable(reading, "The device table") { (m) }
-        @if let LiveReading::Available(devices) = reading {
-            @if devices.is_empty() { p { "No device has stored records." } }
-            @else {
-                // Wave 30E: the device is drawn as a machine's name is; a longer id than the 12
-                // characters shown can be read whole in a fold of its cell, from the same bounded
-                // value its title holds.
-                div.source-devices {
-                table.stack {
-                    thead { tr { th scope="col" { "Device" } th scope="col" { "Epoch" } th scope="col" { "Last sequence" } th scope="col" { "Last seen" } th scope="col" { "Records stored" } th scope="col" { "Sequence gaps" } } }
-                    tbody { @for d in devices {
-                        @let full = safe_text(&d.device, 128);
-                        tr {
-                            td title=(full) data-label="Device" {
-                                code { (safe_text(&d.device.chars().take(12).collect::<String>(), 12)) }
-                                @if d.device.chars().count() > 12 {
-                                    details.fold.device-ref { summary { "Full device ID" } div.fold-body { code { (full) } } }
+    card(
+        "Sensors",
+        Some("What the manager has stored from each device"),
+        html! {
+            @if let Some(m) = unreadable(reading, "The device table") { (m) }
+            @if let LiveReading::Available(devices) = reading {
+                @if devices.is_empty() { p { "No device has stored records." } }
+                @else {
+                    // Wave 30E: the device is drawn as a machine's name is; a longer id than the 12
+                    // characters shown can be read whole in a fold of its cell, from the same bounded
+                    // value its title holds.
+                    div.source-devices {
+                    table.stack {
+                        thead { tr { th scope="col" { "Device" } th scope="col" { "Epoch" } th scope="col" { "Last sequence" } th scope="col" { "Last seen" } th scope="col" { "Records stored" } th scope="col" { "Sequence gaps" } } }
+                        tbody { @for d in devices {
+                            @let full = safe_text(&d.device, 128);
+                            tr {
+                                td title=(full) data-label="Device" {
+                                    code { (safe_text(&d.device.chars().take(12).collect::<String>(), 12)) }
+                                    @if d.device.chars().count() > 12 {
+                                        details.fold.device-ref { summary { "Full device ID" } div.fold-body { code { (full) } } }
+                                    }
                                 }
+                                td data-label="Epoch" { (d.epoch) }
+                                td data-label="Last sequence" { (d.last_sequence) }
+                                td data-label="Last seen" { (format_age(d.last_seen.map(|t| now - t))) }
+                                td data-label="Records stored" { (d.stored) }
+                                td data-label="Sequence gaps" { (d.sequence_gaps) }
                             }
-                            td data-label="Epoch" { (d.epoch) }
-                            td data-label="Last sequence" { (d.last_sequence) }
-                            td data-label="Last seen" { (format_age(d.last_seen.map(|t| now - t))) }
-                            td data-label="Records stored" { (d.stored) }
-                            td data-label="Sequence gaps" { (d.sequence_gaps) }
-                        }
-                    } }
+                        } }
+                    }
+                    }
+                    p.fine { "A sequence gap means the manager never received some of that device's records." }
                 }
-                }
-                p.fine { "A sequence gap means the manager never received some of that device's records." }
             }
-        }
-    })
+        },
+    )
 }
 
 /// Follower positions and gaps. `now` is the console's clock.
@@ -1637,7 +1726,9 @@ mod tests {
     fn a_stale_overview_says_so_and_a_fresh_one_does_not() {
         let health = serde_json::json!({"generated_at": 1000.0, "mode": "shadow_live", "publication": "none", "model": "none", "execution": "none"});
         let stale = render_overview(&LiveReading::Available(Overview::from_health(&health, 2000.0))).into_string();
-        assert!(stale.contains("STALE") && stale.contains("stale-values") && !stale.contains("Health record is current"));
+        assert!(
+            stale.contains("STALE") && stale.contains("stale-values") && !stale.contains("Health record is current")
+        );
         let fresh = render_overview(&LiveReading::Available(Overview::from_health(&health, 1060.0))).into_string();
         assert!(fresh.contains("Health record is current") && !fresh.contains("STALE"));
         assert!(fresh.contains("Off"));
@@ -1649,7 +1740,9 @@ mod tests {
         let health = serde_json::json!({"checks": {"classes": {"site_binding": {"confirmed": 0, "needed": 100,
             "not_counted": {"owner": u64::MAX, "coordinator": 1}}}}});
         let checks = crate::checks_reading::ChecksReading::from_health(&health);
-        let page = super::super::checks::render_progress(&checks, crate::checks_reading::Counting::from_health(&health)).into_string();
+        let page =
+            super::super::checks::render_progress(&checks, crate::checks_reading::Counting::from_health(&health))
+                .into_string();
         assert!(page.contains(&u64::MAX.to_string()), "{page}");
     }
 
@@ -1660,13 +1753,25 @@ mod tests {
     #[test]
     fn the_device_table_shortens_ids_shows_ages_and_escapes_text() {
         let device = |id: &str, last_sequence, gaps| LiveDevice {
-            device: id.to_owned(), epoch: 2, last_sequence, last_seen: Some(940.0), stored: 7, sequence_gaps: gaps,
+            device: id.to_owned(),
+            epoch: 2,
+            last_sequence,
+            last_seen: Some(940.0),
+            stored: 7,
+            sequence_gaps: gaps,
         };
-        let page = render_source(&report(LiveReading::Available(vec![
-            device(&"ab".repeat(32), 9, 1),
-            device("<script>alert(1)</script>\u{202e}", 3, 0),
-        ])), 1000.0).into_string();
-        assert!(page.contains(&format!("<code>{}</code>", "ab".repeat(6))) && page.contains(&format!("title=\"{}\"", "ab".repeat(32))));
+        let page = render_source(
+            &report(LiveReading::Available(vec![
+                device(&"ab".repeat(32), 9, 1),
+                device("<script>alert(1)</script>\u{202e}", 3, 0),
+            ])),
+            1000.0,
+        )
+        .into_string();
+        assert!(
+            page.contains(&format!("<code>{}</code>", "ab".repeat(6)))
+                && page.contains(&format!("title=\"{}\"", "ab".repeat(32)))
+        );
         assert!(page.contains("60 s ago") && page.contains("Sequence gaps") && page.contains("Records stored"));
         assert!(!page.contains("<script") && !page.contains('\u{202e}'));
     }
@@ -1681,10 +1786,24 @@ mod tests {
 
     #[test]
     fn the_read_position_shows_offset_and_lag() {
-        let input = LiveInput { name: "feed:agents".into(), offset: 1234, discarding: false, updated: None, counters: vec![], behind: Some(2048) };
-        let page = render_source(&LiveReading::Available(LiveSourceReport {
-            inputs: vec![input], gaps: vec![], gaps_total: 0, devices: LiveReading::Available(vec![]),
-        }), 0.0).into_string();
+        let input = LiveInput {
+            name: "feed:agents".into(),
+            offset: 1234,
+            discarding: false,
+            updated: None,
+            counters: vec![],
+            behind: Some(2048),
+        };
+        let page = render_source(
+            &LiveReading::Available(LiveSourceReport {
+                inputs: vec![input],
+                gaps: vec![],
+                gaps_total: 0,
+                devices: LiveReading::Available(vec![]),
+            }),
+            0.0,
+        )
+        .into_string();
         assert!(page.contains("1234 bytes") && page.contains("lag"));
     }
 
@@ -1917,13 +2036,17 @@ mod tests {
         assert!(page.contains("2025-10-19"));
         assert!(page.contains("Shadow (trial)") && page.contains("Live: closes cases"));
         // A class with no stored mode has not been started at all.
-        assert!(page.contains("<td data-label=\"Stored mode\">Not started yet</td><td data-label=\"Trial began\">Not started yet</td>"));
+        assert!(page.contains(
+            "<td data-label=\"Stored mode\">Not started yet</td><td data-label=\"Trial began\">Not started yet</td>"
+        ));
         assert!(page.contains("Would have closed today"));
         // A class and reasons this build does not know are shown by their codes, not dropped.
         assert!(page.contains("brand_new_class") && page.contains("unknown_kind") && page.contains("unknown_reason"));
         // A label for the reason, not a sentence about every case it held (it may rest on what
         // the record does not say).
-        assert!(page.contains("First time on this machine") && !page.contains("The first time it was seen on this machine"));
+        assert!(
+            page.contains("First time on this machine") && !page.contains("The first time it was seen on this machine")
+        );
         assert!(page.contains("The reasons overlap: one decision can be held for several, so these do not add up."));
         assert!(page.contains("The severity was missing"));
         assert!(page.contains("<dt>Cases decided today</dt><dd>3</dd>"));
@@ -2037,7 +2160,12 @@ mod tests {
         assert!(page.contains("Yes, not recovered: file watch lost events (3)"));
         assert!(page.contains("An earlier interruption, recorded: sends repeated (5), file watch lost events (30)"));
         // Not every sensor is fine, so no sentence says "all".
-        assert!(page.contains("Of the sensors that are otherwise fine, 1 recorded an earlier interruption: sends repeated on 1."), "{page}");
+        assert!(
+            page.contains(
+                "Of the sensors that are otherwise fine, 1 recorded an earlier interruption: sends repeated on 1."
+            ),
+            "{page}"
+        );
         assert!(!page.contains("All 2 sensors"));
         assert!(page.contains("Its sources and watched folders were last reported 2 min ago."));
         assert!(!page.contains("recorded a fault"));
@@ -2045,8 +2173,10 @@ mod tests {
 
     #[test]
     fn the_brief_writer_is_shown_in_plain_words_and_a_state_error_needs_a_look() {
-        let page = page_with(serde_json::json!({"brief": {"writer": {"last_day": "2026-11-27", "failures": 0, "last_error": null, "rejected_rewrites": 2,
-            "improve": {"tries_today": 3, "tries_for_day": "2026-11-27", "state_error": "brief_improve_state_invalid", "improved_since_start": 1, "last_improved_day": "2026-11-26"}}}}));
+        let page = page_with(
+            serde_json::json!({"brief": {"writer": {"last_day": "2026-11-27", "failures": 0, "last_error": null, "rejected_rewrites": 2,
+            "improve": {"tries_today": 3, "tries_for_day": "2026-11-27", "state_error": "brief_improve_state_invalid", "improved_since_start": 1, "last_improved_day": "2026-11-26"}}}}),
+        );
         let card = &page[page.find("aria-label=\"The daily brief\"").expect("a brief section")..];
         for said in [
             "<dt>Newest day written</dt><dd>2026-11-27</dd>",
@@ -2060,24 +2190,50 @@ mod tests {
             assert!(card.contains(said), "{said}: {card}");
         }
         // Explicit null is "None"; absent or unreadable is "Not reported".
-        let writer = |w: serde_json::Value| { let p = page_with(serde_json::json!({"brief": {"writer": w}})); p[p.find("aria-label=\"The daily brief\"").unwrap()..].to_owned() };
-        let card = writer(serde_json::json!({"last_day": "2026-11-27", "failures": 0, "last_error": null, "improve": {"tries_today": 0, "last_improved_day": null}}));
-        assert!(card.contains("<dt>Last error</dt><dd>None</dd>") && card.contains("<dt>Last day improved</dt><dd>None yet</dd>"), "{card}");
-        for w in [serde_json::json!({"last_day": "2026-11-27", "failures": 0, "improve": {"tries_today": 0}}),
-                  serde_json::json!({"last_day": "2026-11-27", "failures": 0, "last_error": 7, "improve": {"tries_today": 0, "last_improved_day": 7}})] {
+        let writer = |w: serde_json::Value| {
+            let p = page_with(serde_json::json!({"brief": {"writer": w}}));
+            p[p.find("aria-label=\"The daily brief\"").unwrap()..].to_owned()
+        };
+        let card = writer(
+            serde_json::json!({"last_day": "2026-11-27", "failures": 0, "last_error": null, "improve": {"tries_today": 0, "last_improved_day": null}}),
+        );
+        assert!(
+            card.contains("<dt>Last error</dt><dd>None</dd>")
+                && card.contains("<dt>Last day improved</dt><dd>None yet</dd>"),
+            "{card}"
+        );
+        for w in [
+            serde_json::json!({"last_day": "2026-11-27", "failures": 0, "improve": {"tries_today": 0}}),
+            serde_json::json!({"last_day": "2026-11-27", "failures": 0, "last_error": 7, "improve": {"tries_today": 0, "last_improved_day": 7}}),
+        ] {
             let card = writer(w);
-            assert!(card.contains("<dt>Last error</dt><dd>Not reported</dd>") && card.contains("<dt>Last day improved</dt><dd>Not reported</dd>"), "{card}");
+            assert!(
+                card.contains("<dt>Last error</dt><dd>Not reported</dd>")
+                    && card.contains("<dt>Last day improved</dt><dd>Not reported</dd>"),
+                "{card}"
+            );
         }
         // The extra inputs: none configured only when the list is there and empty.
         let p = page_with(serde_json::json!({"feeds": {}}));
         assert!(p.contains("None configured."));
         let p = page_with(serde_json::json!({}));
         let inputs = &p[p.find("aria-label=\"Extra inputs\"").unwrap()..];
-        assert!(inputs[..inputs.find("</section>").unwrap()].contains("Not reported.") && !inputs[..inputs.find("</section>").unwrap()].contains("None configured"), "{inputs}");
+        assert!(
+            inputs[..inputs.find("</section>").unwrap()].contains("Not reported.")
+                && !inputs[..inputs.find("</section>").unwrap()].contains("None configured"),
+            "{inputs}"
+        );
         // A manager without the writer's newer members: no guess.
-        let page = page_with(serde_json::json!({"brief": {"writer": {"last_day": "2026-11-27", "failures": 0, "last_error": null}}}));
+        let page = page_with(
+            serde_json::json!({"brief": {"writer": {"last_day": "2026-11-27", "failures": 0, "last_error": null}}}),
+        );
         let card = &page[page.find("aria-label=\"The daily brief\"").unwrap()..];
-        assert!(card.contains("<dt>Days not written again because the stored brief was more complete</dt><dd>Not reported</dd>") && !card.contains("Needs a look."), "{card}");
+        assert!(
+            card.contains(
+                "<dt>Days not written again because the stored brief was more complete</dt><dd>Not reported</dd>"
+            ) && !card.contains("Needs a look."),
+            "{card}"
+        );
     }
 
     #[test]
@@ -2104,12 +2260,20 @@ mod tests {
         // A device in trouble is listed first, whatever order the record gave.
         let troubled = page.find("host-b").expect("host-b");
         assert!(troubled < page.find("host-a").expect("host-a") && troubled < page.find("host-c").expect("host-c"));
-        assert!(page.contains("<td data-label=\"Last delivered\">60 s ago</td>") && page.contains("<td data-label=\"Last delivered\">20 min ago</td>"));
+        assert!(
+            page.contains("<td data-label=\"Last delivered\">60 s ago</td>")
+                && page.contains("<td data-label=\"Last delivered\">20 min ago</td>")
+        );
         assert!(page.contains("Yes: silent for at least 15 min") && page.contains("No"));
         assert!(page.contains("Has never delivered a record"));
         assert!(page.contains("Not yet: it has never delivered a record"));
         // The source's id and an unknown status word, each shown as the sensor's own code.
-        assert!(page.contains("<code>journal</code>: a status this console has no words for: <code>journal_helper_exited</code>") && page.contains("<code>kernel</code>: a status this console has no words for: <code>perm</code>"), "{page}");
+        assert!(
+            page.contains(
+                "<code>journal</code>: a status this console has no words for: <code>journal_helper_exited</code>"
+            ) && page.contains("<code>kernel</code>: a status this console has no words for: <code>perm</code>"),
+            "{page}"
+        );
         assert!(page.contains("1 source(s) left out of the report, which may include failing ones"));
         // A latched fault on a silent sensor is a fault ("Yes"), never history; the silence is
         // what makes it trouble, not the latch.
@@ -2134,7 +2298,9 @@ mod tests {
             assert!(!page.contains("The site file names no sensor."));
         }
         // A failed read keeps the silence limit and says why; the device rows are unknown.
-        let page = page_with(serde_json::json!({"agent_devices": {"silent_after_seconds": 900, "health_error": "agent_store_busy"}}));
+        let page = page_with(
+            serde_json::json!({"agent_devices": {"silent_after_seconds": 900, "health_error": "agent_store_busy"}}),
+        );
         assert!(page.contains("The device report could not be read."));
         assert!(page.contains("agent_store_busy"));
         assert!(page.contains("Not available."));
@@ -2217,8 +2383,12 @@ mod tests {
         // its conditions are met.
         assert!(page.contains("Not being counted towards going live: it is switched off, or already switched on."));
         assert!(page.contains("It needs no disputed decisions: 2 were disputed."));
-        assert!(page.contains("<span class=\"status tone-ok\"><span class=\"mark mark-ok\" aria-hidden=\"true\"></span>None</span>"));
-        assert!(page.contains("<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>2</span>"));
+        assert!(page.contains(
+            "<span class=\"status tone-ok\"><span class=\"mark mark-ok\" aria-hidden=\"true\"></span>None</span>"
+        ));
+        assert!(page.contains(
+            "<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>2</span>"
+        ));
         assert!(page.contains("with none disputed</p>") || page.contains("with none disputed."));
     }
 
@@ -2239,7 +2409,10 @@ mod tests {
                 "days_needed": 3, "would_close_needed": 4}},
         }}}));
         assert!(page.contains("<h3>How far each way is from being switched on</h3>"));
-        assert!(page.contains("<td data-label=\"Days in trial\">1 of 4 days</td>") && page.contains("<td data-label=\"Would-close decisions\">1 of 5 would-close decisions</td>"));
+        assert!(
+            page.contains("<td data-label=\"Days in trial\">1 of 4 days</td>")
+                && page.contains("<td data-label=\"Would-close decisions\">1 of 5 would-close decisions</td>")
+        );
         assert!(page.contains("<td data-label=\"What is still missing\">Not available.</td>"));
         assert!(page.contains("Needs 3 more days and 4 more decisions with none disputed."));
 
@@ -2342,7 +2515,9 @@ mod tests {
         assert!(page.contains("<dt>Ordinary parts are kept for</dt><dd>90 days</dd>"));
         assert!(page.contains("<dt>Failures in a row</dt><dd>0</dd>"));
         // The archive against its limit, at 50%: a plain number and no warning tone.
-        assert!(page.contains("<span class=\"stat-value\"><span class=\"mark mark-ok\" aria-hidden=\"true\"></span>50%</span>"));
+        assert!(page.contains(
+            "<span class=\"stat-value\"><span class=\"mark mark-ok\" aria-hidden=\"true\"></span>50%</span>"
+        ));
         assert!(page.contains("4.0 KiB of 8.0 KiB"));
         assert!(page.contains("<div class=\"stat tone-ok\">"));
         assert!(page.contains("Sealed"));
@@ -2352,7 +2527,10 @@ mod tests {
     #[test]
     fn a_filling_archive_warns_from_eighty_percent() {
         let page = ageing_page(ageing(serde_json::json!({"archive_fill": 0.83, "archive_state": "filling"})));
-        assert!(page.contains("<div class=\"stat tone-warn\">") && page.contains("><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>83%</span>"));
+        assert!(
+            page.contains("<div class=\"stat tone-warn\">")
+                && page.contains("><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>83%</span>")
+        );
         assert!(page.contains("The sealed archive is over 80% full."));
         // At 100% ageing has stopped, and the page says what follows.
         let page = ageing_page(ageing(serde_json::json!({
@@ -2369,7 +2547,9 @@ mod tests {
             "expiry_wait_reason": "no_recent_agent_time", "expiry_waits": 4,
             "failures_in_a_row": 3, "last_error": "manager_io_failure", "state": "error",
         })));
-        assert!(page.contains("<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>Yes</span>"));
+        assert!(page.contains(
+            "<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>Yes</span>"
+        ));
         assert!(page.contains("no_recent_agent_time") && page.contains("waited 4 time(s)"));
         assert!(page.contains("<dt>Failures in a row</dt><dd>3</dd>"));
         assert!(page.contains("manager_io_failure"));
@@ -2469,7 +2649,9 @@ mod tests {
         let warned = overview_of(serde_json::json!({"mode": "on", "announcements": {"mismatch": 2}}));
         assert!(warned.contains("<dt>Changes that did not match</dt><dd><span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>2</span></dd>"));
         let quiet = overview_of(serde_json::json!({"mode": "on", "announcements": {"mismatch": 0}}));
-        assert!(!quiet.contains("<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>0</span>"));
+        assert!(!quiet.contains(
+            "<span class=\"status tone-warn\"><span class=\"mark mark-warn\" aria-hidden=\"true\"></span>0</span>"
+        ));
     }
 
     #[test]
@@ -2498,11 +2680,29 @@ mod tests {
     /// a device id longer than the 12 characters shown can be read whole in its cell's fold.
     #[test]
     fn the_device_table_is_wrapped_scoped_and_a_long_id_reads_whole() {
-        let device = |id: &str| LiveDevice { device: id.to_owned(), epoch: 2, last_sequence: 1, last_seen: Some(940.0), stored: 7, sequence_gaps: 0 };
-        let page = render_source(&report(LiveReading::Available(vec![device(&"ab".repeat(32)), device("short")])), 1000.0).into_string();
-        assert!(page.contains("<div class=\"source-devices\"><table class=\"stack\"><thead><tr><th scope=\"col\">Device</th>"), "{page}");
+        let device = |id: &str| LiveDevice {
+            device: id.to_owned(),
+            epoch: 2,
+            last_sequence: 1,
+            last_seen: Some(940.0),
+            stored: 7,
+            sequence_gaps: 0,
+        };
+        let page =
+            render_source(&report(LiveReading::Available(vec![device(&"ab".repeat(32)), device("short")])), 1000.0)
+                .into_string();
+        assert!(
+            page.contains(
+                "<div class=\"source-devices\"><table class=\"stack\"><thead><tr><th scope=\"col\">Device</th>"
+            ),
+            "{page}"
+        );
         assert_eq!(page.matches("<th scope=\"col\">").count(), 6);
-        let long = format!("<td title=\"{0}\" data-label=\"Device\"><code>{1}</code><details class=\"fold device-ref\"><summary>Full device ID</summary><div class=\"fold-body\"><code>{0}</code></div></details></td>", "ab".repeat(32), "ab".repeat(6));
+        let long = format!(
+            "<td title=\"{0}\" data-label=\"Device\"><code>{1}</code><details class=\"fold device-ref\"><summary>Full device ID</summary><div class=\"fold-body\"><code>{0}</code></div></details></td>",
+            "ab".repeat(32),
+            "ab".repeat(6)
+        );
         assert!(page.contains(&long), "{page}");
         assert!(page.contains("<td title=\"short\" data-label=\"Device\"><code>short</code></td>"), "{page}");
     }

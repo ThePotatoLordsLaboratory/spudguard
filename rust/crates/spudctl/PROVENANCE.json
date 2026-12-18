@@ -1209,6 +1209,145 @@
       "writer_model_basis": "recorded by the task that wrote the file",
       "exposure": "not recorded",
       "attestation": "not recorded"
+    },
+    {
+      "path": "src/update/mod.rs",
+      "adoption_ids": [],
+      "origin": "original design (no adoption recorded)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 48: signed self-update and opt-in auto-update in spudctl",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "1269f3512096289bef1c271921114e2ff5176c22",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "src/update/verify.rs",
+      "adoption_ids": [],
+      "origin": "original design (no adoption recorded)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [
+        "OpenSSH SSHSIG",
+        "POSIX.1-1988 USTAR",
+        "SemVer 2.0.0"
+      ],
+      "task": {
+        "name": "Wave 48: signed self-update and opt-in auto-update in spudctl",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "1269f3512096289bef1c271921114e2ff5176c22",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "src/update/fetch.rs",
+      "adoption_ids": [],
+      "origin": "original design (no adoption recorded)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [
+        "RFC 9110"
+      ],
+      "task": {
+        "name": "Wave 48: signed self-update and opt-in auto-update in spudctl",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "1269f3512096289bef1c271921114e2ff5176c22",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "src/update/apply.rs",
+      "adoption_ids": [],
+      "origin": "original design (no adoption recorded)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 48: signed self-update and opt-in auto-update in spudctl",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "1269f3512096289bef1c271921114e2ff5176c22",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "src/case_bundle.rs",
+      "adoption_ids": [],
+      "origin": "no adoption recorded (treated as original design)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 54: portable SHA-256-verified POSIX USTAR case bundle export and offline verifier",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "96e66d54",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "src/rules_test.rs",
+      "adoption_ids": [],
+      "origin": "no adoption recorded (treated as original design)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 54: read-only rule fixture dry-run tester and AI agent pre-action hook CLI",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "96e66d54",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
+    },
+    {
+      "path": "tests/wave56_e2e.rs",
+      "adoption_ids": [],
+      "origin": "no adoption recorded (treated as original design)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 56: compiled-binary E2E and cross-crate posture round-trip integration tests",
+        "basis": "named in the task brief given to the writing session"
+      },
+      "commit": "6f7aa148",
+      "commit_date": "2026-12-17",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Neon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
     }
   ]
 }

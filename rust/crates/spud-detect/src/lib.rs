@@ -26,6 +26,7 @@ pub mod agentic;
 pub mod canary;
 pub mod chain;
 pub mod routine;
+pub mod shell_ast;
 pub mod site;
 pub use engine::*;
 pub use corpus::baseline_rules;

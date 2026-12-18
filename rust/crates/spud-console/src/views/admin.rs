@@ -13,7 +13,9 @@ use crate::admin::{AdminSettings, AdminState, Receipt, SSH_NAMESPACE};
 use crate::changes::{Asked, LINE1_GUARD, MODELS_PAUSED, PLAYBOOKS, value_words};
 use crate::live::LiveReading;
 use crate::logic::{Tone, format_time};
-use crate::model_control::{ENDPOINT_CHARS, Last, MODEL_CHARS, ModelControl, NOT_SUPPLIED, Selection, Slot, SlotNow, Switch, endpoint_words};
+use crate::model_control::{
+    ENDPOINT_CHARS, Last, MODEL_CHARS, ModelControl, NOT_SUPPLIED, Selection, Slot, SlotNow, Switch, endpoint_words,
+};
 
 /// Where the unlock card is.
 pub const ADMIN_ANCHOR: &str = "/settings#admin-access";
@@ -295,8 +297,15 @@ pub const STAYS_ON: &str = "Stays on until you lock it (or sign out).";
 
 fn unlocked_part(p: &AdminPage<'_>, state: &AdminState, draw: Draw<'_>) -> Markup {
     html! {
-        @if state.unlocked.is_some() {
+        @if let Some(u) = &state.unlocked {
             p.admin-on { (badge(Tone::Ok, "Admin unlocked")) " " span.admin-stays { (STAYS_ON) } }
+            @if p.settings.require_hardware_key_for_live_quarantine {
+                @if u.is_hardware_backed() {
+                    p.small { (line_mark(Tone::Ok)) "Hardware security key or passkey verified: Live quarantine controls are allowed." }
+                } @else {
+                    (notice(Tone::Warn, "Hardware key required for Live quarantine.", "You unlocked without a hardware security key or passkey. Lock Admin Mode and unlock again with your YubiKey, passkey, or hardware SSH key before switching Quarantine to Live, editing the allowlist, releasing a lease, or undoing a repair."))
+                }
+            }
             @if p.home == Home::Settings { p { a href=(MODELS_ANCHOR) { "Change the models" } " · " a href=(super::settings::MODE_ANCHOR) { "Trial or live" } "." } }
         }
         (draw.post("/settings/lock", html! { (p.back(draw)) (draw.button("Lock admin settings now")) }))
@@ -308,6 +317,9 @@ fn locked_part(p: &AdminPage<'_>, state: &AdminState, draw: Draw<'_>) -> Markup 
     let s = p.settings;
     html! {
         p { (badge(Tone::Info, "Locked")) "." }
+        @if s.require_hardware_key_for_live_quarantine {
+            p.small { (line_mark(Tone::Info)) "Hardware-key policy on: switching Quarantine to Live, editing the allowlist, or releasing a lease requires unlocking with a YubiKey, passkey, or hardware SSH key." }
+        }
         @if let Some(until) = state.locked_until {
             (notice(Tone::Warn, "Too many wrong answers.", &format!("Nobody can unlock until {} ({}).", clock(until), left(until, p.now))))
         } @else {
@@ -329,6 +341,19 @@ fn locked_part(p: &AdminPage<'_>, state: &AdminState, draw: Draw<'_>) -> Markup 
                     (draw.field(&Field { id: "admin-key", name: "key", label: "Admin key", kind: "password", value: None, max: crate::admin::MAX_KEY_BYTES, required: true, keys: None, help: "" }))
                     (draw.button("Unlock with the key"))
                 }))
+            }
+            @if s.passkeys_file.is_some() {
+                h3 { "Passkey or hardware security key" }
+                p.case-help { "Tap your YubiKey (USB or NFC) or approve a FaceID / TouchID passkey on the dedicated passkey ceremony page." }
+                @if let Draw::Form(_) = draw {
+                    @let href = match p.home {
+                        Home::Settings => "/settings/passkey",
+                        Home::Models => "/settings/passkey?back=models",
+                    };
+                    p { a.button href=(href) { "Unlock with passkey or security key" } }
+                } @else {
+                    (draw.button("Unlock with passkey or security key"))
+                }
             }
             @if s.ssh_keys_file.is_some() { (ssh_part(p, state, draw)) }
         }
@@ -380,7 +405,8 @@ fn plain(text: &str, max: usize) -> String {
 /// Where a "Calls an hour" form on the AI and models page comes back to.
 pub const LIMIT_NEXT: &str = "/models";
 /// Why the number is there, said under each "Calls an hour" form.
-pub const LIMIT_HELP: &str = "Optional guardrail against runaway API bills or GPU overload \u{2014} raise up to 3,600/hr or lower anytime.";
+pub const LIMIT_HELP: &str =
+    "Optional guardrail against runaway API bills or GPU overload \u{2014} raise up to 3,600/hr or lower anytime.";
 
 /// A line's "Calls an hour" form on the AI and models page: drawn only for a fresh sign-in on a
 /// console that takes changes, for a line whose hourly budget the manager takes now. It is the
@@ -452,7 +478,8 @@ fn hour_limit_form(l: &HourLimit, asked: Option<&[Asked]>) -> Markup {
     let field = format!("{}-per-hour", l.slot.id());
     let help = format!("{field}-help");
     let value = l.current.parse::<u32>().map_or(l.hi, |n| n.clamp(l.lo, l.hi));
-    let waiting = asked.and_then(|list| list.iter().find(|a| a.setting == setting && l.last.as_ref().is_none_or(|x| a.seq > x.seq)));
+    let waiting = asked
+        .and_then(|list| list.iter().find(|a| a.setting == setting && l.last.as_ref().is_none_or(|x| a.seq > x.seq)));
     let line = line_number(l.slot);
     html! {
         form.hour-limit method="post" action="/settings/change" autocomplete="off" {
@@ -489,7 +516,8 @@ fn hour_limit_form(l: &HourLimit, asked: Option<&[Asked]>) -> Markup {
 }
 
 fn outcome(setting: &str, last: Option<&Last>, asked: Option<&[Asked]>) -> Markup {
-    let waiting = asked.and_then(|list| list.iter().find(|a| a.setting == setting && last.is_none_or(|l| a.seq > l.seq)));
+    let waiting =
+        asked.and_then(|list| list.iter().find(|a| a.setting == setting && last.is_none_or(|l| a.seq > l.seq)));
     html! {
         @if let Some(l) = last {
             @let tone = if l.outcome == "applied" { Tone::Ok } else if l.outcome == "checking" { Tone::Info } else { Tone::Warn };
@@ -527,7 +555,9 @@ pub fn model_controls(p: &AdminPage<'_>) -> Markup {
         LiveReading::Unavailable(NOT_SUPPLIED) => {
             return html! { div.model-control id="model-control" { p { (line_mark(Tone::Unknown)) "This manager does not say which models the console may choose, so none can be chosen here." } } };
         }
-        _ => return html! { div.model-control id="model-control" { p { (line_mark(Tone::Unknown)) "What the manager lets this console choose could not be read just now." } } },
+        _ => {
+            return html! { div.model-control id="model-control" { p { (line_mark(Tone::Unknown)) "What the manager lets this console choose could not be read just now." } } };
+        }
     };
     let draw = p.unlocked();
     html! {
@@ -552,7 +582,15 @@ pub fn model_controls(p: &AdminPage<'_>) -> Markup {
     }
 }
 
-fn layer(p: &AdminPage<'_>, control: &ModelControl, setting: &str, s: &Switch, draw: Option<Draw<'_>>, name: &str, what: &str) -> Markup {
+fn layer(
+    p: &AdminPage<'_>,
+    control: &ModelControl,
+    setting: &str,
+    s: &Switch,
+    draw: Option<Draw<'_>>,
+    name: &str,
+    what: &str,
+) -> Markup {
     html! {
         div.ai-layer {
             p { strong { (name) } ": " @if s.on { (badge(Tone::Ok, "On")) } @else { (badge(Tone::Info, "Off")) } ". " (what) }
@@ -665,7 +703,13 @@ fn oauth_account_fold(home: Home, control: &ModelControl, s: &SlotNow, current: 
     }
 }
 
-fn slot_forms(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, receipt: Option<&Receipt>, draw: Draw<'_>) -> Markup {
+fn slot_forms(
+    p: &AdminPage<'_>,
+    control: &ModelControl,
+    s: &SlotNow,
+    receipt: Option<&Receipt>,
+    draw: Draw<'_>,
+) -> Markup {
     let id = s.slot.id();
     let current = Selection::parse(&s.selection).unwrap_or_default();
     let profiles: Vec<_> = control.profiles.iter().filter(|x| x.slots.contains(&s.slot)).collect();
@@ -768,8 +812,12 @@ pub fn unlock_bar(p: &AdminPage<'_>) -> Markup {
 fn control_of<'a>(p: &AdminPage<'a>) -> Result<&'a ModelControl, Markup> {
     match p.control {
         LiveReading::Available(c) => Ok(c),
-        LiveReading::Unavailable(NOT_SUPPLIED) => Err(html! { p { (line_mark(Tone::Unknown)) "This manager does not say which models the console may choose, so none can be chosen here." } }),
-        _ => Err(html! { p { (line_mark(Tone::Unknown)) "What the manager lets this console choose could not be read just now." } }),
+        LiveReading::Unavailable(NOT_SUPPLIED) => Err(
+            html! { p { (line_mark(Tone::Unknown)) "This manager does not say which models the console may choose, so none can be chosen here." } },
+        ),
+        _ => Err(
+            html! { p { (line_mark(Tone::Unknown)) "What the manager lets this console choose could not be read just now." } },
+        ),
     }
 }
 
@@ -797,7 +845,13 @@ pub fn model_lines(p: &AdminPage<'_>, limits: &[HourLimit]) -> Markup {
     }
 }
 
-fn line_part(p: &AdminPage<'_>, control: &ModelControl, s: &SlotNow, draw: Option<Draw<'_>>, limit: Option<&HourLimit>) -> Markup {
+fn line_part(
+    p: &AdminPage<'_>,
+    control: &ModelControl,
+    s: &SlotNow,
+    draw: Option<Draw<'_>>,
+    limit: Option<&HourLimit>,
+) -> Markup {
     let id = s.slot.id();
     let receipt = p.state().and_then(|st| st.receipts.iter().find(|r| r.slot == s.slot));
     let current = Selection::parse(&s.selection).unwrap_or_default();
@@ -962,13 +1016,15 @@ pub enum AdminRefusal {
     ModesOff,
     /// Live alarms need the phone service, which this manager was not started with.
     NoPhone,
+    /// `require_hardware_key_for_live_quarantine` is on, so a password or TOTP unlock is refused.
+    HardwareKeyRequired,
 }
 
 impl AdminRefusal {
     /// The HTTP status.
     pub const fn status(self) -> u16 {
         match self {
-            AdminRefusal::Locked | AdminRefusal::Wrong => 403,
+            AdminRefusal::Locked | AdminRefusal::Wrong | AdminRefusal::HardwareKeyRequired => 403,
             AdminRefusal::LockedOut | AdminRefusal::TooSoon => 429,
             AdminRefusal::NotTaken | AdminRefusal::ModesOff | AdminRefusal::NoPhone => 409,
             AdminRefusal::BadModel | AdminRefusal::Same => 400,
@@ -981,20 +1037,133 @@ impl AdminRefusal {
 pub fn refusal(r: AdminRefusal) -> Markup {
     let (tone, title, body) = match r {
         AdminRefusal::Locked => (Tone::Warn, "Admin settings are locked.", "Unlock them first. Nothing was asked."),
-        AdminRefusal::Wrong => (Tone::Bad, "That was not accepted.", "It was wrong, used already, or too old. Five wrong answers lock it for 15 minutes."),
-        AdminRefusal::LockedOut => (Tone::Warn, "Too many wrong answers.", "Nobody can unlock for 15 minutes. Nothing was checked."),
-        AdminRefusal::Files => (Tone::Unknown, "This could not be checked.", "A file the console checks against could not be used. Each must be owner-only, in an owner-only folder."),
-        AdminRefusal::NotTaken => (Tone::Info, "The manager does not take this change.", "Its site file leaves it off, or has nothing it would change. Nothing was asked."),
-        AdminRefusal::BadModel => (Tone::Bad, "That model cannot be used.", "Its address, its name or its key is not one the console takes. A key goes only over HTTPS, or to this machine itself. Nothing was asked."),
+        AdminRefusal::Wrong => (
+            Tone::Bad,
+            "That was not accepted.",
+            "It was wrong, used already, or too old. Five wrong answers lock it for 15 minutes.",
+        ),
+        AdminRefusal::LockedOut => {
+            (Tone::Warn, "Too many wrong answers.", "Nobody can unlock for 15 minutes. Nothing was checked.")
+        }
+        AdminRefusal::Files => (
+            Tone::Unknown,
+            "This could not be checked.",
+            "A file the console checks against could not be used. Each must be owner-only, in an owner-only folder.",
+        ),
+        AdminRefusal::NotTaken => (
+            Tone::Info,
+            "The manager does not take this change.",
+            "Its site file leaves it off, or has nothing it would change. Nothing was asked.",
+        ),
+        AdminRefusal::BadModel => (
+            Tone::Bad,
+            "That model cannot be used.",
+            "Its address, its name or its key is not one the console takes. A key goes only over HTTPS, or to this machine itself. Nothing was asked.",
+        ),
         AdminRefusal::Same => (Tone::Info, "Nothing to change.", "That is what is in force already."),
-        AdminRefusal::Key => (Tone::Unknown, "The key could not be kept.", "Its folder must be owner-only, and the manager's site file must name the same one. Nothing was asked."),
-        AdminRefusal::TooSoon => (Tone::Info, "One test at a time.", "A model may be tried every five seconds, ten times a minute. Nothing was asked. Try again in a moment."),
-        AdminRefusal::ModesOff => (Tone::Info, "Trial and live cannot be switched here.", "The manager's site file does not turn on allow_mode_switches in its console_changes section. An operator turns it on there. Nothing was asked."),
-        AdminRefusal::NoPhone => (Tone::Info, "Live alarms need the phone service.", "This manager was started without a phone message service, so live alarms could reach nobody. Nothing was asked."),
+        AdminRefusal::Key => (
+            Tone::Unknown,
+            "The key could not be kept.",
+            "Its folder must be owner-only, and the manager's site file must name the same one. Nothing was asked.",
+        ),
+        AdminRefusal::TooSoon => (
+            Tone::Info,
+            "One test at a time.",
+            "A model may be tried every five seconds, ten times a minute. Nothing was asked. Try again in a moment.",
+        ),
+        AdminRefusal::ModesOff => (
+            Tone::Info,
+            "Trial and live cannot be switched here.",
+            "The manager's site file does not turn on allow_mode_switches in its console_changes section. An operator turns it on there. Nothing was asked.",
+        ),
+        AdminRefusal::NoPhone => (
+            Tone::Info,
+            "Live alarms need the phone service.",
+            "This manager was started without a phone message service, so live alarms could reach nobody. Nothing was asked.",
+        ),
+        AdminRefusal::HardwareKeyRequired => (
+            Tone::Warn,
+            "A security key or passkey unlock is required.",
+            "Lock admin settings and unlock again with your WebAuthn passkey, YubiKey, or hardware SSH key before changing live quarantine settings, releasing a lease, or undoing a repair.",
+        ),
     };
     html! {
         (notice(tone, title, body))
         p.fine { a href=(ADMIN_ANCHOR) { "Back to admin settings" } }
+    }
+}
+
+/// Isolated WebAuthn passkey & FIDO2 hardware-key ceremony page (`/settings/passkey`).
+/// Only rendered when `admin_passkeys_file` is configured; the single page that loads
+/// `/static/passkey.js` under `webauthn::PASSKEY_CSP`.
+/// When `keys` is empty (first-time setup before `admin_passkeys_file` exists), renders in
+/// registration-only mode so the operator can enroll their very first key without a 503 deadlock.
+pub fn passkey_ceremony_page(
+    csrf: &str,
+    rp_id: &str,
+    challenge_b64url: &str,
+    cred_ids_csv: &str,
+    back: Option<&str>,
+    keys: &[(&str, &str)],
+) -> Markup {
+    let return_href = match back {
+        Some("models") => "/models#admin-access",
+        _ => ADMIN_ANCHOR,
+    };
+    let enrolled = !keys.is_empty();
+    html! {
+        section.card id="passkey-ceremony"
+            data-rp-id=(rp_id)
+            data-challenge=(challenge_b64url)
+            data-cred-ids=(cred_ids_csv)
+        {
+            @if enrolled {
+                h2 { "Unlock with a passkey or security key" }
+                p { "Tap your YubiKey (USB or NFC) or approve your phone or browser passkey. This single-use challenge expires in 5 minutes and unlocks Admin Mode for this session." }
+                p.fine {
+                    "Pinned keys: "
+                    @for (idx, (label, kind)) in keys.iter().enumerate() {
+                        @if idx > 0 { ", " }
+                        strong { (label) } " (" (kind) ")"
+                    }
+                }
+                p { button.button id="passkey-unlock-btn" type="button" { "Tap security key or passkey" } }
+                p.fine id="passkey-status" role="status" { "Waiting for your tap." }
+                form id="webauthn-unlock-form" method="post" action="/settings/unlock" {
+                    input type="hidden" name="csrf" value=(csrf);
+                    input type="hidden" name="method" value="webauthn";
+                    @if let Some(b) = back {
+                        input type="hidden" name="back" value=(b);
+                    }
+                    input type="hidden" id="wa-credential-id" name="credential_id" value="";
+                    input type="hidden" id="wa-auth-data" name="authenticator_data" value="";
+                    input type="hidden" id="wa-client-data" name="client_data_json" value="";
+                    input type="hidden" id="wa-signature" name="signature" value="";
+                }
+            } @else {
+                h2 { "Enroll your first passkey or security key" }
+                (notice(
+                    Tone::Info,
+                    "No passkey is pinned yet.",
+                    "Complete the CLI-pinned enrollment below first. Once your key is pinned on the manager, reload this page to unlock Admin Mode with it."
+                ))
+            }
+            p.fine { a href=(return_href) { "Back to admin settings" } }
+        }
+        details.fold id="passkey-register-helper" open[!enrolled] {
+            summary { "Enroll a new YubiKey or passkey (CLI-pinned)" }
+            div.fold-body {
+                p { "The browser never pins or replaces keys on its own. Mint a challenge on the manager with " code { "spudd console-admin-init --config /etc/spudguard-shadow/console.toml --passkey-challenge" } ", paste it below, tap your key, and save the JSON output to pin it over SSH." }
+                p.fine { "When pinning on the manager, pass " code { "--passkey-kind hardware_key" } " for a YubiKey/FIDO2 token or " code { "--passkey-kind synced_passkey" } " for a phone or browser passkey." }
+                label for="reg-challenge" { "Registration challenge" }
+                input id="reg-challenge" type="text" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false";
+                p { button.button id="passkey-reg-btn" type="button" { "Create registration payload" } }
+                p.fine id="reg-status" role="status" {}
+                label for="reg-output" { "Registration JSON (save to a private file on the manager and run spudd console-admin-init --passkey-register-file)" }
+                textarea id="reg-output" rows="6" readonly {}
+            }
+        }
+        script src="/static/passkey.js" defer {}
     }
 }
 
@@ -1019,16 +1188,28 @@ mod tests {
     /// be locked from it; without an unlock there is nothing to lock and no form.
     #[test]
     fn a_stale_sign_in_still_unlocked_is_offered_the_lock() {
-        let settings = AdminSettings { key_file: Some("/srv/example/admin/admin.key".into()), ..AdminSettings::default() };
+        let settings =
+            AdminSettings { key_file: Some("/srv/example/admin/admin.key".into()), ..AdminSettings::default() };
         let control = LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED);
         let page = |who| {
-            let p = AdminPage { settings: &settings, who, control: &control, asked: None, tester: false, now: 1_700_000_000.0, home: Home::Settings };
+            let p = AdminPage {
+                settings: &settings,
+                who,
+                control: &control,
+                asked: None,
+                tester: false,
+                now: 1_700_000_000.0,
+                home: Home::Settings,
+            };
             (access_card(&p).into_string(), unlock_bar(&p).into_string())
         };
         let csrf = "c".repeat(43);
         let (card, bar) = page(Who::Stale(Some(&csrf)));
         for shown in [&card, &bar] {
-            assert!(shown.contains("Your sign-in is more than 14 days old.") && shown.contains("Sign in again"), "{shown}");
+            assert!(
+                shown.contains("Your sign-in is more than 14 days old.") && shown.contains("Sign in again"),
+                "{shown}"
+            );
             assert!(shown.contains("Admin still unlocked") && shown.contains("Lock admin settings now"), "{shown}");
             assert!(shown.contains("action=\"/settings/lock\"") && shown.contains(&csrf), "{shown}");
             assert!(!shown.contains("<script") && !shown.contains("style="), "{shown}");
@@ -1045,20 +1226,35 @@ mod tests {
     /// lasted five minutes.
     #[test]
     fn the_ssh_five_minutes_are_for_the_signature_not_for_admin_mode() {
-        let settings = AdminSettings { ssh_keys_file: Some("/srv/example/admin/ssh_keys".into()), ..AdminSettings::default() };
+        let settings =
+            AdminSettings { ssh_keys_file: Some("/srv/example/admin/ssh_keys".into()), ..AdminSettings::default() };
         let control = LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED);
         let csrf = "c".repeat(43);
         let now = 1_700_000_000.0;
         let card = |state: &AdminState| {
-            let p = AdminPage { settings: &settings, who: Who::Session { csrf: &csrf, state: Some(state) }, control: &control, asked: None, tester: false, now, home: Home::Settings };
+            let p = AdminPage {
+                settings: &settings,
+                who: Who::Session { csrf: &csrf, state: Some(state) },
+                control: &control,
+                asked: None,
+                tester: false,
+                now,
+                home: Home::Settings,
+            };
             access_card(&p).into_string()
         };
         let before = card(&AdminState::default());
         assert!(before.contains("Makes a one-time text for your key to sign (paste the signature within 5 minutes). Once unlocked, Admin Mode stays on until you lock it or sign out."), "{before}");
         assert!(before.contains("Make a text to sign") && !before.contains("It is good for five minutes"), "{before}");
         let until = now as i64 + crate::admin::CHALLENGE_SECONDS;
-        let during = card(&AdminState { challenge: Some(("spudguard-admin-unlock-v1:example".into(), until)), ..AdminState::default() });
-        assert!(during.contains("This one-time text must be signed and pasted by") && during.contains("(5 minutes left)"), "{during}");
+        let during = card(&AdminState {
+            challenge: Some(("spudguard-admin-unlock-v1:example".into(), until)),
+            ..AdminState::default()
+        });
+        assert!(
+            during.contains("This one-time text must be signed and pasted by") && during.contains("(5 minutes left)"),
+            "{during}"
+        );
         assert!(during.contains(SIGNATURE_DEADLINE_ONLY) && during.contains("Unlock with the signature"), "{during}");
         for shown in [&before, &during] {
             assert!(!shown.contains("<script") && !shown.contains("style="), "{shown}");

@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.1.0 - 2026-12-17
+
+Minor feature and hardening release adding signed self-update with opt-in auto-update, browser WebAuthn passkey Admin Mode unlock with inline SVG QR pairing, multi-host network sensor correlation and flow/wire anomaly detection, shell AST and AI-agent harness inspection tools, portable offline case bundles, expanded 14-binary release bundles, and quarantine/storage/mobile-console hardening.
+
+### Signed self-update and opt-in auto-update
+
+- **Signed self-update CLI (`spudctl update`):** Adds `check`, `verify`, `download`, `apply` (`--plan` dry-run by default; `--apply` atomic swap), `status`, and `render-units`. Verifies GitHub Release tags, checks `SHA256SUMS.sig` in-process with Ed25519 `SSHSIG` against the pinned `spudguard-release` key, verifies tarball and per-binary `RELEASE_MANIFEST-*.json` SHA-256 digests, extracts POSIX USTAR archives in pure Rust, runs `spudd rehearse-upgrade`, refuses downgrades and cross-destination/symlink swaps, binds pre-swap backup digests, and rolls back automatically on swap or post-restart health-check failure while keeping clean rollbacks distinct from incomplete recoveries.
+- **Opt-in auto-update and `/updates` console page:** Auto-update stays **Off (manual updates only)** by default, with hardened `0700` status directory permissions and cross-user lock ownership checks. `spud-console` adds a read-only `/updates` status page showing installed vs latest release, auto-update policy state, update history, and operator CLI guidance.
+- **Expanded 14-binary release bundles:** Release tarballs now bundle `spud-network-summary`, `spud-rootwatch`, `spud-dns-fetch`, and `sg-notify` alongside the core manager, gateway, console, sensor, flow, netsensor, feeds, CLI, and `spud-execd` programs.
+
+### Passkeys, hardware-key guards and zero-JS QR pairing
+
+- **Browser WebAuthn ES256 Admin Mode unlock (`spud-console`, `spudd`):** Adds `admin_passkeys_file`, an isolated `/settings/passkey` ceremony page, canonical 32-byte base64url challenge round-trip verification, monotonic `signCount` rollback protection, and `spudd console-admin-init --passkey-challenge` / `--passkey-register-file` CLI pinning.
+- **Live-quarantine hardware-key guard:** Opt-in `require_hardware_key_for_live_quarantine = true` requires a WebAuthn passkey or touched `sk-` hardware SSH key before switching quarantine to Live mode, editing the host allowlist, or releasing a quarantine.
+- **Inline zero-JS SVG QR codes:** Renders offline SVG QR codes directly in the console for **Settings → Pair another phone (QR)** (sign-in URL only) and **Machines → Sensor gateway QR** (non-secret setup metadata), with no external scripts or third-party assets.
+
+### Network visibility, detection and response planning
+
+- **VLAN capture and offline IP intelligence (`spud-sys`, `spud-netsensor`, `spudd`):** Hardens Linux `AF_PACKET` VLAN/QinQ capture with `PACKET_AUXDATA` and `SO_TIMESTAMPNS` so hardware-stripped 802.1Q frames are preserved instead of dropped, wires bidirectional IPv4/IPv6 `IpIndex` offline threat-list matching into live/shadow intake, and preserves multi-list intelligence keys cleanly.
+- **Multi-host network sensors and cross-source chains (`spudd`, `spud-flow`, `spud-console`):** Adds `[[feeds.netsensors]]` multi-host health and per-sensor counters (`net_agent_counters`), distinct per-sensor `/source` headings, top-of-Brief `network_sensor` gap warnings, opt-in wire anomaly alerts and unannounced gateway/DNS drift promotion, `FlowSite` hardening, `spud-flow` DoH/DoT/rogue-DNS and C2 beaconing detectors, and cross-source `net_conn`/flow intrusion chain admission in the live shadow manager.
+- **Shell pipeline AST and firewall log parsers (`spud-detect`, `spud-feeds`):** Adds a bounded POSIX shell pipeline AST analyzer (`spud-detect::shell_ast`) for obfuscated pipelines and reverse-shell patterns, multi-vendor firewall log parsers (`spud-feeds::firewall_log` for OPNsense/pfSense `filterlog`, MikroTik, and Linux `nftables`/`iptables`), and coded rule names across console views.
+- **Timed gateway blocks and DNS RPZ planners (`spud-response`):** Adds fail-closed timed external IP blocklist planning (`gateway_block`, protecting RFC 1918/ULA ranges with `nft` `auto-merge`) and DNS RPZ / `dnsmasq` sinkhole generation (`rpz`) with subdomain bounds.
+
+### Operator investigation, rule testing and AI-agent harness tools
+
+- **Portable offline case bundles (`spudctl case-bundle build|verify`):** Builds and verifies read-only, SHA-256-checked POSIX USTAR forensic bundles from manager state and up to 4,096 Black Box segments with anchor reservation and secret redaction.
+- **Rule dry-run and AI-agent harness tools (`spudctl rules-test`, `spudctl agent-hook eval|scan`, `spud-agent::agent_harness`):** Adds read-only fixture replay for scenario and custom rule packs plus an AI-agent harness pre-action evaluator and NDJSON transcript scanner (monitor-only by default, opt-in `--enforce` blocking, cross-step sequence detection).
+
+### Quarantine safety, storage reliability and console polish
+
+- **Quarantine state and driver hardening (`spudd`, `spud-execd`):** Tracks pre-confirmation `LeaseState::Quarantined` reconciliation (`pending_reconciliation`), uses conditional atomic transitions (`Repairing -> AwaitingRelease`) on repair timeouts, hardens OpenWrt SSH timed `nftables`, alias, UniFi, and escape-hatch safety checks, and surfaces active lease badges and provider capabilities on **Machines**.
+- **Storage, folding and mobile UX (`spud-store`, `spud-ingest`, `spudd`, `spud-console`):** Hardens SQLite WAL close/`-shm` tracking, surfaces exact `rehearse` failure causes, adds read-only sudo diagnostic folding, resumes archived phone-review migration (`v2`), aligns all-off Settings defaults, and improves mobile layout readability.
+
+### Library-only additions (unit-tested, not yet wired as live collectors)
+
+- **`spud-netsensor`:** Privacy-safe TLS JA4 and TLS 1.2 certificate-flag extraction, QUIC Initial packet parser (`quic`), and passive L2 anomaly detector (`l2_anomaly` for ARP spoofing, rogue DHCP, and rogue IPv6 RA).
+- **`spud-agent`:** `/proc/net/arp` MAC-flip monitor (`arp_watch`) with bounded 1,024-flip retry queue and preserved observation timestamps.
+- **`spud-feeds`:** Loopback-only, secret-redacting OTLP/HTTP JSON log parser (`otlp`).
+- **Posture listener export:** `net_conn` → `posture_pack` listener export helpers.
+
 ## 1.0.2 - 2026-12-15
 
 Maintenance and hardening release adding the first-class forced-command SSH repair-door helper, Linux `nftables` quarantine kernel hardening, offline operator evidence producers, feed noise reductions and read-only console operator guides.

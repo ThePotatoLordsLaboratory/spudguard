@@ -77,7 +77,7 @@ impl Origin {
     pub fn holds(self, input: &str) -> bool {
         match self {
             Origin::Sensors => input == "agents",
-            Origin::Network => matches!(input, "unifi" | "truenas" | "flow"),
+            Origin::Network => matches!(input, "unifi" | "truenas" | "flow" | "netsensor" | "gateway_settings" | "dns_counters"),
             Origin::Imported => input == "alerts",
         }
     }

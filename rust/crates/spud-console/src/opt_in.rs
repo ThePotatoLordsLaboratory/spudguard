@@ -30,8 +30,8 @@ use crate::logic::Tone;
 use crate::views::approval_helper::{self, Known, Standing};
 use crate::views::{card, notice};
 use crate::{
-    action_readiness, ai_budget, backup_posture, compat, custody_audit, integration_inventory, notification_backlog, posture_pack,
-    printable_export, recovery_checklist, release_onboarding,
+    action_readiness, ai_budget, backup_posture, compat, custody_audit, integration_inventory, notification_backlog,
+    posture_pack, printable_export, recovery_checklist, release_onboarding, update_status,
 };
 
 /// A recorded file older than this is said to be stale.
@@ -43,7 +43,10 @@ pub const FUTURE_SKEW_SECONDS: u64 = 300;
 pub const MAX_PAGE_BYTES: usize = 640 * 1024;
 
 const _: () = assert!(
-    MAX_PAGE_BYTES >= compat::MAX_COMPAT_HTML_BYTES + crate::views::release_onboarding::MAX_RELEASE_ONBOARDING_HTML_BYTES + 64 * 1024
+    MAX_PAGE_BYTES
+        >= compat::MAX_COMPAT_HTML_BYTES
+            + crate::views::release_onboarding::MAX_RELEASE_ONBOARDING_HTML_BYTES
+            + 64 * 1024
 );
 
 /// One opt-in page.
@@ -67,11 +70,13 @@ pub enum OptInPage {
     Posture,
     /// Whether the stored cases are whole, which are incomplete, and what was not checked.
     Custody,
+    /// Installed version, latest signed release, signing key pin, and opt-in auto-update status.
+    Updates,
 }
 
 impl OptInPage {
     /// Every page, in the order Today links to them.
-    pub const ALL: [OptInPage; 9] = [
+    pub const ALL: [OptInPage; 10] = [
         OptInPage::ReleaseImpact,
         OptInPage::Integrations,
         OptInPage::AiBudget,
@@ -81,6 +86,7 @@ impl OptInPage {
         OptInPage::BackupPosture,
         OptInPage::Posture,
         OptInPage::Custody,
+        OptInPage::Updates,
     ];
 
     /// Its address.
@@ -95,6 +101,7 @@ impl OptInPage {
             OptInPage::BackupPosture => "/backups/posture",
             OptInPage::Posture => "/posture",
             OptInPage::Custody => "/custody",
+            OptInPage::Updates => "/updates",
         }
     }
 
@@ -110,36 +117,51 @@ impl OptInPage {
             OptInPage::BackupPosture => backup_posture::TITLE,
             OptInPage::Posture => posture_pack::TITLE,
             OptInPage::Custody => custody_audit::TITLE,
+            OptInPage::Updates => update_status::TITLE,
         }
     }
 
     /// What it shows, in a sentence.
     pub const fn sentence(self) -> &'static str {
         match self {
-            OptInPage::ReleaseImpact => "What a release changes and what each machine still needs, from recorded receipts.",
+            OptInPage::ReleaseImpact => {
+                "What a release changes and what each machine still needs, from recorded receipts."
+            }
             OptInPage::Integrations => "The sources you selected, their owners and what each may do.",
             OptInPage::AiBudget => "What the models were shown, what they used and what they cannot tell.",
             OptInPage::PrintableReport => "A sanitized document to print or save as PDF.",
             OptInPage::NotificationBacklog => "Where each notification stands, and whether a phone confirmed it.",
             OptInPage::Readiness => "Whether an action may be put to you, and whether an incident is over.",
-            OptInPage::BackupPosture => "What your backups are shown to be, and whether whoever takes a machine takes its backups too.",
+            OptInPage::BackupPosture => {
+                "What your backups are shown to be, and whether whoever takes a machine takes its backups too."
+            }
             OptInPage::Posture => "Where a host differs from what you declared about it.",
-            OptInPage::Custody => "Whether your stored cases are whole, which are incomplete, and what was not checked.",
+            OptInPage::Custody => {
+                "Whether your stored cases are whole, which are incomplete, and what was not checked."
+            }
+            OptInPage::Updates => {
+                "Installed version, latest reported release, configured signing key, and auto-update policy."
+            }
         }
     }
 
     /// Whether it is on: the file it reads is configured.
     pub fn enabled(self, config: &Config) -> bool {
         match self {
-            OptInPage::ReleaseImpact => config.release_compat_manifest.is_some() || config.release_onboarding_input.is_some(),
+            OptInPage::ReleaseImpact => {
+                config.release_compat_manifest.is_some() || config.release_onboarding_input.is_some()
+            }
             OptInPage::Integrations => config.integration_inventory.is_some(),
             OptInPage::AiBudget => config.ai_budget_summary.is_some(),
             OptInPage::PrintableReport => config.printable_export_input.is_some(),
             OptInPage::NotificationBacklog => config.notification_backlog_input.is_some(),
-            OptInPage::Readiness => config.action_readiness_input.is_some() || config.recovery_checklist_input.is_some(),
+            OptInPage::Readiness => {
+                config.action_readiness_input.is_some() || config.recovery_checklist_input.is_some()
+            }
             OptInPage::BackupPosture => config.backup_posture_input.is_some(),
             OptInPage::Posture => config.posture_pack_input.is_some(),
             OptInPage::Custody => config.case_custody_audit_input.is_some(),
+            OptInPage::Updates => config.update_status_input.is_some(),
         }
     }
 
@@ -157,13 +179,21 @@ impl OptInPage {
         match self {
             OptInPage::ReleaseImpact => Some(release_impact(config, now)),
             OptInPage::Integrations => {
-                let read = optional_private_read(config.integration_inventory.as_deref()?, integration_inventory::MAX_INVENTORY_JSON_BYTES);
+                let read = optional_private_read(
+                    config.integration_inventory.as_deref()?,
+                    integration_inventory::MAX_INVENTORY_JSON_BYTES,
+                );
                 // Each entry's own observation is judged for age inside the panel.
                 integration_inventory::render_member(Some(&integration_inventory::member(read, now)))
             }
             OptInPage::AiBudget => {
-                let member = ai_budget::member(optional_private_read(config.ai_budget_summary.as_deref()?, ai_budget::MAX_AI_BUDGET_JSON_BYTES));
-                Some(html! { (age(&member, "summary", now)) @if let Some(m) = ai_budget::render_member(Some(&member)) { (m) } })
+                let member = ai_budget::member(optional_private_read(
+                    config.ai_budget_summary.as_deref()?,
+                    ai_budget::MAX_AI_BUDGET_JSON_BYTES,
+                ));
+                Some(
+                    html! { (age(&member, "summary", now)) @if let Some(m) = ai_budget::render_member(Some(&member)) { (m) } },
+                )
             }
             OptInPage::PrintableReport => None,
             OptInPage::NotificationBacklog => Some(backlog(config.notification_backlog_input.as_deref()?, now)),
@@ -171,6 +201,7 @@ impl OptInPage {
             OptInPage::BackupPosture => Some(backups(config.backup_posture_input.as_deref()?, now)),
             OptInPage::Posture => Some(posture(config.posture_pack_input.as_deref()?, now)),
             OptInPage::Custody => Some(custody(config.case_custody_audit_input.as_deref()?)),
+            OptInPage::Updates => Some(updates(config.update_status_input.as_deref()?, now)),
         }
     }
 }
@@ -181,9 +212,13 @@ pub fn links(config: &Config) -> Markup {
     if on.is_empty() {
         return html! {};
     }
-    card("Reports you turned on", Some("Read-only. Each shows a recorded file, not a live check."), html! {
-        ul { @for p in on { li { a href=(p.path()) { (p.title()) } ". " (p.sentence()) } } }
-    })
+    card(
+        "Reports you turned on",
+        Some("Read-only. Each shows a recorded file, not a live check."),
+        html! {
+            ul.opt-in-links { @for p in on { li { a href=(p.path()) { (p.title()) } ". " (p.sentence()) } } }
+        },
+    )
 }
 
 /// How old a recorded file says it is: current, stale, or dated in the future. Nothing when there
@@ -198,15 +233,27 @@ fn age(member: &Value, key: &str, now: f64) -> Markup {
 /// [`age`] of a file made at `made` (Unix seconds).
 fn age_of(made: u64, now: f64) -> Markup {
     if !now.is_finite() || now < 0.0 {
-        return notice(Tone::Unknown, "Age not known.", "The console's clock could not be read, so this file's age cannot be judged.");
+        return notice(
+            Tone::Unknown,
+            "Age not known.",
+            "The console's clock could not be read, so this file's age cannot be judged.",
+        );
     }
     let now = now.floor() as u64;
     if made > now.saturating_add(FUTURE_SKEW_SECONDS) {
-        notice(Tone::Unknown, "Unqualified: dated in the future.", "The file says it was made after now, so its time cannot be trusted and nothing here is taken as current.")
+        notice(
+            Tone::Unknown,
+            "Unqualified: dated in the future.",
+            "The file says it was made after now, so its time cannot be trusted and nothing here is taken as current.",
+        )
     } else if now.saturating_sub(made) > STALE_AFTER_SECONDS {
         notice(Tone::Warn, "Stale.", "The file was made more than a day ago. It may not describe what is true now.")
     } else {
-        notice(Tone::Info, "Recorded, not live.", "This is what a file says. The console did not check it against anything running.")
+        notice(
+            Tone::Info,
+            "Recorded, not live.",
+            "This is what a file says. The console did not check it against anything running.",
+        )
     }
 }
 
@@ -220,7 +267,10 @@ fn recent(made: Option<u64>, now: f64) -> bool {
 }
 
 fn release_impact(config: &Config, now: f64) -> Markup {
-    let compat = config.release_compat_manifest.as_deref().map(|path| compat::member(optional_private_read(path, compat::MAX_COMPAT_JSON_BYTES)));
+    let compat = config
+        .release_compat_manifest
+        .as_deref()
+        .map(|path| compat::member(optional_private_read(path, compat::MAX_COMPAT_JSON_BYTES)));
     html! {
         @match &compat {
             Some(member) => { (age(member, "manifest", now)) @if let Some(m) = compat::render_member(Some(member)) { (m) } }
@@ -239,10 +289,14 @@ const ONBOARDING: &str = "Change impact and onboarding";
 
 fn onboarding(path: &std::path::Path) -> Markup {
     let refused = |why: &str, code: &str| {
-        card(ONBOARDING, None, html! {
-            (notice(Tone::Unknown, "The release and onboarding document is not shown.", why))
-            p.fine { "Code: " code { (code) } ". Nothing about a change or a machine is inferred from it." }
-        })
+        card(
+            ONBOARDING,
+            None,
+            html! {
+                (notice(Tone::Unknown, "The release and onboarding document is not shown.", why))
+                p.fine { "Code: " code { (code) } ". Nothing about a change or a machine is inferred from it." }
+            },
+        )
     };
     match optional_private_read(path, release_onboarding::MAX_INPUT_BYTES) {
         Err(why @ Unavailable::Missing) => refused("The configured file is missing.", why.code()),
@@ -261,7 +315,11 @@ fn onboarding(path: &std::path::Path) -> Markup {
 type NotShown = (&'static str, &'static str);
 
 /// Read one configured file and check it.
-fn checked<T>(path: &std::path::Path, limit: usize, parse: fn(&[u8]) -> Result<T, &'static str>) -> Result<T, NotShown> {
+fn checked<T>(
+    path: &std::path::Path,
+    limit: usize,
+    parse: fn(&[u8]) -> Result<T, &'static str>,
+) -> Result<T, NotShown> {
     match optional_private_read(path, limit) {
         Ok(bytes) => parse(&bytes).map_err(|code| ("The configured file was refused.", code)),
         Err(why @ Unavailable::Missing) => Err(("The configured file is missing.", why.code())),
@@ -270,14 +328,22 @@ fn checked<T>(path: &std::path::Path, limit: usize, parse: fn(&[u8]) -> Result<T
 }
 
 fn not_shown(title: &str, what: &str, (why, code): NotShown) -> Markup {
-    card(title, None, html! {
-        (notice(Tone::Unknown, &format!("The {what} is not shown."), why))
-        p.fine { "Code: " code { (code) } ". Nothing is inferred from it." }
-    })
+    card(
+        title,
+        None,
+        html! {
+            (notice(Tone::Unknown, &format!("The {what} is not shown."), why))
+            p.fine { "Code: " code { (code) } ". Nothing is inferred from it." }
+        },
+    )
 }
 
 fn not_set_up(title: &str, what: &str) -> Markup {
-    card(title, None, notice(Tone::Unknown, "Not set up.", &format!("No {what} is configured. Nothing about it is inferred.")))
+    card(
+        title,
+        None,
+        notice(Tone::Unknown, "Not set up.", &format!("No {what} is configured. Nothing about it is inferred.")),
+    )
 }
 
 /// [`age_of`] a file that may say its writer had no clock.
@@ -297,14 +363,18 @@ fn backlog(path: &std::path::Path, now: f64) -> Markup {
 
 fn backups(path: &std::path::Path, now: f64) -> Markup {
     match checked(path, backup_posture::MAX_POSTURE_JSON_BYTES, backup_posture::parse) {
-        Ok(b) => html! { (age_or_unknown(b.evaluated_at(), now)) (backup_posture::render(&b, now, recent(b.evaluated_at(), now))) },
+        Ok(b) => {
+            html! { (age_or_unknown(b.evaluated_at(), now)) (backup_posture::render(&b, now, recent(b.evaluated_at(), now))) }
+        }
         Err(why) => not_shown(backup_posture::TITLE, "backup posture report", why),
     }
 }
 
 fn posture(path: &std::path::Path, now: f64) -> Markup {
     match checked(path, posture_pack::MAX_REPORT_JSON_BYTES, posture_pack::parse) {
-        Ok(r) => html! { (age_or_unknown(r.evaluated_at(), now)) (posture_pack::render(&r, now, recent(r.evaluated_at(), now))) },
+        Ok(r) => {
+            html! { (age_or_unknown(r.evaluated_at(), now)) (posture_pack::render(&r, now, recent(r.evaluated_at(), now))) }
+        }
         Err(why) => not_shown(posture_pack::TITLE, "host posture report", why),
     }
 }
@@ -314,6 +384,15 @@ fn custody(path: &std::path::Path) -> Markup {
     match checked(path, custody_audit::MAX_REPORT_JSON_BYTES, custody_audit::parse) {
         Ok(r) => custody_audit::render(&r),
         Err(why) => not_shown(custody_audit::TITLE, "case custody audit", why),
+    }
+}
+
+fn updates(path: &std::path::Path, now: f64) -> Markup {
+    match checked(path, update_status::MAX_UPDATE_STATUS_JSON_BYTES, update_status::parse) {
+        Ok(r) => {
+            html! { (age_or_unknown(r.checked_at(), now)) (update_status::render(&r, now, recent(r.checked_at(), now))) }
+        }
+        Err(why) => not_shown(update_status::TITLE, "update status", why),
     }
 }
 

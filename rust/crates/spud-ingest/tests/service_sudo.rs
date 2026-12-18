@@ -30,7 +30,16 @@ const CMD: &str = "/usr/bin/python3 -I -B /usr/local/lib/example/sync.py";
 
 /// Line 1 with every member given, so each test can change one.
 #[allow(clippy::too_many_arguments)]
-fn command_line(pid: u32, pad: &str, account: &str, tty: Option<&str>, cwd: &str, runas: &str, command: &str, extra: &str) -> Map {
+fn command_line(
+    pid: u32,
+    pad: &str,
+    account: &str,
+    tty: Option<&str>,
+    cwd: &str,
+    runas: &str,
+    command: &str,
+    extra: &str,
+) -> Map {
     let tty_part = tty.map(|t| format!("TTY={t} ; ")).unwrap_or_default();
     let message = format!("{pad}{account} : {tty_part}PWD={cwd} ; USER={runas} ; COMMAND={command}{extra}");
     let mut data = serde_json::json!({"srcuser": account, "dstuser": runas, "pwd": cwd, "command": command});
@@ -110,6 +119,34 @@ fn the_three_lines_of_one_run_are_routine_and_name_the_binding() {
 }
 
 #[test]
+fn sudo_eight_column_username_padding_matches_exact_width_only() {
+    // Real sudo pads the invoking username to 8 columns (`%8s`): a 6-char account gets 2 leading
+    // spaces and a 5-char account gets 3. Unpadded and legacy 4-space lines still match; any other
+    // padding width is refused.
+    let mut b6 = testing::service_binding();
+    b6.account = "opsadm".into();
+    let mut b5 = testing::service_binding();
+    b5.account = "alice".into();
+    let site = site_with(vec![b6, b5]);
+
+    for (account, good_pads, bad_pads) in [
+        ("opsadm", ["  ", "    ", ""].as_slice(), [" ", "   ", "     "].as_slice()),
+        ("alice", ["   ", "    ", ""].as_slice(), [" ", "  ", "     "].as_slice()),
+    ] {
+        for pad in good_pads {
+            let mut s = Sessions::new();
+            let rec = command_line(91, pad, account, None, "/var/lib/svc-sync", "svc-data", CMD, "");
+            assert!(run(&site, &rec, T0, &mut s).is_some(), "account={account} pad={pad:?}");
+        }
+        for pad in bad_pads {
+            let mut s = Sessions::new();
+            let rec = command_line(92, pad, account, None, "/var/lib/svc-sync", "svc-data", CMD, "");
+            assert!(run(&site, &rec, T0, &mut s).is_none(), "account={account} bad pad={pad:?}");
+        }
+    }
+}
+
+#[test]
 fn each_single_deviation_of_line_1_is_not_routine_and_remembers_nothing() {
     let site = site();
     let cases: Vec<(&str, Map)> = vec![
@@ -118,7 +155,19 @@ fn each_single_deviation_of_line_1_is_not_routine_and_remembers_nothing() {
         ("other account", command_line(7, "    ", "alice", None, "/var/lib/svc-sync", "svc-data", CMD, "")),
         ("runas", command_line(7, "    ", "svc-sync", None, "/var/lib/svc-sync", "root", CMD, "")),
         ("cwd", command_line(7, "    ", "svc-sync", None, "/var/lib/svc-syn", "svc-data", CMD, "")),
-        ("command by one character", command_line(7, "    ", "svc-sync", None, "/var/lib/svc-sync", "svc-data", &CMD.replace("sync.py", "sync.pl"), "")),
+        (
+            "command by one character",
+            command_line(
+                7,
+                "    ",
+                "svc-sync",
+                None,
+                "/var/lib/svc-sync",
+                "svc-data",
+                &CMD.replace("sync.py", "sync.pl"),
+                "",
+            ),
+        ),
         ("extra text", command_line(7, "    ", "svc-sync", None, "/var/lib/svc-sync", "svc-data", CMD, " --all")),
         ("extra member", command_line(7, "    ", "svc-sync", None, "/var/lib/svc-sync", "svc-data", CMD, " ; id")),
         ("five spaces", command_line(7, "     ", "svc-sync", None, "/var/lib/svc-sync", "svc-data", CMD, "")),
@@ -150,7 +199,10 @@ fn each_single_deviation_of_line_1_is_not_routine_and_remembers_nothing() {
     let mut r = line1(8);
     r.insert("location".into(), "auth.log".into());
     assert_eq!(run(&site, &r, T0, &mut Sessions::new()), None);
-    assert_eq!(routine::classify_sessions_binding(&site, &line1(8), "other", &Value::from(T0), &mut Sessions::new()).unwrap(), None);
+    assert_eq!(
+        routine::classify_sessions_binding(&site, &line1(8), "other", &Value::from(T0), &mut Sessions::new()).unwrap(),
+        None
+    );
 }
 
 #[test]
@@ -168,10 +220,30 @@ fn session_lines_need_a_remembered_command_line_and_the_bindings_accounts() {
         line2_with(5, "root", "svc-sync"),
         line2_with(5, "svc-data", "alice"),
         line2_with(5, "svc-data", "svc-datax"),
-        pam(5, "5501", "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=989) x", serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"})),
-        pam(5, "5501", "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=)", serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"})),
-        pam(5, "5501", "pam_unix(su:session): session opened for user svc-data(uid=990) by svc-sync(uid=989)", serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"})),
-        pam(5, "5502", "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=989)", serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"})),
+        pam(
+            5,
+            "5501",
+            "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=989) x",
+            serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"}),
+        ),
+        pam(
+            5,
+            "5501",
+            "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=)",
+            serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"}),
+        ),
+        pam(
+            5,
+            "5501",
+            "pam_unix(su:session): session opened for user svc-data(uid=990) by svc-sync(uid=989)",
+            serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"}),
+        ),
+        pam(
+            5,
+            "5502",
+            "pam_unix(sudo:session): session opened for user svc-data(uid=990) by svc-sync(uid=989)",
+            serde_json::json!({"srcuser":"svc-sync","dstuser":"svc-data"}),
+        ),
     ] {
         assert_eq!(run(&site, &bad, T0, &mut s), None);
     }
@@ -185,7 +257,12 @@ fn session_lines_need_a_remembered_command_line_and_the_bindings_accounts() {
         line3_with(5, "root"),
         line3_with(5, "svc-sync"),
         line3_with(5, "svc-datax"),
-        pam(5, "5502", "pam_unix(sudo:session): session closed for user svc-data x", serde_json::json!({"dstuser":"svc-data"})),
+        pam(
+            5,
+            "5502",
+            "pam_unix(sudo:session): session closed for user svc-data x",
+            serde_json::json!({"dstuser":"svc-data"}),
+        ),
     ] {
         assert_eq!(run(&site, &bad, T0, &mut s), None);
     }
@@ -311,13 +388,30 @@ fn a_site_without_the_kind_classifies_the_recorded_lines_as_before() {
             "full_log":format!("Nov 01 12:00:00 dns.example.test sudo[123]: {msg}")
         }))
     };
-    let open = dns_line("5501", "pam", &format!("pam_unix(sudo:session): session opened for user root(uid=0) by {}(uid=123)", dns.account), serde_json::json!({"srcuser":dns.account,"dstuser":"root"}));
-    let close = dns_line("5502", "pam", "pam_unix(sudo:session): session closed for user root", serde_json::json!({"dstuser":"root"}));
-    let sudo_line = dns_line("5402", "sudo", &format!("    {} : PWD=/ ; USER=root ; COMMAND={}", dns.account, dns.command.clone().unwrap()), serde_json::json!({"srcuser":dns.account,"dstuser":"root","pwd":"/","command":dns.command.clone().unwrap()}));
-    let runas = record(serde_json::json!({"rule":{"id":"5407","level":3}, "agent":{"id":"021","name":"nas-a.example.test"},
+    let open = dns_line(
+        "5501",
+        "pam",
+        &format!("pam_unix(sudo:session): session opened for user root(uid=0) by {}(uid=123)", dns.account),
+        serde_json::json!({"srcuser":dns.account,"dstuser":"root"}),
+    );
+    let close = dns_line(
+        "5502",
+        "pam",
+        "pam_unix(sudo:session): session closed for user root",
+        serde_json::json!({"dstuser":"root"}),
+    );
+    let sudo_line = dns_line(
+        "5402",
+        "sudo",
+        &format!("    {} : PWD=/ ; USER=root ; COMMAND={}", dns.account, dns.command.clone().unwrap()),
+        serde_json::json!({"srcuser":dns.account,"dstuser":"root","pwd":"/","command":dns.command.clone().unwrap()}),
+    );
+    let runas = record(
+        serde_json::json!({"rule":{"id":"5407","level":3}, "agent":{"id":"021","name":"nas-a.example.test"},
         "location":"journald", "predecoder":{"program_name":"sudo","timestamp":"Nov 01 14:07:08","hostname":"nas-a.example.test"},
         "decoder":{"name":"sudo"},"data":{"srcuser":"root","dstuser":testing::ADMIN,"pwd":testing::RUNAS_PWD,"command":testing::RUNAS_COMMAND},
-        "full_log":format!("Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD={} ; USER={} ; COMMAND={}", testing::RUNAS_PWD, testing::ADMIN, testing::RUNAS_COMMAND)}));
+        "full_log":format!("Nov 01 14:07:08 nas-a.example.test sudo[123]:     root : PWD={} ; USER={} ; COMMAND={}", testing::RUNAS_PWD, testing::ADMIN, testing::RUNAS_COMMAND)}),
+    );
     let sequence = [&open, &close, &sudo_line, &open, &close, &close, &runas, &line1(1), &line2(1), &line3(1)];
     let (mut a, mut b) = (Sessions::new(), Sessions::new());
     for (i, r) in sequence.iter().enumerate() {

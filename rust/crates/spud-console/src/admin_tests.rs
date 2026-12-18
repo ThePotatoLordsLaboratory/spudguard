@@ -36,7 +36,14 @@ impl Lab {
         let clock: crate::api::Clock = Arc::new(move || t.load(Ordering::SeqCst) as f64);
         let store = OperatorStore::open(&dir.path().join("operator.sqlite"), Arc::new(crate::cases::Unconfigured), None, clock).unwrap();
         let at = |name: &str| Some(dir.path().join("admin").join(name));
-        let admin = AdminSettings { key_file: at("admin.key"), totp_file: at("totp.secret"), ssh_keys_file: at("admin_keys"), model_keys_dir: at("models") };
+        let admin = AdminSettings {
+            key_file: at("admin.key"),
+            totp_file: at("totp.secret"),
+            ssh_keys_file: at("admin_keys"),
+            passkeys_file: at("passkeys.json"),
+            model_keys_dir: at("models"),
+            require_hardware_key_for_live_quarantine: false,
+        };
         keep_test_key(admin.key_file.as_deref().unwrap(), KEY).unwrap();
         put_file(admin.totp_file.as_deref().unwrap(), RFC_SECRET, false).unwrap();
         put_file(admin.ssh_keys_file.as_deref().unwrap(), ed25519().public_key().to_openssh().unwrap().as_bytes(), false).unwrap();
@@ -1148,4 +1155,62 @@ fn locking_signing_out_and_revoking_a_device_each_tell_the_manager_the_unlock_is
         let refused = ChangeInbox::open(&inbox).unwrap().record_unlocked(&c, "operator", lab.now() as f64, &auth).unwrap_err();
         assert_eq!(refused.code(), "admin_unlock_required", "{way}");
     }
+}
+
+#[test]
+fn webauthn_passkey_unlock_enforces_single_use_challenge_and_monotonic_counter() {
+    use crate::webauthn::{CredentialKind, tests::{build_assertion, build_registration_payload, test_signing_key}};
+    let mut lab = Lab::new();
+    let sk = test_signing_key(33);
+    let cred_id = b"yk-5c-nfc-01";
+    let rp_id = "console.example.test";
+    let origin = "https://console.example.test";
+    let reg_ch = crate::webauthn::mint_registration_challenge().unwrap();
+    let reg_json = build_registration_payload(&sk, cred_id, rp_id, origin, &reg_ch, 0x45);
+    let summary = add_passkey_from_registration(
+        lab.admin.passkeys_file.as_deref(),
+        &reg_json,
+        rp_id,
+        origin,
+        &reg_ch,
+        "yk-1",
+        "YubiKey 5C NFC",
+        CredentialKind::HardwareKey,
+    )
+    .unwrap();
+    assert!(summary.contains("Pinned WebAuthn hardware_key 'yk-1'"));
+
+    let s = lab.sign_in();
+    let ch1 = new_webauthn_challenge(&mut lab.store, &lab.admin, &s).unwrap();
+    // WebAuthn challenges do not leak into the SSH textarea challenge view.
+    assert_eq!(lab.state(&s).challenge, None);
+
+    let (cid, ad, cd, sig) = build_assertion(&sk, cred_id, rp_id, origin, &ch1, 0x05, 10);
+    let auth = lab
+        .unlock(&s, &Attempt::WebAuthn { credential_id: &cid, authenticator_data: &ad, client_data_json: &cd, signature: &sig })
+        .unwrap();
+    assert_eq!(auth.method, Method::WebAuthn);
+    assert!(auth.is_hardware_backed());
+
+    // Replay of the exact same challenge/assertion is refused.
+    assert_eq!(
+        code(lab.unlock(&s, &Attempt::WebAuthn { credential_id: &cid, authenticator_data: &ad, client_data_json: &cd, signature: &sig })),
+        "admin_unlock_refused"
+    );
+
+    // Monotonic signCount rollback (counter <= 10) is refused even with a fresh challenge!
+    let ch2 = new_webauthn_challenge(&mut lab.store, &lab.admin, &s).unwrap();
+    let (cid2, ad2, cd2, sig2) = build_assertion(&sk, cred_id, rp_id, origin, &ch2, 0x05, 10);
+    assert_eq!(
+        code(lab.unlock(&s, &Attempt::WebAuthn { credential_id: &cid2, authenticator_data: &ad2, client_data_json: &cd2, signature: &sig2 })),
+        "admin_unlock_refused"
+    );
+
+    // Higher counter (11 > 10) succeeds cleanly.
+    let ch3 = new_webauthn_challenge(&mut lab.store, &lab.admin, &s).unwrap();
+    let (cid3, ad3, cd3, sig3) = build_assertion(&sk, cred_id, rp_id, origin, &ch3, 0x05, 11);
+    let auth3 = lab
+        .unlock(&s, &Attempt::WebAuthn { credential_id: &cid3, authenticator_data: &ad3, client_data_json: &cd3, signature: &sig3 })
+        .unwrap();
+    assert_eq!(auth3.method, Method::WebAuthn);
 }

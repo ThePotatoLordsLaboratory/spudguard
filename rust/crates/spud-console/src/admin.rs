@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS model_test_receipts(session_hash TEXT NOT NULL,slot T
   error_code TEXT,at INTEGER NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(session_hash,slot));
 CREATE TABLE IF NOT EXISTS admin_unlock_ids(session_hash TEXT PRIMARY KEY,unlock_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_revoked_ids(unlock_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS admin_passkey_counters(key_id TEXT PRIMARY KEY,sign_count INTEGER NOT NULL,updated_at INTEGER NOT NULL);
 ";
 
 /// The tables with rows of one session, which end with it.
@@ -139,8 +140,13 @@ pub struct AdminSettings {
     pub totp_file: Option<PathBuf>,
     /// The SSH public keys that may sign.
     pub ssh_keys_file: Option<PathBuf>,
+    /// The pinned WebAuthn passkeys and FIDO2 hardware security keys (`spudguard.admin-passkeys.v1`).
+    pub passkeys_file: Option<PathBuf>,
     /// The folder of the custom models' API keys.
     pub model_keys_dir: Option<PathBuf>,
+    /// Require a hardware-backed unlock (`Method::WebAuthn` or `Method::SshHardware`) before
+    /// switching Quarantine to Live mode, editing the quarantine allowlist, or releasing a lease.
+    pub require_hardware_key_for_live_quarantine: bool,
 }
 
 /// Whether `path` is absolute and goes nowhere by `..`.
@@ -168,12 +174,14 @@ pub(crate) fn paths_outside<'p>(mut paths: impl Iterator<Item = &'p PathBuf>, st
 impl AdminSettings {
     /// Whether anything is set.
     pub fn any(&self) -> bool {
-        self.paths().next().is_some()
+        self.paths().next().is_some() || self.require_hardware_key_for_live_quarantine
     }
 
     /// The paths set.
     pub fn paths(&self) -> impl Iterator<Item = &PathBuf> {
-        [&self.key_file, &self.totp_file, &self.ssh_keys_file, &self.model_keys_dir].into_iter().flatten()
+        [&self.key_file, &self.totp_file, &self.ssh_keys_file, &self.passkeys_file, &self.model_keys_dir]
+            .into_iter()
+            .flatten()
     }
 
     /// Absolute paths, none the same as or inside another, beside a full sign-in: the operator
@@ -201,6 +209,12 @@ impl AdminSettings {
         {
             return Err(bad());
         }
+        if self.require_hardware_key_for_live_quarantine
+            && self.passkeys_file.is_none()
+            && self.ssh_keys_file.is_none()
+        {
+            return Err(bad());
+        }
         Ok(())
     }
 
@@ -212,7 +226,7 @@ impl AdminSettings {
 
     /// Whether any way of unlocking is set up.
     pub fn can_unlock(&self) -> bool {
-        self.key_file.is_some() || self.totp_file.is_some() || self.ssh_keys_file.is_some()
+        self.key_file.is_some() || self.totp_file.is_some() || self.ssh_keys_file.is_some() || self.passkeys_file.is_some()
     }
 }
 
@@ -224,8 +238,12 @@ pub enum Method {
     AdminKey,
     /// A six-digit code.
     Totp,
-    /// A signature by an SSH or hardware key.
+    /// A signature by a software SSH key.
     Ssh,
+    /// A touched FIDO hardware SSH key (`sk-ssh-ed25519` or `sk-ecdsa-sha2-nistp256`).
+    SshHardware,
+    /// A browser WebAuthn passkey or FIDO2 security key (`UP + UV`).
+    WebAuthn,
 }
 
 impl Method {
@@ -235,12 +253,21 @@ impl Method {
             Method::AdminKey => "admin_key",
             Method::Totp => "totp",
             Method::Ssh => "ssh",
+            Method::SshHardware => "ssh_sk",
+            Method::WebAuthn => "webauthn",
         }
     }
 
     /// The method with this code.
     pub fn from_code(code: &str) -> Option<Self> {
-        [Method::AdminKey, Method::Totp, Method::Ssh].into_iter().find(|m| m.code() == code)
+        [Method::AdminKey, Method::Totp, Method::Ssh, Method::SshHardware, Method::WebAuthn]
+            .into_iter()
+            .find(|m| m.code() == code)
+    }
+
+    /// True when the unlock was proven with a physical security key touch or WebAuthn passkey.
+    pub const fn is_hardware_backed(self) -> bool {
+        matches!(self, Method::SshHardware | Method::WebAuthn)
     }
 }
 
@@ -266,6 +293,11 @@ pub struct AdminAuth {
 const LEGACY_AUTH_FIELDS: [&str; 3] = ["method", "unlocked_at", "expires"];
 
 impl AdminAuth {
+    /// True when this unlock was proven with a physical security key touch or WebAuthn passkey.
+    pub const fn is_hardware_backed(&self) -> bool {
+        self.method.is_hardware_backed()
+    }
+
     /// Whether it held at `at`: begun by then, not over, and no longer than an unlock may last
     /// ([`MAX_ADMIN_UNLOCK_SECONDS`]).
     pub fn held_at(&self, at: i64) -> bool {
@@ -495,31 +527,40 @@ fn ssh_keys(text: &str) -> Option<Vec<ssh_key::PublicKey>> {
         .collect()
 }
 
-/// Whether one of the keys signed exactly `challenge`. A hardware key must say it was touched.
-fn signed_by(keys: &[ssh_key::PublicKey], challenge: &str, signature: &str) -> bool {
+/// Whether one of the keys signed exactly `challenge`, returning `Some(true)` for a touched
+/// FIDO `sk-` hardware key, `Some(false)` for a plain software SSH key, or `None` if refused.
+fn signed_by_kind(keys: &[ssh_key::PublicKey], challenge: &str, signature: &str) -> Option<bool> {
     use ssh_key::public::KeyData;
     if signature.len() > MAX_SIGNATURE_BYTES {
-        return false;
+        return None;
     }
     let pem = format!("{}\n", signature.replace('\r', "").trim());
-    let Ok(sig) = ssh_key::SshSig::from_pem(&pem) else { return false };
-    keys.iter().any(|key| {
-        let touched = match key.key_data() {
-            // The last five bytes of a hardware key's signature are its flags and its counter.
-            KeyData::SkEd25519(_) | KeyData::SkEcdsaSha2NistP256(_) => {
-                let bytes = sig.signature_bytes();
-                bytes.len().checked_sub(5).and_then(|at| bytes.get(at)).is_some_and(|flags| flags & 1 == 1)
-            }
-            _ => true,
+    let Ok(sig) = ssh_key::SshSig::from_pem(&pem) else { return None };
+    for key in keys {
+        let is_sk = matches!(key.key_data(), KeyData::SkEd25519(_) | KeyData::SkEcdsaSha2NistP256(_));
+        let touched = if is_sk {
+            let bytes = sig.signature_bytes();
+            bytes.len().checked_sub(5).and_then(|at| bytes.get(at)).is_some_and(|flags| flags & 1 == 1)
+        } else {
+            true
         };
-        touched && key.verify(SSH_NAMESPACE, challenge.as_bytes(), &sig).is_ok()
-    })
+        if touched && key.verify(SSH_NAMESPACE, challenge.as_bytes(), &sig).is_ok() {
+            return Some(is_sk);
+        }
+    }
+    None
 }
 
-fn check_ssh(path: &Path, challenge: &str, signature: &str) -> Result<bool> {
+/// Whether one of the keys signed exactly `challenge`. A hardware key must say it was touched.
+#[cfg_attr(not(test), allow(dead_code))]
+fn signed_by(keys: &[ssh_key::PublicKey], challenge: &str, signature: &str) -> bool {
+    signed_by_kind(keys, challenge, signature).is_some()
+}
+
+fn check_ssh_kind(path: &Path, challenge: &str, signature: &str) -> Result<Option<bool>> {
     let bytes = read_secret(path, MAX_SSH_FILE_BYTES)?;
     let keys = std::str::from_utf8(&bytes).ok().and_then(ssh_keys).ok_or(ConsoleError::new(503, "admin_file_invalid"))?;
-    Ok(signed_by(&keys, challenge, signature))
+    Ok(signed_by_kind(&keys, challenge, signature))
 }
 
 // ------------------------------------------------------------------------------------ the store
@@ -593,6 +634,13 @@ pub enum Attempt<'a> {
     Code(&'a str),
     /// A signature over the session's challenge.
     Signature(&'a str),
+    /// A WebAuthn passkey or FIDO2 hardware key assertion over the session's challenge.
+    WebAuthn {
+        credential_id: &'a str,
+        authenticator_data: &'a str,
+        client_data_json: &'a str,
+        signature: &'a str,
+    },
 }
 
 impl Attempt<'_> {
@@ -601,6 +649,7 @@ impl Attempt<'_> {
             Attempt::Key(_) => Method::AdminKey,
             Attempt::Code(_) => Method::Totp,
             Attempt::Signature(_) => Method::Ssh,
+            Attempt::WebAuthn { .. } => Method::WebAuthn,
         }
     }
 }
@@ -618,11 +667,12 @@ fn data(pairs: Vec<(&str, Value)>) -> Value {
 /// Errors: `admin_locked_out` (429), `admin_unlock_refused` (403: wrong, used, expired or not set
 /// up), the session's own, and `admin_file_unreadable` or `admin_file_invalid` (503).
 pub fn unlock(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn, attempt: &Attempt<'_>) -> Result<AdminAuth> {
-    let method = attempt.method();
+    let mut method = attempt.method();
     let file = match method {
         Method::AdminKey => &admin.key_file,
         Method::Totp => &admin.totp_file,
-        Method::Ssh => &admin.ssh_keys_file,
+        Method::Ssh | Method::SshHardware => &admin.ssh_keys_file,
+        Method::WebAuthn => &admin.passkeys_file,
     };
     let file = file.as_deref().ok_or_else(refused)?;
     store.db.execute_batch(ADMIN_SCHEMA)?;
@@ -646,7 +696,7 @@ pub fn unlock(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn, at
         params![BUCKET, fails, if locked { at + LOCKOUT_SECONDS } else { 0 }],
     )?;
     let challenge: Option<String> = match method {
-        Method::Ssh => tx
+        Method::Ssh | Method::SshHardware | Method::WebAuthn => tx
             .query_row("DELETE FROM admin_challenges WHERE session_hash=? RETURNING challenge,expires", [&hash], |r| {
                 Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
             })
@@ -658,6 +708,7 @@ pub fn unlock(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn, at
     tx.commit()?;
 
     let mut step = None;
+    let mut webauthn_verified: Option<crate::webauthn::VerifiedAssertion> = None;
     let checked = match attempt {
         Attempt::Key(key) => check_key(file, key),
         Attempt::Code(code) => check_totp(file, code, now).map(|found| {
@@ -665,9 +716,40 @@ pub fn unlock(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn, at
             found.is_some()
         }),
         Attempt::Signature(sig) => match &challenge {
-            Some(text) => check_ssh(file, text, sig),
-            None => Ok(false),
+            Some(text) if text.starts_with(CHALLENGE_PREFIX) => check_ssh_kind(file, text, sig).map(|res| {
+                if let Some(is_sk) = res {
+                    if is_sk {
+                        method = Method::SshHardware;
+                    }
+                    true
+                } else {
+                    false
+                }
+            }),
+            _ => Ok(false),
         },
+        Attempt::WebAuthn { credential_id, authenticator_data, client_data_json, signature } => {
+            let cfg = crate::webauthn::PasskeyConfig::load(file).map_err(|code| ConsoleError::new(503, code))?;
+            match challenge.as_deref().and_then(crate::webauthn::challenge_b64url) {
+                Some(ch_b64) => match crate::webauthn::verify_assertion(
+                    &cfg,
+                    &ch_b64,
+                    &crate::webauthn::AssertionInput {
+                        credential_id_b64: credential_id,
+                        authenticator_data_b64: authenticator_data,
+                        client_data_json_b64: client_data_json,
+                        signature_b64: signature,
+                    },
+                ) {
+                    Ok(v) => {
+                        webauthn_verified = Some(v);
+                        Ok(true)
+                    }
+                    Err(_) => Ok(false),
+                },
+                None => Ok(false),
+            }
+        }
     };
     let right = match checked {
         Ok(right) => right,
@@ -699,6 +781,37 @@ pub fn unlock(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn, at
                 later
             }
             None => method != Method::Totp,
+        }
+        && match &webauthn_verified {
+            Some(v) => {
+                let stored: Option<u32> = tx
+                    .query_row("SELECT sign_count FROM admin_passkey_counters WHERE key_id=?", [&v.key_id], |r| {
+                        r.get::<_, i64>(0)
+                    })
+                    .optional()?
+                    .and_then(|n| u32::try_from(n).ok());
+                if crate::webauthn::sign_count_ok(stored, v.sign_count) {
+                    tx.execute(
+                        "INSERT OR REPLACE INTO admin_passkey_counters VALUES(?,?,?)",
+                        params![v.key_id, i64::from(v.sign_count), at],
+                    )?;
+                    true
+                } else {
+                    crate::operator::audit_conn(
+                        &tx,
+                        now,
+                        &s.actor,
+                        "admin_passkey_counter_rollback",
+                        data(vec![
+                            ("key_id", Value::from(v.key_id.as_str())),
+                            ("stored", Value::from(u64::from(stored.unwrap_or(0)))),
+                            ("incoming", Value::from(u64::from(v.sign_count))),
+                        ]),
+                    )?;
+                    false
+                }
+            }
+            None => method != Method::WebAuthn,
         };
     if !right {
         if locked {
@@ -752,6 +865,88 @@ pub fn new_challenge(store: &mut OperatorStore, admin: &AdminSettings, s: &Signe
     tx.execute("INSERT OR REPLACE INTO admin_challenges VALUES(?,?,?)", params![hash, challenge, at + CHALLENGE_SECONDS])?;
     tx.commit()?;
     Ok(challenge)
+}
+
+/// Make a fresh single-use WebAuthn challenge for the session `s`, replacing any prior challenge,
+/// and return the base64url challenge string for `navigator.credentials.get()`.
+pub fn new_webauthn_challenge(store: &mut OperatorStore, admin: &AdminSettings, s: &SignedIn) -> Result<String> {
+    if admin.passkeys_file.is_none() {
+        return Err(refused());
+    }
+    let mut raw = [0u8; 32];
+    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    let stored = format!("{}{}", crate::webauthn::WEBAUTHN_CHALLENGE_PREFIX, hex::encode(raw));
+    let b64 = crate::webauthn::challenge_b64url(&stored).ok_or_else(ConsoleError::operator_unavailable)?;
+    store.db.execute_batch(ADMIN_SCHEMA)?;
+    let now = store.now();
+    let at = now.floor() as i64;
+    let tx = store.db.immediate()?;
+    let hash = recent_session(&tx, s, now)?;
+    tx.execute("DELETE FROM admin_challenges WHERE expires<=?", [at])?;
+    tx.execute("INSERT OR REPLACE INTO admin_challenges VALUES(?,?,?)", params![hash, stored, at + CHALLENGE_SECONDS])?;
+    tx.commit()?;
+    Ok(b64)
+}
+
+/// Validate a CLI-collected WebAuthn registration JSON payload and pin the credential into
+/// `admin_passkeys_file` atomically (`0600`). Never called from HTTP handlers.
+#[allow(clippy::too_many_arguments)]
+pub fn add_passkey_from_registration(
+    file: Option<&Path>,
+    raw_registration_json: &[u8],
+    rp_id: &str,
+    origin: &str,
+    expected_challenge_b64url: &str,
+    id: &str,
+    label: &str,
+    kind: crate::webauthn::CredentialKind,
+) -> Result<String> {
+    let file = file.ok_or(ConsoleError::new(400, "admin_passkeys_file_not_set"))?;
+    let cred = crate::webauthn::validate_registration(
+        raw_registration_json,
+        rp_id,
+        origin,
+        expected_challenge_b64url,
+        id,
+        label,
+        kind,
+    )
+    .map_err(|code| ConsoleError::new(400, code))?;
+
+    let mut cfg = match crate::webauthn::PasskeyConfig::load(file) {
+        Ok(existing) => {
+            if existing.rp_id != rp_id || existing.origin != origin {
+                return Err(ConsoleError::new(400, "webauthn_rp_mismatch"));
+            }
+            existing
+        }
+        Err(_) if !file.exists() => crate::webauthn::PasskeyConfig {
+            rp_id: rp_id.to_owned(),
+            origin: origin.to_owned(),
+            credentials: Vec::new(),
+        },
+        Err(code) => return Err(ConsoleError::new(503, code)),
+    };
+    if cfg.credentials.len() >= crate::webauthn::MAX_CREDENTIALS {
+        return Err(ConsoleError::new(400, "webauthn_too_many_credentials"));
+    }
+    if cfg.credentials.iter().any(|c| c.id == cred.id || c.credential_id == cred.credential_id || c.public_key == cred.public_key) {
+        return Err(ConsoleError::new(400, "webauthn_config_duplicate"));
+    }
+    cfg.credentials.push(cred);
+    if let Some(parent) = file.parent() {
+        ensure_private_dir(parent)?;
+    }
+    cfg.save_atomic(file).map_err(|code| ConsoleError::new(503, code))?;
+    Ok(format!(
+        "Pinned WebAuthn {} '{}' ({}) for {} in {}.\nTotal registered keys: {}.\n",
+        kind.as_str(),
+        id,
+        label,
+        origin,
+        file.display(),
+        cfg.credentials.len()
+    ))
 }
 
 /// The most ids of ended unlocks one [`relay_revocations`] hands over.
@@ -909,8 +1104,11 @@ pub fn state(store: &Path, token: &str, now: f64) -> Result<AdminState> {
     }
     out.unlocked = unlock_of(&db, &hash, at)?;
     out.challenge = db
-        .query_row("SELECT challenge,expires FROM admin_challenges WHERE session_hash=? AND expires>?", params![hash, at], |r| Ok((r.get(0)?, r.get(1)?)))
-        .optional()?;
+        .query_row("SELECT challenge,expires FROM admin_challenges WHERE session_hash=? AND expires>?", params![hash, at], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })
+        .optional()?
+        .filter(|(c, _)| c.starts_with(CHALLENGE_PREFIX));
     out.locked_until = db
         .query_row("SELECT locked_until FROM admin_failures WHERE bucket=? AND locked_until>?", params![BUCKET, at], |r| r.get(0))
         .optional()?;

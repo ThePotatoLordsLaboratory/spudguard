@@ -223,15 +223,22 @@ pub(crate) fn create_tables(conn: &Connection, now: f64) -> Result<()> {
     for (column, kind) in [
         ("pending_named", "INTEGER"),
         ("pending_digest", "TEXT"),
-        ("pending_facts", "TEXT CHECK (pending_facts IS NULL OR
-            (typeof(pending_facts)='text' AND length(CAST(pending_facts AS BLOB))<=112))"),
+        (
+            "pending_facts",
+            "TEXT CHECK (pending_facts IS NULL OR
+            (typeof(pending_facts)='text' AND length(CAST(pending_facts AS BLOB))<=112))",
+        ),
         ("pending_shape", "INTEGER CHECK (pending_shape IS NULL OR typeof(pending_shape)='integer')"),
-        ("pending_authenticated", "INTEGER CHECK (pending_authenticated IS NULL OR
-            (typeof(pending_authenticated)='integer' AND pending_authenticated IN (0,1)))"),
+        (
+            "pending_authenticated",
+            "INTEGER CHECK (pending_authenticated IS NULL OR
+            (typeof(pending_authenticated)='integer' AND pending_authenticated IN (0,1)))",
+        ),
     ] {
         let exists: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('agent_decisions') WHERE name=?1)",
-            [column], |r| r.get(0),
+            [column],
+            |r| r.get(0),
         )?;
         if !exists {
             conn.execute_batch(&format!("ALTER TABLE agent_decisions ADD COLUMN {column} {kind}"))?;
@@ -276,7 +283,13 @@ fn load_removals(conn: &Connection, now: f64) -> Result<crate::announce::Removal
          AND NOT EXISTS(SELECT 1 FROM agent_announced a WHERE a.completes=r.record) ORDER BY record LIMIT 256",
     )?;
     let rows = statement.query_map([day.saturating_sub(1)], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, i64>(3)?,
+            r.get::<_, Option<String>>(4)?,
+        ))
     })?;
     for row in rows {
         let (record, asset, path, observed_ms, sha256) = row?;
@@ -375,8 +388,10 @@ pub(crate) fn open_detect_as_this_build(state: &std::path::Path, site: &SiteConf
 
 /// A hold that means "no room in the hot queue" (rather than a fault).
 fn waits_for_room(code: &str) -> bool {
-    matches!(code, "queue_capacity_no_events_accepted" | "feed_pending_limit" | "feed_window_limit" | "feed_urgent_window_limit")
-        || code == "store_disk_full"
+    matches!(
+        code,
+        "queue_capacity_no_events_accepted" | "feed_pending_limit" | "feed_window_limit" | "feed_urgent_window_limit"
+    ) || code == "store_disk_full"
         || code.contains("capacity")
 }
 
@@ -567,8 +582,8 @@ pub(crate) fn rebuild_record(
     let opinion = [native_found, unreadable_found].into_iter().flatten().find(|o| Some(o.code()) == native_code);
     // A finding of the detection the owner turned on is not found again (what it remembered is
     // gone): the row says it was given, and at which level.
-    let opinion = opinion
-        .or_else(|| native.and_then(|(code, level)| crate::opt_in::recorded(code, level?)).map(Opinion::OptIn));
+    let opinion =
+        opinion.or_else(|| native.and_then(|(code, level)| crate::opt_in::recorded(code, level?)).map(Opinion::OptIn));
     let agent = || {
         let mut agent = Map::new();
         agent.insert("id".into(), Value::from(asset_id.as_str()));
@@ -595,7 +610,9 @@ pub(crate) fn rebuild_record(
             crate::opt_in::bare_record(agent(), manager, stored.observed_ms, &event_id)
         }
         // Only the unreadable-line finding names a record with no text: it is not found again.
-        Ok(Projection::EvidenceOnly(_)) if named_by == Some("native") => return Ok(Err("case_not_rebuilt.finding_not_found")),
+        Ok(Projection::EvidenceOnly(_)) if named_by == Some("native") => {
+            return Ok(Err("case_not_rebuilt.finding_not_found"));
+        }
         _ => return Ok(Err("kind_not_built")),
     };
     // The manager's own finding for the sensor's typed facts, asked of the projected record.
@@ -613,7 +630,12 @@ pub(crate) fn rebuild_record(
             write_rule(&mut value, &spud_detect::RuleMatch { id, level, log: true })?;
             // Raised to the second opinion's level when that is higher, as the deciding step does.
             if let Some(found) = &opinion {
-                let why = crate::agent_native::raised_why(found.code(), Some(found.description()), &stored.source, stored.body.get("data"));
+                let why = crate::agent_native::raised_why(
+                    found.code(),
+                    Some(found.description()),
+                    &stored.source,
+                    stored.body.get("data"),
+                );
                 crate::agent_native::raise(&mut value, level, found.level(), &why)?;
             }
         }
@@ -626,8 +648,9 @@ pub(crate) fn rebuild_record(
         }
         _ => return Ok(Err("case_not_rebuilt.older_build")),
     }
-    let login_failure = crate::actions::login_of(record, &asset_id, rule, &value, stored.observed_ms, "", &stored.source)
-        .is_some_and(|l| l.failure);
+    let login_failure =
+        crate::actions::login_of(record, &asset_id, rule, &value, stored.observed_ms, "", &stored.source)
+            .is_some_and(|l| l.failure);
     Ok(Ok(Rebuilt {
         value,
         facts,
@@ -651,7 +674,10 @@ pub(crate) fn is_agent_case(event: &Map) -> bool {
 /// `cases = "on"` the caller then queues the notification exactly as for a case from the alert
 /// file, in that same transaction. Called only for new events, after insertion.
 pub(crate) fn admission(
-    conn: &Connection, event: &Map, now: Timestamp, new_cases_per_window: Option<i64>,
+    conn: &Connection,
+    event: &Map,
+    now: Timestamp,
+    new_cases_per_window: Option<i64>,
     prepared: &PreparedAdmission,
 ) -> CoreResult<()> {
     use spud_ingest::native;
@@ -694,12 +720,18 @@ pub(crate) fn admission(
             return Err(Rejected::new("feed_window_limit").into());
         }
     }
-    conn.execute("INSERT OR IGNORE INTO manager_feed_admissions VALUES(?1,?2,?3)", params![id, INPUT_NAME, now.as_f64()])?;
+    conn.execute(
+        "INSERT OR IGNORE INTO manager_feed_admissions VALUES(?1,?2,?3)",
+        params![id, INPUT_NAME, now.as_f64()],
+    )?;
     conn.execute(
         "DELETE FROM manager_feed_admissions WHERE admitted<?1",
         [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64],
     )?;
-    conn.execute("DELETE FROM manager_feed_urgent WHERE admitted<?1", [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64])?;
+    conn.execute(
+        "DELETE FROM manager_feed_urgent WHERE admitted<?1",
+        [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64],
+    )?;
     Ok(())
 }
 
@@ -809,7 +841,8 @@ pub(crate) struct PreparedAdmission {
 
 /// Only the exact sensor case being replayed on this connection can use the handoff.
 pub(crate) fn admitting(conn: &Connection, event: &Map) -> CoreResult<Option<PreparedAdmission>> {
-    if !is_agent_case(event) || crate::feeds::is_native(event) || event.get("shadow_replay") != Some(&Value::Bool(true)) {
+    if !is_agent_case(event) || crate::feeds::is_native(event) || event.get("shadow_replay") != Some(&Value::Bool(true))
+    {
         return Ok(None);
     }
     let digest = event.get("source_digest").and_then(Value::as_str);
@@ -836,18 +869,25 @@ pub(crate) fn admitting(conn: &Connection, event: &Map) -> CoreResult<Option<Pre
     .transpose()
 }
 
-fn verified_pending_record(conn: &Connection, named: Option<i64>, digest: Option<&str>) -> Result<Option<spud_wire::msg::EventRecord>> {
+fn verified_pending_record(
+    conn: &Connection,
+    named: Option<i64>,
+    digest: Option<&str>,
+) -> Result<Option<spud_wire::msg::EventRecord>> {
     let (Some(named), Some(digest)) = (named, digest) else { return Ok(None) };
-    let raw: Option<(String, Vec<u8>)> = conn.query_row(
-        "SELECT source,record FROM agent_records WHERE id=?1 AND digest=?2", params![named, digest],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    ).optional()?;
+    let raw: Option<(String, Vec<u8>)> = conn
+        .query_row("SELECT source,record FROM agent_records WHERE id=?1 AND digest=?2", params![named, digest], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()?;
     let Some((source, bytes)) = raw else { return Ok(None) };
     if spud_proto::digest::sha256_hex(&bytes).as_str() != digest {
         return Ok(None);
     }
     let Ok(record) = agent_feed::decode_record(&bytes) else { return Ok(None) };
-    if record.source != source || !record.canonical_bytes(spud_wire::limits::MAX_EVENT_BYTES).is_ok_and(|raw| raw == bytes) {
+    if record.source != source
+        || !record.canonical_bytes(spud_wire::limits::MAX_EVENT_BYTES).is_ok_and(|raw| raw == bytes)
+    {
         return Ok(None);
     }
     Ok(Some(record))
@@ -868,12 +908,14 @@ fn legacy_record_facts(
     }
     let mut facts = crate::closing::RecordFacts::from_record(record);
     if value.get("syscheck").and_then(|s| s.get("path")).and_then(Value::as_str).is_some() {
-        let marker: Option<(String, Option<String>, Option<String>)> = conn.query_row(
-            "SELECT marker,mismatch,hash_status FROM agent_announced WHERE record=?1",
-            [opener], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        ).optional()?;
+        let marker: Option<(String, Option<String>, Option<String>)> = conn
+            .query_row("SELECT marker,mismatch,hash_status FROM agent_announced WHERE record=?1", [opener], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .optional()?;
         let Some((marker, mismatch, hash_status)) = marker else { return Ok(None) };
-        facts.announced = marker == "announced" || crate::announce::not_compared(mismatch.as_deref(), hash_status.as_deref()).is_some();
+        facts.announced = marker == "announced"
+            || crate::announce::not_compared(mismatch.as_deref(), hash_status.as_deref()).is_some();
     }
     Ok(Some(facts))
 }
@@ -1102,6 +1144,27 @@ pub(crate) struct Decider<'a> {
     /// Today's announcement marks as health shows them, read again only when the day or the
     /// marker counters change ([`AnnouncementCache`]).
     announcement_day: std::sync::Mutex<Option<AnnouncementCache>>,
+    /// Flow-completed cross-source chain cases waiting for retryable admission (bounded at 64).
+    pending_flow_chains: std::collections::VecDeque<Value>,
+    flow_chains_admitted: u64,
+    flow_chains_duplicates: u64,
+    flow_chains_refused: u64,
+    flow_chains_dropped: u64,
+    last_flow_chain_error: Option<&'static str>,
+}
+
+const MAX_PENDING_FLOW_CHAINS: usize = 64;
+
+fn is_retryable_flow_chain_error(code: &str) -> bool {
+    matches!(
+        code,
+        "feed_pending_limit"
+            | "feed_window_limit"
+            | "feed_urgent_window_limit"
+            | HANDOFF_STORE
+            | "manager_store_failure"
+            | "sqlite_error"
+    ) || matches!(refusal(code), Refusal::Full | Refusal::Wait)
 }
 
 /// Unresolved announcement marks listed in health (`announcements.unresolved_list`).
@@ -1226,10 +1289,8 @@ impl<'a> Decider<'a> {
             wait_rank: None,
             waiting_for_room: false,
             waiting_cases_max,
-            waiting_evidence_room: (waiting_cases_max > MAX_PENDING_WHILE_WAITING).then(|| WaitingEvidenceRoom {
-                byte_limit: input.bytes_limit(),
-                stopped_polls: 0,
-            }),
+            waiting_evidence_room: (waiting_cases_max > MAX_PENDING_WHILE_WAITING)
+                .then(|| WaitingEvidenceRoom { byte_limit: input.bytes_limit(), stopped_polls: 0 }),
             decided_while_waiting: 0,
             urgent_ahead: 0,
             last_error: None,
@@ -1245,11 +1306,169 @@ impl<'a> Decider<'a> {
             site,
             fill_error: None,
             announcement_day: std::sync::Mutex::new(None),
+            pending_flow_chains: std::collections::VecDeque::new(),
+            flow_chains_admitted: 0,
+            flow_chains_duplicates: 0,
+            flow_chains_refused: 0,
+            flow_chains_dropped: 0,
+            last_flow_chain_error: None,
         }))
     }
 
     pub(crate) fn set_projector(&mut self, projector: Projector) {
         self.projector = projector;
+    }
+
+    pub(crate) fn chains_enabled(&self) -> bool {
+        self.opt_in.as_ref().is_some_and(|o| o.chains_enabled())
+    }
+
+    /// Feed newly admitted `spud-flow-alert-v1` events into the cross-source chain correlator
+    /// (`[detection] enable_cross_source_chains = true`) for matching site machines, and admit any
+    /// chain finding completed by the flow signal through the prepared `temp.agent_admitting` handoff.
+    pub(crate) fn observe_flow_events(&mut self, manager: &mut Manager, events: &[spud_proto::Map], now: Timestamp) {
+        if self.opt_in.as_ref().is_none_or(|o| !o.chains_enabled()) {
+            return;
+        }
+        let Some(agents) = &self.site.feeds().agents else { return };
+        let now_secs = now.as_f64().max(0.0) as u64;
+        let mut newly_ready: Vec<Value> = Vec::new();
+        if let Some(opt_in) = self.opt_in.as_deref_mut() {
+            for ev in events {
+                if ev.get("source_format").and_then(Value::as_str) != Some(crate::flow_alerts::FORMAT) {
+                    continue;
+                }
+                let Some(kind) = ev.get("signature_id").and_then(Value::as_str) else { continue };
+                let Some(src_ip) = ev.get("src_ip").and_then(Value::as_str) else { continue };
+                let Some((_, dev)) = agents.devices.iter().find(|(_, d)| d.address.as_deref() == Some(src_ip)) else {
+                    continue;
+                };
+                let observed = ev
+                    .get("observed_at")
+                    .and_then(Value::as_number)
+                    .and_then(spud_proto::Number::to_f64_lossy)
+                    .filter(|t| t.is_finite() && *t >= 0.0)
+                    .map_or(now_secs, |t| t as u64);
+                // Derive a deterministic negative sequence id per flow event so cross-poll correlation
+                // never collides across polls or with positive agent evidence record numbers.
+                let ev_key = ev.get("event_id").and_then(Value::as_str).unwrap_or(kind);
+                let seq_hash = spud_proto::digest::sha256_hex(
+                    format!("flow-chain:{}:{ev_key}:{observed}", dev.agent_id).as_bytes(),
+                );
+                let raw_seq = u64::from_str_radix(seq_hash.as_str().get(..15).unwrap_or("1"), 16).unwrap_or(1).max(1);
+                let seq = -((raw_seq & 0x7fff_ffff_ffff_ffff) as i64);
+                if let Some(found) = opt_in.observe_flow_alert(&dev.agent_id, kind, seq, observed, now_secs)
+                    && self.mode == CasesMode::On
+                {
+                    let mut agent = Map::new();
+                    agent.insert("id".into(), Value::from(dev.agent_id.as_str()));
+                    agent.insert("name".into(), Value::from(dev.name.as_str()));
+                    if let Some(addr) = dev.address.as_deref() {
+                        agent.insert("ip".into(), Value::from(addr));
+                    }
+                    let chain_id_hash = spud_proto::digest::sha256_hex(
+                        format!("chain-case:{}:{}:{ev_key}:{observed}", dev.agent_id, found.code).as_bytes(),
+                    );
+                    let chain_id =
+                        format!("fc-{}", chain_id_hash.as_str().get(..24).unwrap_or(chain_id_hash.as_str()));
+                    let observed_ms = i64::try_from(observed).unwrap_or(0).saturating_mul(1000);
+                    let mut record = crate::opt_in::bare_record(agent, &self.manager_name, observed_ms, &chain_id);
+                    let opinion = crate::agent_native::Opinion::OptIn(found);
+                    if crate::agent_native::write_rule(&mut record, &opinion).is_ok() {
+                        newly_ready.push(record);
+                    } else {
+                        self.flow_chains_refused = self.flow_chains_refused.saturating_add(1);
+                        self.last_flow_chain_error = Some("flow_chain_record_build_failed");
+                    }
+                }
+            }
+        }
+        for record in newly_ready {
+            if self.pending_flow_chains.len() >= MAX_PENDING_FLOW_CHAINS {
+                self.flow_chains_dropped = self.flow_chains_dropped.saturating_add(1);
+                self.last_flow_chain_error = Some("flow_chain_pending_full");
+                continue;
+            }
+            self.pending_flow_chains.push_back(record);
+        }
+        self.drain_pending_flow_chains(manager, now);
+    }
+
+    /// Admit one flow-completed cross-source chain case via the mandatory `temp.agent_admitting`
+    /// handoff, keeping `authenticated = false` because the completing signal is a network flow alert.
+    fn admit_flow_chain_record(
+        &self,
+        manager: &mut Manager,
+        value: Value,
+        now: Timestamp,
+    ) -> Result<crate::runtime::ReplayAck> {
+        let clear = |manager: &Manager| -> Result<usize> {
+            let conn = manager.queue.0.db().conn();
+            conn.execute("DELETE FROM temp.agent_admitting", []).map_err(|_| Error::new(HANDOFF_STORE))
+        };
+        clear(manager)?;
+        let digest = spud_proto::digest::digest_value(&value);
+        let parts = crate::closing::record_parts(&value);
+        let parts = crate::closing::NOVEL_PARTS.map(|kind| parts.iter().find(|(k, _)| *k == kind).map(|(_, n)| *n));
+        let parts = serde_json::to_string(&parts).map_err(|_| Error::new(HANDOFF_STORE))?;
+        let details = crate::closing::playbooks_on(manager.closing_slot())?
+            .then(|| crate::playbook::Details::from_record(&value).to_text());
+        manager
+            .queue
+            .0
+            .db()
+            .conn()
+            .execute(
+                "INSERT INTO temp.agent_admitting(singleton,case_digest,named,record_digest,facts,shape,authenticated,parts,details)
+                 VALUES(1,?1,NULL,NULL,NULL,NULL,0,?2,?3)",
+                params![digest.as_str(), parts, details],
+            )
+            .map_err(|_| Error::new(HANDOFF_STORE))?;
+        crate::actions::discard_drill(manager.actions_slot());
+        let result = pipeline::admit_from(manager, self.collector, Some(INPUT_NAME), value, now);
+        if result.is_ok() {
+            crate::actions::flush_drill(manager.actions_slot());
+        } else {
+            crate::actions::discard_drill(manager.actions_slot());
+        }
+        let cleared = clear(manager);
+        if result.is_ok() && cleared? != 1 {
+            return Err(Error::new(HANDOFF_STORE));
+        }
+        result
+    }
+
+    /// Drain pending flow-completed chain cases, keeping retryable failures queued for later polls
+    /// and counting permanent rejections explicitly.
+    fn drain_pending_flow_chains(&mut self, manager: &mut Manager, now: Timestamp) {
+        if self.mode != CasesMode::On {
+            return;
+        }
+        let mut attempts = self.pending_flow_chains.len();
+        while attempts > 0 {
+            attempts -= 1;
+            let Some(record) = self.pending_flow_chains.pop_front() else { break };
+            match self.admit_flow_chain_record(manager, record.clone(), now) {
+                Ok(ack) => {
+                    if ack.accepted > 0 {
+                        self.flow_chains_admitted = self.flow_chains_admitted.saturating_add(ack.accepted as u64);
+                    }
+                    if ack.duplicates > 0 {
+                        self.flow_chains_duplicates = self.flow_chains_duplicates.saturating_add(ack.duplicates as u64);
+                    }
+                    self.last_flow_chain_error = None;
+                }
+                Err(error) if is_retryable_flow_chain_error(error.code()) => {
+                    self.last_flow_chain_error = Some(error.code());
+                    self.pending_flow_chains.push_front(record);
+                    break;
+                }
+                Err(error) => {
+                    self.flow_chains_refused = self.flow_chains_refused.saturating_add(1);
+                    self.last_flow_chain_error = Some(error.code());
+                }
+            }
+        }
     }
 
     /// One bounded pass. A failure is kept in `last_error` and the next poll tries again.
@@ -1302,6 +1521,8 @@ impl<'a> Decider<'a> {
     }
 
     fn poll_inner(&mut self, manager: &mut Manager, now: Timestamp, headroom: u32) -> Result<()> {
+        // Retry any pending flow-completed cross-source chain cases first.
+        self.drain_pending_flow_chains(manager, now);
         // Decisions made but not committed come first: nothing more is decided until they are.
         if let Some(batch) = self.unsaved.take() {
             self.commit(batch, now)?;
@@ -1348,7 +1569,8 @@ impl<'a> Decider<'a> {
             }
         }
         let (batch, would_be, logins) = self.decide(rows, now);
-        if batch.decisions.is_empty() && batch.position == self.position && batch.fold.is_empty() && would_be.is_empty() {
+        if batch.decisions.is_empty() && batch.position == self.position && batch.fold.is_empty() && would_be.is_empty()
+        {
             return Ok(());
         }
         self.finish_batch(manager, batch, would_be, &logins, now)
@@ -1373,7 +1595,8 @@ impl<'a> Decider<'a> {
         let (cases, would_be): (Vec<_>, Vec<_>) = would_be.into_iter().partition(|w| w.case);
         for case in cases {
             let opener = case.record_id.ok_or(Error::new("agent_admission_snapshot_missing_opener"))?;
-            let snapshot = PendingAdmissionFacts { facts: case.facts, shape: case.shape, authenticated: case.authenticated };
+            let snapshot =
+                PendingAdmissionFacts { facts: case.facts, shape: case.shape, authenticated: case.authenticated };
             if batch.admission_facts.insert(opener, snapshot).is_some() {
                 return Err(Error::new("agent_admission_snapshot_duplicate"));
             }
@@ -1399,7 +1622,11 @@ impl<'a> Decider<'a> {
 
     /// Hand this poll's rows to the engine and decide every record whose result comes back,
     /// whichever poll it was read in. The batch's position stays below every held record.
-    fn decide(&mut self, rows: Vec<Row>, now: Timestamp) -> (Batch, Vec<crate::closing::WouldBe>, Vec<crate::actions::Login>) {
+    fn decide(
+        &mut self,
+        rows: Vec<Row>,
+        now: Timestamp,
+    ) -> (Batch, Vec<crate::closing::WouldBe>, Vec<crate::actions::Login>) {
         let now_s = now.as_f64().max(0.0) as u64;
         let mut counts: BTreeMap<String, u64> = BTreeMap::new();
         let mut routine: BTreeMap<&'static str, u64> = BTreeMap::new();
@@ -1573,7 +1800,13 @@ impl<'a> Decider<'a> {
 
     /// Pair an announced replacement with the removal it completes, or remember a removal that
     /// a later one may complete. Never changes a marker, a rule or a level.
-    fn pair_removal(&mut self, decision: &mut Decision, candidate: &Map, replacement: &crate::announce::Replacement, observed_ms: i64) {
+    fn pair_removal(
+        &mut self,
+        decision: &mut Decision,
+        candidate: &Map,
+        replacement: &crate::announce::Replacement,
+        observed_ms: i64,
+    ) {
         let Some(syscheck) = candidate.get("syscheck") else { return };
         let Some(path) = syscheck.get("path").and_then(Value::as_str) else { return };
         match &decision.announcement {
@@ -1698,11 +1931,11 @@ impl<'a> Decider<'a> {
                 // turned on. (Every record is a step of a chain at most once: one with a shape
                 // when the engine's result for it comes back.)
                 let refusal = refusal_chain();
-                let chain = self
-                    .opt_in
-                    .as_mut()
-                    .and_then(|o| o.chain(&asset_id, record, step, None, (observed, now_s)));
-                if let Some(found) = [refusal, chain].into_iter().flatten().reduce(|a, b| if b.level > a.level { b } else { a }) {
+                let chain =
+                    self.opt_in.as_mut().and_then(|o| o.chain(&asset_id, record, step, None, (observed, now_s)));
+                if let Some(found) =
+                    [refusal, chain].into_iter().flatten().reduce(|a, b| if b.level > a.level { b } else { a })
+                {
                     let opinion = crate::agent_native::Opinion::OptIn(found);
                     decision.native = Some((opinion.code(), opinion.level()));
                     decision.outcome = "no_match";
@@ -1718,7 +1951,12 @@ impl<'a> Decider<'a> {
                     decision.native = Some((opinion.code(), opinion.level()));
                     decision.outcome = "no_match";
                     let event_id = decision.event_id.clone().unwrap_or_else(|| format!("record-{record}"));
-                    let value = crate::agent_native::unreadable_record(agent(), &self.manager_name, stored.observed_ms, &event_id);
+                    let value = crate::agent_native::unreadable_record(
+                        agent(),
+                        &self.manager_name,
+                        stored.observed_ms,
+                        &event_id,
+                    );
                     return vec![(decision, Some(value), Some(opinion), facts)];
                 }
                 let opinion = native.map(crate::agent_native::Opinion::Native);
@@ -1739,9 +1977,9 @@ impl<'a> Decider<'a> {
             .or(unreadable.map(crate::agent_native::Opinion::Unreadable))
             .or_else(|| crate::agent_native::sensor_finding(&candidate).map(crate::agent_native::Opinion::Sensor));
         decision.native = opinion.as_ref().map(|o| (o.code(), o.level()));
-        decision.why = opinion
-            .as_ref()
-            .map(|o| crate::agent_native::raised_why(o.code(), Some(o.description()), &stored.source, stored.body.get("data")));
+        decision.why = opinion.as_ref().map(|o| {
+            crate::agent_native::raised_why(o.code(), Some(o.description()), &stored.source, stored.body.get("data"))
+        });
         let mut native = opinion;
         if let Some(found) = refusal_chain() {
             native = add_opinion(&mut decision, native, found);
@@ -1780,7 +2018,9 @@ impl<'a> Decider<'a> {
             // Announced, and the sensor sends no content for that file (its own rule for the
             // folder, or it could not read it): nothing to compare, so treated as announced for the
             // closing step and the folding (review 2026-11-27, C2). The marker stays as written.
-            if crate::announce::not_compared(Some("no_content_hash"), decision.announcement_hash_status.as_deref()).is_some() {
+            if crate::announce::not_compared(Some("no_content_hash"), decision.announcement_hash_status.as_deref())
+                .is_some()
+            {
                 facts.announced = true;
             }
         }
@@ -1798,7 +2038,13 @@ impl<'a> Decider<'a> {
             // The stream is the stored envelope's source (what the gateway authenticated), never
             // anything in the record's own text: each source of a machine is ordered, and judged
             // late, against itself.
-            self.classifier.rules.submit_in(token, &event, spud_detect::EventStream::named(&stored.source), observed, now_s)
+            self.classifier.rules.submit_in(
+                token,
+                &event,
+                spud_detect::EventStream::named(&stored.source),
+                observed,
+                now_s,
+            )
         };
         match submitted {
             Ok(results) => {
@@ -1883,12 +2129,7 @@ impl<'a> Decider<'a> {
     /// The engine failed in a way its contract does not describe: release everything it holds,
     /// and decide every held record whose result did not come back as no match with the error's
     /// code (a coverage gap each). Results that arrive later for them are ignored.
-    fn drain(
-        &mut self,
-        error: spud_detect::Error,
-        now_s: u64,
-        counts: &mut BTreeMap<String, u64>,
-    ) -> Vec<Ready> {
+    fn drain(&mut self, error: spud_detect::Error, now_s: u64, counts: &mut BTreeMap<String, u64>) -> Vec<Ready> {
         count(counts, "decide_engine_errors");
         let released = self.classifier.rules.release_all();
         let mut out = match released {
@@ -2075,23 +2316,30 @@ impl<'a> Decider<'a> {
                     snapshot.map(|s| s.authenticated),
                 ],
             )?;
-            if snapshot.is_some() && inserted == 0 && !tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM agent_decisions WHERE record=?1)", [d.record], |r| r.get::<_, bool>(0),
-            )? {
+            if snapshot.is_some()
+                && inserted == 0
+                && !tx.query_row("SELECT EXISTS(SELECT 1 FROM agent_decisions WHERE record=?1)", [d.record], |r| {
+                    r.get::<_, bool>(0)
+                })?
+            {
                 return Err(Error::new("agent_admission_snapshot_not_written"));
             }
             if inserted == 1 {
                 let native = d.named_by == Some("native");
                 let level = crate::agent_native::case_level(d.named_by, d.rule.map(|r| r.1), d.native.map(|n| n.1));
-                crate::day_counts::decision_written(&tx, batch.decided, &crate::day_counts::DecisionCount {
-                    record: d.record,
-                    device: &d.device,
-                    outcome: d.outcome,
-                    rule: if native { d.native.map(|n| n.0.to_owned()) } else { d.rule.map(|r| r.0.to_string()) },
-                    level: level.map(i64::from),
-                    expected: matches!(d.announcement, Some(crate::announce::Marker::Announced(_))),
-                    unreadable: d.native.is_some_and(|n| n.0 == spud_detect::UNREADABLE_LINE_CODE),
-                })?;
+                crate::day_counts::decision_written(
+                    &tx,
+                    batch.decided,
+                    &crate::day_counts::DecisionCount {
+                        record: d.record,
+                        device: &d.device,
+                        outcome: d.outcome,
+                        rule: if native { d.native.map(|n| n.0.to_owned()) } else { d.rule.map(|r| r.0.to_string()) },
+                        level: level.map(i64::from),
+                        expected: matches!(d.announcement, Some(crate::announce::Marker::Announced(_))),
+                        unreadable: d.native.is_some_and(|n| n.0 == spud_detect::UNREADABLE_LINE_CODE),
+                    },
+                )?;
                 if d.code == Some(DEVICE_RENUMBERED) {
                     crate::day_counts::decision_noted(&tx, batch.decided, &d.device, DEVICE_RENUMBERED)?;
                 }
@@ -2142,7 +2390,9 @@ impl<'a> Decider<'a> {
                         d.announcement_completes
                     ],
                 )?;
-                if let (1, crate::announce::Marker::Announced(_), Some(removal)) = (marked, marker, d.announcement_completes) {
+                if let (1, crate::announce::Marker::Announced(_), Some(removal)) =
+                    (marked, marker, d.announcement_completes)
+                {
                     crate::day_counts::removal_completed(&tx, removal)?;
                 }
             }
@@ -2177,11 +2427,12 @@ impl<'a> Decider<'a> {
         };
         clear(manager)?;
         let conn = self.db.conn();
-        let (body, named, raw, snapshot): (Option<Vec<u8>>, Option<i64>, Option<String>, PendingSnapshot) =
-            conn.query_row(
+        let (body, named, raw, snapshot): (Option<Vec<u8>>, Option<i64>, Option<String>, PendingSnapshot) = conn
+            .query_row(
                 "SELECT body,pending_named,pending_digest,pending_facts,pending_shape,pending_authenticated
                  FROM agent_decisions WHERE record=?1 AND admission='pending'",
-                [opener], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, PendingSnapshot::read(r, 3)?)),
+                [opener],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, PendingSnapshot::read(r, 3)?)),
             )?;
         let snapshot = match snapshot {
             PendingSnapshot::Stored(snapshot) => Some(snapshot),
@@ -2245,9 +2496,10 @@ impl<'a> Decider<'a> {
     fn admit_pending(&mut self, manager: &mut Manager, now: Timestamp) -> Result<bool> {
         self.waiting_for_room = false;
         let pending: Vec<i64> = {
-            let mut statement = self.db.conn().prepare(
-                "SELECT record FROM agent_decisions WHERE admission='pending' ORDER BY record LIMIT ?1",
-            )?;
+            let mut statement = self
+                .db
+                .conn()
+                .prepare("SELECT record FROM agent_decisions WHERE admission='pending' ORDER BY record LIMIT ?1")?;
             let rows = statement.query_map([ADMIT_PER_POLL as i64], |r| r.get(0))?;
             rows.collect::<std::result::Result<Vec<_>, _>>()?
         };
@@ -2344,7 +2596,9 @@ impl<'a> Decider<'a> {
                 [record],
                 |r| r.get(0),
             )
-            .or_else(|_| conn.query_row("SELECT rule_level FROM agent_decisions WHERE record=?1", [record], |r| r.get(0)))
+            .or_else(|_| {
+                conn.query_row("SELECT rule_level FROM agent_decisions WHERE record=?1", [record], |r| r.get(0))
+            })
             .ok()
             .flatten();
         level.map(|l| match l {
@@ -2357,7 +2611,10 @@ impl<'a> Decider<'a> {
 
     /// Decided cases waiting to be admitted.
     fn pending_count(&self) -> Result<i64> {
-        Ok(self.db.conn().query_row("SELECT count(*) FROM agent_decisions WHERE admission='pending'", [], |r| r.get(0))?)
+        Ok(self
+            .db
+            .conn()
+            .query_row("SELECT count(*) FROM agent_decisions WHERE admission='pending'", [], |r| r.get(0))?)
     }
 
     /// The `input_waiting` entry of this input, as every other input gives it.
@@ -2480,8 +2737,8 @@ impl<'a> Decider<'a> {
         let conn = self.db.conn();
         let through: i64 = conn.query_row("SELECT coalesce(max(id),0) FROM agent_records", [], |r| r.get(0))?;
         let counters: BTreeMap<String, u64> = {
-            let mut statement =
-                conn.prepare("SELECT name,value FROM agent_counters WHERE name GLOB 'decide_*' ORDER BY name LIMIT 128")?;
+            let mut statement = conn
+                .prepare("SELECT name,value FROM agent_counters WHERE name GLOB 'decide_*' ORDER BY name LIMIT 128")?;
             let rows = statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
             rows.map(|row| row.map(|(k, v)| (k, u64::try_from(v).unwrap_or(0))))
                 .collect::<std::result::Result<_, _>>()?
@@ -2631,7 +2888,22 @@ impl<'a> Decider<'a> {
             map.insert("history_key_losses".into(), key_losses);
             // Detection the owner turned on (`[detection]`); absent with every flag off.
             if let Some(opt_in) = &self.opt_in {
-                map.insert("opt_in_detection".into(), opt_in.health());
+                let mut opt_health = opt_in.health();
+                if (opt_in.chains_enabled()
+                    || self.flow_chains_admitted > 0
+                    || self.flow_chains_refused > 0
+                    || !self.pending_flow_chains.is_empty()
+                    || self.flow_chains_dropped > 0)
+                    && let Some(obj) = opt_health.as_object_mut()
+                {
+                    obj.insert("flow_chains_admitted".into(), self.flow_chains_admitted.into());
+                    obj.insert("flow_chains_duplicates".into(), self.flow_chains_duplicates.into());
+                    obj.insert("flow_chains_refused".into(), self.flow_chains_refused.into());
+                    obj.insert("flow_chains_pending".into(), (self.pending_flow_chains.len() as u64).into());
+                    obj.insert("flow_chains_dropped".into(), self.flow_chains_dropped.into());
+                    obj.insert("last_flow_chain_error".into(), self.last_flow_chain_error.into());
+                }
+                map.insert("opt_in_detection".into(), opt_health);
             }
         }
         // High and critical would-be cases of today by machine and rule (added 2026-11-28): the
@@ -2676,7 +2948,10 @@ impl<'a> Decider<'a> {
                 // queue ([`crate::row_looks::annotate`]).
                 object.insert(
                     "unresolved_looks".into(),
-                    c.listed.iter().map(|(m, p, _, _, record)| crate::row_looks::change_entry(m, p.as_deref(), *record)).collect(),
+                    c.listed
+                        .iter()
+                        .map(|(m, p, _, _, record)| crate::row_looks::change_entry(m, p.as_deref(), *record))
+                        .collect(),
                 );
             }
         }
@@ -2722,11 +2997,10 @@ pub(crate) fn check_copy(conn: &Connection) -> Result<()> {
         [],
         |r| r.get(0),
     )?;
-    let hollow: i64 = conn.query_row(
-        "SELECT count(*) FROM agent_decisions WHERE admission='pending' AND body IS NULL",
-        [],
-        |r| r.get(0),
-    )?;
+    let hollow: i64 =
+        conn.query_row("SELECT count(*) FROM agent_decisions WHERE admission='pending' AND body IS NULL", [], |r| {
+            r.get(0)
+        })?;
     if states > 1 || covered != below || matched != decided || counted != decided || hollow != 0 {
         return Err(Error::new("backup_inconsistent"));
     }
@@ -2868,8 +3142,7 @@ pub fn summary_facts(bytes: &[u8]) -> Option<(u64, Option<String>)> {
 
 /// Read one line [`export_decisions`] wrote.
 pub fn parse_decision_line(line: &[u8]) -> Result<DecisionLine> {
-    let parsed: DecisionLine =
-        serde_json::from_slice(line).map_err(|_| Error::new("agent_decision_line_invalid"))?;
+    let parsed: DecisionLine = serde_json::from_slice(line).map_err(|_| Error::new("agent_decision_line_invalid"))?;
     validate_decision_line(parsed)
 }
 
@@ -2902,7 +3175,9 @@ pub(crate) fn validate_decision_line(parsed: DecisionLine) -> Result<DecisionLin
         }
         Some(_) => false,
     } && (v4 || parsed.announcement_completes.is_none());
-    let schema_ok = ((parsed.schema == DECISION_SCHEMA || v4 || v7) && v3_ok) || (v2 && v2_clean && parsed.announcement_completes.is_none()) || (v1 && v1_clean && parsed.announcement_completes.is_none());
+    let schema_ok = ((parsed.schema == DECISION_SCHEMA || v4 || v7) && v3_ok)
+        || (v2 && v2_clean && parsed.announcement_completes.is_none())
+        || (v1 && v1_clean && parsed.announcement_completes.is_none());
     let reviewed_ok = match &parsed.reviewed {
         // A version 7 line need not carry a verdict; versions 5 and 6 exist only for one.
         None => !v5 || v7 || v8,
@@ -2919,7 +3194,8 @@ pub(crate) fn validate_decision_line(parsed: DecisionLine) -> Result<DecisionLin
     let fold_ok = match (parsed.fold_case, parsed.fold_role.as_deref(), parsed.fold_kind.as_deref()) {
         (None, None, None) => !v7 && parsed.fold_late_of.is_none(),
         (Some(case), Some(role), Some(kind)) => {
-            (v7 || v8) && case > 0
+            (v7 || v8)
+                && case > 0
                 && matches!(parsed.outcome.as_str(), "case" | "would_be_case")
                 && crate::fold::ROLES.contains(&role)
                 && crate::fold::KINDS.contains(&kind)
@@ -3049,7 +3325,13 @@ pub fn export_decisions(state: &Path, from: i64, to: i64, out: &mut dyn Write) -
 }
 
 /// [`export_decisions`] with its wait for a busy store given (at most [`EXPORT_BUSY_WAIT`]).
-pub fn export_decisions_waiting(state: &Path, from: i64, to: i64, out: &mut dyn Write, wait: std::time::Duration) -> Result<u64> {
+pub fn export_decisions_waiting(
+    state: &Path,
+    from: i64,
+    to: i64,
+    out: &mut dyn Write,
+    wait: std::time::Duration,
+) -> Result<u64> {
     check_state_path(state)?;
     if from < 0 || to <= from || to > 253_402_300_799 {
         return Err(Error::new("agent_export_window"));
@@ -3063,7 +3345,11 @@ pub fn export_decisions_waiting(state: &Path, from: i64, to: i64, out: &mut dyn 
     while low < last {
         let high = low.saturating_add(EXPORT_CHUNK);
         let chunk = while_busy(wait, || {
-            export_chunk(&conn, (low, high, from_ms, to_ms), (marker_table, marker_columns, completes_column, fold_table))
+            export_chunk(
+                &conn,
+                (low, high, from_ms, to_ms),
+                (marker_table, marker_columns, completes_column, fold_table),
+            )
         })?;
         let mut bytes = Vec::new();
         for (body, mut line) in chunk {
@@ -3125,11 +3411,17 @@ fn export_open(state: &Path) -> Result<ExportOpen> {
         |r| r.get(0),
     )?;
     let marker_columns: bool = marker_table
-        && conn.query_row("SELECT count(*)=2 FROM pragma_table_info('agent_announced') WHERE name IN ('mismatch','hash_status')", [], |r| {
-            r.get(0)
-        })?;
+        && conn.query_row(
+            "SELECT count(*)=2 FROM pragma_table_info('agent_announced') WHERE name IN ('mismatch','hash_status')",
+            [],
+            |r| r.get(0),
+        )?;
     let completes_column: bool = marker_table
-        && conn.query_row("SELECT count(*)=1 FROM pragma_table_info('agent_announced') WHERE name='completes'", [], |r| r.get(0))?;
+        && conn.query_row(
+            "SELECT count(*)=1 FROM pragma_table_info('agent_announced') WHERE name='completes'",
+            [],
+            |r| r.get(0),
+        )?;
     // Where each record was folded, when this build's folding step has run on the state.
     let fold_table: bool = conn.query_row(
         "SELECT count(*)>0 FROM sqlite_master WHERE type='table' AND name='agent_fold_members'",
@@ -3150,65 +3442,69 @@ fn export_chunk(
 ) -> Result<Vec<(Option<Vec<u8>>, DecisionLine)>> {
     conn.execute_batch("BEGIN")?;
     let chunk = (|| -> Result<Vec<(Option<Vec<u8>>, DecisionLine)>> {
-        let mut statement = conn.prepare(
-            &format!(
-                "SELECT d.record,d.device,d.asset,d.mapped,d.event_id,d.observed_ms,d.decided,d.mode,d.outcome,d.code,\
+        let mut statement = conn.prepare(&format!(
+            "SELECT d.record,d.device,d.asset,d.mapped,d.event_id,d.observed_ms,d.decided,d.mode,d.outcome,d.code,\
                  d.rule_id,d.rule_level,d.routine,d.late,d.admission,d.ahead,d.forced,d.named_by,d.native_code,\
                  d.native_level,a.marker,{},a.reason,{},{},CASE WHEN d.outcome='case' THEN d.body END,\
                  {},CASE WHEN r.source='audit' AND instr(r.record,CAST('coalesced_summary' AS BLOB))>0 \
                  THEN r.record END FROM agent_decisions d {} {} \
                  LEFT JOIN agent_records r ON r.id=d.record \
                  WHERE d.record>?1 AND d.record<=?2 AND d.observed_ms>=?3 AND d.observed_ms<?4 ORDER BY d.record",
-                if marker_columns { "a.mismatch" } else { "NULL" },
-                if marker_columns { "a.hash_status" } else { "NULL" },
-                if completes_column { "a.completes" } else { "NULL" },
-                if fold_table { "f.case_record,f.role,f.kind,f.late_of" } else { "NULL,NULL,NULL,NULL" },
-                if marker_table { "LEFT JOIN agent_announced a ON a.record=d.record" } else {
-                    "LEFT JOIN (SELECT NULL AS record, NULL AS marker, NULL AS reason) a ON 0"
-                },
-                if fold_table { "LEFT JOIN agent_fold_members f ON f.record=d.record" } else { "" },
-            ),
-        )?;
+            if marker_columns { "a.mismatch" } else { "NULL" },
+            if marker_columns { "a.hash_status" } else { "NULL" },
+            if completes_column { "a.completes" } else { "NULL" },
+            if fold_table { "f.case_record,f.role,f.kind,f.late_of" } else { "NULL,NULL,NULL,NULL" },
+            if marker_table {
+                "LEFT JOIN agent_announced a ON a.record=d.record"
+            } else {
+                "LEFT JOIN (SELECT NULL AS record, NULL AS marker, NULL AS reason) a ON 0"
+            },
+            if fold_table { "LEFT JOIN agent_fold_members f ON f.record=d.record" } else { "" },
+        ))?;
         let rows = statement.query_map(params![low, high, from_ms, to_ms], |r| {
             let body: Option<Vec<u8>> = r.get(25)?;
             let summary: Option<Vec<u8>> = r.get(30)?;
-            Ok((body, DecisionLine {
-                schema: DECISION_SCHEMA.to_owned(),
-                record: r.get(0)?,
-                device: r.get(1)?,
-                asset: r.get(2)?,
-                mapped: r.get(3)?,
-                event_id: r.get(4)?,
-                observed_ms: r.get(5)?,
-                decided_at: r.get(6)?,
-                mode: r.get(7)?,
-                outcome: r.get(8)?,
-                code: r.get(9)?,
-                rule_id: r.get(10)?,
-                rule_level: r.get(11)?,
-                routine: r.get(12)?,
-                late: r.get(13)?,
-                admission: r.get(14)?,
-                ahead: r.get(15)?,
-                forced: r.get(16)?,
-                named_by: r.get(17)?,
-                native_code: r.get(18)?,
-                native_level: r.get(19)?,
-                announcement: r.get(20)?,
-                announcement_mismatch: r.get(21)?,
-                announcement_reason: r.get(22)?,
-                announcement_hash_status: r.get(23)?,
-                announcement_completes: r.get(24)?,
-                reviewed: None,
-                fold_case: r.get(26)?,
-                fold_role: r.get(27)?,
-                fold_kind: r.get(28)?,
-                fold_late_of: r.get(29)?,
-                repeat_count: None,
-                repeat_of_record: None,
-                repeat_of_rule: None,
-                repeat_of_level: None,
-            }, summary.as_deref().and_then(summary_facts)))
+            Ok((
+                body,
+                DecisionLine {
+                    schema: DECISION_SCHEMA.to_owned(),
+                    record: r.get(0)?,
+                    device: r.get(1)?,
+                    asset: r.get(2)?,
+                    mapped: r.get(3)?,
+                    event_id: r.get(4)?,
+                    observed_ms: r.get(5)?,
+                    decided_at: r.get(6)?,
+                    mode: r.get(7)?,
+                    outcome: r.get(8)?,
+                    code: r.get(9)?,
+                    rule_id: r.get(10)?,
+                    rule_level: r.get(11)?,
+                    routine: r.get(12)?,
+                    late: r.get(13)?,
+                    admission: r.get(14)?,
+                    ahead: r.get(15)?,
+                    forced: r.get(16)?,
+                    named_by: r.get(17)?,
+                    native_code: r.get(18)?,
+                    native_level: r.get(19)?,
+                    announcement: r.get(20)?,
+                    announcement_mismatch: r.get(21)?,
+                    announcement_reason: r.get(22)?,
+                    announcement_hash_status: r.get(23)?,
+                    announcement_completes: r.get(24)?,
+                    reviewed: None,
+                    fold_case: r.get(26)?,
+                    fold_role: r.get(27)?,
+                    fold_kind: r.get(28)?,
+                    fold_late_of: r.get(29)?,
+                    repeat_count: None,
+                    repeat_of_record: None,
+                    repeat_of_rule: None,
+                    repeat_of_level: None,
+                },
+                summary.as_deref().and_then(summary_facts),
+            ))
         })?;
         let rows = rows.collect::<std::result::Result<Vec<_>, _>>()?;
         // The full event each summary repeats, in the same read transaction: the latest earlier
@@ -3224,7 +3520,12 @@ fn export_chunk(
                 if let Some(event_id) = repeats {
                     let found: Option<(i64, Option<u32>, Option<u8>)> = repeated
                         .query_row(
-                            params![line.record, line.record.saturating_sub(REPEAT_LOOKBACK_RECORDS), line.device, event_id],
+                            params![
+                                line.record,
+                                line.record.saturating_sub(REPEAT_LOOKBACK_RECORDS),
+                                line.device,
+                                event_id
+                            ],
                             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
                         )
                         .optional()?;
@@ -3343,7 +3644,7 @@ pub fn report_bindings(state: &Path, site: &SiteConfig, days: i64, now: i64, out
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     #[test]
     fn urgent_handoff_cannot_leak_into_another_case_or_feed() {
@@ -3356,7 +3657,8 @@ mod tests {
             "INSERT INTO temp.agent_admitting(singleton,case_digest,named,authenticated,parts)
              VALUES(1,?1,2,1,'[null,null,null,null,null]')",
             [&digest],
-        ).unwrap();
+        )
+        .unwrap();
         let mut event = spud_proto::map_of([
             (INPUT_MEMBER, Value::from(INPUT_NAME)),
             ("source_digest", Value::from(digest.as_str())),
@@ -3405,7 +3707,9 @@ mod tests {
 
     #[test]
     fn a_full_disk_is_a_wait_for_room() {
-        for code in ["store_disk_full", "queue_capacity_no_events_accepted", "feed_urgent_window_limit", "store_capacity"] {
+        for code in
+            ["store_disk_full", "queue_capacity_no_events_accepted", "feed_urgent_window_limit", "store_capacity"]
+        {
             assert!(waits_for_room(code), "{code}");
         }
         for code in ["decisions_unsaved", "database_busy", "invalid_event"] {
@@ -3429,7 +3733,8 @@ mod tests {
             for level in ["high", "low"] {
                 let conn = Connection::open_in_memory().unwrap();
                 crate::feeds::initialize(&conn).unwrap();
-                conn.execute_batch("CREATE TABLE events(id TEXT PRIMARY KEY, state TEXT, created REAL, body TEXT)").unwrap();
+                conn.execute_batch("CREATE TABLE events(id TEXT PRIMARY KEY, state TEXT, created REAL, body TEXT)")
+                    .unwrap();
                 let table = if level == "high" { "manager_feed_urgent" } else { "manager_feed_admissions" };
                 for n in 0..40 {
                     conn.execute(
@@ -3452,7 +3757,14 @@ mod tests {
     const DEVICE: &str = "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b";
 
     fn named(agent_id: &str, name: &str) -> DeviceName {
-        DeviceName { agent_id: agent_id.into(), name: name.into(), protected: false, address: None, role: None, held: None }
+        DeviceName {
+            agent_id: agent_id.into(),
+            name: name.into(),
+            protected: false,
+            address: None,
+            role: None,
+            held: None,
+        }
     }
 
     fn addressed(address: &str) -> DeviceName {
@@ -3602,7 +3914,10 @@ mod tests {
             text.replace(DECISION_SCHEMA, "other"),
             text.replace(DECISION_SCHEMA, DECISION_SCHEMA_V2),
             text.replace("no_content_hash", "guess"),
-            text.replace("announcement_mismatch\",\"announcement_mismatch\":\"no_content_hash", "announced\",\"announcement_mismatch\":\"no_content_hash"),
+            text.replace(
+                "announcement_mismatch\",\"announcement_mismatch\":\"no_content_hash",
+                "announced\",\"announcement_mismatch\":\"no_content_hash",
+            ),
             text.replace("\"late\":false", "\"late\":false,\"extra\":1"),
             "{}".to_owned(),
             // The version 3 text has no `still_being_written` and no `announcement_completes`.
@@ -3664,13 +3979,16 @@ mod tests {
             proposed_action: Some("block_address".into()),
             ..verdict.clone()
         };
-        let v6 = DecisionLine { schema: DECISION_SCHEMA_V6.into(), reviewed: Some(answers.clone()), ..reviewed.clone() };
+        let v6 =
+            DecisionLine { schema: DECISION_SCHEMA_V6.into(), reviewed: Some(answers.clone()), ..reviewed.clone() };
         assert_eq!(parse_decision_line(&serde_json::to_vec(&v6).unwrap()).unwrap(), v6);
         let as_v5 = DecisionLine { schema: DECISION_SCHEMA_V5.into(), ..v6.clone() };
         assert!(parse_decision_line(&serde_json::to_vec(&as_v5).unwrap()).is_err());
         let v6_without = DecisionLine { schema: DECISION_SCHEMA_V6.into(), ..reviewed.clone() };
         assert!(parse_decision_line(&serde_json::to_vec(&v6_without).unwrap()).is_err());
-        for (rule, proposal) in [(Some("inconsistent"), None), (Some("maybe"), Some("none")), (Some("consistent"), Some("reboot"))] {
+        for (rule, proposal) in
+            [(Some("inconsistent"), None), (Some("maybe"), Some("none")), (Some("consistent"), Some("reboot"))]
+        {
             let half = crate::review_store::Reviewed {
                 rule_assessment: rule.map(str::to_owned),
                 proposed_action: proposal.map(str::to_owned),
@@ -3724,7 +4042,12 @@ mod tests {
             assert!(parse_decision_line(&serde_json::to_vec(&bad).unwrap()).is_err(), "{bad:?}");
         }
         // The repeated event's rule: only beside a count, record and rule together, an earlier record.
-        let named = DecisionLine { repeat_of_record: Some(line.record - 1), repeat_of_rule: Some(5710), repeat_of_level: Some(5), ..counted.clone() };
+        let named = DecisionLine {
+            repeat_of_record: Some(line.record - 1),
+            repeat_of_rule: Some(5710),
+            repeat_of_level: Some(5),
+            ..counted.clone()
+        };
         assert_eq!(parse_decision_line(&serde_json::to_vec(&named).unwrap()).unwrap(), named);
         let no_level = DecisionLine { repeat_of_level: None, ..named.clone() };
         assert_eq!(parse_decision_line(&serde_json::to_vec(&no_level).unwrap()).unwrap(), no_level);
@@ -3741,5 +4064,116 @@ mod tests {
         // A version 5 line is written exactly as before: no answer members at all.
         assert!(!String::from_utf8(serde_json::to_vec(&reviewed).unwrap()).unwrap().contains("rule_assessment"));
         assert!(!String::from_utf8(serde_json::to_vec(&pair).unwrap()).unwrap().contains("reviewed"));
+    }
+
+    #[test]
+    fn flow_events_correlate_under_agent_id_and_admit_completed_chain_case() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let state = dir.path().join("shadow-manager-chain-flow");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut manager = crate::runtime::Manager::open_shadow_live(&state, spud_detect::Config::default()).unwrap();
+        let dev_hex = "c".repeat(64);
+        let site = SiteConfig::from_toml_str(&format!(
+            "schema = 1\n[detection]\nenable_cross_source_chains = true\n\
+             [feeds.agents]\npath = \"{}\"\nack = \"{}\"\ncases = \"on\"\n\
+             [feeds.agents.devices.{dev_hex}]\nagent_id = \"018\"\nname = \"sensor-box\"\naddress = \"192.0.2.18\"\n",
+            dir.path().join("agents.jsonl").display(),
+            dir.path().join("agents.ack").display(),
+        ))
+        .unwrap();
+        let now = Timestamp::from_secs_f64(1_700_000_500.0).unwrap();
+        let mut decider = Decider::open(&site, &state, "spudd", now).unwrap().expect("decider");
+
+        // Feed agent-side steps (AuthAnomaly + Persistence) keyed under agent_id = "018" (NOT dev_hex!).
+        let opt = decider.opt_in.as_deref_mut().expect("opt_in");
+        let s_auth1 = crate::opt_in::Step::for_test(spud_detect::chain::ChainSignal::AuthAnomaly, true);
+        let s_pers1 = crate::opt_in::Step::for_test(
+            spud_detect::chain::ChainSignal::Persistence(spud_detect::chain::PersistencePath::AuthorizedKeys),
+            true,
+        );
+        assert!(opt.chain("018", 10, s_auth1, None, (1_700_000_400, 1_700_000_500)).is_none());
+        assert!(opt.chain("018", 11, s_pers1, None, (1_700_000_420, 1_700_000_500)).is_none());
+
+        // Arrival order 1: flow alert (`c2_beaconing` -> SuspiciousExec, unverified flow identity)
+        // arrives last -> correlates against "018" AND admits a real durable chain case via
+        // `temp.agent_admitting` with `authenticated = false`!
+        let mut flow_ev = Map::new();
+        flow_ev.insert("event_id".into(), Value::from("flow-ev-1"));
+        flow_ev.insert("source_format".into(), Value::from(crate::flow_alerts::FORMAT));
+        flow_ev.insert("signature_id".into(), Value::from("c2_beaconing"));
+        flow_ev.insert("src_ip".into(), Value::from("192.0.2.18"));
+        flow_ev.insert("observed_at".into(), Value::from(1_700_000_410i64));
+        decider.observe_flow_events(&mut manager, std::slice::from_ref(&flow_ev), now);
+
+        assert_eq!(
+            decider.flow_chains_admitted, 1,
+            "flow-completed chain must admit (last_err={:?})",
+            decider.last_flow_chain_error
+        );
+        assert_eq!(decider.flow_chains_refused, 0);
+        assert!(decider.pending_flow_chains.is_empty());
+        let queued: i64 = manager
+            .queue
+            .0
+            .db()
+            .conn()
+            .query_row("SELECT count(*) FROM events WHERE body LIKE '%sg-chain-auth-exec-persist-v1%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(queued, 1, "flow alert completing cross-source chain must commit one durable case");
+
+        // Replaying the exact same flow event must not create a duplicate case.
+        decider.observe_flow_events(&mut manager, std::slice::from_ref(&flow_ev), now);
+        let queued_after_replay: i64 = manager
+            .queue
+            .0
+            .db()
+            .conn()
+            .query_row("SELECT count(*) FROM events WHERE body LIKE '%sg-chain-auth-exec-persist-v1%'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(queued_after_replay, 1, "replaying the same flow event must not duplicate the chain case");
+
+        // Arrival order 2: flow alert arrives FIRST (later poll, distinct event_id) -> agent steps
+        // complete the chain on a distinct persistence path and admit cleanly through the prepared handoff!
+        let mut flow_ev2 = Map::new();
+        flow_ev2.insert("event_id".into(), Value::from("flow-ev-2"));
+        flow_ev2.insert("source_format".into(), Value::from(crate::flow_alerts::FORMAT));
+        flow_ev2.insert("signature_id".into(), Value::from("vertical_scan"));
+        flow_ev2.insert("src_ip".into(), Value::from("192.0.2.18"));
+        flow_ev2.insert("observed_at".into(), Value::from(1_700_000_460i64));
+        decider.observe_flow_events(&mut manager, &[flow_ev2], now);
+        let opt2 = decider.opt_in.as_deref_mut().expect("opt_in");
+        let s_auth = crate::opt_in::Step::for_test(spud_detect::chain::ChainSignal::AuthAnomaly, true);
+        let s_unit = crate::opt_in::Step::for_test(
+            spud_detect::chain::ChainSignal::Persistence(spud_detect::chain::PersistencePath::SystemdUnit),
+            true,
+        );
+        assert!(opt2.chain("018", 20, s_auth, None, (1_700_000_470, 1_700_000_500)).is_none());
+        let found2 = opt2.chain("018", 21, s_unit, None, (1_700_000_480, 1_700_000_500)).expect("chain2 completed");
+        assert_eq!(found2.code, "sg-chain-auth-exec-persist-v1");
+        let mut agent2 = Map::new();
+        agent2.insert("id".into(), Value::from("018"));
+        agent2.insert("name".into(), Value::from("sensor-box"));
+        let mut rec2 = crate::opt_in::bare_record(agent2, "spudd", 1_700_000_480_000, "fc-order2-test");
+        crate::agent_native::write_rule(&mut rec2, &crate::agent_native::Opinion::OptIn(found2)).unwrap();
+        let ack2 = decider.admit_flow_chain_record(&mut manager, rec2.clone(), now).unwrap();
+        assert_eq!(ack2.accepted, 1);
+        let ack2_dup = decider.admit_flow_chain_record(&mut manager, rec2, now).unwrap();
+        assert_eq!(ack2_dup.accepted, 0);
+        assert_eq!(ack2_dup.duplicates, 1);
+
+        // Verify offline manager explicitly refuses and records the failure rather than swallowing it.
+        let offline_state = dir.path().join("offline-manager-chain-refusal");
+        std::fs::create_dir(&offline_state).unwrap();
+        std::fs::set_permissions(&offline_state, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut offline_mgr = crate::runtime::Manager::open(&offline_state).unwrap();
+        let mut agent3 = Map::new();
+        agent3.insert("id".into(), Value::from("018"));
+        agent3.insert("name".into(), Value::from("sensor-box"));
+        let rec3 = crate::opt_in::bare_record(agent3, "spudd", 1_700_000_495_000, "fc-offline-test");
+        decider.pending_flow_chains.push_back(rec3);
+        decider.drain_pending_flow_chains(&mut offline_mgr, now);
+        assert_eq!(decider.last_flow_chain_error, Some(HANDOFF_STORE));
     }
 }

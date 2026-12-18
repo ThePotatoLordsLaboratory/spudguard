@@ -264,7 +264,7 @@ impl Lab {
         let time = Arc::new(AtomicU64::new(NOW));
         let live = Arc::new(DemoLive::new(NOW as f64, DemoState::Waiting));
         let (store, changes) = (at("operator.sqlite"), at("console-changes.sqlite"));
-        let settings = AdminSettings { key_file: Some(at("admin/admin.key")), totp_file: None, ssh_keys_file: None, model_keys_dir: None };
+        let settings = AdminSettings { key_file: Some(at("admin/admin.key")), ..AdminSettings::default() };
         crate::admin::keep_test_key(settings.key_file.as_deref().unwrap(), KEY).unwrap();
         let bridge = Arc::new(Recorder::new());
         let share = Arc::new(Share { asked: Mutex::new(Vec::new()), leak: AtomicBool::new(false), vary_salt: AtomicBool::new(false), calls: std::sync::atomic::AtomicU64::new(0), hold_first: Mutex::new(None), batch_asked: Mutex::new(Vec::new()), batch_calls: AtomicU64::new(0), hold_first_batch: Mutex::new(None), batch_gate: (Mutex::new(false), std::sync::Condvar::new()), panic_batch: AtomicBool::new(false) });
@@ -1475,4 +1475,169 @@ async fn no_more_batches_are_built_at_once_than_there_are_places() {
     assert_eq!(lab.followed(&job_b, &b).await.status, 200);
     assert_eq!(lab.share.batch_calls.load(Ordering::SeqCst), 2);
     assert_eq!(lab.preview_settled(&a, &batch_fields(&csrf_a, "14", "preview", None)).await.status, 200);
+}
+
+/// Wave 49A: when `require_hardware_key_for_live_quarantine` is enabled, a plain admin-key unlock
+/// is refused on live-mode promotion, allowlist edits, quarantine release and repair undo, while
+/// de-escalation (`mode=trial`) and the emergency stop still work and a WebAuthn passkey unlock
+/// satisfies the hardware-key guard.
+#[tokio::test]
+async fn hardware_key_guard_blocks_password_for_live_quarantine_and_allows_webauthn() {
+    use crate::webauthn::{
+        CredentialKind,
+        tests::{build_assertion, build_registration_payload, test_signing_key},
+    };
+
+    let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+    let at = |name: &str| dir.path().join(name);
+    let key_file = at("admin/admin.key");
+    let passkeys_file = at("admin/passkeys.json");
+    crate::admin::keep_test_key(&key_file, KEY).unwrap();
+
+    let sk = test_signing_key(88);
+    let cred_id = b"yk-quarantine-guard-1";
+    let rp_id = "127.0.0.1";
+    let reg_ch = crate::webauthn::mint_registration_challenge().unwrap();
+    let reg_json = build_registration_payload(&sk, cred_id, rp_id, ORIGIN, &reg_ch, 0x45);
+    crate::admin::add_passkey_from_registration(
+        Some(&passkeys_file),
+        &reg_json,
+        rp_id,
+        ORIGIN,
+        &reg_ch,
+        "yk-live",
+        "YubiKey 5C",
+        CredentialKind::HardwareKey,
+    )
+    .unwrap();
+
+    let time = Arc::new(AtomicU64::new(NOW));
+    let live = Arc::new(DemoLive::new(NOW as f64, DemoState::Waiting));
+    let (store, changes) = (at("operator.sqlite"), at("console-changes.sqlite"));
+    let settings = AdminSettings {
+        key_file: Some(key_file),
+        passkeys_file: Some(passkeys_file),
+        require_hardware_key_for_live_quarantine: true,
+        ..AdminSettings::default()
+    };
+    let bridge = Arc::new(Recorder::new());
+    let bridges = UiBridges { quarantine_actions: Some(bridge.clone()), ..UiBridges::default() };
+    let t = time.clone();
+    let api = Api {
+        config: Arc::new(Default::default()),
+        cases: Arc::new(crate::cases::Unconfigured),
+        telemetry: Arc::new(crate::telemetry::NoFeeds),
+        clock: Arc::new(move || t.load(Ordering::SeqCst) as f64),
+    };
+    let si = crate::phone::SignInSettings { operator_store: store.clone(), answer_inbox: None, public_host: None, change_inbox: Some(changes) };
+    let views = Views { live: Some(live), bridges, ..Views::unwired() };
+    let app = router_with_admin(api, token(), HOST.parse().unwrap(), CasePageMode::LiveShadow, views, Some(si), Some(AdminDesk { settings, tester: None })).unwrap();
+
+    let send = |method: &'static str, uri: String, headers: Vec<(&'static str, String)>, body: String| {
+        let app = app.clone();
+        async move {
+            let mut req = axum::http::Request::builder().method(method).uri(&uri).header("host", HOST);
+            for (k, v) in &headers {
+                req = req.header(*k, v.as_str());
+            }
+            let res = app.oneshot(req.body(axum::body::Body::from(body)).unwrap()).await.unwrap();
+            let (status, headers) = (res.status().as_u16(), res.headers().clone());
+            let bytes = axum::body::to_bytes(res.into_body(), 4 * 1024 * 1024).await.unwrap();
+            Reply { status, headers, body: String::from_utf8(bytes.to_vec()).unwrap() }
+        }
+    };
+
+    let t2 = time.clone();
+    let ticket = crate::phone::mint_ticket(&store, Arc::new(move || t2.load(Ordering::SeqCst) as f64)).unwrap();
+    let r = send("POST", "/sign-in".into(), vec![("origin", ORIGIN.into()), ("content-type", FORM.into())], form(&[("ticket", ticket.as_str()), ("back", "/")])).await;
+    assert_eq!(r.status, 303, "{}", r.body);
+    let cookie = r.header("set-cookie").split(';').next().unwrap().to_owned();
+    let settings_html = send("GET", "/settings".into(), vec![("cookie", cookie.clone())], String::new()).await.body;
+    let csrf = hidden(&settings_html, "csrf");
+
+    let post = |uri: &'static str, fields: Vec<(&str, &str)>| {
+        let body = form(&fields);
+        let len = body.len().to_string();
+        send("POST", uri.into(), vec![("origin", ORIGIN.into()), ("content-type", FORM.into()), ("content-length", len), ("cookie", cookie.clone())], body)
+    };
+
+    // 1. Unlock with plain admin_key: high-impact quarantine mutations are refused (403).
+    assert_eq!(post("/settings/unlock", vec![("csrf", &csrf), ("method", "admin_key"), ("key", KEY)]).await.status, 303);
+
+    let guarded: Vec<(&str, Vec<(&str, &str)>)> = vec![
+        ("/actions/mode", vec![("csrf", &csrf), ("mode", "live")]),
+        (
+            "/actions/allowlist/save",
+            vec![
+                ("csrf", &csrf),
+                ("host_id", "demo-web"),
+                ("network_host_id", "demo-hypervisor"),
+                ("target_ip", "192.0.2.30"),
+                ("proxmox_vmid", "120"),
+                ("max_lease_secs", "1200"),
+                ("opt_in_reason", "Test web server"),
+                ("perm_quarantine", "on"),
+            ],
+        ),
+        ("/actions/allowlist/toggle", vec![("csrf", &csrf), ("host_id", "demo-sandbox"), ("enabled", "false")]),
+        ("/actions/quarantine/undo", vec![("csrf", &csrf), ("lease_id", crate::demo::DEMO_LEASE), ("undo_id", crate::demo::DEMO_UNDO)]),
+        ("/actions/quarantine/release", vec![("csrf", &csrf), ("lease_id", crate::demo::DEMO_LEASE)]),
+    ];
+    for (path, fields) in guarded {
+        let r = post(path, fields).await;
+        assert_eq!(r.status, 403, "{path}: {}", r.body);
+        assert!(r.body.contains("A security key or passkey unlock is required."), "{path}: {}", r.body);
+    }
+    assert!(bridge.calls().is_empty(), "refused calls must not touch bridge: {:?}", bridge.calls());
+
+    // De-escalation to Trial still works with plain admin_key.
+    assert_eq!(post("/actions/mode", vec![("csrf", &csrf), ("mode", "trial")]).await.status, 303);
+    assert_eq!(bridge.calls(), vec!["mode:trial"]);
+
+    // 2. Lock and unlock via WebAuthn passkey: guarded routes now succeed.
+    assert_eq!(post("/settings/lock", vec![("csrf", &csrf)]).await.status, 303);
+    let pk_html = send("GET", "/settings/passkey".into(), vec![("cookie", cookie.clone())], String::new()).await.body;
+    let challenge = pk_html.split("data-challenge=\"").nth(1).unwrap().split('"').next().unwrap().to_owned();
+    let (cid, ad, cd, sig) = build_assertion(&sk, cred_id, rp_id, ORIGIN, &challenge, 0x05, 1);
+    let unlock_res = post(
+        "/settings/unlock",
+        vec![
+            ("csrf", &csrf),
+            ("method", "webauthn"),
+            ("credential_id", &cid),
+            ("authenticator_data", &ad),
+            ("client_data_json", &cd),
+            ("signature", &sig),
+        ],
+    )
+    .await;
+    assert_eq!(unlock_res.status, 303, "{}", unlock_res.body);
+
+    assert_eq!(post("/actions/mode", vec![("csrf", &csrf), ("mode", "live")]).await.status, 303);
+    assert_eq!(
+        post(
+            "/actions/allowlist/save",
+            vec![
+                ("csrf", &csrf),
+                ("host_id", "demo-web"),
+                ("network_host_id", "demo-hypervisor"),
+                ("target_ip", "192.0.2.30"),
+                ("proxmox_vmid", "120"),
+                ("max_lease_secs", "1200"),
+                ("opt_in_reason", "Test web server"),
+                ("perm_quarantine", "on"),
+            ],
+        )
+        .await
+        .status,
+        303
+    );
+    assert_eq!(post("/actions/quarantine/release", vec![("csrf", &csrf), ("lease_id", crate::demo::DEMO_LEASE)]).await.status, 303);
+    assert_eq!(bridge.calls(), vec!["mode:trial", "mode:live", "al_save:demo-web", &format!("release:{}", crate::demo::DEMO_LEASE)]);
+
+    // 3. Emergency stop never demands a hardware key: lock, unlock with admin_key, stop succeeds.
+    assert_eq!(post("/settings/lock", vec![("csrf", &csrf)]).await.status, 303);
+    assert_eq!(post("/settings/unlock", vec![("csrf", &csrf), ("method", "admin_key"), ("key", KEY)]).await.status, 303);
+    assert_eq!(post("/actions/emergency-stop", vec![("csrf", &csrf), ("stop", "true")]).await.status, 200);
+    assert!(bridge.calls().contains(&"stop:true".to_owned()));
 }

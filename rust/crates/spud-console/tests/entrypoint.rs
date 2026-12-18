@@ -110,7 +110,7 @@ fn opt_in_page_files_keep_the_config_rules() {
         std::process::Command::new(env!("CARGO_BIN_EXE_spud-console")).arg("--config").arg(&cfg).arg("--check").output().unwrap().status.success()
     };
     assert!(run(""));
-    for key in ["ai_budget_summary", "release_compat_manifest", "release_onboarding_input", "integration_inventory", "printable_export_input", "notification_backlog_input", "action_readiness_input", "recovery_checklist_input", "backup_posture_input", "posture_pack_input", "case_custody_audit_input"] {
+    for key in ["ai_budget_summary", "release_compat_manifest", "release_onboarding_input", "integration_inventory", "printable_export_input", "notification_backlog_input", "action_readiness_input", "recovery_checklist_input", "backup_posture_input", "posture_pack_input", "case_custody_audit_input", "update_status_input"] {
         assert!(run(&format!("{key} = '/srv/example/file.json'\n")), "{key}");
         for bad in ["file.json", "/srv/example/../file.json"] {
             assert!(!run(&format!("{key} = '{bad}'\n")), "{key} = {bad}");
@@ -143,7 +143,7 @@ fn demo_keeps_every_opt_in_page_off() {
     for (demo, expected) in [(false, "HTTP/1.1 200"), (true, "HTTP/1.1 404")] {
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
         let mut text = format!("bind = '127.0.0.1:{port}'\ntoken_file = {token:?}\n");
-        for key in ["release_compat_manifest", "release_onboarding_input", "integration_inventory", "ai_budget_summary", "notification_backlog_input", "action_readiness_input", "recovery_checklist_input", "backup_posture_input", "posture_pack_input", "case_custody_audit_input"] {
+        for key in ["release_compat_manifest", "release_onboarding_input", "integration_inventory", "ai_budget_summary", "notification_backlog_input", "action_readiness_input", "recovery_checklist_input", "backup_posture_input", "posture_pack_input", "case_custody_audit_input", "update_status_input"] {
             text.push_str(&format!("{key} = {file:?}\n"));
         }
         let cfg = write("console.toml", text);
@@ -169,7 +169,7 @@ fn demo_keeps_every_opt_in_page_off() {
             stream.read_to_string(&mut answer).unwrap();
             answer
         };
-        for path in ["/release-impact", "/integrations", "/ai-budget", "/notifications/backlog", "/readiness", "/backups/posture", "/posture", "/custody"] {
+        for path in ["/release-impact", "/integrations", "/ai-budget", "/notifications/backlog", "/readiness", "/backups/posture", "/posture", "/custody", "/updates"] {
             let answer = get(path);
             assert!(answer.starts_with(expected), "demo {demo} {path}: {}", answer.lines().next().unwrap_or(""));
             // The mode marker is the live console's: this program connects no manager.

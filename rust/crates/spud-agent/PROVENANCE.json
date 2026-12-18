@@ -2188,6 +2188,44 @@
    "writer_model_basis": "recorded by the task that wrote the file",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/arp_watch.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 52: zero-privilege /proc/net/arp MAC-flip monitor",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "e2d51158",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/agent_harness.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 54: AI agent harness pre-action hook evaluator and retroactive NDJSON transcript scanner",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "96e66d54",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

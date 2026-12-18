@@ -215,6 +215,8 @@ pub mod review_export;
 pub mod pressure;
 pub mod quarantine_engine;
 
+pub use spud_detect::shell_ast;
+
 #[cfg(test)]
 mod wire_share_tests;
 #[cfg(test)]

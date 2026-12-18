@@ -259,6 +259,24 @@ enum Command {
         /// Replace the one there is.
         #[arg(long)]
         force: bool,
+        /// Mint a fresh WebAuthn registration challenge for enrolling a YubiKey or passkey.
+        #[arg(long, group = "what")]
+        passkey_challenge: bool,
+        /// Verify and pin a WebAuthn registration JSON file into `admin_passkeys_file`.
+        #[arg(long, group = "what")]
+        passkey_register_file: Option<PathBuf>,
+        /// With `--passkey-register-file`: the challenge printed by `--passkey-challenge`.
+        #[arg(long, requires = "passkey_register_file")]
+        passkey_challenge_value: Option<String>,
+        /// With `--passkey-register-file`: short unique id for this key (e.g. `yubikey-1`).
+        #[arg(long, requires = "passkey_register_file")]
+        passkey_id: Option<String>,
+        /// With `--passkey-register-file`: human label shown on `/settings/passkey`.
+        #[arg(long, requires = "passkey_register_file")]
+        passkey_label: Option<String>,
+        /// With `--passkey-register-file`: `hardware_key` (default) or `synced_passkey`.
+        #[arg(long, requires = "passkey_register_file", default_value = "hardware_key")]
+        passkey_kind: String,
     },
     /// End every sign-in of the live console (a lost phone). Opens only the operator store.
     ConsoleSignOutEverywhere {
@@ -913,6 +931,11 @@ fn run(args: Args) -> Result<()> {
                 max_interval_secs: args.state_save_secs,
             },
         };
+        let offline_intel = spudd::opt_in_intel::OfflineIntel::open(site.intel(), now.as_f64() as i64);
+        let intel_lookup: &dyn spud_intel::IntelLookup = match offline_intel.as_deref() {
+            Some(intel) => intel,
+            None => &spud_intel::NoIntel,
+        };
         let report = spudd::shadow::run_with_options(
             &input,
             &output,
@@ -920,7 +943,7 @@ fn run(args: Args) -> Result<()> {
             collector,
             &site,
             now,
-            &spud_intel::NoIntel,
+            intel_lookup,
             &options,
         )?;
         println!(
@@ -1010,9 +1033,31 @@ fn run(args: Args) -> Result<()> {
             }
             return Ok(());
         }
-        Command::ConsoleAdminInit { config, totp, qr, admin_key: _, generate, force } => {
-            let colour = std::io::IsTerminal::is_terminal(&std::io::stdout());
-            print!("{}", spudd::live_console::admin_init(&config, totp, qr, generate, force, colour)?.as_str());
+        Command::ConsoleAdminInit {
+            config,
+            totp,
+            qr,
+            admin_key: _,
+            generate,
+            force,
+            passkey_challenge,
+            passkey_register_file,
+            passkey_challenge_value,
+            passkey_id,
+            passkey_label,
+            passkey_kind,
+        } => {
+            if passkey_challenge {
+                print!("{}", spudd::live_console::admin_init_passkey_challenge(&config)?);
+            } else if let Some(reg_file) = passkey_register_file {
+                let ch = passkey_challenge_value.as_deref().ok_or(Error::new("passkey_challenge_value_required"))?;
+                let id = passkey_id.as_deref().ok_or(Error::new("passkey_id_required"))?;
+                let label = passkey_label.as_deref().unwrap_or(id);
+                print!("{}", spudd::live_console::admin_init_passkey_register(&config, &reg_file, ch, id, label, &passkey_kind)?);
+            } else {
+                let colour = std::io::IsTerminal::is_terminal(&std::io::stdout());
+                print!("{}", spudd::live_console::admin_init(&config, totp, qr, generate, force, colour)?.as_str());
+            }
             return Ok(());
         }
         Command::ConsoleSignOutEverywhere { config } => {

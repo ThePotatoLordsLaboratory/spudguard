@@ -1,0 +1,14 @@
+# Opt-in unattended signed SpudGuard auto-update timer.
+# NEVER enabled by default. Also requires `auto_update = true` in `/etc/spudguard/update.toml`
+# and a matching UTC `maintenance_window_utc`.
+[Unit]
+Description=Opt-in signed SpudGuard auto-update timer (disabled by default)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=900
+Persistent=false
+Unit=spudguard-auto-update.service
+
+[Install]
+WantedBy=timers.target

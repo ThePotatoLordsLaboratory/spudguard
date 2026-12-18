@@ -17,11 +17,14 @@ fn columns() -> String {
     format!(
         "id,state,created,json_extract(body,'$.detector_severity'),
     CASE WHEN json_extract(body,'$.manager_input')='{sensor}' THEN 'agents'
+        WHEN json_extract(body,'$.manager_input')='netsensor' THEN 'netsensor'
+        WHEN json_extract(body,'$.manager_input')='gateway_settings' THEN 'gateway_settings'
+        WHEN json_extract(body,'$.manager_input')='dns_counters' THEN 'dns_counters'
         WHEN json_extract(body,'$.source_format')='unifi-cef-v1' THEN 'unifi'
         WHEN json_extract(body,'$.source_format')='truenas-audit-v1' THEN 'truenas'
         WHEN json_extract(body,'$.source_format')='{flow}' THEN 'flow' ELSE 'alerts' END,
-    CASE WHEN length(json_extract(body,'$.signature_id')) BETWEEN 1 AND 10
-        AND json_extract(body,'$.signature_id') NOT GLOB '*[^0-9]*'
+    CASE WHEN length(json_extract(body,'$.signature_id')) BETWEEN 1 AND 64
+        AND json_extract(body,'$.signature_id') NOT GLOB '*[^a-zA-Z0-9_-]*'
         THEN json_extract(body,'$.signature_id') END,
     CASE WHEN length(json_extract(body,'$.source_metadata.agent_id_claim')) BETWEEN 3 AND 8
         AND json_extract(body,'$.source_metadata.agent_id_claim') NOT GLOB '*[^0-9]*'
@@ -41,7 +44,32 @@ pub(super) fn open(c: &Connection) -> Result<()> {
         WHERE id=NEW.id AND json_extract(body,'$.detector_severity') IN ('high','critical'); END;",
         fields = columns()
     ))?;
-    c.execute_batch("INSERT OR REPLACE INTO closings.phone_high_scan(source) VALUES('archive'),('catalog');")?;
+    // Versioned metadata refresh: bump `SCHEMA_VERSION_MARKER` whenever derived origin or rule
+    // projections expand so previously indexed archive rows re-project cleanly in bounded steps
+    // while leaving authoritative archived case evidence untouched.
+    // - Missing marker row: start migration ONCE (reset existing cursors, insert marker with done=0).
+    // - Marker row with done=0: migration already in progress; resume saved cursors on restart.
+    // - Marker row with done=1: migration already complete; only re-scan 'archive'/'catalog' on open.
+    const SCHEMA_VERSION_MARKER: &str = "schema_v2";
+    let marker_done: Option<i64> = c
+        .query_row("SELECT done FROM closings.phone_high_scan WHERE source=?1", [SCHEMA_VERSION_MARKER], |r| r.get(0))
+        .optional()?;
+    match marker_done {
+        None => {
+            c.execute("UPDATE closings.phone_high_scan SET cursor=0, done=0 WHERE source!=?1", [SCHEMA_VERSION_MARKER])?;
+            c.execute(
+                "INSERT INTO closings.phone_high_scan(source,cursor,done) VALUES(?1,0,0)",
+                [SCHEMA_VERSION_MARKER],
+            )?;
+            c.execute_batch("INSERT OR REPLACE INTO closings.phone_high_scan(source) VALUES('archive'),('catalog');")?;
+        }
+        Some(0) => {
+            c.execute_batch("INSERT OR IGNORE INTO closings.phone_high_scan(source) VALUES('archive'),('catalog');")?;
+        }
+        Some(_) => {
+            c.execute_batch("INSERT OR REPLACE INTO closings.phone_high_scan(source) VALUES('archive'),('catalog');")?;
+        }
+    }
     Ok(())
 }
 
@@ -54,15 +82,32 @@ pub(super) fn backfill(manager: &mut Manager) -> Result<()> {
     if !prepared {
         return Ok(());
     }
+    const SCHEMA_VERSION_MARKER: &str = "schema_v2";
     let next: Option<(String, i64)> = c
         .query_row(
-            "SELECT source,cursor FROM closings.phone_high_scan WHERE done=0
+            "SELECT source,cursor FROM closings.phone_high_scan WHERE done=0 AND source!=?1
          ORDER BY CASE source WHEN 'archive' THEN 0 WHEN 'catalog' THEN 1 ELSE 2 END,source LIMIT 1",
-            [],
+            [SCHEMA_VERSION_MARKER],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    let Some((source, cursor)) = next else { return Ok(()) };
+    let Some((source, cursor)) = next else {
+        let already_done: bool = c
+            .query_row("SELECT done=1 FROM closings.phone_high_scan WHERE source=?1", [SCHEMA_VERSION_MARKER], |r| {
+                r.get(0)
+            })
+            .optional()?
+            .unwrap_or(false);
+        if !already_done {
+            let tx = manager.queue.0.db_mut().immediate()?;
+            tx.execute(
+                "INSERT OR REPLACE INTO closings.phone_high_scan(source,cursor,done) VALUES(?1,0,1)",
+                [SCHEMA_VERSION_MARKER],
+            )?;
+            tx.commit()?;
+        }
+        return Ok(());
+    };
     let directory = manager.state_dir().join("archive-segments");
     if source == "catalog" {
         let parts = if directory.join("catalog.sqlite").try_exists()? {
@@ -91,8 +136,11 @@ pub(super) fn backfill(manager: &mut Manager) -> Result<()> {
         if source == "archive" && !path.try_exists()? { (None, Vec::new()) } else { scan(&path, cursor)? };
     let tx = manager.queue.0.db_mut().immediate()?;
     for (id, state, created, severity, input, rule, agent) in high {
-        tx.prepare_cached("INSERT OR IGNORE INTO closings.phone_high_cases VALUES(?1,?2,?3,?4,?5,?6,?7)")?
-            .execute(params![id, state, created, severity, input, rule, agent])?;
+        tx.prepare_cached(
+            "INSERT INTO closings.phone_high_cases VALUES(?1,?2,?3,?4,?5,?6,?7)
+             ON CONFLICT(id) DO UPDATE SET input=excluded.input, rule=excluded.rule, agent=excluded.agent",
+        )?
+        .execute(params![id, state, created, severity, input, rule, agent])?;
     }
     tx.execute(
         "UPDATE closings.phone_high_scan SET cursor=?2,done=?3 WHERE source=?1",

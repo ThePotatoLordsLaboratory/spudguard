@@ -68,11 +68,17 @@ pub(super) fn machines_part(app: &App, source: &dyn crate::live::LiveSource, now
     Some(q::machines_card(desk_of(app, now), snap.as_ref().map_err(|c| *c), &names, now))
 }
 
-/// The machines a quarantine lease still holds, with the lease's id, for the headings of
-/// Machines (Wave 36A). Empty on a console without the bridge or when it cannot be read.
-pub(super) fn quarantined_hosts(app: &App, now: f64) -> Vec<(String, String)> {
+/// The machines a quarantine lease still holds, with the lease's id and exact state badge, for the
+/// headings of Machines (Wave 36A / Wave 57). Empty on a console without the bridge or when unreadable.
+pub(super) fn quarantined_hosts(app: &App, now: f64) -> Vec<(String, String, &'static str, crate::logic::Tone)> {
     match snapshot(app) {
-        Some(Ok(s)) => q::held(&s, now).into_iter().map(|l| (l.host_id.clone(), l.lease_id.clone())).collect(),
+        Some(Ok(s)) => q::held(&s, now)
+            .into_iter()
+            .map(|l| {
+                let (label, tone) = q::lease_state(l, now);
+                (l.host_id.clone(), l.lease_id.clone(), label, tone)
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -155,12 +161,29 @@ fn done(app: &App, title: &str, nav: &'static str, body: maud::Markup) -> Respon
 }
 
 /// A signed-in session whose admin settings are unlocked now, on a console with the bridge.
-fn admin_gate<'a>(app: &'a App, si: &SignInApp, form: &[(String, String)], keys: &[&str], back: &str) -> Outcome<(&'a SignedIn, &'a Arc<dyn QuarantineActionsUiBridge>)> {
+fn admin_gate<'a>(
+    app: &'a App,
+    si: &SignInApp,
+    form: &[(String, String)],
+    keys: &[&str],
+    back: &str,
+) -> Outcome<(&'a SignedIn, &'a Arc<dyn QuarantineActionsUiBridge>, admin::AdminAuth)> {
     let s = session(app, form, keys)?;
     super::admin_forms::desk(app, si)?;
-    unlocked(app, si, s)?;
+    let auth = unlocked(app, si, s)?;
     let b = bridge(app).ok_or_else(|| refused(app, DeskRefusal::NotOffered, back, None))?;
-    Ok((s, b))
+    Ok((s, b, auth))
+}
+
+/// Enforce `require_hardware_key_for_live_quarantine`: refuses plain password/TOTP/software-SSH
+/// unlocks when configured, requiring WebAuthn (`Method::WebAuthn`) or a touched FIDO `sk-` key.
+fn require_hardware_if_set(app: &App, si: &SignInApp, auth: &admin::AdminAuth) -> Outcome<()> {
+    if si.admin.as_ref().is_some_and(|d| d.settings.require_hardware_key_for_live_quarantine)
+        && !auth.is_hardware_backed()
+    {
+        return Err(super::admin_forms::refuse(app, crate::views::admin::AdminRefusal::HardwareKeyRequired));
+    }
+    Ok(())
 }
 
 /// Write in the audit what an unlocked session is about to do. Refused when it is not unlocked.
@@ -230,8 +253,11 @@ fn lease_back(b: &Arc<dyn QuarantineActionsUiBridge>, lease_id: &str) -> String 
 
 fn post_mode(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["mode"], SITE_MODE_ANCHOR)?;
+        let (s, b, auth) = admin_gate(app, si, form, &["mode"], SITE_MODE_ANCHOR)?;
         let mode = field(form, "mode").and_then(SiteOperatingMode::parse).ok_or_else(|| bad(app, SITE_MODE_ANCHOR))?;
+        if mode == SiteOperatingMode::Live {
+            require_hardware_if_set(app, si, &auth)?;
+        }
         audit(app, si, s, "admin_site_operating_mode", vec![("mode", spud_proto::Value::from(mode.code()))])?;
         b.set_operating_mode(mode, &s.actor).map_err(failed(app, SITE_MODE_ANCHOR))?;
         Ok(see_other(SITE_MODE_ANCHOR, None))
@@ -240,7 +266,7 @@ fn post_mode(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
 
 fn post_emergency_stop(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["stop"], ACTIONS_ANCHOR)?;
+        let (s, b, _) = admin_gate(app, si, form, &["stop"], ACTIONS_ANCHOR)?;
         let stop = flag(form, "stop").ok_or_else(|| bad(app, ACTIONS_ANCHOR))?;
         audit(app, si, s, "admin_emergency_stop", vec![("stop", spud_proto::Value::from(stop))])?;
         let released = b.set_emergency_stop(stop, &s.actor).map_err(failed(app, q::EMERGENCY_STOP_ANCHOR))?;
@@ -286,7 +312,7 @@ pub(super) fn connection_changed(kept: &NetworkHostConfig, host: &NetworkHostCon
 fn post_network_host_save(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = NETWORK_HOSTS_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &NETWORK_HOST_KEYS, back)?;
+        let (s, b, _) = admin_gate(app, si, form, &NETWORK_HOST_KEYS, back)?;
         let editing = match field(form, "action") {
             Some("add") => false,
             Some("edit") => true,
@@ -362,7 +388,7 @@ fn post_network_host_save(app: &App, si: &SignInApp, form: &[(String, String)]) 
 fn post_network_host_toggle(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = NETWORK_HOSTS_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["id", "enabled"], back)?;
+        let (s, b, _) = admin_gate(app, si, form, &["id", "enabled"], back)?;
         let id = field(form, "id").filter(|i| is_network_host_id(i)).ok_or_else(|| bad(app, back))?;
         let enabled = flag(form, "enabled").ok_or_else(|| bad(app, back))?;
         audit(app, si, s, "admin_network_host_toggle", vec![("id", spud_proto::Value::from(id)), ("enabled", spud_proto::Value::from(enabled))])?;
@@ -374,7 +400,7 @@ fn post_network_host_toggle(app: &App, si: &SignInApp, form: &[(String, String)]
 fn post_network_host_test(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = NETWORK_HOSTS_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["id"], back)?;
+        let (s, b, _) = admin_gate(app, si, form, &["id"], back)?;
         let id = field(form, "id").filter(|i| is_network_host_id(i)).ok_or_else(|| bad(app, back))?;
         si.desk_limits.quarantine.take((app.api.clock)()).map_err(|wait| {
             let mut res = refused(app, DeskRefusal::TooSoon, back, None);
@@ -414,7 +440,8 @@ const ALLOWLIST_KEYS: [&str; 13] = [
 fn post_allowlist_save(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = ALLOWLIST_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &ALLOWLIST_KEYS, back)?;
+        let (s, b, auth) = admin_gate(app, si, form, &ALLOWLIST_KEYS, back)?;
+        require_hardware_if_set(app, si, &auth)?;
         let host_id = field(form, "host_id").map(|h| h.trim().to_ascii_lowercase()).filter(|h| is_machine_id(h)).ok_or_else(|| bad(app, back))?;
         let network_host_id = field(form, "network_host_id").filter(|i| is_network_host_id(i)).ok_or_else(|| bad(app, back))?;
         let target_ip = optional(form, "target_ip");
@@ -506,7 +533,8 @@ pub(super) fn provider_target_missing(kind: crate::bridges::NetworkHostKind, ip:
 fn post_allowlist_toggle(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = ALLOWLIST_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["host_id", "enabled"], back)?;
+        let (s, b, auth) = admin_gate(app, si, form, &["host_id", "enabled"], back)?;
+        require_hardware_if_set(app, si, &auth)?;
         let host_id = field(form, "host_id").filter(|h| is_machine_id(h)).ok_or_else(|| bad(app, back))?;
         let enabled = flag(form, "enabled").ok_or_else(|| bad(app, back))?;
         let snap = snapshot_or_refuse(app, b, back)?;
@@ -522,7 +550,7 @@ fn post_allowlist_toggle(app: &App, si: &SignInApp, form: &[(String, String)]) -
 fn post_playbook_toggle(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     let back = ACTION_PLAYBOOKS_ANCHOR;
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["playbook_id", "enabled"], back)?;
+        let (s, b, _) = admin_gate(app, si, form, &["playbook_id", "enabled"], back)?;
         let id = field(form, "playbook_id").filter(|i| is_network_host_id(i)).ok_or_else(|| bad(app, back))?;
         let enabled = flag(form, "enabled").ok_or_else(|| bad(app, back))?;
         audit(app, si, s, "admin_action_playbook_toggle", vec![("playbook_id", spud_proto::Value::from(id)), ("enabled", spud_proto::Value::from(enabled))])?;
@@ -533,7 +561,8 @@ fn post_playbook_toggle(app: &App, si: &SignInApp, form: &[(String, String)]) ->
 
 fn post_release(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["lease_id"], ACTIONS_ANCHOR)?;
+        let (s, b, auth) = admin_gate(app, si, form, &["lease_id"], ACTIONS_ANCHOR)?;
+        require_hardware_if_set(app, si, &auth)?;
         let lease = field(form, "lease_id").filter(|l| crate::bridges::is_action_id(l)).ok_or_else(|| bad(app, ACTIONS_ANCHOR))?;
         let back = lease_back(b, lease);
         audit(app, si, s, "admin_quarantine_release", vec![("lease_id", spud_proto::Value::from(lease))])?;
@@ -544,7 +573,8 @@ fn post_release(app: &App, si: &SignInApp, form: &[(String, String)]) -> Respons
 
 fn post_undo(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["lease_id", "undo_id"], ACTIONS_ANCHOR)?;
+        let (s, b, auth) = admin_gate(app, si, form, &["lease_id", "undo_id"], ACTIONS_ANCHOR)?;
+        require_hardware_if_set(app, si, &auth)?;
         let lease = field(form, "lease_id").filter(|l| crate::bridges::is_action_id(l)).ok_or_else(|| bad(app, ACTIONS_ANCHOR))?;
         let undo = field(form, "undo_id").filter(|u| crate::bridges::is_action_id(u)).ok_or_else(|| bad(app, ACTIONS_ANCHOR))?;
         let back = lease_back(b, lease);
@@ -571,7 +601,7 @@ pub(super) fn undo_confirmed(outcome: &str) -> bool {
 
 fn post_repair(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let (s, b) = admin_gate(app, si, form, &["lease_id"], ACTIONS_ANCHOR)?;
+        let (s, b, _) = admin_gate(app, si, form, &["lease_id"], ACTIONS_ANCHOR)?;
         let lease = field(form, "lease_id").filter(|l| crate::bridges::is_action_id(l)).ok_or_else(|| bad(app, ACTIONS_ANCHOR))?;
         let back = lease_back(b, lease);
         si.desk_limits.quarantine.take((app.api.clock)()).map_err(|wait| {

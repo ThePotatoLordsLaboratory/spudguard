@@ -850,6 +850,25 @@
    "writer_model_basis": "the introducing commit's trailer; the delegated task that wrote the file ran on that model",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/shell_ast.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 54: pure-Rust POSIX shell command and pipeline AST inspector",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "96e66d54",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

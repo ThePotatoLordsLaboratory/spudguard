@@ -438,7 +438,7 @@ ul.mode-real > li { margin: 0 0 var(--sp-1); }
 .sitenav li:has(> a[aria-current="page"]),
 .nav-more:has(a[aria-current="page"]) { color: var(--gold); border-bottom-color: var(--gold); }
 .ic { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.nav-wide { display: none; }
+.sitenav > ul > li.nav-wide { display: none; }
 .nav-more > details { width: 100%; height: 100%; }
 .nav-more > details > summary { flex-direction: column; gap: var(--sp-1); width: 100%; height: 100%; min-height: 0; list-style: none; cursor: pointer; }
 .nav-more > details > summary::-webkit-details-marker { display: none; }
@@ -561,10 +561,11 @@ main > .approval-gate {
 .tone-unknown.status, .tone-unknown > .mark, .notice.tone-unknown > strong, .stat.tone-unknown .stat-value { color: var(--unknown); }
 .status:is(.tone-warn, .tone-bad, .tone-critical, .tone-unknown) {
   display: inline-block;
-  padding: 0 9px 0 7px;
+  max-inline-size: 100%;
+  padding: 2px 9px 2px 7px;
   border-radius: var(--radius-pill);
   line-height: 1.4;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .status.tone-warn { background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-edge); }
 .status:is(.tone-bad, .tone-critical) { background: var(--c-bad); color: var(--on-bad); }
@@ -764,7 +765,7 @@ label.choice input { min-height: 0; width: 1.25rem; height: 1.25rem; flex: none;
 textarea { width: 100%; padding: var(--sp-2) var(--sp-3); }
 .recorded-answers { padding-left: var(--sp-4); }
 .recorded-answers li { margin: var(--sp-2) 0; }
-.footer-sign-in a { display: inline-flex; align-items: center; min-height: var(--touch); }
+.footer-sign-in a, .opt-in-links a, #passkey-ceremony .fine a { display: inline-flex; align-items: center; min-height: var(--touch); }
 /* Today's check cards: ruled rows inside their panel, never boxes. The two answers stand 32 px
    apart (24 + 8) so a thumb cannot take the wrong one; long ids wrap. A coordinator's check sits
    between dashed rules under its own label, never in the owner's words. */
@@ -1158,8 +1159,8 @@ details.card-fold > summary:hover .fold-title { color: var(--gold-hover); }
   .sitenav ul { display: flex; gap: 2px; padding: 0 var(--sp-3); }
   .sitenav li { flex-direction: row; gap: 5px; height: var(--touch); padding: 0 6px; }
   .sitenav a, .nav-more > details > summary { font-size: 0.8125rem; }
-  .nav-wide { display: flex; }
-  .nav-narrow { display: none; }
+  .sitenav > ul > li.nav-wide { display: flex; }
+  .nav-more > details > ul > li.nav-narrow { display: none; }
   /* As specific as the row's own items' rule (.sitenav li), and more so: "More" keeps no
      padding of its own here and at 58rem, where the row's items are padded wider. */
   .sitenav li.nav-more { margin-left: auto; padding: 0; }
@@ -2674,7 +2675,9 @@ ol.pb-key li { margin: 0 0 var(--sp-1); overflow-wrap: anywhere; }
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.35;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 [data-finish] :is(.host-head, .pulse-row, .hb-cell, .hero-say, .reading-value) > .status.tone-ok { background: color-mix(in oklch, var(--ok) 9%, var(--s1)); box-shadow: none; }
 [data-finish] :is(.host-head, .pulse-row, .hb-cell, .hero-say, .reading-value) > .status.tone-warn { background: color-mix(in oklch, var(--warn) 10%, var(--s1)); box-shadow: none; }
@@ -2735,7 +2738,8 @@ ol.pb-key li { margin: 0 0 var(--sp-1); overflow-wrap: anywhere; }
   border: 1px solid var(--rule);
   box-shadow: var(--pop);
 }
-[data-finish] .nav-more > details > ul a[aria-current="page"] { color: var(--gold); }
+[data-finish] .nav-more > details > ul a[aria-current="page"] { color: var(--rail-current); background: var(--rail-active); font-weight: 700; }
+[data-finish] .nav-more > details > ul a:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 
 /* ---- the rail from the desktop width: 196 px of obsidian; the shield and name, the sections
    in three quiet groups, "Needs you" with its count as a badge, and the mode and the look at
@@ -3350,4 +3354,13 @@ details:is(.sg-add, .sg-verbs, .sg-community-card)[open] > summary::before { tra
   .sg-switch[data-on="true"] .sg-switch-track { background: Highlight; }
   .sg-mode[aria-pressed="true"], .sg-mode[data-on="true"] { outline: 2px solid CanvasText; }
   .sg-kill-switch, .sg-stop-banner { outline: 2px solid CanvasText; }
+}
+.qr-code {
+  display: block;
+  margin: var(--sp-3) 0;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  max-inline-size: 192px;
+  block-size: auto;
 }

@@ -344,12 +344,15 @@ impl PacketSource for MemorySource {
 /// zeroed 64 KiB on every read, and wiping it again after an idle poll.) The scratch
 /// buffer is the one fixed 65,600-byte allocation this adds; the caller's buffer grows only to the
 /// largest frame seen.
+const STATS_POLL_STRIDE: u32 = 64;
+
 #[derive(Debug)]
 pub struct AfPacketSource {
     capture: spud_sys::Capture,
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     idle: bool,
     stats: SourceStats,
+    frames_since_stats: u32,
     link: u32,
     scratch: Scratch,
 }
@@ -394,6 +397,7 @@ impl AfPacketSource {
             stop: Default::default(),
             idle: false,
             stats: SourceStats::default(),
+            frames_since_stats: STATS_POLL_STRIDE,
             link: interface_label(interface),
             scratch: Scratch(vec![0; spud_sys::SNAPLEN]),
         })
@@ -413,17 +417,27 @@ impl PacketSource for AfPacketSource {
         buf.fill(0);
         buf.clear();
         self.idle = false;
-        let result = if self.stop.load(Ordering::Acquire) { Ok(None) } else {
-            self.capture.read(&mut self.scratch.0, 100)
+        let stopping = self.stop.load(Ordering::Acquire);
+        let result = if stopping {
+            Ok(None)
+        } else {
+            self.capture.read_with_timestamp(&mut self.scratch.0, 100)
         };
-        let Ok(stats) = self.capture.statistics() else {
-            // Whatever the read left in the buffer is wiped before the error goes up.
-            self.scratch.0.fill(0);
-            return Err(SensorError::LiveCapture);
-        };
-        self.stats = SourceStats { received: stats.received, dropped: stats.dropped, link: stats.received };
-        let len = match result {
-            Ok(len) => len,
+        let need_stats = stopping
+            || result.is_err()
+            || matches!(result, Ok(None))
+            || self.frames_since_stats >= STATS_POLL_STRIDE;
+        if need_stats {
+            let Ok(stats) = self.capture.statistics() else {
+                // Whatever the read left in the buffer is wiped before the error goes up.
+                self.scratch.0.fill(0);
+                return Err(SensorError::LiveCapture);
+            };
+            self.stats = SourceStats { received: stats.received, dropped: stats.dropped, link: stats.received };
+            self.frames_since_stats = 0;
+        }
+        let read = match result {
+            Ok(read) => read,
             Err(_) => {
                 // A failed read may have written part of a frame: wipe the whole buffer once.
                 self.scratch.0.fill(0);
@@ -431,17 +445,35 @@ impl PacketSource for AfPacketSource {
             }
         };
         if self.stop.load(Ordering::Acquire) {
-            if let Some(wire) = len { take_frame(&mut self.scratch.0, wire, buf); }
-            buf.fill(0); buf.clear(); return Ok(None);
-        }
-        match len {
-            None => { self.idle = true; Ok(None) }
-            Some(wire) => {
+            if let Some((wire, _)) = read {
                 take_frame(&mut self.scratch.0, wire, buf);
-                let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-                    .map_err(|_| SensorError::LiveCapture)?;
-                let ts_ns = u64::try_from(ts.as_nanos()).map_err(|_| SensorError::LiveCapture)?;
-                Ok(Some(FrameMeta { ts_ns, orig_len: u32::try_from(wire).map_err(|_| SensorError::LiveCapture)?, cap_len: buf.len() as u32 }))
+            }
+            buf.fill(0);
+            buf.clear();
+            return Ok(None);
+        }
+        match read {
+            None => {
+                self.idle = true;
+                Ok(None)
+            }
+            Some((wire, kernel_ts_ns)) => {
+                self.frames_since_stats = self.frames_since_stats.saturating_add(1);
+                take_frame(&mut self.scratch.0, wire, buf);
+                let ts_ns = match kernel_ts_ns {
+                    Some(ts) => ts,
+                    None => {
+                        let ts = std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .map_err(|_| SensorError::LiveCapture)?;
+                        u64::try_from(ts.as_nanos()).map_err(|_| SensorError::LiveCapture)?
+                    }
+                };
+                Ok(Some(FrameMeta {
+                    ts_ns,
+                    orig_len: u32::try_from(wire).map_err(|_| SensorError::LiveCapture)?,
+                    cap_len: buf.len() as u32,
+                }))
             }
         }
     }

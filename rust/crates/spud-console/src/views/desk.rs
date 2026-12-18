@@ -37,8 +37,11 @@ pub enum AdminLock {
     NotSetUp,
     /// Set up, and locked on this device.
     Locked,
-    /// Unlocked on this device now.
+    /// Unlocked on this device now (satisfies all configured unlock requirements).
     Unlocked,
+    /// Unlocked with a non-hardware method while `require_hardware_key_for_live_quarantine` is on:
+    /// ordinary admin controls work, but live-quarantine mutations require a passkey or FIDO key.
+    UnlockedSoftware,
 }
 
 /// Who looks, and whether the admin settings are open to them.
@@ -61,9 +64,20 @@ impl<'a> Desk<'a> {
     pub fn admin(self) -> Option<Draw<'a>> {
         match (self.who, self.lock) {
             (Looker::Preview, _) => Some(Draw::Preview),
-            (Looker::Session(csrf), AdminLock::Unlocked) => Some(Draw::Form(csrf)),
+            (Looker::Session(csrf), AdminLock::Unlocked | AdminLock::UnlockedSoftware) => Some(Draw::Form(csrf)),
             _ => None,
         }
+    }
+
+    /// True when Admin Mode is unlocked, but live-quarantine actions require re-unlocking with a
+    /// WebAuthn passkey or hardware security key.
+    pub fn needs_hardware_key(self) -> bool {
+        matches!(self.who, Looker::Session(_)) && self.lock == AdminLock::UnlockedSoftware
+    }
+
+    /// Whether Admin Mode is currently unlocked (hardware-backed or software-backed).
+    pub fn is_unlocked(self) -> bool {
+        matches!(self.lock, AdminLock::Unlocked | AdminLock::UnlockedSoftware)
     }
 
     /// How a card any signed-in session may use is drawn.
@@ -85,7 +99,7 @@ impl<'a> Desk<'a> {
     pub fn admin_note(self, back: &str) -> Markup {
         html! {
             @match (self.who, self.lock) {
-                (Looker::Preview, _) | (Looker::Session(_), AdminLock::Unlocked) => {},
+                (Looker::Preview, _) | (Looker::Session(_), AdminLock::Unlocked | AdminLock::UnlockedSoftware) => {},
                 (Looker::Off, _) => p.small { (line_mark(Tone::Info)) "This console takes no changes. What is set is shown as it is." },
                 (Looker::SignedOut, _) => p.small { (line_mark(Tone::Info)) (Self::sign_in(back, false)) " to change this." },
                 (Looker::Stale, _) => p.small { (line_mark(Tone::Info)) "Your sign-in is more than 14 days old. " (Self::sign_in(back, true)) " to change this." },
@@ -150,7 +164,18 @@ impl<'a> Field<'a> {
 
     /// A whole number: digits only, with the numeric keyboard.
     pub const fn number(id: &'a str, name: &'a str, label: &'a str, unit: &'a str) -> Self {
-        Field { id, name, label, kind: "text", value: None, max: 4, required: true, keys: Some("numeric"), unit: Some(unit), help: "" }
+        Field {
+            id,
+            name,
+            label,
+            kind: "text",
+            value: None,
+            max: 4,
+            required: true,
+            keys: Some("numeric"),
+            unit: Some(unit),
+            help: "",
+        }
     }
 
     /// What it holds now.
@@ -356,10 +381,19 @@ impl DeskRefusal {
     /// The HTTP status.
     pub const fn status(&self) -> u16 {
         match self {
-            DeskRefusal::BadValue | DeskRefusal::Same | DeskRefusal::NotAPack | DeskRefusal::NoSecret | DeskRefusal::NewConnectionSecret => 400,
-            DeskRefusal::NotOffered | DeskRefusal::NoFolder | DeskRefusal::PlanChanged | DeskRefusal::ReviewChanged => 409,
+            DeskRefusal::BadValue
+            | DeskRefusal::Same
+            | DeskRefusal::NotAPack
+            | DeskRefusal::NoSecret
+            | DeskRefusal::NewConnectionSecret => 400,
+            DeskRefusal::NotOffered | DeskRefusal::NoFolder | DeskRefusal::PlanChanged | DeskRefusal::ReviewChanged => {
+                409
+            }
             DeskRefusal::TooSoon => 429,
-            DeskRefusal::Busy | DeskRefusal::NotKept | DeskRefusal::PlanUnavailable | DeskRefusal::ProtectionUnknown => 503,
+            DeskRefusal::Busy
+            | DeskRefusal::NotKept
+            | DeskRefusal::PlanUnavailable
+            | DeskRefusal::ProtectionUnknown => 503,
             DeskRefusal::PackTooLarge => 413,
             DeskRefusal::Loosens(_) => 422,
             DeskRefusal::Refused(_) => 502,
@@ -370,20 +404,60 @@ impl DeskRefusal {
 /// The page body of a refused form. `back` is where its card is.
 pub fn refusal(r: &DeskRefusal, back: &str) -> Markup {
     let (tone, title, body) = match r {
-        DeskRefusal::BadValue => (Tone::Bad, "That could not be used.", "A value was missing, too long, out of its range or held characters that are not taken. Nothing was asked."),
+        DeskRefusal::BadValue => (
+            Tone::Bad,
+            "That could not be used.",
+            "A value was missing, too long, out of its range or held characters that are not taken. Nothing was asked.",
+        ),
         DeskRefusal::Same => (Tone::Info, "Nothing to change.", "That is what was asked for already."),
-        DeskRefusal::PlanUnavailable => (Tone::Warn, "The resource plan could not be confirmed.", "Check that the private plan is readable and valid. Reload the page to verify its contents before retrying."),
-        DeskRefusal::PlanChanged => (Tone::Warn, "The resource plan has changed.", "Reload the page and review the newer plan before saving again. Your changes were not saved."),
-        DeskRefusal::NotOffered => (Tone::Info, "This manager does not offer that to the console.", "Nothing was asked and nothing was sent."),
-        DeskRefusal::TooSoon => (Tone::Info, "One at a time.", "This may be tried every five seconds, ten times a minute. Nothing was sent. Try again in a moment."),
+        DeskRefusal::PlanUnavailable => (
+            Tone::Warn,
+            "The resource plan could not be confirmed.",
+            "Check that the private plan is readable and valid. Reload the page to verify its contents before retrying.",
+        ),
+        DeskRefusal::PlanChanged => (
+            Tone::Warn,
+            "The resource plan has changed.",
+            "Reload the page and review the newer plan before saving again. Your changes were not saved.",
+        ),
+        DeskRefusal::NotOffered => {
+            (Tone::Info, "This manager does not offer that to the console.", "Nothing was asked and nothing was sent.")
+        }
+        DeskRefusal::TooSoon => (
+            Tone::Info,
+            "One at a time.",
+            "This may be tried every five seconds, ten times a minute. Nothing was sent. Try again in a moment.",
+        ),
         DeskRefusal::Busy => (Tone::Info, "One is still running.", "Wait for it to finish. Nothing new was started."),
-        DeskRefusal::NoFolder => (Tone::Info, "There is nowhere to keep it.", "No owner-only folder is set up on this console for it. Nothing was kept and nothing was asked."),
-        DeskRefusal::NotKept => (Tone::Unknown, "It could not be kept.", "Its folder must be owner-only. Nothing was asked."),
-        DeskRefusal::NoSecret => (Tone::Bad, "The agent needs its secret.", "No secret was typed, and none is kept for that address. Type it once; it is kept owner-only and never shown. Nothing was asked."),
-        DeskRefusal::PackTooLarge => (Tone::Bad, "That pack is too large.", "A pack is at most 64 KiB. Nothing was read and nothing was kept."),
-        DeskRefusal::NotAPack => (Tone::Bad, "That is not a playbook pack.", "It could not be read as a pack of the format chosen. Nothing was kept."),
-        DeskRefusal::Loosens(_) => (Tone::Bad, "That pack was refused.", "A custom pack may only tighten what the compiled playbooks allow. Nothing was kept."),
-        DeskRefusal::Refused(_) => (Tone::Warn, "It did not go through.", "The manager's side answered with the code below."),
+        DeskRefusal::NoFolder => (
+            Tone::Info,
+            "There is nowhere to keep it.",
+            "No owner-only folder is set up on this console for it. Nothing was kept and nothing was asked.",
+        ),
+        DeskRefusal::NotKept => {
+            (Tone::Unknown, "It could not be kept.", "Its folder must be owner-only. Nothing was asked.")
+        }
+        DeskRefusal::NoSecret => (
+            Tone::Bad,
+            "The agent needs its secret.",
+            "No secret was typed, and none is kept for that address. Type it once; it is kept owner-only and never shown. Nothing was asked.",
+        ),
+        DeskRefusal::PackTooLarge => {
+            (Tone::Bad, "That pack is too large.", "A pack is at most 64 KiB. Nothing was read and nothing was kept.")
+        }
+        DeskRefusal::NotAPack => (
+            Tone::Bad,
+            "That is not a playbook pack.",
+            "It could not be read as a pack of the format chosen. Nothing was kept.",
+        ),
+        DeskRefusal::Loosens(_) => (
+            Tone::Bad,
+            "That pack was refused.",
+            "A custom pack may only tighten what the compiled playbooks allow. Nothing was kept.",
+        ),
+        DeskRefusal::Refused(_) => {
+            (Tone::Warn, "It did not go through.", "The manager's side answered with the code below.")
+        }
         DeskRefusal::NewConnectionSecret => (
             Tone::Bad,
             "A changed connection needs its credentials again.",
@@ -419,13 +493,25 @@ mod tests {
     fn a_form_is_drawn_only_for_a_session_that_may_use_it() {
         let session = |lock| Desk { who: Looker::Session("tok"), lock };
         assert_eq!(session(AdminLock::Unlocked).admin(), Some(Draw::Form("tok")));
-        for locked in [session(AdminLock::Locked), session(AdminLock::NotSetUp), Desk::OFF, Desk { who: Looker::SignedOut, lock: AdminLock::Locked }, Desk { who: Looker::Stale, lock: AdminLock::Unlocked }] {
+        for locked in [
+            session(AdminLock::Locked),
+            session(AdminLock::NotSetUp),
+            Desk::OFF,
+            Desk { who: Looker::SignedOut, lock: AdminLock::Locked },
+            Desk { who: Looker::Stale, lock: AdminLock::Unlocked },
+        ] {
             assert_eq!(locked.admin(), None, "{locked:?}");
             let note = locked.admin_note("/settings").into_string();
-            assert!(note.starts_with("<p class=\"small\">") && !note.contains("<form") && !note.contains("tok"), "{note}");
+            assert!(
+                note.starts_with("<p class=\"small\">") && !note.contains("<form") && !note.contains("tok"),
+                "{note}"
+            );
         }
         assert_eq!(Desk::PREVIEW.admin(), Some(Draw::Preview));
-        assert!(Desk::PREVIEW.admin_note("/").into_string().is_empty() && session(AdminLock::Unlocked).admin_note("/").into_string().is_empty());
+        assert!(
+            Desk::PREVIEW.admin_note("/").into_string().is_empty()
+                && session(AdminLock::Unlocked).admin_note("/").into_string().is_empty()
+        );
         // A signed-in session may use the cards that need no unlock, locked or not.
         assert_eq!(session(AdminLock::Locked).signed(), Some(Draw::Form("tok")));
         assert_eq!((Desk::OFF.signed(), Desk { who: Looker::Stale, lock: AdminLock::Unlocked }.signed()), (None, None));
@@ -441,29 +527,61 @@ mod tests {
         let secret = Field::text("s", "secret", "Secret", 256).kind("password").value(Some("never drawn"));
         let form = Draw::Form("tok").post("/settings/away", html! { (Draw::Form("tok").request_id()) (Draw::Form("tok").field(&number)) (Draw::Form("tok").main_button("Turn on")) }).into_string();
         assert!(form.starts_with("<form class=\"desk-form\" method=\"post\" action=\"/settings/away\" autocomplete=\"off\"><input type=\"hidden\" name=\"csrf\" value=\"tok\">"));
-        assert!(form.contains("name=\"request_id\" value=\"") && form.contains("inputmode=\"numeric\" pattern=\"[0-9]*\"") && form.contains("<button class=\"button wide main\" type=\"submit\">Turn on</button>"));
+        assert!(
+            form.contains("name=\"request_id\" value=\"")
+                && form.contains("inputmode=\"numeric\" pattern=\"[0-9]*\"")
+                && form.contains("<button class=\"button wide main\" type=\"submit\">Turn on</button>")
+        );
         let sample = Draw::Preview.post("/settings/away", html! { (Draw::Preview.request_id()) (Draw::Preview.field(&number)) (Draw::Preview.field(&secret)) (Draw::Preview.button("Turn on")) }).into_string();
         for never in ["<form", "<input", "<button", "csrf", "request_id", "never drawn"] {
             assert!(!sample.contains(never), "{never} in {sample}");
         }
-        assert!(sample.contains("<p class=\"preview-field\">24 hours</p>") && sample.contains("(typed here, never shown)") && sample.contains("aria-disabled=\"true\""));
+        assert!(
+            sample.contains("<p class=\"preview-field\">24 hours</p>")
+                && sample.contains("(typed here, never shown)")
+                && sample.contains("aria-disabled=\"true\"")
+        );
         // A typed value is text, never markup.
         let hostile = Field::text("x", "x", "X", 10).value(Some("\"><script>"));
-        assert!(!Draw::Form("t").field(&hostile).into_string().contains("<script>") && !Draw::Preview.field(&hostile).into_string().contains("<script>"));
+        assert!(
+            !Draw::Form("t").field(&hostile).into_string().contains("<script>")
+                && !Draw::Preview.field(&hostile).into_string().contains("<script>")
+        );
     }
 
     #[test]
     fn every_refusal_has_a_status_and_says_nothing_it_was_not_given() {
         for (r, status) in [
-            (DeskRefusal::BadValue, 400), (DeskRefusal::Same, 400), (DeskRefusal::PlanChanged, 409), (DeskRefusal::PlanUnavailable, 503), (DeskRefusal::NotOffered, 409), (DeskRefusal::TooSoon, 429), (DeskRefusal::Busy, 503),
-            (DeskRefusal::NoFolder, 409), (DeskRefusal::NotKept, 503), (DeskRefusal::PackTooLarge, 413), (DeskRefusal::NotAPack, 400),
-            (DeskRefusal::Loosens(vec!["<b>floor</b> lowered".into()]), 422), (DeskRefusal::Refused("agent_unreachable".into()), 502),
+            (DeskRefusal::BadValue, 400),
+            (DeskRefusal::Same, 400),
+            (DeskRefusal::PlanChanged, 409),
+            (DeskRefusal::PlanUnavailable, 503),
+            (DeskRefusal::NotOffered, 409),
+            (DeskRefusal::TooSoon, 429),
+            (DeskRefusal::Busy, 503),
+            (DeskRefusal::NoFolder, 409),
+            (DeskRefusal::NotKept, 503),
+            (DeskRefusal::PackTooLarge, 413),
+            (DeskRefusal::NotAPack, 400),
+            (DeskRefusal::Loosens(vec!["<b>floor</b> lowered".into()]), 422),
+            (DeskRefusal::Refused("agent_unreachable".into()), 502),
         ] {
             assert_eq!(r.status(), status, "{r:?}");
             let html = refusal(&r, "/playbooks#custom-pack").into_string();
-            assert!(html.contains("<a href=\"/playbooks#custom-pack\">Back</a>") && !html.contains("<b>floor"), "{html}");
+            assert!(
+                html.contains("<a href=\"/playbooks#custom-pack\">Back</a>") && !html.contains("<b>floor"),
+                "{html}"
+            );
         }
-        assert!(refusal(&DeskRefusal::Loosens(vec!["<b>floor</b> lowered".into()]), "/").into_string().contains("<li>&lt;b&gt;floor&lt;/b&gt; lowered</li>"));
-        assert!(refusal(&DeskRefusal::Refused("agent_unreachable".into()), "/").into_string().contains("<code>agent_unreachable</code>"));
+        assert!(
+            refusal(&DeskRefusal::Loosens(vec!["<b>floor</b> lowered".into()]), "/")
+                .into_string()
+                .contains("<li>&lt;b&gt;floor&lt;/b&gt; lowered</li>")
+        );
+        assert!(
+            refusal(&DeskRefusal::Refused("agent_unreachable".into()), "/")
+                .into_string()
+                .contains("<code>agent_unreachable</code>")
+        );
     }
 }

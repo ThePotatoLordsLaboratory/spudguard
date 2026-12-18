@@ -18,8 +18,8 @@ use maud::{Markup, html};
 use serde_json::Value as Json;
 
 use super::live::{never_either, never_fact, never_label, never_unknown, render_overview, unrecovered_words};
-use super::sensor_state::{Fleet, NotSeeing, Reading, State, Trouble};
 use super::needs_you::{Need, NeedList, NeedsCount, Rank};
+use super::sensor_state::{Fleet, NotSeeing, Reading, State, Trouble};
 use super::today::{Figure, Line, TodayParts, counted, render_lines};
 use super::{fold, notice, safe_text};
 use crate::live::{
@@ -82,7 +82,8 @@ const SOURCE: &str = "/source";
 const DEVICES: &str = "/#devices";
 const MODEL: &str = "/model";
 /// Today's words for groups of high would-be cases of the trial.
-const HIGH_TRIAL: (&str, &str) = ("group of high or critical cases in the trial", "groups of high or critical cases in the trial");
+const HIGH_TRIAL: (&str, &str) =
+    ("group of high or critical cases in the trial", "groups of high or critical cases in the trial");
 /// Today's words for sensors with folders they cannot watch.
 const HOLES: (&str, &str) = ("sensor cannot watch some folders", "sensors cannot watch some folders");
 
@@ -95,7 +96,9 @@ impl LiveDay {
     /// [`LiveDay::needs`] gives Needs you's lists (`items` that wait, `looked_at`, `notes`,
     /// `partial`, `gaps`), [`render_needs`] its page, and [`LiveDay::lines`] Today's sentences.
     pub fn from_documents(health: &Json, brief: Json, now: f64) -> Self {
-        let empty = || LiveReading::Available(LiveCasePage { rows: vec![], total: Some(0), has_more: false, sealed_scope: None });
+        let empty = || {
+            LiveReading::Available(LiveCasePage { rows: vec![], total: Some(0), has_more: false, sealed_scope: None })
+        };
         LiveDay {
             now,
             health: LiveReading::Available(Overview::from_health(health, now)),
@@ -128,11 +131,14 @@ impl LiveDay {
         let looks = live.looks_answer(LOOKS_ASKED);
         let busy = looks == LiveReading::Busy;
         let (critical, high) = match &looks {
-            LiveReading::Available(_) => (LiveReading::Unavailable(NOT_READ_LOOKS_ANSWERED), LiveReading::Unavailable(NOT_READ_LOOKS_ANSWERED)),
+            LiveReading::Available(_) => {
+                (LiveReading::Unavailable(NOT_READ_LOOKS_ANSWERED), LiveReading::Unavailable(NOT_READ_LOOKS_ANSWERED))
+            }
             _ if busy => (LiveReading::Busy, LiveReading::Busy),
             _ => {
                 let critical = live.cases(&severity("critical"));
-                let high = if critical == LiveReading::Busy { LiveReading::Busy } else { live.cases(&severity("high")) };
+                let high =
+                    if critical == LiveReading::Busy { LiveReading::Busy } else { live.cases(&severity("high")) };
                 (critical, high)
             }
         };
@@ -148,11 +154,15 @@ impl LiveDay {
         match &self.health {
             LiveReading::Available(o) => match o.freshness {
                 Freshness::Fresh { age } => Record::Live(o, format_age(Some(age))),
-                Freshness::Stale { age } => Record::Old(format!("the health record is {} old", format_duration(Some(age)))),
+                Freshness::Stale { age } => {
+                    Record::Old(format!("the health record is {} old", format_duration(Some(age))))
+                }
                 Freshness::Unknown => Record::Old("the health record has no usable time".into()),
             },
             LiveReading::Busy => Record::Missing("the health record was busy".into()),
-            LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => Record::Missing("the health record could not be read in time".into()),
+            LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => {
+                Record::Missing("the health record could not be read in time".into())
+            }
             LiveReading::Unavailable(_) => Record::Missing("the health record could not be read".into()),
         }
     }
@@ -201,7 +211,9 @@ impl LiveDay {
                 if let Some(failed) = looks {
                     let how = match failed {
                         LiveReading::Busy => "could not be read: the working store was busy",
-                        LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => "could not be read in time",
+                        LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => {
+                            "could not be read in time"
+                        }
                         _ => "could not be read",
                     };
                     gaps.push(format!("which cases someone has looked at {how}, so every case is listed as waiting"));
@@ -212,8 +224,20 @@ impl LiveDay {
                 ] {
                     match page {
                         LiveReading::Available(p) => {
-                            items.extend(p.rows.iter().map(|r| case_need(r, rank, short, severity_why(), "never_high_or_critical")));
-                            more_cases(&mut items, &mut gaps, p, rank, short, severity, LiveCaseQuery { severity: Some(severity), ..LiveCaseQuery::default() });
+                            items.extend(
+                                p.rows
+                                    .iter()
+                                    .map(|r| case_need(r, rank, short, severity_why(), "never_high_or_critical")),
+                            );
+                            more_cases(
+                                &mut items,
+                                &mut gaps,
+                                p,
+                                rank,
+                                short,
+                                severity,
+                                LiveCaseQuery { severity: Some(severity), ..LiveCaseQuery::default() },
+                            );
                         }
                         other => gaps.push(store_gap(other, &format!("{severity} cases"))),
                     }
@@ -222,9 +246,14 @@ impl LiveDay {
         }
         // Where the listed high and critical cases come from (register N26): the working store,
         // for as long as it keeps them; earlier ones are in the archive.
-        if let LiveReading::Available(a) = &self.looks && let Some(complete) = a.archive_complete {
+        if let LiveReading::Available(a) = &self.looks
+            && let Some(complete) = a.archive_complete
+        {
             if !complete {
-                partial.push("The manager is adding earlier archived high and critical cases. Some may still be missing here.".into());
+                partial.push(
+                    "The manager is adding earlier archived high and critical cases. Some may still be missing here."
+                        .into(),
+                );
             }
         } else if let Record::Live(o, _) = self.record()
             && let Some(hold) = o.hot_hold_seconds
@@ -239,10 +268,24 @@ impl LiveDay {
                 for r in &p.rows {
                     // A case looked at is not added again from the review list (V6).
                     if !cleared.contains(&r.id) && !items.iter().take(before).any(|n| n.link.1.ends_with(&r.id)) {
-                        items.push(case_need(r, Rank::KeptOpen, ("case to review", "cases to review"), "The model finished its report; a person has to judge it.", "needs_review"));
+                        items.push(case_need(
+                            r,
+                            Rank::KeptOpen,
+                            ("case to review", "cases to review"),
+                            "The model finished its report; a person has to judge it.",
+                            "needs_review",
+                        ));
                     }
                 }
-                more_cases(&mut items, &mut gaps, p, Rank::KeptOpen, ("case to review", "cases to review"), "waiting for review", LiveCaseQuery { state: Some("needs_review"), ..LiveCaseQuery::default() });
+                more_cases(
+                    &mut items,
+                    &mut gaps,
+                    p,
+                    Rank::KeptOpen,
+                    ("case to review", "cases to review"),
+                    "waiting for review",
+                    LiveCaseQuery { state: Some("needs_review"), ..LiveCaseQuery::default() },
+                );
             }
             other => gaps.push(store_gap(other, "cases waiting for review")),
         }
@@ -258,7 +301,11 @@ impl LiveDay {
         looked_total = looked_total.saturating_add(rows_out.looked.len() as u64);
         looked_rows.extend(rows_out.looked);
         notes.extend(rows_out.notes);
-        NeedList::new(items, gaps, self.now).with_partial(partial).with_unsure_now(unsure).with_looks(looked_rows, looked_total, notes).with_yesterday_looks(rows_out.yesterday)
+        NeedList::new(items, gaps, self.now)
+            .with_partial(partial)
+            .with_unsure_now(unsure)
+            .with_looks(looked_rows, looked_total, notes)
+            .with_yesterday_looks(rows_out.yesterday)
     }
 
     /// The manager's answer about looks, checked (V3) and reconciled (V6): each case decided again
@@ -266,8 +313,13 @@ impl LiveDay {
     /// the rule does not give it waits; a total below the cases sent; each makes the list
     /// incomplete. Returns how many cases were looked at.
     fn reconcile(
-        &self, a: &crate::looks::LooksAnswer, items: &mut Vec<Need>, partial: &mut Vec<String>, notes: &mut Vec<(String, Option<(String, String)>)>,
-        looked_rows: &mut Vec<crate::views::needs_you::LookedRow>, cleared: &mut std::collections::HashSet<String>,
+        &self,
+        a: &crate::looks::LooksAnswer,
+        items: &mut Vec<Need>,
+        partial: &mut Vec<String>,
+        notes: &mut Vec<(String, Option<(String, String)>)>,
+        looked_rows: &mut Vec<crate::views::needs_you::LookedRow>,
+        cleared: &mut std::collections::HashSet<String>,
     ) -> u64 {
         use crate::looks::{Decision, Waits, decide};
         let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
@@ -280,7 +332,9 @@ impl LiveDay {
         let mut moved = 0u64;
         // A looked-at total below the cases sent: none of them is taken as looked at (X4).
         let looked_short = a.looked_at.total < a.looked_at.cases.len() as u64;
-        for (on_waiting, e) in a.waiting.cases.iter().map(|e| (true, e)).chain(a.looked_at.cases.iter().map(|e| (false, e))) {
+        for (on_waiting, e) in
+            a.waiting.cases.iter().map(|e| (true, e)).chain(a.looked_at.cases.iter().map(|e| (false, e)))
+        {
             if !listed.insert(e.row.id.as_str()) {
                 continue;
             }
@@ -297,24 +351,36 @@ impl LiveDay {
                 Decision::LookedAt(_) => {
                     // Twice, on the waiting side although the rule clears it, or sent beside a
                     // total too low: it waits.
-                    if once && in_scope && (on_waiting || !looked_short) { contradicted += 1; }
-                    if !on_waiting { moved += 1; }
+                    if once && in_scope && (on_waiting || !looked_short) {
+                        contradicted += 1;
+                    }
+                    if !on_waiting {
+                        moved += 1;
+                    }
                     items.push(waiting_need(e, Waits::NoLook, self.now));
                 }
                 Decision::Waits(why) => {
                     if !on_waiting {
                         moved += 1;
-                        if once && in_scope { contradicted += 1; }
+                        if once && in_scope {
+                            contradicted += 1;
+                        }
                     }
                     items.push(waiting_need(e, why, self.now));
                 }
             }
         }
         if twice > 0 {
-            partial.push(format!("{} came more than once in the manager's answer; each is counted once, as waiting.", counted(twice as u64, "case", "cases")));
+            partial.push(format!(
+                "{} came more than once in the manager's answer; each is counted once, as waiting.",
+                counted(twice as u64, "case", "cases")
+            ));
         }
         if contradicted > 0 {
-            partial.push(format!("The manager put {} on a side the rule does not give it; each is listed as waiting.", counted(contradicted as u64, "case", "cases")));
+            partial.push(format!(
+                "The manager put {} on a side the rule does not give it; each is listed as waiting.",
+                counted(contradicted as u64, "case", "cases")
+            ));
         }
         if a.waiting.total < a.waiting.cases.len() as u64 {
             partial.push("The manager's count of cases waiting is below the cases it sent.".into());
@@ -339,7 +405,10 @@ impl LiveDay {
         // hold it; it is listed as waiting, never called high, and the list is incomplete.
         let odd = a.waiting.cases.iter().chain(&a.looked_at.cases).filter(|e| !waits_for_a_person(&e.row)).count();
         if odd > 0 {
-            partial.push(format!("The manager sent {} neither high, critical nor waiting for review; each is listed as waiting.", counted(odd as u64, "case", "cases")));
+            partial.push(format!(
+                "The manager sent {} neither high, critical nor waiting for review; each is listed as waiting.",
+                counted(odd as u64, "case", "cases")
+            ));
         }
         // Forgetting is safe and told (V7).
         if let Some(n) = a.forgotten.filter(|n| *n > 0) {
@@ -349,7 +418,15 @@ impl LiveDay {
     }
 
     /// Conditions from a current health record.
-    fn conditions(&self, o: &Overview, items: &mut Vec<Need>, gaps: &mut Vec<String>, partial: &mut Vec<String>, unsure: &mut Vec<String>, rows_out: &mut RowsOut) {
+    fn conditions(
+        &self,
+        o: &Overview,
+        items: &mut Vec<Need>,
+        gaps: &mut Vec<String>,
+        partial: &mut Vec<String>,
+        unsure: &mut Vec<String>,
+        rows_out: &mut RowsOut,
+    ) {
         let blind = ("sensor or input down", "sensors or inputs down");
         match &o.agent_devices {
             // A manager without the sensors' input says nothing of sensors; one that decides from
@@ -398,23 +475,36 @@ impl LiveDay {
         }
         for p in o.notes.disk_low() {
             items.push(Need {
-                rank: Rank::Mismatch, at: None,
-                what: format!("Disk space is low: {} free {}", p.free_percent.map_or_else(|| "under 5%".to_owned(), |f| format!("{f}%")), super::notes::place_words(&p.name)),
-                detail: None, machine: "This manager".into(), when: Some(format!("As of the {}", self.record_since())),
+                rank: Rank::Mismatch,
+                at: None,
+                what: format!(
+                    "Disk space is low: {} free {}",
+                    p.free_percent.map_or_else(|| "under 5%".to_owned(), |f| format!("{f}%")),
+                    super::notes::place_words(&p.name)
+                ),
+                detail: None,
+                machine: "This manager".into(),
+                when: Some(format!("As of the {}", self.record_since())),
                 why: "Under 5% free. When it is full the manager cannot store what it reads.".into(),
-                code: "disk_low".into(), link: ("Manager detail".into(), DETAIL.into()),
-                short: ("disk low", "disks low"), weight: 1,
+                code: "disk_low".into(),
+                link: ("Manager detail".into(), DETAIL.into()),
+                short: ("disk low", "disks low"),
+                weight: 1,
             });
         }
         if o.notifications_failed.is_none() {
-            partial.push("Whether phone messages failed to send is not read, so one that failed may be missing here.".into());
+            partial.push(
+                "Whether phone messages failed to send is not read, so one that failed may be missing here.".into(),
+            );
             unsure.push("Phone messages not read".into());
         }
         if !o.upkeep_known {
             partial.push("Whether a housekeeping step failed is not read.".into());
             unsure.push("Housekeeping not read".into());
         }
-        if matches!(o.agent_cases, AgentCasesReading::Absent) && matches!(o.agent_devices, AgentDevicesReading::Reported(_)) {
+        if matches!(o.agent_cases, AgentCasesReading::Absent)
+            && matches!(o.agent_devices, AgentDevicesReading::Reported(_))
+        {
             partial.push("The sensor cases report is missing beside the sensor report, so a change or high case may be missing here.".into());
             unsure.push("Sensor cases not reported".into());
         }
@@ -422,23 +512,33 @@ impl LiveDay {
             gaps.push("the list of inputs is missing from the health record or could not be read".into());
             unsure.push("Inputs not reported".into());
         } else if !inputs_agree(o) {
-            partial.push("The record lists its inputs twice and the two lists do not agree, so an input may be missing here.".into());
+            partial.push(
+                "The record lists its inputs twice and the two lists do not agree, so an input may be missing here."
+                    .into(),
+            );
             unsure.push("Inputs listed differently".into());
         }
         // An input that does not say its state, or says quiet without the facts that make it so,
         // is not "reading": the list is incomplete.
         let unclear = o.feeds.iter().filter(|f| feed_unclear(f)).count() as u64;
         if unclear > 0 {
-            partial.push(format!("{} not say clearly whether {} reading, so an input that stopped may be missing here.",
-                counted(unclear, "input does", "inputs do"), if unclear == 1 { "it is" } else { "they are" }));
+            partial.push(format!(
+                "{} not say clearly whether {} reading, so an input that stopped may be missing here.",
+                counted(unclear, "input does", "inputs do"),
+                if unclear == 1 { "it is" } else { "they are" }
+            ));
             unsure.push(counted(unclear, "input unclear", "inputs unclear"));
         }
         for f in &o.feeds {
             // An input in error and a stale input are not seeing; an error wins. `quiet` is not stale.
             if feed_stale(f) {
                 let input = safe_text(input_words(&f.name), 40);
-                let age = f.file_age_seconds.map_or_else(|| "longer than its limit".to_owned(), |a| format_duration(Some(a)));
-                let limit = f.stale_after_seconds.map_or_else(|| "its limit".to_owned(), |l| format!("its limit of {}", format_duration(Some(l as f64))));
+                let age =
+                    f.file_age_seconds.map_or_else(|| "longer than its limit".to_owned(), |a| format_duration(Some(a)));
+                let limit = f.stale_after_seconds.map_or_else(
+                    || "its limit".to_owned(),
+                    |l| format!("its limit of {}", format_duration(Some(l as f64))),
+                );
                 items.push(Need {
                     rank: Rank::Blind, at: None,
                     what: format!("The input {input} has had nothing new for {age}"),
@@ -450,11 +550,17 @@ impl LiveDay {
             if feed_stopped(f) {
                 let code = f.last_error.as_deref().map_or_else(|| "error".to_owned(), |c| safe_text(c, 48));
                 items.push(Need {
-                    rank: Rank::Blind, at: None,
+                    rank: Rank::Blind,
+                    at: None,
                     what: format!("The input {} stopped reading", safe_text(input_words(&f.name), 40)),
-                    detail: None, machine: "This manager".into(), when: Some(format!("As of the {}", self.record_since())),
-                    why: "An input that stopped adds no cases: what it would show is not seen.".into(), code,
-                    link: ("Sensors and inputs".into(), SOURCE.into()), short: blind, weight: 1,
+                    detail: None,
+                    machine: "This manager".into(),
+                    when: Some(format!("As of the {}", self.record_since())),
+                    why: "An input that stopped adds no cases: what it would show is not seen.".into(),
+                    code,
+                    link: ("Sensors and inputs".into(), SOURCE.into()),
+                    short: blind,
+                    weight: 1,
                 });
             }
         }
@@ -488,8 +594,17 @@ impl LiveDay {
             // The console's sentence has fixed words; the machine is shown as the machine, and the
             // rule in the manager's words, fenced as whose they are.
             let row = |what: String, machine: String, rule: Option<String>, weight: u64| Need {
-                rank: Rank::HighOrCritical, at: None, what, detail: rule.map(super::needs_you::Said::manager_rule), machine, when: Some("Today (UTC)".into()), why: why.into(),
-                code: "high_today".into(), link: ("Manager detail".into(), DETAIL.into()), short: HIGH_TRIAL, weight,
+                rank: Rank::HighOrCritical,
+                at: None,
+                what,
+                detail: rule.map(super::needs_you::Said::manager_rule),
+                machine,
+                when: Some("Today (UTC)".into()),
+                why: why.into(),
+                code: "high_today".into(),
+                link: ("Manager detail".into(), DETAIL.into()),
+                short: HIGH_TRIAL,
+                weight,
             };
             // The evidence beside each group (R6): by position, only when every group was read in
             // the manager's order, and its key members exactly the group's.
@@ -500,12 +615,26 @@ impl LiveDay {
                     Some((_, words)) => safe_text(words, 80),
                     None => format!("Rule {}", safe_text(rule_key, 40)),
                 };
-                let what = format!("{} of the trial today, on one machine and one rule", counted(*n, "high or critical would-be case", "high or critical would-be cases"));
-                let evidence = row_evidence(looks_list, i, high.groups.len(), &[("machine", Some(machine)), ("rule", Some(rule_key))], None);
+                let what = format!(
+                    "{} of the trial today, on one machine and one rule",
+                    counted(*n, "high or critical would-be case", "high or critical would-be cases")
+                );
+                let evidence = row_evidence(
+                    looks_list,
+                    i,
+                    high.groups.len(),
+                    &[("machine", Some(machine)), ("rule", Some(rule_key))],
+                    None,
+                );
                 match row_outcome(state, evidence, self.now) {
                     // What it covered, from the look's own stored count, never the row's now (Z4).
                     RowOutcome::Looked(look, _) => rows_out.looked.push(row_looked(
-                        what, safe_text(machine, 48), None, &look, covered_then(look.count, "then"), DETAIL,
+                        what,
+                        safe_text(machine, 48),
+                        None,
+                        &look,
+                        covered_then(look.count, "then"),
+                        DETAIL,
                     )),
                     RowOutcome::Waits(first, said, _) => {
                         let mut need = row(what, safe_text(machine, 48), Some(rule), 1);
@@ -521,12 +650,21 @@ impl LiveDay {
                     Some(g) => (format!("in {}", counted(g, "other group", "other groups")), g),
                     None => ("in other groups".to_owned(), 1),
                 };
-                items.push(row(format!("{} of the trial today, {where_}", counted(more, "more high or critical would-be case", "more high or critical would-be cases")), "Several".into(), None, weight));
+                items.push(row(
+                    format!(
+                        "{} of the trial today, {where_}",
+                        counted(more, "more high or critical would-be case", "more high or critical would-be cases")
+                    ),
+                    "Several".into(),
+                    None,
+                    weight,
+                ));
             }
         }
         // Forgetting is safe and told (R9): a row whose only look was dropped waits again.
         if let AgentCasesReading::Reported(c) = &o.agent_cases
-            && let Some(n) = c.row_looks.as_ref().and_then(|r| r.get("forgotten")).and_then(Json::as_u64).filter(|n| *n > 0)
+            && let Some(n) =
+                c.row_looks.as_ref().and_then(|r| r.get("forgotten")).and_then(Json::as_u64).filter(|n| *n > 0)
         {
             rows_out.notes.push((format!("The manager has dropped looks about {} since it began to keep looks about rows; a row whose only look was among them waits again.", counted(n, "older row", "older rows")), None));
         }
@@ -663,26 +801,47 @@ impl LiveDay {
                 partial.push("The model reviewer reports a state this console has no words for.".into());
                 unsure.push("Model state unclear".into());
             } else if r.state == "active" && (r.answers_today.is_none() || r.failed_today.is_none()) {
-                partial.push("The model's answers of today could not be counted, so a failing model may be missing here.".into());
+                partial.push(
+                    "The model's answers of today could not be counted, so a failing model may be missing here.".into(),
+                );
                 unsure.push("Model answers not counted".into());
             }
         }
         match &o.review {
             ReviewReading::Reported(r) => {
                 let model = |what: String, why: String, code: String, short| Need {
-                    rank: Rank::Model, at: None, what, detail: None, machine: "The model host".into(), when: Some("Today (UTC)".into()),
-                    why, code, link: ("The model page".into(), MODEL.into()), short, weight: 1,
+                    rank: Rank::Model,
+                    at: None,
+                    what,
+                    detail: None,
+                    machine: "The model host".into(),
+                    when: Some("Today (UTC)".into()),
+                    why,
+                    code,
+                    link: ("The model page".into(), MODEL.into()),
+                    short,
+                    weight: 1,
                 };
                 if r.state == "fault" {
                     let code = r.fault.as_deref().map_or_else(|| "fault".to_owned(), |c| safe_text(c, 48));
                     let (why, _) = crate::model::fault_words(r.fault.as_deref(), r.fault_detail.as_deref());
-                    items.push(model("The model reviewer stopped".into(), format!("It asks nothing until it is looked at: {why}."), code, ("model stopped", "model stopped")));
+                    items.push(model(
+                        "The model reviewer stopped".into(),
+                        format!("It asks nothing until it is looked at: {why}."),
+                        code,
+                        ("model stopped", "model stopped"),
+                    ));
                 } else if r.state == "standing_back" {
                     let until = r.standing_back_until.map_or_else(|| "a time not reported".to_owned(), clock);
-                    items.push(model("The model reviewer is standing back".into(),
+                    items.push(model(
+                        "The model reviewer is standing back".into(),
                         format!("It paused after failures in a row and asks nothing until {until}."),
-                        "standing_back".into(), ("model standing back", "model standing back")));
-                } else if let Some(n) = r.failed_today.filter(|n| model_failing_often(*n, r.calls_today, r.answers_today)) {
+                        "standing_back".into(),
+                        ("model standing back", "model standing back"),
+                    ));
+                } else if let Some(n) =
+                    r.failed_today.filter(|n| model_failing_often(*n, r.calls_today, r.answers_today))
+                {
                     items.push(model(
                         format!("The model gave no usable answer {} today", counted(n, "time", "times")),
                         "More than 5% of today's calls: it timed out, could not be reached, or answered in a form that cannot be used.".into(),
@@ -706,7 +865,14 @@ impl LiveDay {
     /// One row per sensor in trouble, from its one reading (`sensor_state`): not seeing, or partly
     /// failing; a sensor that cannot be judged makes the list incomplete; the manager's totals the
     /// named sensors do not show give a row each.
-    fn sensor_rows(&self, fleet: &Fleet<'_>, limit: Option<u64>, items: &mut Vec<Need>, partial: &mut Vec<String>, unsure: &mut Vec<String>) {
+    fn sensor_rows(
+        &self,
+        fleet: &Fleet<'_>,
+        limit: Option<u64>,
+        items: &mut Vec<Need>,
+        partial: &mut Vec<String>,
+        unsure: &mut Vec<String>,
+    ) {
         let t0 = self.record_time();
         let blind = ("sensor or input down", "sensors or inputs down");
         if fleet.not_shown > 0 {
@@ -720,34 +886,68 @@ impl LiveDay {
         let mut not_judged = 0u64;
         for r in &fleet.readings {
             let dev = r.device;
-            let machine = dev.name.as_deref().map_or_else(|| "A sensor the site does not name".to_owned(), |n| safe_text(n, 48));
+            let machine =
+                dev.name.as_deref().map_or_else(|| "A sensor the site does not name".to_owned(), |n| safe_text(n, 48));
             let base = |rank, at, what: String, why: String, code: &str, short| Need {
-                rank, at, what, detail: None, machine: machine.clone(), when: None, why, code: code.into(),
-                link: ("The sensor in Devices".into(), DEVICES.into()), short, weight: 1,
+                rank,
+                at,
+                what,
+                detail: None,
+                machine: machine.clone(),
+                when: None,
+                why,
+                code: code.into(),
+                link: ("The sensor in Devices".into(), DEVICES.into()),
+                short,
+                weight: 1,
             };
             let latched_at = r.health().and_then(|h| h.fault_latched_seconds).map(|s| t0 - s as f64);
             match &r.state {
-                State::NotSeeing(NotSeeing::NeverDelivered) => items.push(base(Rank::Blind, dev.named_seconds.map(|s| t0 - s as f64),
+                State::NotSeeing(NotSeeing::NeverDelivered) => items.push(base(
+                    Rank::Blind,
+                    dev.named_seconds.map(|s| t0 - s as f64),
                     "The sensor is named in the site file but has never sent a record".into(),
-                    format!("Named for longer than the silence limit of {} without a record.", format_duration(limit.map(|l| l as f64))),
-                    "never_delivered", blind)),
-                State::NotSeeing(NotSeeing::Silent(silent)) => items.push(base(Rank::Blind, Some(t0 - *silent as f64),
+                    format!(
+                        "Named for longer than the silence limit of {} without a record.",
+                        format_duration(limit.map(|l| l as f64))
+                    ),
+                    "never_delivered",
+                    blind,
+                )),
+                State::NotSeeing(NotSeeing::Silent(silent)) => items.push(base(
+                    Rank::Blind,
+                    Some(t0 - *silent as f64),
                     format!("The sensor has sent nothing for {}", format_duration(Some(*silent as f64))),
                     format!("Silent for longer than the limit of {}.", format_duration(limit.map(|l| l as f64))),
-                    "silent", blind)),
+                    "silent",
+                    blind,
+                )),
                 // One row for the sensor, which also says what else fails on it.
                 State::NotSeeing(NotSeeing::Holes) => {
                     let holes = r.health().map(|h| h.fim_holes.as_slice()).unwrap_or_default();
                     let folders = holes.iter().map(|(_, n)| *n).fold(0u64, u64::saturating_add);
-                    let reasons: Vec<String> = holes.iter().map(|(r, n)| format!("{n} {}", crate::manager_notes::hole_words(r))).collect();
-                    let mut why = format!("{}. What happens in them is not seen until this is fixed.", capital(&reasons.join(", ")));
+                    let reasons: Vec<String> =
+                        holes.iter().map(|(r, n)| format!("{n} {}", crate::manager_notes::hole_words(r))).collect();
+                    let mut why = format!(
+                        "{}. What happens in them is not seen until this is fixed.",
+                        capital(&reasons.join(", "))
+                    );
                     for t in &r.troubles {
                         why.push(' ');
                         why.push_str(&trouble_also(t, r));
                     }
-                    items.push(base(Rank::Blind, None,
-                        format!("{} on the sensor {} not watched", counted(folders, "folder", "folders"), if folders == 1 { "is" } else { "are" }),
-                        why, "watch_hole", HOLES));
+                    items.push(base(
+                        Rank::Blind,
+                        None,
+                        format!(
+                            "{} on the sensor {} not watched",
+                            counted(folders, "folder", "folders"),
+                            if folders == 1 { "is" } else { "are" }
+                        ),
+                        why,
+                        "watch_hole",
+                        HOLES,
+                    ));
                 }
                 State::PartlyFailing => {
                     let Some(first) = r.troubles.first() else { continue };
@@ -762,8 +962,11 @@ impl LiveDay {
             }
         }
         if not_judged > 0 {
-            partial.push(format!("{} not report everything needed to judge {}, so a sensor in trouble may be missing here.",
-                counted(not_judged, "sensor does", "sensors do"), if not_judged == 1 { "it" } else { "them" }));
+            partial.push(format!(
+                "{} not report everything needed to judge {}, so a sensor in trouble may be missing here.",
+                counted(not_judged, "sensor does", "sensors do"),
+                if not_judged == 1 { "it" } else { "them" }
+            ));
             unsure.push(format!("{} not judged", counted(not_judged, "sensor", "sensors")));
         }
         // The manager's totals beyond the named sensors (their detail may have been cut).
@@ -778,12 +981,21 @@ impl LiveDay {
         }
         if fleet.readers_unnamed > 0 {
             items.push(Need {
-                rank: Rank::Mismatch, at: None,
-                what: format!("{} a root reader that is not working", counted(fleet.readers_unnamed, "more sensor has", "more sensors have")),
-                detail: None, machine: "Not named in the health record".into(), when: Some(format!("As of the {}", self.record_since())),
-                why: "The manager counts them but did not say which. Folders only root can read are not watched there.".into(),
-                code: "root_reader".into(), link: ("Manager detail".into(), DEVICES.into()),
-                short: ("sensor partly failing", "sensors partly failing"), weight: fleet.readers_unnamed,
+                rank: Rank::Mismatch,
+                at: None,
+                what: format!(
+                    "{} a root reader that is not working",
+                    counted(fleet.readers_unnamed, "more sensor has", "more sensors have")
+                ),
+                detail: None,
+                machine: "Not named in the health record".into(),
+                when: Some(format!("As of the {}", self.record_since())),
+                why: "The manager counts them but did not say which. Folders only root can read are not watched there."
+                    .into(),
+                code: "root_reader".into(),
+                link: ("Manager detail".into(), DEVICES.into()),
+                short: ("sensor partly failing", "sensors partly failing"),
+                weight: fleet.readers_unnamed,
             });
         }
     }
@@ -791,12 +1003,22 @@ impl LiveDay {
     /// What yesterday's brief counts under "needs a person". High and critical cases are left
     /// out: the working store lists each case, and the trial's would-be cases come from the
     /// health record (`agent_cases.high_today`), both newer than any brief.
-    fn brief_needs(&self, items: &mut Vec<Need>, gaps: &mut Vec<String>, partial: &mut Vec<String>, rows_out: &mut RowsOut) {
+    fn brief_needs(
+        &self,
+        items: &mut Vec<Need>,
+        gaps: &mut Vec<String>,
+        partial: &mut Vec<String>,
+        rows_out: &mut RowsOut,
+    ) {
         let json = match &self.brief {
             LiveReading::Available(json) => json,
             LiveReading::Busy => return gaps.push("the daily brief was busy".into()),
-            LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => return gaps.push("yesterday's daily brief could not be read in time".into()),
-            LiveReading::Unavailable(code) => return gaps.push(format!("yesterday's daily brief is not readable here ({code})")),
+            LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => {
+                return gaps.push("yesterday's daily brief could not be read in time".into());
+            }
+            LiveReading::Unavailable(code) => {
+                return gaps.push(format!("yesterday's daily brief is not readable here ({code})"));
+            }
         };
         let brief = match Brief::from_json(json) {
             Ok(b) => b,
@@ -808,8 +1030,12 @@ impl LiveDay {
         }
         // A stored brief that could not count everything was read: it is incomplete in itself
         // (written again by a later build, say), which is not a source that could not be read.
-        let uncounted: Vec<&str> = brief.needs.iter().filter(|(k, c)| c.is_none() && *k != "stall_messages")
-            .filter_map(|(k, _)| BRIEF_NEED_KINDS.iter().find(|(kind, _, _)| kind == k).map(|(_, _, many)| *many)).collect();
+        let uncounted: Vec<&str> = brief
+            .needs
+            .iter()
+            .filter(|(k, c)| c.is_none() && *k != "stall_messages")
+            .filter_map(|(k, _)| BRIEF_NEED_KINDS.iter().find(|(kind, _, _)| kind == k).map(|(_, _, many)| *many))
+            .collect();
         if !uncounted.is_empty() {
             let list = match uncounted.split_last() {
                 Some((last, [])) => (*last).to_owned(),
@@ -860,15 +1086,20 @@ impl LiveDay {
                     let what = counted(*n, one, many);
                     if let RowOutcome::Looked(look, _) = &outcome {
                         rows_out.looked.push(row_looked(
-                            format!("{what}, yesterday ({})", brief.day), machine, None, look,
-                            covered_then(look.count, "that day"), link.1,
+                            format!("{what}, yesterday ({})", brief.day),
+                            machine,
+                            None,
+                            look,
+                            covered_then(look.count, "that day"),
+                            link.1,
                         ));
                         continue;
                     }
                     if let RowOutcome::Waits(_, _, recorded) = &outcome {
                         rows_out.yesterday.push(((*kind).to_owned(), *recorded));
                     }
-                    let unread = matches!(&outcome, RowOutcome::Waits(_, _, crate::views::needs_you::YesterdayLook::Unknown));
+                    let unread =
+                        matches!(&outcome, RowOutcome::Waits(_, _, crate::views::needs_you::YesterdayLook::Unknown));
                     let mut need = Need {
                         rank: Rank::Brief, at: None, what, detail: None, machine,
                         when: Some(format!("Yesterday, {}", brief.day)),
@@ -914,13 +1145,30 @@ impl LiveDay {
         // Only the cases the page was sent and can see are high or critical are counted as such;
         // the rest of the waiting side is said as what it is (high, critical or waiting for review).
         let more = total_of(needs.items.iter().filter(|n| n.code == MORE_WAITING).map(|n| n.weight));
-        let counts = if more > 0 { "high or critical cases seen, sensors or inputs down (not the cases not sent)" } else { "high or critical cases, sensors or inputs down" };
-        let cases = total_of(needs.items.iter().filter(|n| matches!(n.rank, Rank::Critical | Rank::High | Rank::HighOrCritical) && n.code != "high_today" && n.code != MORE_WAITING).map(|n| n.weight));
+        let counts = if more > 0 {
+            "high or critical cases seen, sensors or inputs down (not the cases not sent)"
+        } else {
+            "high or critical cases, sensors or inputs down"
+        };
+        let cases = total_of(
+            needs
+                .items
+                .iter()
+                .filter(|n| {
+                    matches!(n.rank, Rank::Critical | Rank::High | Rank::HighOrCritical)
+                        && n.code != "high_today"
+                        && n.code != MORE_WAITING
+                })
+                .map(|n| n.weight),
+        );
         let trial = total_of(needs.items.iter().filter(|n| n.code == "high_today").map(|n| n.weight));
-        let holes = total_of(needs.items.iter().filter(|n| n.rank == Rank::Blind && n.code == "watch_hole").map(|n| n.weight));
-        let down = total_of(needs.items.iter().filter(|n| n.rank == Rank::Blind && n.code != "watch_hole").map(|n| n.weight));
+        let holes =
+            total_of(needs.items.iter().filter(|n| n.rank == Rank::Blind && n.code == "watch_hole").map(|n| n.weight));
+        let down =
+            total_of(needs.items.iter().filter(|n| n.rank == Rank::Blind && n.code != "watch_hole").map(|n| n.weight));
         let blind = holes.saturating_add(down);
-        let stores_read = matches!(self.looks, LiveReading::Available(_)) || matches!((&self.critical, &self.high), (LiveReading::Available(_), LiveReading::Available(_)));
+        let stores_read = matches!(self.looks, LiveReading::Available(_))
+            || matches!((&self.critical, &self.high), (LiveReading::Available(_), LiveReading::Available(_)));
         let since = format!("store now, {}", self.record_since().replace("health record", "health"));
         let record = self.record();
         // Known facts that need a look, kept whatever else is unknown (D).
@@ -951,9 +1199,16 @@ impl LiveDay {
         // incomplete (`NeedList::complete`).
         let unknown: Option<String> = match &record {
             Record::Old(why) | Record::Missing(why) => Some(capital(why)),
-            Record::Live(..) if !stores_read => Some(capital(&store_gap(if matches!(self.critical, LiveReading::Available(_)) { &self.high } else { &self.critical }, "high and critical cases"))),
+            Record::Live(..) if !stores_read => Some(capital(&store_gap(
+                if matches!(self.critical, LiveReading::Available(_)) { &self.high } else { &self.critical },
+                "high and critical cases",
+            ))),
             Record::Live(..) => match needs.unsure_now.first() {
-                Some(first) => Some(if needs.unsure_now.len() > 1 { format!("{first}; and {} more", needs.unsure_now.len() - 1) } else { first.clone() }),
+                Some(first) => Some(if needs.unsure_now.len() > 1 {
+                    format!("{first}; and {} more", needs.unsure_now.len() - 1)
+                } else {
+                    first.clone()
+                }),
                 None if !needs.complete() => Some("Part of what should be read is missing or incomplete".to_owned()),
                 None => None,
             },
@@ -963,8 +1218,15 @@ impl LiveDay {
             match (cases, more) {
                 (0, 0) => {}
                 (c, 0) => parts.push(counted(c, "high or critical case", "high or critical cases")),
-                (0, m) => parts.push(format!("{} high, critical or waiting for review", counted(m, "case that is", "cases that are"))),
-                (c, m) => parts.push(format!("{} and {m} more that {} high, critical or waiting for review", counted(c, "high or critical case", "high or critical cases"), if m == 1 { "is" } else { "are" })),
+                (0, m) => parts.push(format!(
+                    "{} high, critical or waiting for review",
+                    counted(m, "case that is", "cases that are")
+                )),
+                (c, m) => parts.push(format!(
+                    "{} and {m} more that {} high, critical or waiting for review",
+                    counted(c, "high or critical case", "high or critical cases"),
+                    if m == 1 { "is" } else { "are" }
+                )),
             }
             if trial > 0 {
                 parts.push(counted(trial, HIGH_TRIAL.0, HIGH_TRIAL.1));
@@ -983,26 +1245,65 @@ impl LiveDay {
             let wrong = total_of([cases, trial, blind]);
             let value = if unknown.is_none() && more == 0 { wrong.to_string() } else { format!("at least {wrong}") };
             // The newest case's age is on Needs you, row by row.
-            return Line::new("wrong", Tone::Bad, "Problem", &format!("{}.", parts.join("; ")), Figure::text(&value, counts, &since), ("Needs you", NEEDS));
+            return Line::new(
+                "wrong",
+                Tone::Bad,
+                "Problem",
+                &format!("{}.", parts.join("; ")),
+                Figure::text(&value, counts, &since),
+                ("Needs you", NEEDS),
+            );
         }
         if !look.is_empty() {
             if unknown.is_some() {
                 look.push("not everything could be read".to_owned());
             }
-            let figure = if unknown.is_some() { Figure::text("at least 0", counts, &since) } else { Figure::count(0, counts, &since) };
-            return Line::new("wrong", Tone::Warn, "Needs a look", &format!("{}.", capital(&look.join("; "))), figure, ("Needs you", NEEDS));
+            let figure = if unknown.is_some() {
+                Figure::text("at least 0", counts, &since)
+            } else {
+                Figure::count(0, counts, &since)
+            };
+            return Line::new(
+                "wrong",
+                Tone::Warn,
+                "Needs a look",
+                &format!("{}.", capital(&look.join("; "))),
+                figure,
+                ("Needs you", NEEDS),
+            );
         }
         if let Some(why) = unknown {
-            return Line::new("wrong", Tone::Unknown, "Can't tell", &format!("{why}."), Figure::unknown(counts, &since), ("Needs you", NEEDS));
+            return Line::new(
+                "wrong",
+                Tone::Unknown,
+                "Can't tell",
+                &format!("{why}."),
+                Figure::unknown(counts, &since),
+                ("Needs you", NEEDS),
+            );
         }
         // Gate of "Nothing wrong": the record current; the critical and high lists read; the list
         // complete (no gap, nothing incomplete); no case, trial group, sensor or input down; no row
         // that needs a look; no phone message failed and no housekeeping step failed.
         let (Record::Live(_, age), true) = (&record, stores_read) else {
-            return Line::new("wrong", Tone::Unknown, "Can't tell", "The record could not be read.", Figure::unknown(counts, &since), ("Needs you", NEEDS));
+            return Line::new(
+                "wrong",
+                Tone::Unknown,
+                "Can't tell",
+                "The record could not be read.",
+                Figure::unknown(counts, &since),
+                ("Needs you", NEEDS),
+            );
         };
         let high_cases = LiveCaseQuery { severity: Some("high"), ..LiveCaseQuery::default() }.href();
-        Line::new("wrong", Tone::Ok, "Nothing wrong", &format!("Checked {age}."), Figure::count(0, counts, &since), ("High cases", &high_cases))
+        Line::new(
+            "wrong",
+            Tone::Ok,
+            "Nothing wrong",
+            &format!("Checked {age}."),
+            Figure::count(0, counts, &since),
+            ("High cases", &high_cases),
+        )
     }
 
     fn decided(&self) -> Line {
@@ -1011,23 +1312,76 @@ impl LiveDay {
         let o = match self.record() {
             Record::Live(o, _) => o,
             Record::Old(why) | Record::Missing(why) => {
-                return Line::new("decided", Tone::Unknown, "Can't tell", &format!("{}.", capital(&why)), Figure::unknown(counts, since), ("Manager detail", DETAIL));
+                return Line::new(
+                    "decided",
+                    Tone::Unknown,
+                    "Can't tell",
+                    &format!("{}.", capital(&why)),
+                    Figure::unknown(counts, since),
+                    ("Manager detail", DETAIL),
+                );
             }
         };
         let rec = self.record_since();
         let c = match &o.closing {
-            ClosingReading::Absent => return Line::new("decided", Tone::Info, "Nothing", "This manager has no step that closes cases without you.", Figure::text("none", "closing step", &rec), ("Manager detail", DETAIL)),
-            ClosingReading::Unreadable => return Line::new("decided", Tone::Unknown, "Can't tell", "The closing report could not be read.", Figure::unknown(counts, since), ("Manager detail", DETAIL)),
+            ClosingReading::Absent => {
+                return Line::new(
+                    "decided",
+                    Tone::Info,
+                    "Nothing",
+                    "This manager has no step that closes cases without you.",
+                    Figure::text("none", "closing step", &rec),
+                    ("Manager detail", DETAIL),
+                );
+            }
+            ClosingReading::Unreadable => {
+                return Line::new(
+                    "decided",
+                    Tone::Unknown,
+                    "Can't tell",
+                    "The closing report could not be read.",
+                    Figure::unknown(counts, since),
+                    ("Manager detail", DETAIL),
+                );
+            }
             ClosingReading::Reported(c) => c,
         };
         match &c.mode {
-            ClosingMode::Off => return Line::new("decided", Tone::Info, "Off", "Nothing is closed without you, and nothing is recorded.", Figure::text("Off", "closing without you", &rec), ("Manager detail", DETAIL)),
-            ClosingMode::Unknown(_) => return Line::new("decided", Tone::Unknown, "Can't tell", "The closing step reports a mode this console does not know.", Figure::unknown(counts, since), ("Manager detail", DETAIL)),
+            ClosingMode::Off => {
+                return Line::new(
+                    "decided",
+                    Tone::Info,
+                    "Off",
+                    "Nothing is closed without you, and nothing is recorded.",
+                    Figure::text("Off", "closing without you", &rec),
+                    ("Manager detail", DETAIL),
+                );
+            }
+            ClosingMode::Unknown(_) => {
+                return Line::new(
+                    "decided",
+                    Tone::Unknown,
+                    "Can't tell",
+                    "The closing step reports a mode this console does not know.",
+                    Figure::unknown(counts, since),
+                    ("Manager detail", DETAIL),
+                );
+            }
             ClosingMode::Shadow => {}
         }
-        let would: Option<u64> = c.classes.as_ref().and_then(|cs| cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n))));
+        let would: Option<u64> = c
+            .classes
+            .as_ref()
+            .and_then(|cs| cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n))));
         let (Some(decided), Some(would), None) = (c.decided_today, would, &c.health_error) else {
-            return Line::new("decided", Tone::Unknown, "Can't tell", "The closing step's counts for today could not be read.", Figure::unknown(counts, since), ("Manager detail", DETAIL));
+            return Line::new(
+                "decided",
+                Tone::Unknown,
+                "Can't tell",
+                "The closing step's counts for today could not be read.",
+                Figure::unknown(counts, since),
+                ("Manager detail", DETAIL),
+            );
         };
         // Held: decisions at least one never-list reason held, when the manager counts them.
         // Without it, only "would not" close: the reasons overlap and are never summed.
@@ -1041,15 +1395,35 @@ impl LiveDay {
             _ => None,
         }));
         let acts = match &o.actions {
-            ActionsReading::Reported { would_act_today: Some(n), .. } if *n > 0 => format!(", {} would run", counted(*n, "action", "actions")),
+            ActionsReading::Reported { would_act_today: Some(n), .. } if *n > 0 => {
+                format!(", {} would run", counted(*n, "action", "actions"))
+            }
             _ => String::new(),
         };
         let figure = Figure::count(decided, counts, since);
         if c.errors.is_some_and(|e| e > 0) || disputed > 0 {
-            let trouble = if disputed > 0 { counted(disputed, "decision disputed", "decisions disputed") } else { "the step had errors".to_owned() };
-            return Line::new("decided", Tone::Warn, "Trial, look", &format!("{would} would close, {rest}; {trouble}."), figure, ("Detail", DETAIL));
+            let trouble = if disputed > 0 {
+                counted(disputed, "decision disputed", "decisions disputed")
+            } else {
+                "the step had errors".to_owned()
+            };
+            return Line::new(
+                "decided",
+                Tone::Warn,
+                "Trial, look",
+                &format!("{would} would close, {rest}; {trouble}."),
+                figure,
+                ("Detail", DETAIL),
+            );
         }
-        Line::new("decided", Tone::Ok, "Trial only", &format!("{would} would close, {rest}{acts}."), figure, ("Detail", DETAIL))
+        Line::new(
+            "decided",
+            Tone::Ok,
+            "Trial only",
+            &format!("{would} would close, {rest}{acts}."),
+            figure,
+            ("Detail", DETAIL),
+        )
     }
 
     /// Under "Decided without you?": the closing trial's holds today, as what they are. Decisions,
@@ -1062,7 +1436,10 @@ impl LiveDay {
         if c.mode != ClosingMode::Shadow || c.health_error.is_some() {
             return None;
         }
-        let would: Option<u64> = c.classes.as_ref().and_then(|cs| cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n))));
+        let would: Option<u64> = c
+            .classes
+            .as_ref()
+            .and_then(|cs| cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n))));
         let n = |v: Option<u64>| v.map_or_else(|| "an unknown number of".to_owned(), |n| n.to_string());
         // Held and the basis split cover the whole day only with `held_counted: whole`; a build
         // that starts counting them begins at zero, while the per-reason totals cover the day.
@@ -1071,70 +1448,108 @@ impl LiveDay {
         // What the coverage is: from the manager's start today (`part`), nothing (`none`), or not
         // said (absent, another word or another type).
         let (note, side_head): (&str, Option<&str>) = match c.held_counted.as_deref() {
-            Some("part") => ("This manager counted the held decisions and what each rests on only from its start today, so those numbers cover part of the day and do not add up to the totals below.", Some("Since the start today")),
+            Some("part") => (
+                "This manager counted the held decisions and what each rests on only from its start today, so those numbers cover part of the day and do not add up to the totals below.",
+                Some("Since the start today"),
+            ),
             Some("none") => ("This manager did not count the held decisions or what each rests on for today.", None),
-            _ => ("This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.", Some("For a part of the day not said")),
+            _ => (
+                "This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.",
+                Some("For a part of the day not said"),
+            ),
         };
         let head = match c.held_today.filter(|_| whole) {
-            Some(held) => format!("In the trial today: {} decisions, {} would close, {held} held by at least one reason.", n(c.decided_today), n(would)),
-            None if started => format!("In the trial today: {} decisions, {} would close. How many were held today is not known for the whole day; the reasons below overlap, so their sum is not that number.", n(c.decided_today), n(would)),
-            None => format!("In the trial today: {} decisions, {} would close. This manager does not count how many decisions were held; the reasons below overlap, so their sum is not that number.", n(c.decided_today), n(would)),
+            Some(held) => format!(
+                "In the trial today: {} decisions, {} would close, {held} held by at least one reason.",
+                n(c.decided_today),
+                n(would)
+            ),
+            None if started => format!(
+                "In the trial today: {} decisions, {} would close. How many were held today is not known for the whole day; the reasons below overlap, so their sum is not that number.",
+                n(c.decided_today),
+                n(would)
+            ),
+            None => format!(
+                "In the trial today: {} decisions, {} would close. This manager does not count how many decisions were held; the reasons below overlap, so their sum is not that number.",
+                n(c.decided_today),
+                n(would)
+            ),
         };
         let basis = c.never_holds_today_by_basis.as_deref();
-        let rows: Vec<(String, u64, Vec<String>)> = c.never_holds_today.iter().flatten().filter(|(_, n)| *n > 0).map(|(kind, total)| {
-            if started {
-                // Counted from the manager's start only: said as that, never as covering the
-                // reason's total, and the reason itself in both forms.
-                let mut said = Vec::new();
-                if let (Some(Some((_, fact, unsupplied))), Some(head)) = (basis.map(|b| b.iter().find(|(k, _, _)| k == kind)), side_head) {
-                    let side = |v: &Option<u64>| v.map_or_else(|| "an unknown number".to_owned(), |n| n.to_string());
-                    said.push(format!("{head}: {} on what the record says, {} because the record does not say.", side(fact), side(unsupplied)));
-                }
-                said.push(never_either(kind));
-                return (never_label(kind), *total, said);
-            }
-            let said = match basis.map(|b| b.iter().find(|(k, _, _)| k == kind)) {
-                // The manager sends the basis: each side in its own words; an unknown is never
-                // told as a fact.
-                Some(Some((_, fact, unsupplied))) => {
+        let rows: Vec<(String, u64, Vec<String>)> = c
+            .never_holds_today
+            .iter()
+            .flatten()
+            .filter(|(_, n)| *n > 0)
+            .map(|(kind, total)| {
+                if started {
+                    // Counted from the manager's start only: said as that, never as covering the
+                    // reason's total, and the reason itself in both forms.
                     let mut said = Vec::new();
-                    if let Some(f) = fact.filter(|f| *f > 0) {
-                        said.push(format!("{f} on what the record says: {}", never_fact(kind)));
+                    if let (Some(Some((_, fact, unsupplied))), Some(head)) =
+                        (basis.map(|b| b.iter().find(|(k, _, _)| k == kind)), side_head)
+                    {
+                        let side =
+                            |v: &Option<u64>| v.map_or_else(|| "an unknown number".to_owned(), |n| n.to_string());
+                        said.push(format!(
+                            "{head}: {} on what the record says, {} because the record does not say.",
+                            side(fact),
+                            side(unsupplied)
+                        ));
                     }
-                    if let Some(u) = unsupplied.filter(|u| *u > 0) {
-                        said.push(format!("{u} because the record does not say: {}", never_unknown(kind)));
-                    }
-                    if fact.is_none() || unsupplied.is_none() {
-                        said.push(format!("The manager did not say on what all of them rest. {}", never_either(kind)));
-                    }
-                    said
+                    said.push(never_either(kind));
+                    return (never_label(kind), *total, said);
                 }
-                // A kind the manager's split does not name, or no split at all (an older manager).
-                _ => vec![never_either(kind)],
-            };
-            (never_label(kind), *total, said)
-        }).collect();
-        Some(super::fold(Some("decided-detail"), "Decided without you: why the trial held decisions today", html! {
-            p { (head) }
-            @if started {
-                p.fine { (note) }
-            }
-            p.fine { "The reasons overlap: one case can be held for several, so these do not add up. None of this waits for you: the trial closes nothing, and every case stays as it was." }
-            @if c.never_holds_today.is_none() {
-                p.fine { "Why decisions were held today could not be read." }
-            } @else if rows.is_empty() {
-                p.fine { "No reason held a decision today." }
-            } @else {
-                ul.held-reasons {
-                    @for (label, total, said) in &rows {
-                        li {
-                            strong { (label) } ": " (total) "."
-                            @for line in said { br; (line) }
+                let said = match basis.map(|b| b.iter().find(|(k, _, _)| k == kind)) {
+                    // The manager sends the basis: each side in its own words; an unknown is never
+                    // told as a fact.
+                    Some(Some((_, fact, unsupplied))) => {
+                        let mut said = Vec::new();
+                        if let Some(f) = fact.filter(|f| *f > 0) {
+                            said.push(format!("{f} on what the record says: {}", never_fact(kind)));
+                        }
+                        if let Some(u) = unsupplied.filter(|u| *u > 0) {
+                            said.push(format!("{u} because the record does not say: {}", never_unknown(kind)));
+                        }
+                        if fact.is_none() || unsupplied.is_none() {
+                            said.push(format!(
+                                "The manager did not say on what all of them rest. {}",
+                                never_either(kind)
+                            ));
+                        }
+                        said
+                    }
+                    // A kind the manager's split does not name, or no split at all (an older manager).
+                    _ => vec![never_either(kind)],
+                };
+                (never_label(kind), *total, said)
+            })
+            .collect();
+        Some(super::fold(
+            Some("decided-detail"),
+            "Decided without you: why the trial held decisions today",
+            html! {
+                p { (head) }
+                @if started {
+                    p.fine { (note) }
+                }
+                p.fine { "The reasons overlap: one case can be held for several, so these do not add up. None of this waits for you: the trial closes nothing, and every case stays as it was." }
+                @if c.never_holds_today.is_none() {
+                    p.fine { "Why decisions were held today could not be read." }
+                } @else if rows.is_empty() {
+                    p.fine { "No reason held a decision today." }
+                } @else {
+                    ul.held-reasons {
+                        @for (label, total, said) in &rows {
+                            li {
+                                strong { (label) } ": " (total) "."
+                                @for line in said { br; (line) }
+                            }
                         }
                     }
                 }
-            }
-        }))
+            },
+        ))
     }
 
     fn alive(&self) -> Line {
@@ -1142,7 +1557,14 @@ impl LiveDay {
         let o = match self.record() {
             Record::Live(o, _) => o,
             Record::Old(why) | Record::Missing(why) => {
-                return Line::new("alive", Tone::Unknown, "Can't tell", &format!("{}.", capital(&why)), Figure::unknown("sensors reporting", &why), link);
+                return Line::new(
+                    "alive",
+                    Tone::Unknown,
+                    "Can't tell",
+                    &format!("{}.", capital(&why)),
+                    Figure::unknown("sensors reporting", &why),
+                    link,
+                );
             }
         };
         let since = self.record_since();
@@ -1170,7 +1592,14 @@ impl LiveDay {
                     cannot_tell.push("the manager's totals of sensors were not read".to_owned());
                 }
                 held = fleet.held();
-                Some((fleet.counts(), fleet.heard(d.silent_after_seconds), fleet.watched(), d.silent_after_seconds, d.named_not_shown, fleet.all_fine() && d.health_error.is_none()))
+                Some((
+                    fleet.counts(),
+                    fleet.heard(d.silent_after_seconds),
+                    fleet.watched(),
+                    d.silent_after_seconds,
+                    d.named_not_shown,
+                    fleet.all_fine() && d.health_error.is_none(),
+                ))
             }
             _ => {
                 cannot_tell.push("the sensor report could not be read".to_owned());
@@ -1179,9 +1608,14 @@ impl LiveDay {
         };
         let figure = match sensors {
             Some((_, heard, total, limit, cut, _)) => {
-                let limit_words = limit.map_or_else(|| "the silence limit".to_owned(), |l| format_duration(Some(l as f64)));
+                let limit_words =
+                    limit.map_or_else(|| "the silence limit".to_owned(), |l| format_duration(Some(l as f64)));
                 let of = if cut > 0 { format!("{heard} of {total}+") } else { format!("{heard} of {total}") };
-                Figure::text(&of, &format!("named sensors heard from within {limit_words}"), &since.replace("health record", "health"))
+                Figure::text(
+                    &of,
+                    &format!("named sensors heard from within {limit_words}"),
+                    &since.replace("health record", "health"),
+                )
             }
             None => Figure::text(&format!("{reading} of {inputs}"), "inputs reading", &since),
         };
@@ -1224,20 +1658,50 @@ impl LiveDay {
             return Line::new("alive", Tone::Bad, "Problem", &format!("{}.", capital(&all.join("; "))), figure, link);
         }
         if partly > 0 {
-            return Line::new("alive", Tone::Warn, "Needs a look", &format!("{}.", capital(&all.join("; "))), figure, link);
+            return Line::new(
+                "alive",
+                Tone::Warn,
+                "Needs a look",
+                &format!("{}.", capital(&all.join("; "))),
+                figure,
+                link,
+            );
         }
         if !cannot_tell.is_empty() {
-            return Line::new("alive", Tone::Unknown, "Can't tell", &format!("{}.", capital(&all.join("; "))), figure, link);
+            return Line::new(
+                "alive",
+                Tone::Unknown,
+                "Can't tell",
+                &format!("{}.", capital(&all.join("; "))),
+                figure,
+                link,
+            );
         }
         match sensors {
             // Gate of "All alive": every sensor read and fine, nothing the manager's totals say
             // beyond them, the list not cut (`Fleet::all_fine`), and no input stopped or stale.
             Some((_, _, total, _, _, true)) => {
                 let held_words = if held > 0 { format!(" {held} held back on purpose.") } else { String::new() };
-                Line::new("alive", Tone::Ok, "All alive", &format!("{total} of {total} sensors, {reading} of {inputs} inputs.{held_words}"), figure, link)
+                Line::new(
+                    "alive",
+                    Tone::Ok,
+                    "All alive",
+                    &format!("{total} of {total} sensors, {reading} of {inputs} inputs.{held_words}"),
+                    figure,
+                    link,
+                )
             }
-            Some(_) => Line::new("alive", Tone::Unknown, "Can't tell", "The sensors could not all be judged.", figure, link),
-            None => Line::new("alive", Tone::Info, "No sensors", &format!("None set up; {reading} of {inputs} inputs reading."), figure, link),
+            Some(_) => {
+                Line::new("alive", Tone::Unknown, "Can't tell", "The sensors could not all be judged.", figure, link)
+            }
+            None => Line::new(
+                "alive",
+                Tone::Info,
+                "No sensors",
+                &format!("None set up; {reading} of {inputs} inputs reading."),
+                figure,
+                link,
+            ),
         }
     }
 
@@ -1250,23 +1714,82 @@ impl LiveDay {
         let o = match self.record() {
             Record::Live(o, _) => o,
             Record::Old(why) | Record::Missing(why) => {
-                return Line::new("model", Tone::Unknown, "Can't tell", &format!("{}.", capital(&why)), Figure::unknown(counts, since), link);
+                return Line::new(
+                    "model",
+                    Tone::Unknown,
+                    "Can't tell",
+                    &format!("{}.", capital(&why)),
+                    Figure::unknown(counts, since),
+                    link,
+                );
             }
         };
         let rec = self.record_since();
-        let off = || Line::new("model", Tone::Info, "Off", "No model is asked; cases end without a model's review.", Figure::text("Off", "the reviewer's state", &rec), link);
+        let off = || {
+            Line::new(
+                "model",
+                Tone::Info,
+                "Off",
+                "No model is asked; cases end without a model's review.",
+                Figure::text("Off", "the reviewer's state", &rec),
+                link,
+            )
+        };
         let r = match &o.review {
             ReviewReading::Absent if o.model.as_deref() == Some("none") => return off(),
-            ReviewReading::Absent => return Line::new("model", Tone::Unknown, "Can't tell", "The health record does not describe the model reviewer.", Figure::unknown(counts, since), link),
-            ReviewReading::Unreadable => return Line::new("model", Tone::Unknown, "Can't tell", "The model reviewer's report could not be read.", Figure::unknown(counts, since), link),
+            ReviewReading::Absent => {
+                return Line::new(
+                    "model",
+                    Tone::Unknown,
+                    "Can't tell",
+                    "The health record does not describe the model reviewer.",
+                    Figure::unknown(counts, since),
+                    link,
+                );
+            }
+            ReviewReading::Unreadable => {
+                return Line::new(
+                    "model",
+                    Tone::Unknown,
+                    "Can't tell",
+                    "The model reviewer's report could not be read.",
+                    Figure::unknown(counts, since),
+                    link,
+                );
+            }
             ReviewReading::Reported(r) => r,
         };
-        let answers = r.answers_today.map_or_else(|| Figure::unknown(counts, since), |n| Figure::count(n, counts, asked));
+        let answers =
+            r.answers_today.map_or_else(|| Figure::unknown(counts, since), |n| Figure::count(n, counts, asked));
         match r.state.as_str() {
             "off" => off(),
-            "fault" => Line::new("model", Tone::Bad, "Stopped", crate::model::fault_short(r.fault.as_deref(), r.fault_detail.as_deref()), answers, link),
-            "standing_back" => Line::new("model", Tone::Warn, "Standing back", &format!("It paused after failures and tries again at {}.", r.standing_back_until.map_or_else(|| "a time not reported".to_owned(), clock)), answers, link),
-            "active" if r.health_error.is_some() => Line::new("model", Tone::Unknown, "Can't tell", "The manager could not read its own review records.", Figure::unknown(counts, since), link),
+            "fault" => Line::new(
+                "model",
+                Tone::Bad,
+                "Stopped",
+                crate::model::fault_short(r.fault.as_deref(), r.fault_detail.as_deref()),
+                answers,
+                link,
+            ),
+            "standing_back" => Line::new(
+                "model",
+                Tone::Warn,
+                "Standing back",
+                &format!(
+                    "It paused after failures and tries again at {}.",
+                    r.standing_back_until.map_or_else(|| "a time not reported".to_owned(), clock)
+                ),
+                answers,
+                link,
+            ),
+            "active" if r.health_error.is_some() => Line::new(
+                "model",
+                Tone::Unknown,
+                "Can't tell",
+                "The manager could not read its own review records.",
+                Figure::unknown(counts, since),
+                link,
+            ),
             "active" => {
                 let failed = r.failed_today;
                 // A model asked as advice has not passed its check: Today says so first.
@@ -1274,22 +1797,114 @@ impl LiveDay {
                 match (r.answers_today, failed) {
                     // "Working" only with at least one usable answer today; none yet is said in
                     // neutral words with the numbers (a row only past D5's threshold).
-                    (Some(0), Some(0)) if r.fallback_today != Some(true) && r.call_running == Some(true) => Line::new("model", Tone::Info, "Asking", &format!("{advice}A call to the model is running; no answer yet today."), answers, link),
-                    (Some(0), Some(0)) if r.fallback_today != Some(true) && r.calls_today.is_some_and(|c| c > 0) => Line::new("model", Tone::Info, "No answer yet",
-                        &format!("{advice}{}; no answer counted yet.", counted(r.calls_today.unwrap_or_default(), "call today", "calls today")), answers, link),
-                    (Some(0), Some(0)) if r.fallback_today != Some(true) => Line::new("model", Tone::Info, "Not asked yet", &format!("{advice}No call to the model yet today."), answers, link),
-                    (Some(0), Some(f)) if !model_failing_often(f, r.calls_today, r.answers_today) && r.fallback_today != Some(true) => Line::new("model", Tone::Info, "No usable answer yet", &format!("{advice}0 usable answers today, {f} failed."), answers, link),
+                    (Some(0), Some(0)) if r.fallback_today != Some(true) && r.call_running == Some(true) => Line::new(
+                        "model",
+                        Tone::Info,
+                        "Asking",
+                        &format!("{advice}A call to the model is running; no answer yet today."),
+                        answers,
+                        link,
+                    ),
+                    (Some(0), Some(0)) if r.fallback_today != Some(true) && r.calls_today.is_some_and(|c| c > 0) => {
+                        Line::new(
+                            "model",
+                            Tone::Info,
+                            "No answer yet",
+                            &format!(
+                                "{advice}{}; no answer counted yet.",
+                                counted(r.calls_today.unwrap_or_default(), "call today", "calls today")
+                            ),
+                            answers,
+                            link,
+                        )
+                    }
+                    (Some(0), Some(0)) if r.fallback_today != Some(true) => Line::new(
+                        "model",
+                        Tone::Info,
+                        "Not asked yet",
+                        &format!("{advice}No call to the model yet today."),
+                        answers,
+                        link,
+                    ),
+                    (Some(0), Some(f))
+                        if !model_failing_often(f, r.calls_today, r.answers_today)
+                            && r.fallback_today != Some(true) =>
+                    {
+                        Line::new(
+                            "model",
+                            Tone::Info,
+                            "No usable answer yet",
+                            &format!("{advice}0 usable answers today, {f} failed."),
+                            answers,
+                            link,
+                        )
+                    }
                     // Gate of "Working": active, the records read, at least one usable answer
                     // today, the failures read and below D5's threshold, and the manager saying
                     // it did not fall back to an older answer form (`fallback_today: false`).
-                    (Some(a), Some(0)) if r.fallback_today == Some(false) => Line::new("model", Tone::Ok, "Working", &format!("{}{} today, none failed.", advice, counted(a, "answer", "answers")), answers, link),
-                    (Some(a), Some(f)) if !model_failing_often(f, r.calls_today, r.answers_today) && r.fallback_today == Some(false) => Line::new("model", Tone::Ok, "Working", &format!("{}{} today, {f} failed.", advice, counted(a, "answer", "answers")), answers, link),
-                    (Some(a), Some(f)) if !model_failing_often(f, r.calls_today, r.answers_today) && r.fallback_today.is_none() => Line::new("model", Tone::Info, "Answering", &format!("{}{} today, {f} failed; its answer form is not reported.", advice, counted(a, "answer", "answers")), answers, link),
-                    (Some(a), Some(f)) => Line::new("model", Tone::Warn, "Trouble", &format!("{}{} today, {f} failed.", advice, counted(a, "answer", "answers")), answers, link),
-                    _ => Line::new("model", Tone::Unknown, "Can't tell", "Today's model answers could not be counted.", Figure::unknown(counts, since), link),
+                    (Some(a), Some(0)) if r.fallback_today == Some(false) => Line::new(
+                        "model",
+                        Tone::Ok,
+                        "Working",
+                        &format!("{}{} today, none failed.", advice, counted(a, "answer", "answers")),
+                        answers,
+                        link,
+                    ),
+                    (Some(a), Some(f))
+                        if !model_failing_often(f, r.calls_today, r.answers_today)
+                            && r.fallback_today == Some(false) =>
+                    {
+                        Line::new(
+                            "model",
+                            Tone::Ok,
+                            "Working",
+                            &format!("{}{} today, {f} failed.", advice, counted(a, "answer", "answers")),
+                            answers,
+                            link,
+                        )
+                    }
+                    (Some(a), Some(f))
+                        if !model_failing_often(f, r.calls_today, r.answers_today) && r.fallback_today.is_none() =>
+                    {
+                        Line::new(
+                            "model",
+                            Tone::Info,
+                            "Answering",
+                            &format!(
+                                "{}{} today, {f} failed; its answer form is not reported.",
+                                advice,
+                                counted(a, "answer", "answers")
+                            ),
+                            answers,
+                            link,
+                        )
+                    }
+                    (Some(a), Some(f)) => Line::new(
+                        "model",
+                        Tone::Warn,
+                        "Trouble",
+                        &format!("{}{} today, {f} failed.", advice, counted(a, "answer", "answers")),
+                        answers,
+                        link,
+                    ),
+                    _ => Line::new(
+                        "model",
+                        Tone::Unknown,
+                        "Can't tell",
+                        "Today's model answers could not be counted.",
+                        Figure::unknown(counts, since),
+                        link,
+                    ),
                 }
             }
-            _ => Line::new("model", Tone::Unknown, "Can't tell", "The reviewer reports a state this console does not know.", Figure::unknown(counts, since), link),
+            _ => Line::new(
+                "model",
+                Tone::Unknown,
+                "Can't tell",
+                "The reviewer reports a state this console does not know.",
+                Figure::unknown(counts, since),
+                link,
+            ),
         }
     }
 }
@@ -1298,12 +1913,28 @@ impl LiveDay {
 fn trouble_head(t: &Trouble) -> (String, &'static str, (&'static str, &'static str)) {
     let short = ("sensor partly failing", "sensors partly failing");
     match t {
-        Trouble::FailingSources(n, true) => (format!("{} on the sensor failing: journal source silent", counted(*n, "source", "sources")), "journal_source_silent", ("sensor source failing", "sensor sources failing")),
-        Trouble::FailingSources(n, false) => (format!("{} on the sensor failing", counted(*n, "source", "sources")), "failing_source", ("sensor source failing", "sensor sources failing")),
-        Trouble::NotRecovered => ("The sensor says it has not recovered from a loss".into(), "fault_not_recovered", ("sensor not recovered", "sensors not recovered")),
+        Trouble::FailingSources(n, true) => (
+            format!("{} on the sensor failing: journal source silent", counted(*n, "source", "sources")),
+            "journal_source_silent",
+            ("sensor source failing", "sensor sources failing"),
+        ),
+        Trouble::FailingSources(n, false) => (
+            format!("{} on the sensor failing", counted(*n, "source", "sources")),
+            "failing_source",
+            ("sensor source failing", "sensor sources failing"),
+        ),
+        Trouble::NotRecovered => (
+            "The sensor says it has not recovered from a loss".into(),
+            "fault_not_recovered",
+            ("sensor not recovered", "sensors not recovered"),
+        ),
         Trouble::Reader(_) => ("The sensor's root reader is not working".into(), "root_reader", short),
-        Trouble::LossUnrecovered(_) => ("The sensor did not recover from a file-change loss".into(), "fim_loss_unrecovered", short),
-        Trouble::ReReading => ("The sensor is still reading its folders again after a loss".into(), "fim_loss_open", short),
+        Trouble::LossUnrecovered(_) => {
+            ("The sensor did not recover from a file-change loss".into(), "fim_loss_unrecovered", short)
+        }
+        Trouble::ReReading => {
+            ("The sensor is still reading its folders again after a loss".into(), "fim_loss_open", short)
+        }
     }
 }
 
@@ -1324,8 +1955,13 @@ fn trouble_why(t: &Trouble, r: &Reading<'_>) -> String {
 fn trouble_also(t: &Trouble, r: &Reading<'_>) -> String {
     match t {
         Trouble::FailingSources(n, _) => format!("{} on it failing too.", counted(*n, "source is", "sources are")),
-        Trouble::NotRecovered => format!("It also says it has not recovered from this: {}",
-            r.health().map_or_else(String::new, unrecovered_words).trim_start_matches("It is sending, but it says it has not recovered from this: ").to_owned()),
+        Trouble::NotRecovered => format!(
+            "It also says it has not recovered from this: {}",
+            r.health()
+                .map_or_else(String::new, unrecovered_words)
+                .trim_start_matches("It is sending, but it says it has not recovered from this: ")
+                .to_owned()
+        ),
         other => format!("Also: {}", trouble_why(other, r)),
     }
 }
@@ -1339,9 +1975,14 @@ pub const INPUT_READING: [&str; 1] = ["following"];
 /// State words that mean an input stopped.
 pub const INPUT_STOPPED: [&str; 4] = ["error", "store_full", "invalid", "missing"];
 
-/// An input that stopped: a stopped word, or an error code. An error wins over every other state.
+/// Whether a network sensor's own `sensor_status` reports a failing/blind/dead state.
+fn feed_sensor_bad(f: &crate::live::FeedView) -> bool {
+    matches!(f.sensor_state.as_deref(), Some("blind" | "faulted" | "dead" | "stopped" | "unreadable"))
+}
+
+/// An input that stopped: a stopped word, an error code, or a failing/blind/dead sensor status.
 fn feed_stopped(f: &crate::live::FeedView) -> bool {
-    f.state.as_deref().is_some_and(|s| INPUT_STOPPED.contains(&s)) || f.last_error.is_some()
+    f.state.as_deref().is_some_and(|s| INPUT_STOPPED.contains(&s)) || f.last_error.is_some() || feed_sensor_bad(f)
 }
 
 /// An input whose state is not clear: not reading, not stopped, not stale.
@@ -1354,7 +1995,12 @@ fn feed_unclear(f: &crate::live::FeedView) -> bool {
 fn feed_reading(f: &crate::live::FeedView) -> bool {
     // The manager writes `stale` and `stale_after_seconds` together (`mark_staleness`).
     let limit_beside_flag = f.stale_flag.is_none() || f.stale_after_seconds.is_some();
-    !feed_stopped(f) && !feed_stale(f) && !f.last_error_malformed && f.last_error_present && !f.stale_malformed && limit_beside_flag
+    !feed_stopped(f)
+        && !feed_stale(f)
+        && !f.last_error_malformed
+        && f.last_error_present
+        && !f.stale_malformed
+        && limit_beside_flag
         && (f.state.as_deref().is_some_and(|s| INPUT_READING.contains(&s)) || quiet_confirmed(f))
 }
 
@@ -1368,13 +2014,15 @@ fn inputs_agree(o: &Overview) -> bool {
         Some(None) => false,
         Some(Some(list)) => {
             list.len() == o.feeds.len()
-                && o.feeds.iter().all(|f| list.iter().find(|(n, _)| *n == f.name).is_some_and(|(_, word)| {
-                    // A reading input is "fresh" with a limit, "no_limit" without, or "quiet".
-                    !feed_reading(f)
-                        || (word == "fresh" && f.stale_after_seconds.is_some())
-                        || (word == "no_limit" && f.stale_after_seconds.is_none())
-                        || (word == "quiet" && quiet_confirmed(f))
-                }))
+                && o.feeds.iter().all(|f| {
+                    list.iter().find(|(n, _)| *n == f.name).is_some_and(|(_, word)| {
+                        // A reading input is "fresh" with a limit, "no_limit" without, or "quiet".
+                        !feed_reading(f)
+                            || (word == "fresh" && f.stale_after_seconds.is_some())
+                            || (word == "no_limit" && f.stale_after_seconds.is_none())
+                            || (word == "quiet" && quiet_confirmed(f))
+                    })
+                })
         }
     }
 }
@@ -1382,7 +2030,10 @@ fn inputs_agree(o: &Overview) -> bool {
 /// Gate of the positive quiet sentence: state `quiet`, no error, and the receiver last heard
 /// something within the input's limit, both numbers read.
 fn quiet_confirmed(f: &crate::live::FeedView) -> bool {
-    f.state.as_deref() == Some("quiet") && !feed_stopped(f) && !f.last_error_malformed && f.last_error_present
+    f.state.as_deref() == Some("quiet")
+        && !feed_stopped(f)
+        && !f.last_error_malformed
+        && f.last_error_present
         && matches!((f.receiver_heard_seconds, f.stale_after_seconds), (Some(h), Some(l)) if h <= l)
 }
 
@@ -1429,15 +2080,54 @@ fn needs_line_without_looks(needs: &NeedList) -> Line {
     match (total, needs.complete()) {
         // Gate of "Nothing waits" / "Nothing new": the list complete and nothing of yesterday
         // that may still wait.
-        (0, _) if needs.may_wait() > 0 => Line::new("needs", Tone::Warn, "May still wait", &format!("{} may still wait.", capital(&needs.may_wait_words())), Figure::text("at least 0", counts, since), link),
-        (0, true) if needs.history() > 0 => Line::new("needs", Tone::Ok, "Nothing new", &format!("{} from yesterday's brief, as history.", counted(needs.history(), "item", "items")), Figure::count(0, counts, since), link),
-        (0, true) => Line::new("needs", Tone::Ok, "Nothing waits", "Every source was read.", Figure::count(0, counts, since), link),
-        (0, false) if needs.gaps.is_empty() => Line::new("needs", Tone::Unknown, "Can't tell", &format!("{}.", needs.partial.first().map_or("", |p| p.split(':').next().unwrap_or(p))), Figure::unknown(counts, since), link),
-        (0, false) => Line::new("needs", Tone::Unknown, "Can't tell", &format!("Not read: {}.", first_gap(needs)), Figure::unknown(counts, since), link),
+        (0, _) if needs.may_wait() > 0 => Line::new(
+            "needs",
+            Tone::Warn,
+            "May still wait",
+            &format!("{} may still wait.", capital(&needs.may_wait_words())),
+            Figure::text("at least 0", counts, since),
+            link,
+        ),
+        (0, true) if needs.history() > 0 => Line::new(
+            "needs",
+            Tone::Ok,
+            "Nothing new",
+            &format!("{} from yesterday's brief, as history.", counted(needs.history(), "item", "items")),
+            Figure::count(0, counts, since),
+            link,
+        ),
+        (0, true) => Line::new(
+            "needs",
+            Tone::Ok,
+            "Nothing waits",
+            "Every source was read.",
+            Figure::count(0, counts, since),
+            link,
+        ),
+        (0, false) if needs.gaps.is_empty() => Line::new(
+            "needs",
+            Tone::Unknown,
+            "Can't tell",
+            &format!("{}.", needs.partial.first().map_or("", |p| p.split(':').next().unwrap_or(p))),
+            Figure::unknown(counts, since),
+            link,
+        ),
+        (0, false) => Line::new(
+            "needs",
+            Tone::Unknown,
+            "Can't tell",
+            &format!("Not read: {}.", first_gap(needs)),
+            Figure::unknown(counts, since),
+            link,
+        ),
         (n, _) => {
             let complete = needs.exact();
             // The same as the badge: "N+" there is "At least N" here.
-            let word = if complete { counted(n, "needs you", "need you") } else { format!("At least {}", counted(n, "needs you", "need you")) };
+            let word = if complete {
+                counted(n, "needs you", "need you")
+            } else {
+                format!("At least {}", counted(n, "needs you", "need you"))
+            };
             let (sentence, value) = if complete {
                 (format!("{}.", capital(&needs.summary(2))), n.to_string())
             } else {
@@ -1472,27 +2162,45 @@ fn severity_why() -> &'static str {
 fn store_gap<T>(reading: &LiveReading<T>, what: &str) -> String {
     match reading {
         LiveReading::Busy => format!("the working store was busy, so {what} are not listed"),
-        LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => format!("{what} could not be read in time, so they are not listed"),
+        LiveReading::Unavailable(code) if *code == crate::live::READ_OUT_OF_TIME => {
+            format!("{what} could not be read in time, so they are not listed")
+        }
         _ => format!("{what} could not be read from the working store"),
     }
 }
 
 fn case_need(r: &LiveCaseRow, rank: Rank, short: (&'static str, &'static str), why: &str, code: &str) -> Need {
-    let severity = r.severity.as_deref().map_or_else(|| "case of unknown severity".to_owned(), |s| format!("{} case", safe_text(s, 16)));
+    let severity = r
+        .severity
+        .as_deref()
+        .map_or_else(|| "case of unknown severity".to_owned(), |s| format!("{} case", safe_text(s, 16)));
     let from = match r.input {
         "agents" => "the sensors",
         "alerts" => "the imported alert file",
-        "flow" => "the network sensor",
+        "flow" | "netsensor" => "the network sensor",
+        "gateway_settings" => "router settings drift",
+        "dns_counters" => "the DNS counter monitor",
         other => other,
     };
-    let href = if spud_proto::types::EventId::parse(&r.id).is_ok() { format!("/cases/{}", r.id) } else { "/case-list".to_owned() };
+    let href = if spud_proto::types::EventId::parse(&r.id).is_ok() {
+        format!("/cases/{}", r.id)
+    } else {
+        "/case-list".to_owned()
+    };
     Need {
         rank,
         at: r.created,
         what: format!("A {severity} from {from}, {}", state_label(&r.state).to_lowercase()),
         // The manager's own name for the rule, when it has one; otherwise the stored rule text.
-        detail: r.rule_name.as_deref().or(r.description.as_deref()).map(|d| super::needs_you::Said::watched(safe_text(d, 160))),
-        machine: r.machine.as_deref().map_or_else(|| "Not in the case list; open the case".to_owned(), |m| safe_text(m, 48)),
+        detail: r
+            .rule_name
+            .as_deref()
+            .or(r.description.as_deref())
+            .map(|d| super::needs_you::Said::watched(safe_text(d, 160))),
+        machine: r
+            .machine
+            .as_deref()
+            .map_or_else(|| "Not in the case list; open the case".to_owned(), |m| safe_text(m, 48)),
         when: None,
         why: why.into(),
         code: code.into(),
@@ -1541,7 +2249,13 @@ impl RowLooksState {
 /// The evidence beside row `i` of a list of `len` rows (R6): the evidence list must be an array
 /// of exactly `len`, its element `i` an object whose key members are exactly the row's, read by
 /// [`crate::looks::RowEvidence::from_json`]. Anything else: `None` (a look could not be read).
-fn row_evidence(list: Option<&Json>, i: usize, len: usize, key: &[(&str, Option<&str>)], day: Option<u64>) -> Option<crate::looks::RowEvidence> {
+fn row_evidence(
+    list: Option<&Json>,
+    i: usize,
+    len: usize,
+    key: &[(&str, Option<&str>)],
+    day: Option<u64>,
+) -> Option<crate::looks::RowEvidence> {
     let list = list?.as_array().filter(|l| l.len() == len)?;
     let v = list.get(i)?;
     crate::looks::RowEvidence::key_matches(v, key).then(|| crate::looks::RowEvidence::from_json(v, day).ok()).flatten()
@@ -1562,11 +2276,29 @@ fn row_outcome(state: RowLooksState, evidence: Option<crate::looks::RowEvidence>
     use crate::views::needs_you::YesterdayLook;
     match state {
         RowLooksState::NotServed => return RowOutcome::Waits(String::new(), None, YesterdayLook::None),
-        RowLooksState::Cut => return RowOutcome::Waits("The looks about it were left out of the health record to keep it small, so it still waits. ".into(), None, YesterdayLook::Unknown),
-        RowLooksState::Unreadable => return RowOutcome::Waits("A look about it could not be read, so it still waits. ".into(), None, YesterdayLook::Unknown),
+        RowLooksState::Cut => {
+            return RowOutcome::Waits(
+                "The looks about it were left out of the health record to keep it small, so it still waits. ".into(),
+                None,
+                YesterdayLook::Unknown,
+            );
+        }
+        RowLooksState::Unreadable => {
+            return RowOutcome::Waits(
+                "A look about it could not be read, so it still waits. ".into(),
+                None,
+                YesterdayLook::Unknown,
+            );
+        }
         RowLooksState::Served => {}
     }
-    let Some(e) = evidence else { return RowOutcome::Waits("A look about it could not be read, so it still waits. ".into(), None, YesterdayLook::Unknown) };
+    let Some(e) = evidence else {
+        return RowOutcome::Waits(
+            "A look about it could not be read, so it still waits. ".into(),
+            None,
+            YesterdayLook::Unknown,
+        );
+    };
     let decision = crate::looks::decide_row(&e, now);
     if decision == RowDecision::LookedAt
         && let Some(look) = e.look
@@ -1580,7 +2312,9 @@ fn row_outcome(state: RowLooksState, evidence: Option<crate::looks::RowEvidence>
     // an empty look object fell through to "a look is recorded").
     let recorded = match decision {
         RowDecision::Waits(RowWaits::NoLook) => YesterdayLook::None,
-        RowDecision::Waits(RowWaits::CoordinatorNote | RowWaits::Changed | RowWaits::SameDay) if e.look.is_some() => YesterdayLook::NotClearing,
+        RowDecision::Waits(RowWaits::CoordinatorNote | RowWaits::Changed | RowWaits::SameDay) if e.look.is_some() => {
+            YesterdayLook::NotClearing
+        }
         _ => YesterdayLook::Unknown,
     };
     // A whole look is told, with the coordinator's words or that none were given (V8).
@@ -1588,20 +2322,42 @@ fn row_outcome(state: RowLooksState, evidence: Option<crate::looks::RowEvidence>
     let words = |l: &crate::looks::RowLook| coordinator_words(&l.look);
     let no_reason = |l: &crate::looks::RowLook| if words(l).is_none() { " No reason was given." } else { "" };
     match (decision, e.look.as_ref()) {
-        (RowDecision::Waits(RowWaits::Unreadable), _) => RowOutcome::Waits("A record about it could not be read, so it still waits. ".into(), None, recorded),
-        (RowDecision::Waits(RowWaits::NotWhole), _) => RowOutcome::Waits("A look about it could not be read, so it still waits. ".into(), None, recorded),
-        (RowDecision::Waits(RowWaits::CountsDisagree), _) => RowOutcome::Waits("The manager's looks about it do not agree with their count, so it still waits. ".into(), None, recorded),
+        (RowDecision::Waits(RowWaits::Unreadable), _) => {
+            RowOutcome::Waits("A record about it could not be read, so it still waits. ".into(), None, recorded)
+        }
+        (RowDecision::Waits(RowWaits::NotWhole), _) => {
+            RowOutcome::Waits("A look about it could not be read, so it still waits. ".into(), None, recorded)
+        }
+        (RowDecision::Waits(RowWaits::CountsDisagree), _) => RowOutcome::Waits(
+            "The manager's looks about it do not agree with their count, so it still waits. ".into(),
+            None,
+            recorded,
+        ),
         (RowDecision::Waits(RowWaits::CoordinatorNote), Some(l)) => {
             let (at, answer) = told(l);
             RowOutcome::Waits(format!("The coordinator's look, {at}: {answer}.{} ", no_reason(l)), words(l), recorded)
         }
         (RowDecision::Waits(RowWaits::Changed), Some(l)) => {
             let (at, answer) = told(l);
-            RowOutcome::Waits(format!("The coordinator looked at it earlier, {at}: {answer}.{} It has changed since that look, so it waits again. ", no_reason(l)), words(l), recorded)
+            RowOutcome::Waits(
+                format!(
+                    "The coordinator looked at it earlier, {at}: {answer}.{} It has changed since that look, so it waits again. ",
+                    no_reason(l)
+                ),
+                words(l),
+                recorded,
+            )
         }
         (RowDecision::Waits(RowWaits::SameDay), Some(l)) => {
             let (at, answer) = told(l);
-            RowOutcome::Waits(format!("The coordinator's look, {at}: {answer}.{} It was taken in before the day was over, so it still waits. ", no_reason(l)), words(l), recorded)
+            RowOutcome::Waits(
+                format!(
+                    "The coordinator's look, {at}: {answer}.{} It was taken in before the day was over, so it still waits. ",
+                    no_reason(l)
+                ),
+                words(l),
+                recorded,
+            )
         }
         _ => RowOutcome::Waits(String::new(), None, recorded),
     }
@@ -1647,7 +2403,14 @@ fn chain_words(need: &mut Need, words: Vec<super::needs_you::Said>) {
 
 /// A row that is not a case, looked at (R8): who, when, the answer, the coordinator's words, and
 /// what the look covered.
-fn row_looked(what: String, machine: String, watched: Option<super::needs_you::Said>, look: &crate::looks::RowLook, covered: String, link: &str) -> crate::views::needs_you::LookedRow {
+fn row_looked(
+    what: String,
+    machine: String,
+    watched: Option<super::needs_you::Said>,
+    look: &crate::looks::RowLook,
+    covered: String,
+    link: &str,
+) -> crate::views::needs_you::LookedRow {
     let no_reason = if coordinator_words(&look.look).is_none() { " No reason was given." } else { "" };
     crate::views::needs_you::LookedRow {
         what,
@@ -1671,10 +2434,30 @@ fn waiting_need(e: &crate::looks::LooksEntry, why_waits: crate::looks::Waits, re
     // a case that waits only for review gets the review row's words and rank (X1).
     let review = e.row.state == "needs_review";
     let mut need = match e.row.severity.as_deref() {
-        Some("critical") => case_need(&e.row, Rank::Critical, ("critical case", "critical cases"), severity_why(), "never_high_or_critical"),
-        Some("high") => case_need(&e.row, Rank::High, ("high case", "high cases"), severity_why(), "never_high_or_critical"),
-        _ if review => case_need(&e.row, Rank::KeptOpen, ("case to review", "cases to review"), "The model finished its report; a person has to judge it.", "needs_review"),
-        _ => case_need(&e.row, Rank::Waiting, ("case that waits", "cases that wait"), "The manager sent this case, but it is neither high, critical nor waiting for review. It is listed as waiting here.", "listed_waiting"),
+        Some("critical") => case_need(
+            &e.row,
+            Rank::Critical,
+            ("critical case", "critical cases"),
+            severity_why(),
+            "never_high_or_critical",
+        ),
+        Some("high") => {
+            case_need(&e.row, Rank::High, ("high case", "high cases"), severity_why(), "never_high_or_critical")
+        }
+        _ if review => case_need(
+            &e.row,
+            Rank::KeptOpen,
+            ("case to review", "cases to review"),
+            "The model finished its report; a person has to judge it.",
+            "needs_review",
+        ),
+        _ => case_need(
+            &e.row,
+            Rank::Waiting,
+            ("case that waits", "cases that wait"),
+            "The manager sent this case, but it is neither high, critical nor waiting for review. It is listed as waiting here.",
+            "listed_waiting",
+        ),
     };
     if review && matches!(need.rank, Rank::Critical | Rank::High) {
         need.why.push_str(" It also waits for review: the model finished its report, and a person has to judge it.");
@@ -1683,11 +2466,17 @@ fn waiting_need(e: &crate::looks::LooksEntry, why_waits: crate::looks::Waits, re
     match why_waits {
         Waits::Unreadable => first.push_str("A record about it could not be read, so it still waits. "),
         Waits::NotWhole => first.push_str("A look about it could not be read, so it still waits. "),
-        Waits::CountsDisagree => first.push_str("The manager's looks about it do not agree with their counts, so it still waits. "),
+        Waits::CountsDisagree => {
+            first.push_str("The manager's looks about it do not agree with their counts, so it still waits. ")
+        }
         Waits::NoLook | Waits::CoordinatorNote => {}
     }
     if let Some(c) = e.looks.coordinator.as_ref().filter(|c| c.whole_at(read_at)) {
-        first.push_str(&format!("The coordinator's check, {}: {}. ", clock(c.at.unwrap_or(0.0)), crate::looks::answer_words(c)));
+        first.push_str(&format!(
+            "The coordinator's check, {}: {}. ",
+            clock(c.at.unwrap_or(0.0)),
+            crate::looks::answer_words(c)
+        ));
         match coordinator_words(c) {
             Some(said) => {
                 let mut said = said;
@@ -1704,7 +2493,10 @@ fn waiting_need(e: &crate::looks::LooksEntry, why_waits: crate::looks::Waits, re
 /// The coordinator's reason, in its own fence (L4), or `None` when there is none or only blanks
 /// (V8: the page then says "No reason was given.").
 fn coordinator_words(c: &crate::looks::Look) -> Option<crate::views::needs_you::Said> {
-    c.reason.as_deref().filter(|r| !r.trim().is_empty()).map(|r| crate::views::needs_you::Said::coordinator(safe_text(r, 200)))
+    c.reason
+        .as_deref()
+        .filter(|r| !r.trim().is_empty())
+        .map(|r| crate::views::needs_you::Said::coordinator(safe_text(r, 200)))
 }
 
 /// One look in fixed words: "by you, ‹time›: this was right".
@@ -1721,7 +2513,9 @@ fn looked_row(e: &crate::looks::LooksEntry, by: crate::looks::Person) -> crate::
         Person::Owner => (e.looks.owner.as_ref(), e.looks.coordinator.as_ref()),
         Person::Coordinator => (e.looks.coordinator.as_ref(), e.looks.owner.as_ref()),
     };
-    let no_reason = |l: &crate::looks::Look| if l.coordinator() && coordinator_words(l).is_none() { " No reason was given." } else { "" };
+    let no_reason = |l: &crate::looks::Look| {
+        if l.coordinator() && coordinator_words(l).is_none() { " No reason was given." } else { "" }
+    };
     let said = decided.map_or_else(String::new, |l| format!("{}.{}", look_words(l), no_reason(l)));
     crate::views::needs_you::LookedRow {
         what: n.what,
@@ -1737,15 +2531,31 @@ fn looked_row(e: &crate::looks::LooksEntry, by: crate::looks::Person) -> crate::
 }
 
 /// The rest of a list longer than one page, as one row that counts them all.
-fn more_cases(items: &mut Vec<Need>, gaps: &mut Vec<String>, p: &LiveCasePage, rank: Rank, short: (&'static str, &'static str), what: &str, query: LiveCaseQuery) {
+fn more_cases(
+    items: &mut Vec<Need>,
+    gaps: &mut Vec<String>,
+    p: &LiveCasePage,
+    rank: Rank,
+    short: (&'static str, &'static str),
+    what: &str,
+    query: LiveCaseQuery,
+) {
     match p.total {
         Some(total) => {
             let rest = total.saturating_sub(p.rows.len() as u64);
             if rest > 0 {
                 items.push(Need {
-                    rank, at: None, what: format!("{rest} more cases, {what}"), detail: None, machine: "Several".into(),
-                    when: Some("Older than the ones above".into()), why: "The same reason as the cases above.".into(),
-                    code: "more".into(), link: ("See them all".into(), query.href()), short, weight: rest,
+                    rank,
+                    at: None,
+                    what: format!("{rest} more cases, {what}"),
+                    detail: None,
+                    machine: "Several".into(),
+                    when: Some("Older than the ones above".into()),
+                    why: "The same reason as the cases above.".into(),
+                    code: "more".into(),
+                    link: ("See them all".into(), query.href()),
+                    short,
+                    weight: rest,
                 });
             }
         }
@@ -1780,7 +2590,12 @@ pub fn render_today_with(day: &LiveDay, cards: Option<&crate::check_cards::Check
 }
 
 /// [`today_parts`] from what waits and the five lines the page has read already.
-pub fn today_parts_of(day: &LiveDay, needs: &NeedList, lines: &[Line], cards: Option<&crate::check_cards::CheckCards>) -> TodayParts {
+pub fn today_parts_of(
+    day: &LiveDay,
+    needs: &NeedList,
+    lines: &[Line],
+    cards: Option<&crate::check_cards::CheckCards>,
+) -> TodayParts {
     today_parts_with(day, needs, lines, cards)
 }
 
@@ -1794,7 +2609,12 @@ pub fn today_parts(day: &LiveDay, cards: Option<&crate::check_cards::CheckCards>
     today_parts_with(day, &needs, &lines, cards)
 }
 
-fn today_parts_with(day: &LiveDay, needs: &NeedList, lines: &[Line], cards: Option<&crate::check_cards::CheckCards>) -> TodayParts {
+fn today_parts_with(
+    day: &LiveDay,
+    needs: &NeedList,
+    lines: &[Line],
+    cards: Option<&crate::check_cards::CheckCards>,
+) -> TodayParts {
     let health = match day.record() {
         Record::Live(o, _) => Some(o),
         _ => None,
@@ -1811,15 +2631,24 @@ fn today_parts_with(day: &LiveDay, needs: &NeedList, lines: &[Line], cards: Opti
     }
     // Sensors held back on purpose by the site: neither fine nor a failure, said in one sentence.
     if let Some(AgentDevicesReading::Reported(d)) = health.map(|o| &o.agent_devices)
-        && let Some(n) = d.named.as_ref().map(|n| n.iter().filter(|x| x.held.is_some()).count() as u64).filter(|n| *n > 0)
+        && let Some(n) =
+            d.named.as_ref().map(|n| n.iter().filter(|x| x.held.is_some()).count() as u64).filter(|n| *n > 0)
     {
-        quiet.push((Tone::Info, format!("{} held back on purpose by the site's settings.", counted(n, "sensor is", "sensors are"))));
+        quiet.push((
+            Tone::Info,
+            format!("{} held back on purpose by the site's settings.", counted(n, "sensor is", "sensors are")),
+        ));
     }
     // A quiet input: its receiver runs and heard something within the limit, but there was nothing
     // to write. Not a problem, and said so; `stale` keeps its meaning and its words on the line.
     // An error wins (the input has its stopped row); the quiet sentence needs the time the
     // receiver last heard something, within the input's limit.
-    for f in health.map(|o| o.feeds.as_slice()).unwrap_or_default().iter().filter(|f| f.state.as_deref() == Some("quiet") && !feed_stopped(f)) {
+    for f in health
+        .map(|o| o.feeds.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|f| f.state.as_deref() == Some("quiet") && !feed_stopped(f))
+    {
         let input = safe_text(input_words(&f.name), 40);
         match f.receiver_heard_seconds.filter(|_| quiet_confirmed(f)) {
             Some(heard) => quiet.push((Tone::Ok, format!(
@@ -1833,7 +2662,13 @@ fn today_parts_with(day: &LiveDay, needs: &NeedList, lines: &[Line], cards: Opti
         && let AgentAnnouncementsReading::Reported(a) = &c.announcements
         && let Some(n) = a.not_comparable.filter(|n| *n > 0)
     {
-        quiet.push((Tone::Info, format!("{} could not be compared with an announcement today: the sensor sends no content for that folder.", counted(n, "change", "changes"))));
+        quiet.push((
+            Tone::Info,
+            format!(
+                "{} could not be compared with an announcement today: the sensor sends no content for that folder.",
+                counted(n, "change", "changes")
+            ),
+        ));
     }
     let primary = html! {
         @match day.record() {
@@ -1909,7 +2744,9 @@ impl LiveDay {
         let (answers, failed, answers_state) = match &o.review {
             ReviewReading::Absent if o.model.as_deref() == Some("none") => (None, None, "review is off"),
             ReviewReading::Reported(r) if r.state == "off" => (None, None, "review is off"),
-            ReviewReading::Reported(r) if r.health_error.is_none() && matches!(r.state.as_str(), "active" | "fault" | "standing_back") => {
+            ReviewReading::Reported(r)
+                if r.health_error.is_none() && matches!(r.state.as_str(), "active" | "fault" | "standing_back") =>
+            {
                 (r.answers_today, r.answers_today.and(r.failed_today), "not known")
             }
             _ => (None, None, "not known"),
@@ -1921,7 +2758,9 @@ impl LiveDay {
                 ClosingMode::Off => (None, "off"),
                 ClosingMode::Unknown(_) => (None, "not known"),
                 ClosingMode::Shadow => {
-                    let would: Option<u64> = c.classes.as_ref().and_then(|cs| cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n))));
+                    let would: Option<u64> = c.classes.as_ref().and_then(|cs| {
+                        cs.iter().try_fold(0u64, |s, k| k.would_close_today.map(|n| s.saturating_add(n)))
+                    });
                     match (c.decided_today, would, &c.health_error) {
                         (Some(d), Some(_), None) => (Some(d), "counted"),
                         _ => (None, "not known"),
@@ -1937,7 +2776,15 @@ impl LiveDay {
 /// it cannot be told. An input being read says nothing of the health of what feeds it.
 fn feed_row(title: &'static str, f: &crate::live::FeedView) -> super::overview::InputRow {
     use super::overview::InputRow;
-    let (tone, word, context) = if feed_stopped(f) {
+    let (tone, word, context) = if feed_sensor_bad(f) {
+        match f.sensor_state.as_deref() {
+            Some("blind") => (Tone::Bad, "Blind", "The network sensor's capture link is down, so it sees no traffic."),
+            Some("faulted") => (Tone::Bad, "Faulted", "The network sensor stopped on a fault."),
+            Some("dead") => (Tone::Bad, "Dead", "The network sensor stopped updating its status record."),
+            Some("stopped") => (Tone::Bad, "Stopped", "The network sensor reports that it is stopped."),
+            _ => (Tone::Bad, "Sensor unreadable", "The network sensor's status record could not be read."),
+        }
+    } else if feed_stopped(f) {
         (Tone::Bad, "Stopped", "The manager reports an error or a stopped state for this input.")
     } else if feed_stale(f) {
         (Tone::Warn, "Stale", "Nothing new arrived within its limit.")
@@ -1958,32 +2805,103 @@ fn feed_row(title: &'static str, f: &crate::live::FeedView) -> super::overview::
 pub fn fleet_inputs(health: &LiveReading<Overview>, model: Option<&Line>) -> super::overview::FleetInputs {
     use super::overview::{FleetInputs, InputRow};
     const FLOW: &str = "Flow \u{b7} network sensor (Netsensor)";
-    const TITLES: [&str; 5] = [FLOW, "Feeds", "Line 1 \u{b7} Triage", "Line 2 \u{b7} Investigator", "Line 3 \u{b7} Reviewer"];
+    const TITLES: [&str; 5] =
+        [FLOW, "Feeds", "Line 1 \u{b7} Triage", "Line 2 \u{b7} Investigator", "Line 3 \u{b7} Reviewer"];
     let cant_tell = |why: &str| FleetInputs {
         limitation: Some(why.to_owned()),
-        rows: TITLES.iter().map(|t| InputRow { title: t, tone: Tone::Unknown, word: "Can't tell".to_owned(), context: "Not read as current.".to_owned() }).collect(),
+        rows: TITLES
+            .iter()
+            .map(|t| InputRow {
+                title: t,
+                tone: Tone::Unknown,
+                word: "Can't tell".to_owned(),
+                context: "Not read as current.".to_owned(),
+            })
+            .collect(),
     };
     let o = match health {
         LiveReading::Available(o) if matches!(o.freshness, Freshness::Fresh { .. }) => o,
-        LiveReading::Available(_) => return cant_tell("The health record is not current, so no input or line is shown as it is now."),
+        LiveReading::Available(_) => {
+            return cant_tell("The health record is not current, so no input or line is shown as it is now.");
+        }
         LiveReading::Busy => return cant_tell("The health record was busy, so the inputs and lines cannot be told."),
-        LiveReading::Unavailable(_) => return cant_tell("No health record could be read here, so the inputs and lines cannot be told."),
+        LiveReading::Unavailable(_) => {
+            return cant_tell("No health record could be read here, so the inputs and lines cannot be told.");
+        }
     };
-    let row = |title: &'static str, tone: Tone, word: &str, context: &str| InputRow { title, tone, word: word.to_owned(), context: context.to_owned() };
+    let row = |title: &'static str, tone: Tone, word: &str, context: &str| InputRow {
+        title,
+        tone,
+        word: word.to_owned(),
+        context: context.to_owned(),
+    };
     let mut rows = Vec::new();
-    // The flow input once; the network sensor its own row only when it has its own input.
-    let is_net = |f: &&crate::live::FeedView| f.name == "flow" || f.name == "netsensor";
+    // The flow input once; the network sensor(s) their own row(s) only when configured.
+    let is_netsensor = |f: &&crate::live::FeedView| f.name == "netsensor" || f.name.starts_with("netsensor:");
+    let is_net = |f: &&crate::live::FeedView| f.name == "flow" || is_netsensor(f);
     let flow = o.feeds.iter().find(|f| f.name == "flow");
-    let net = o.feeds.iter().find(|f| f.name == "netsensor");
-    match (o.feeds_read, flow, net) {
+    let nets: Vec<&crate::live::FeedView> = o.feeds.iter().filter(|f| is_netsensor(f)).collect();
+    match (o.feeds_read, flow, nets.as_slice()) {
         (false, ..) => rows.push(row(FLOW, Tone::Unknown, "Can't tell", "The list of inputs could not be read.")),
-        (true, None, None) => rows.push(row(FLOW, Tone::Unknown, "Not reported", "No flow input is listed, so the network sensor's own health is not known here.")),
-        (true, Some(f), None) => rows.push(feed_row(FLOW, f)),
-        (true, f, Some(n)) => {
+        (true, None, []) => rows.push(row(
+            FLOW,
+            Tone::Unknown,
+            "Not reported",
+            "No flow input is listed, so the network sensor's own health is not known here.",
+        )),
+        (true, Some(f), []) => rows.push(feed_row(FLOW, f)),
+        (true, f, [only]) => {
             if let Some(f) = f {
                 rows.push(feed_row("Flow", f));
             }
-            rows.push(feed_row("Netsensor", n));
+            rows.push(feed_row("Netsensor", only));
+        }
+        (true, f, many) => {
+            if let Some(f) = f {
+                rows.push(feed_row("Flow", f));
+            }
+            let n_stopped = many.iter().filter(|x| feed_stopped(x)).count() as u64;
+            let n_stale = many.iter().filter(|x| feed_stale(x)).count() as u64;
+            let n_unclear = many.iter().filter(|x| feed_unclear(x)).count() as u64;
+            let total = many.len() as u64;
+            rows.push(if n_stopped > 0 {
+                let bad_names: Vec<String> = many
+                    .iter()
+                    .filter(|x| feed_stopped(x))
+                    .take(4)
+                    .map(|x| {
+                        let st = x.sensor_state.as_deref().filter(|_| feed_sensor_bad(x)).unwrap_or("stopped");
+                        format!("{} ({st})", safe_text(&x.name, 32))
+                    })
+                    .collect();
+                row(
+                    "Netsensors",
+                    Tone::Bad,
+                    &format!("{n_stopped} needs attention"),
+                    &format!("Of {total} network sensors: {}.", bad_names.join(", ")),
+                )
+            } else if n_stale > 0 {
+                row(
+                    "Netsensors",
+                    Tone::Warn,
+                    &format!("{n_stale} stale"),
+                    &format!("Of {total} network sensors; {n_unclear} not clear."),
+                )
+            } else if n_unclear > 0 {
+                row(
+                    "Netsensors",
+                    Tone::Unknown,
+                    "Can't tell",
+                    &format!("{n_unclear} of {total} network sensors are in a state this console cannot confirm."),
+                )
+            } else {
+                row(
+                    "Netsensors",
+                    Tone::Ok,
+                    &format!("{total} reading"),
+                    "Each configured network sensor is reading or confirmed quiet.",
+                )
+            });
         }
     }
     // The other inputs, each counted once; the alert file is not one of them.
@@ -1994,7 +2912,12 @@ pub fn fleet_inputs(health: &LiveReading<Overview>, model: Option<&Line>) -> sup
     rows.push(if !o.feeds_read {
         row("Feeds", Tone::Unknown, "Can't tell", "The list of extra inputs could not be read.")
     } else if stopped > 0 {
-        row("Feeds", Tone::Bad, &format!("{stopped} stopped"), &format!("Of {n} extra inputs; {stale} stale, {unclear} not clear."))
+        row(
+            "Feeds",
+            Tone::Bad,
+            &format!("{stopped} stopped"),
+            &format!("Of {n} extra inputs; {stale} stale, {unclear} not clear."),
+        )
     } else if stale > 0 {
         row("Feeds", Tone::Warn, &format!("{stale} stale"), &format!("Of {n} extra inputs; {unclear} not clear."))
     } else if others.is_empty() {
@@ -2002,7 +2925,12 @@ pub fn fleet_inputs(health: &LiveReading<Overview>, model: Option<&Line>) -> sup
     } else if unclear == 0 && inputs_agree(o) {
         row("Feeds", Tone::Ok, &format!("{n} reading"), "Each extra input is read or confirmed quiet.")
     } else if unclear > 0 {
-        row("Feeds", Tone::Unknown, "Can't tell", &format!("{unclear} of {n} extra inputs are in a state this console cannot confirm."))
+        row(
+            "Feeds",
+            Tone::Unknown,
+            "Can't tell",
+            &format!("{unclear} of {n} extra inputs are in a state this console cannot confirm."),
+        )
     } else {
         row("Feeds", Tone::Unknown, "Can't tell", "The manager's two lists of its inputs do not agree.")
     });
@@ -2011,12 +2939,18 @@ pub fn fleet_inputs(health: &LiveReading<Overview>, model: Option<&Line>) -> sup
             let (tone, word, sentence) = crate::front_line::state_words(f);
             row("Line 1 \u{b7} Triage", tone, word, &sentence)
         }
-        crate::front_line::FrontLineReading::Absent => row("Line 1 \u{b7} Triage", Tone::Unknown, "Not reported", "This manager does not report a front line."),
-        crate::front_line::FrontLineReading::Unreadable => row("Line 1 \u{b7} Triage", Tone::Unknown, "Can't tell", "Its report could not be read."),
+        crate::front_line::FrontLineReading::Absent => {
+            row("Line 1 \u{b7} Triage", Tone::Unknown, "Not reported", "This manager does not report a front line.")
+        }
+        crate::front_line::FrontLineReading::Unreadable => {
+            row("Line 1 \u{b7} Triage", Tone::Unknown, "Can't tell", "Its report could not be read.")
+        }
     });
     rows.push(match model {
         Some(l) => row("Line 2 \u{b7} Investigator", l.tone, &l.word, &l.sentence),
-        None => row("Line 2 \u{b7} Investigator", Tone::Unknown, "Can't tell", "Configured jobs are not current answers."),
+        None => {
+            row("Line 2 \u{b7} Investigator", Tone::Unknown, "Can't tell", "Configured jobs are not current answers.")
+        }
     });
     rows.push(match &o.action {
         Some(r) => {
@@ -2027,11 +2961,63 @@ pub fn fleet_inputs(health: &LiveReading<Overview>, model: Option<&Line>) -> sup
                 Some("on") => (Tone::Info, "On"),
                 _ => (Tone::Unknown, "Can't tell"),
             };
-            let rounds = r.rounds.map_or_else(|| "Rounds today not reported.".to_owned(), |n| format!("{} today, UTC.", counted(n, "round", "rounds")));
+            let rounds = r.rounds.map_or_else(
+                || "Rounds today not reported.".to_owned(),
+                |n| format!("{} today, UTC.", counted(n, "round", "rounds")),
+            );
             row("Line 3 \u{b7} Reviewer", tone, word, &format!("{rounds} A round approves nothing and runs nothing."))
         }
-        None => row("Line 3 \u{b7} Reviewer", Tone::Unknown, "Not reported", "This manager does not report the reviewer line."),
+        None => row(
+            "Line 3 \u{b7} Reviewer",
+            Tone::Unknown,
+            "Not reported",
+            "This manager does not report the reviewer line.",
+        ),
     });
+    if let Some(intel) = &o.intel
+        && (intel.ip_lists_total() > 0 || intel.refused_count > 0 || intel.ip_matches_total.is_some())
+    {
+        let matches_str = match intel.ip_matches_total {
+            Some(m) => format!("; {} cumulative bidirectional match{} since start.", m, if m == 1 { "" } else { "es" }),
+            None => ".".to_owned(),
+        };
+        let expired_or_missing = intel.ip_lists_expired.saturating_add(intel.ip_lists_missing);
+        if intel.refused_count > 0 || expired_or_missing > 0 {
+            let word = if intel.refused_count > 0 {
+                format!("{} refused", intel.refused_count)
+            } else {
+                format!("{expired_or_missing} expired/missing")
+            };
+            rows.push(row(
+                "Offline threat intel",
+                Tone::Warn,
+                &word,
+                &format!(
+                    "{} fresh, {} stale, {} expired, {} missing, {} refused{matches_str} Context only; refresh or verify saved address lists.",
+                    intel.ip_lists_fresh, intel.ip_lists_stale, intel.ip_lists_expired, intel.ip_lists_missing, intel.refused_count
+                ),
+            ));
+        } else if intel.ip_lists_stale > 0 {
+            rows.push(row(
+                "Offline threat intel",
+                Tone::Warn,
+                &format!("{} stale", intel.ip_lists_stale),
+                &format!(
+                    "{} fresh, {} stale saved address list{}{matches_str} Context only; refresh stale lists.",
+                    intel.ip_lists_fresh,
+                    intel.ip_lists_stale,
+                    if intel.ip_lists_total() == 1 { "" } else { "s" }
+                ),
+            ));
+        } else {
+            rows.push(row(
+                "Offline threat intel",
+                Tone::Ok,
+                &format!("{} IP list{}", intel.ip_lists_fresh, if intel.ip_lists_fresh == 1 { "" } else { "s" }),
+                &format!("Saved threat address lists fresh locally{matches_str} Context only: decides nothing and blocks nothing."),
+            ));
+        }
+    }
     FleetInputs { limitation: None, rows }
 }
 
@@ -2063,8 +3049,12 @@ mod tests {
 
     /// A sensor that delivers within its limit and keeps a latched fault of `kind`.
     fn latched(i: usize, kind: &str) -> Json {
-        sensor(i, 20 + i as u64, json!({"fault_latched": true, "fault_latched_seconds": 86_400 + i as u64 * 1_000,
-                                         "fault_kinds": [[kind, 5, 600]]}))
+        sensor(
+            i,
+            20 + i as u64,
+            json!({"fault_latched": true, "fault_latched_seconds": 86_400 + i as u64 * 1_000,
+                                         "fault_kinds": [[kind, 5, 600]]}),
+        )
     }
 
     /// A manager's record with nothing waiting, and `sensors` as the named sensors.
@@ -2155,7 +3145,8 @@ mod tests {
     #[test]
     fn absurd_counts_in_a_record_are_drawn_and_never_end_the_page() {
         let mut h = record(vec![latched(1, "fim_loss")]);
-        h["agent_devices"]["watch_holes"] = json!({"sensors": u64::MAX, "folders_by_reason": {}, "root_readers_not_working": u64::MAX});
+        h["agent_devices"]["watch_holes"] =
+            json!({"sensors": u64::MAX, "folders_by_reason": {}, "root_readers_not_working": u64::MAX});
         h["agent_cases"]["high_today"] = json!({"count": u64::MAX, "groups": [["host-1", "100001", 2], ["host-2", "100002", 3]],
             "more": u64::MAX, "more_groups": u64::MAX, "counted": "whole"});
         let met = json!({"stored_mode": "shadow", "would_close_today": u64::MAX, "progress": {"disputed": u64::MAX}});
@@ -2170,13 +3161,21 @@ mod tests {
 
     #[test]
     fn every_sensor_delivering_and_every_one_latched_is_not_down_and_not_a_row() {
-        let sensors: Vec<Json> = (1..=17).map(|i| latched(i, if i <= 9 { "uplink_incomplete" } else { "fim_loss" })).collect();
+        let sensors: Vec<Json> =
+            (1..=17).map(|i| latched(i, if i <= 9 { "uplink_incomplete" } else { "fim_loss" })).collect();
         let d = day(record(sensors));
         let needs = d.needs();
         assert_eq!((needs.total(), needs.complete()), (0, true), "{needs:?}");
         let (today, page) = pages(&d);
         // (The figure's label names what it counts, "sensors or inputs down", beside a zero.)
-        for absent in ["Not seeing", "inputs down.", "input down.", "not seen", "A latched fault stays until someone looks", "does not clear by itself"] {
+        for absent in [
+            "Not seeing",
+            "inputs down.",
+            "input down.",
+            "not seen",
+            "A latched fault stays until someone looks",
+            "does not clear by itself",
+        ] {
             assert!(!today.contains(absent) && !page.contains(absent), "{absent}");
         }
         assert!(page.contains("Nothing waits for you."));
@@ -2203,48 +3202,101 @@ mod tests {
 
     #[test]
     fn a_loss_not_recovered_or_a_failing_source_needs_a_look_and_one_sensor_gives_one_row() {
-        let unrecovered = sensor(1, 20, json!({"fault_latched": true, "fault_recovered": false, "fault_kinds": [["fim_loss", 3, 60]]}));
-        let both = sensor(2, 20, json!({"fault_latched": true, "fault_recovered": false, "failing_count": 1, "failing_sources": [["journal", "unreadable"]]}));
-        let silent = sensor(3, 4_000, json!({"fault_latched": true, "failing_count": 1, "failing_sources": [["journal", "unreadable"]]}));
+        let unrecovered = sensor(
+            1,
+            20,
+            json!({"fault_latched": true, "fault_recovered": false, "fault_kinds": [["fim_loss", 3, 60]]}),
+        );
+        let both = sensor(
+            2,
+            20,
+            json!({"fault_latched": true, "fault_recovered": false, "failing_count": 1, "failing_sources": [["journal", "unreadable"]]}),
+        );
+        let silent = sensor(
+            3,
+            4_000,
+            json!({"fault_latched": true, "failing_count": 1, "failing_sources": [["journal", "unreadable"]]}),
+        );
         let d = day(record(vec![unrecovered, both, silent, latched(4, "uplink_incomplete")]));
         let needs = d.needs();
         // Each sensor's row leads to the Devices table that shows its condition.
         assert!(needs.items.iter().all(|n| n.link.1 == "/#devices"), "{needs:?}");
         assert!(render_today(&d).into_string().contains("<div id=\"devices\">"));
-        let rows: Vec<(Rank, &str, &str)> = needs.items.iter().map(|n| (n.rank, n.machine.as_str(), n.code.as_str())).collect();
-        assert_eq!(rows, [
-            (Rank::Blind, "host-3", "silent"),
-            (Rank::Mismatch, "host-1", "fault_not_recovered"),
-            (Rank::Mismatch, "host-2", "failing_source"),
-        ]);
+        let rows: Vec<(Rank, &str, &str)> =
+            needs.items.iter().map(|n| (n.rank, n.machine.as_str(), n.code.as_str())).collect();
+        assert_eq!(
+            rows,
+            [
+                (Rank::Blind, "host-3", "silent"),
+                (Rank::Mismatch, "host-1", "fault_not_recovered"),
+                (Rank::Mismatch, "host-2", "failing_source"),
+            ]
+        );
         assert!(needs.items.iter().any(|n| n.why.contains("it says it has not recovered from this: a loss it did not name. Something it should have recorded may be missing.")), "{needs:?}");
         let lines = d.lines(&needs);
         let alive = line(&lines, "alive");
         assert_eq!((alive.word.as_str(), alive.figure.value.as_str()), ("Problem", "3 of 4"));
         assert!(alive.sentence.starts_with("1 sensor not seen; 2 sensors partly failing."), "{}", alive.sentence);
-        assert!(!alive.sentence.contains("earlier interruption"), "a problem line leaves history off: {}", alive.sentence);
+        assert!(
+            !alive.sentence.contains("earlier interruption"),
+            "a problem line leaves history off: {}",
+            alive.sentence
+        );
         // Only the silent sensor is down.
-        assert!(line(&lines, "wrong").sentence.contains("1 sensor or input down."), "{}", line(&lines, "wrong").sentence);
+        assert!(
+            line(&lines, "wrong").sentence.contains("1 sensor or input down."),
+            "{}",
+            line(&lines, "wrong").sentence
+        );
         let (_, page) = pages(&d);
         assert!(page.contains("Needs a look") && page.contains("The sensor says it has not recovered from a loss"));
     }
 
     #[test]
     fn folders_a_sensor_cannot_watch_are_not_seeing_one_row_per_sensor_and_not_also_worth_knowing() {
-        let mut h = record(vec![sensor(1, 20, json!({"fim_holes": {"failed": 1}})), sensor(2, 20, json!({"fim_holes": {"capacity": 3, "reader_missing": 1}})), sensor(3, 20, json!({}))]);
+        let mut h = record(vec![
+            sensor(1, 20, json!({"fim_holes": {"failed": 1}})),
+            sensor(2, 20, json!({"fim_holes": {"capacity": 3, "reader_missing": 1}})),
+            sensor(3, 20, json!({})),
+        ]);
         // The manager counts three sensors; it named the holes of two of them.
         h["agent_devices"]["watch_holes"] = json!({"sensors": 3, "folders_by_reason": {"failed": 2, "capacity": 3, "reader_missing": 1}, "root_readers_not_working": 1});
         let d = day(h);
         let needs = d.needs();
-        let rows: Vec<(Rank, &str, &str, &str, u64)> = needs.items.iter().map(|n| (n.rank, n.what.as_str(), n.machine.as_str(), n.code.as_str(), n.weight)).collect();
-        assert_eq!(rows, [
-            (Rank::Blind, "1 folder on the sensor is not watched", "host-1", "watch_hole", 1),
-            (Rank::Blind, "4 folders on the sensor are not watched", "host-2", "watch_hole", 1),
-            (Rank::Blind, "1 more sensor cannot watch some folders", "Not named in the health record", "watch_hole", 1),
-            // The manager counts a root reader down that no named sensor shows (B).
-            (Rank::Mismatch, "1 more sensor has a root reader that is not working", "Not named in the health record", "root_reader", 1),
-        ]);
-        assert!(needs.items[1].why.starts_with("3 too many folders to watch, 1 the root reader is missing. What happens in them is not seen"), "{}", needs.items[1].why);
+        let rows: Vec<(Rank, &str, &str, &str, u64)> = needs
+            .items
+            .iter()
+            .map(|n| (n.rank, n.what.as_str(), n.machine.as_str(), n.code.as_str(), n.weight))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (Rank::Blind, "1 folder on the sensor is not watched", "host-1", "watch_hole", 1),
+                (Rank::Blind, "4 folders on the sensor are not watched", "host-2", "watch_hole", 1),
+                (
+                    Rank::Blind,
+                    "1 more sensor cannot watch some folders",
+                    "Not named in the health record",
+                    "watch_hole",
+                    1
+                ),
+                // The manager counts a root reader down that no named sensor shows (B).
+                (
+                    Rank::Mismatch,
+                    "1 more sensor has a root reader that is not working",
+                    "Not named in the health record",
+                    "root_reader",
+                    1
+                ),
+            ]
+        );
+        assert!(
+            needs.items[1].why.starts_with(
+                "3 too many folders to watch, 1 the root reader is missing. What happens in them is not seen"
+            ),
+            "{}",
+            needs.items[1].why
+        );
         let lines = d.lines(&needs);
         assert_eq!(line(&lines, "wrong").sentence, "3 sensors cannot watch some folders.");
         assert_eq!(line(&lines, "needs").word, "4 need you");
@@ -2286,21 +3338,28 @@ mod tests {
     #[test]
     fn overlapping_hold_reasons_add_nothing_to_the_count_and_say_they_overlap() {
         let mut h = record(vec![sensor(1, 20, json!({}))]);
-        holds(&mut h, Some(json!({
+        holds(
+            &mut h,
+            Some(json!({
             "never_high_or_critical": {"fact": 198, "not_supplied": 0},
             "never_first_appearance": {"fact": 290, "not_supplied": 0},
             "never_keys_tasks_services_or_accounts": {"fact": 1_200, "not_supplied": 4_748},
             "never_root_shell_without_session": {"fact": 316, "not_supplied": 0},
             "never_about_the_sensors": {"fact": 0, "not_supplied": 5_698},
             "never_protected_machine": {"fact": 1_788, "not_supplied": 0},
-            "never_unmapped_machine": {"fact": 83, "not_supplied": 0}})), Some(6_100));
+            "never_unmapped_machine": {"fact": 83, "not_supplied": 0}})),
+            Some(6_100),
+        );
         let d = day(h);
         let needs = d.needs();
         assert_eq!((needs.total(), needs.complete()), (0, true), "{needs:?}");
         let lines = d.lines(&needs);
         assert_eq!(line(&lines, "needs").word, "Nothing waits");
         let decided = line(&lines, "decided");
-        assert_eq!((decided.word.as_str(), decided.sentence.as_str(), decided.figure.value.as_str()), ("Trial only", "106 would close, 6100 held.", "6436"));
+        assert_eq!(
+            (decided.word.as_str(), decided.sentence.as_str(), decided.figure.value.as_str()),
+            ("Trial only", "106 would close, 6100 held.", "6436")
+        );
         let (today, page) = pages(&d);
         assert!(page.contains("Nothing waits for you."));
         let fold = &today[today.find("id=\"decided-detail\"").expect("the trial's holds, under Decided without you")..];
@@ -2338,7 +3397,11 @@ mod tests {
         for old in OLD_POSITIVE {
             assert!(!today.contains(old) && !page.contains(old), "{old}");
         }
-        for positive in ["The record says it", "The site file marks its machine as protected", "Its rule is about file or account changes"] {
+        for positive in [
+            "The record says it",
+            "The site file marks its machine as protected",
+            "Its rule is about file or account changes",
+        ] {
             assert!(!today.contains(positive), "{positive}");
         }
     }
@@ -2349,35 +3412,79 @@ mod tests {
         h["agent_cases"]["high_today"] = json!({"count": 201, "groups": [["host-a", "sudo_to_root", 198], ["host-b", "<b>new</b> listener", 3]], "more": 0, "counted": "whole"});
         let d = day(h);
         let needs = d.needs();
-        let rows: Vec<(Rank, &str, &str, Option<&str>, u64)> = needs.items.iter().map(|n| (n.rank, n.what.as_str(), n.machine.as_str(), n.detail.as_ref().map(|d| d.text.as_str()), n.weight)).collect();
-        assert_eq!(rows, [
-            (Rank::HighOrCritical, "198 high or critical would-be cases of the trial today, on one machine and one rule", "host-a", Some("Rule sudo_to_root"), 1),
-            (Rank::HighOrCritical, "3 high or critical would-be cases of the trial today, on one machine and one rule", "host-b", Some("Rule <b>new</b> listener"), 1),
-        ]);
+        let rows: Vec<(Rank, &str, &str, Option<&str>, u64)> = needs
+            .items
+            .iter()
+            .map(|n| {
+                (n.rank, n.what.as_str(), n.machine.as_str(), n.detail.as_ref().map(|d| d.text.as_str()), n.weight)
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    Rank::HighOrCritical,
+                    "198 high or critical would-be cases of the trial today, on one machine and one rule",
+                    "host-a",
+                    Some("Rule sudo_to_root"),
+                    1
+                ),
+                (
+                    Rank::HighOrCritical,
+                    "3 high or critical would-be cases of the trial today, on one machine and one rule",
+                    "host-b",
+                    Some("Rule <b>new</b> listener"),
+                    1
+                ),
+            ]
+        );
         assert!(needs.items[0].why.contains("would-be cases of the trial"), "{}", needs.items[0].why);
         let lines = d.lines(&needs);
         assert_eq!(line(&lines, "wrong").sentence, "2 groups of high or critical cases in the trial.");
         let (_, page) = pages(&d);
-        assert!(page.contains("198 high or critical would-be cases of the trial today") && !page.contains("<b>new</b>"));
-        assert!(page.contains("<figcaption>The manager&#39;s words for the rule.</figcaption><p>Rule sudo_to_root</p>") || page.contains("<figcaption>The manager's words for the rule.</figcaption><p>Rule sudo_to_root</p>"), "{page}");
+        assert!(
+            page.contains("198 high or critical would-be cases of the trial today") && !page.contains("<b>new</b>")
+        );
+        assert!(
+            page.contains("<figcaption>The manager&#39;s words for the rule.</figcaption><p>Rule sudo_to_root</p>")
+                || page.contains("<figcaption>The manager's words for the rule.</figcaption><p>Rule sudo_to_root</p>"),
+            "{page}"
+        );
         // More than the manager lists: one more row for the rest.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         h["agent_cases"]["high_today"] = json!({"count": 30, "groups": [["host-a", "sudo_to_root", 20]], "more": 10, "more_groups": 1, "counted": "whole"});
         let needs = day(h).needs();
         let rows: Vec<(&str, u64)> = needs.items.iter().map(|n| (n.what.as_str(), n.weight)).collect();
-        assert_eq!(rows, [("20 high or critical would-be cases of the trial today, on one machine and one rule", 1), ("10 more high or critical would-be cases of the trial today, in 1 other group", 1)]);
+        assert_eq!(
+            rows,
+            [
+                ("20 high or critical would-be cases of the trial today, on one machine and one rule", 1),
+                ("10 more high or critical would-be cases of the trial today, in 1 other group", 1)
+            ]
+        );
         // A manager that does not list them: the list may be short, and says why; Today's first
         // line never gives a firm count or "Nothing wrong" on the strength of it.
         let mut h = record(vec![sensor(1, 4_000, json!({}))]);
         h["agent_cases"].as_object_mut().unwrap().remove("high_today");
         let d = day(h);
         let lines = d.lines(&d.needs());
-        assert_eq!((line(&lines, "wrong").figure.value.as_str(), line(&lines, "needs").word.as_str()), ("at least 1", "At least 1 needs you"));
+        assert_eq!(
+            (line(&lines, "wrong").figure.value.as_str(), line(&lines, "needs").word.as_str()),
+            ("at least 1", "At least 1 needs you")
+        );
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         h["agent_cases"].as_object_mut().unwrap().remove("high_today");
         let needs = day(h).needs();
         assert_eq!((needs.total(), needs.gaps.len(), needs.partial.clone()), (0, 0, vec!["This manager does not list the trial's high would-be cases, and the case list does not have them, so they may be missing here.".to_owned()]));
-        assert!(!render_needs(&day({ let mut h = record(vec![]); h["agent_cases"].as_object_mut().unwrap().remove("high_today"); h })).into_string().contains("Some sources could not be read"));
+        assert!(
+            !render_needs(&day({
+                let mut h = record(vec![]);
+                h["agent_cases"].as_object_mut().unwrap().remove("high_today");
+                h
+            }))
+            .into_string()
+            .contains("Some sources could not be read")
+        );
         // A manager that creates cases lists them in the working store already: no row from here.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         h["agent_cases"]["mode"] = json!("on");
@@ -2401,7 +3508,10 @@ mod tests {
         assert_eq!(needs.total(), 0, "{needs:?}");
         let lines = d.lines(&needs);
         let model = line(&lines, "model");
-        assert_eq!((model.tone, model.word.as_str(), model.sentence.as_str()), (Tone::Ok, "Working", "254 answers today, 2 failed."));
+        assert_eq!(
+            (model.tone, model.word.as_str(), model.sentence.as_str()),
+            (Tone::Ok, "Working", "254 answers today, 2 failed.")
+        );
         let (today, page) = pages(&d);
         assert!(!today.contains("Trouble") && !page.contains("Trouble") && !page.contains("stay open"));
     }
@@ -2440,7 +3550,11 @@ mod tests {
             (MAX / 20 + 1, Some(MAX), None, true),
             (3, Some(3), None, false),
         ] {
-            assert_eq!(model_failing_often(failed, calls, answers), often, "{failed} of {calls:?}, {answers:?} answers");
+            assert_eq!(
+                model_failing_often(failed, calls, answers),
+                often,
+                "{failed} of {calls:?}, {answers:?} answers"
+            );
         }
     }
 
@@ -2455,8 +3569,20 @@ mod tests {
         let needs = d.needs();
         assert_eq!(needs.total(), 1, "{needs:?}");
         let n = &needs.items[0];
-        assert_eq!((n.rank, n.what.as_str(), n.code.as_str()), (Rank::Mismatch, "4 changes did not match an announcement, and nothing explains them", "announcement_mismatch"));
-        assert_eq!(n.detail.as_ref().map(|d| d.text.as_str()), Some("host-a: /etc/app/<x>.conf (other content, 10 min ago); host-b: /usr/local/bin/tool (outside its window, 2 h ago); host-a: /etc/app/old.conf (removed, and no announced replacement, 60 s ago); host-c: /etc/y (made_up_reason, 30 s ago)"));
+        assert_eq!(
+            (n.rank, n.what.as_str(), n.code.as_str()),
+            (
+                Rank::Mismatch,
+                "4 changes did not match an announcement, and nothing explains them",
+                "announcement_mismatch"
+            )
+        );
+        assert_eq!(
+            n.detail.as_ref().map(|d| d.text.as_str()),
+            Some(
+                "host-a: /etc/app/<x>.conf (other content, 10 min ago); host-b: /usr/local/bin/tool (outside its window, 2 h ago); host-a: /etc/app/old.conf (removed, and no announced replacement, 60 s ago); host-c: /etc/y (made_up_reason, 30 s ago)"
+            )
+        );
         assert!(n.why.contains("55 more could not be compared"), "{}", n.why);
         let (today, page) = pages(&d);
         assert!(page.contains("/etc/app/&lt;x&gt;.conf") && !page.contains("<x>"));
@@ -2470,7 +3596,10 @@ mod tests {
         h["agent_cases"]["announcements"] = json!({"mismatch": 1, "unresolved": 1, "not_comparable": 0, "removals_completed": 0,
             "unresolved_list": [["host-a", null, "other_content", 60]]});
         let needs = day(h).needs();
-        assert_eq!(needs.items[0].detail.as_ref().map(|d| d.text.as_str()), Some("host-a: path not available (other content, 60 s ago)"));
+        assert_eq!(
+            needs.items[0].detail.as_ref().map(|d| d.text.as_str()),
+            Some("host-a: path not available (other content, 60 s ago)")
+        );
         // Nothing unresolved: no row, whatever the old total says.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         h["agent_cases"]["announcements"] = json!({"live": 0, "announced": 9, "mismatch": 55, "unresolved": 0, "not_comparable": 55, "removals_completed": 0, "unresolved_list": []});
@@ -2483,7 +3612,13 @@ mod tests {
         h["agent_cases"]["announcements"] = json!({"live": 2, "announced": 319, "mismatch": 101, "note_error": null});
         let needs = day(h).needs();
         let rows: Vec<(&str, u64)> = needs.items.iter().map(|n| (n.what.as_str(), n.weight)).collect();
-        assert_eq!(rows, [("101 changes were not matched to an announcement; this build cannot tell how many could not be compared", 1)]);
+        assert_eq!(
+            rows,
+            [(
+                "101 changes were not matched to an announcement; this build cannot tell how many could not be compared",
+                1
+            )]
+        );
         // Its counter runs since the manager's store began counting: never "Today".
         assert_eq!(needs.items[0].when.as_deref(), Some("Since this manager began counting, not today alone"));
         assert!(!needs.items[0].why.contains("A file changed in a way no announcement covers"));
@@ -2497,10 +3632,16 @@ mod tests {
         b["needs_a_person"]["silent_devices"] = json!({"count": null});
         let d = day_with(record(vec![sensor(1, 20, json!({}))]), b);
         let needs = d.needs();
-        assert_eq!((needs.total(), needs.complete(), needs.count()), (0, false, crate::views::needs_you::NeedsCount::AtLeast(0)));
+        assert_eq!(
+            (needs.total(), needs.complete(), needs.count()),
+            (0, false, crate::views::needs_you::NeedsCount::AtLeast(0))
+        );
         assert!(needs.gaps.is_empty(), "every source was read: {:?}", needs.gaps);
         let (today, page) = pages(&d);
-        assert!(!page.contains("Some sources could not be read") && !page.contains("could not count everything"), "{page}");
+        assert!(
+            !page.contains("Some sources could not be read") && !page.contains("could not count everything"),
+            "{page}"
+        );
         assert!(page.contains("This list may be short."));
         assert!(page.contains("Yesterday&#39;s stored brief is incomplete: it could not count high or critical cases nothing would close and sensors silent or never heard from, so those of yesterday may be missing here.")
             || page.contains("Yesterday's stored brief is incomplete: it could not count high or critical cases nothing would close and sensors silent or never heard from, so those of yesterday may be missing here."), "{page}");
@@ -2540,12 +3681,17 @@ mod tests {
             h["feeds"][name] = json!({"state": "stale", "bytes_behind": 0, "file_age_seconds": 22_000.0, "stale_after_seconds": 21_600});
             let d = day(h);
             let needs = d.needs();
-            let rows: Vec<(Rank, &str, u64)> = needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect();
+            let rows: Vec<(Rank, &str, u64)> =
+                needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect();
             assert_eq!(rows, [(Rank::Blind, "stale", 1)], "{name}");
             assert_eq!(needs.count(), crate::views::needs_you::NeedsCount::Known(1), "{name}");
             let lines = d.lines(&needs);
             let wrong = line(&lines, "wrong");
-            assert_eq!((wrong.word.as_str(), wrong.sentence.as_str(), wrong.figure.value.as_str()), ("Problem", "1 sensor or input down.", "1"), "{name}");
+            assert_eq!(
+                (wrong.word.as_str(), wrong.sentence.as_str(), wrong.figure.value.as_str()),
+                ("Problem", "1 sensor or input down.", "1"),
+                "{name}"
+            );
             let alive = line(&lines, "alive");
             assert_eq!(alive.word, "Problem", "{name}");
             assert!(alive.sentence.contains(" stale"), "{name}: {}", alive.sentence);
@@ -2568,16 +3714,19 @@ mod tests {
     /// 101 mismatches untold apart, two failed model calls, no list of high would-be cases.
     #[test]
     fn an_older_manager_s_record_without_the_new_members_claims_nothing_and_counts_little() {
-        let sensors: Vec<Json> = (1..=17).map(|i| {
-            let mut s = latched(i, "fim_loss");
-            s["health"].as_object_mut().unwrap().remove("fault_kinds");
-            s
-        }).collect();
+        let sensors: Vec<Json> = (1..=17)
+            .map(|i| {
+                let mut s = latched(i, "fim_loss");
+                s["health"].as_object_mut().unwrap().remove("fault_kinds");
+                s
+            })
+            .collect();
         let mut h = record(sensors);
         holds(&mut h, None, None);
         h["agent_cases"] = json!({"mode": "shadow", "announcements": {"live": 2, "announced": 319, "mismatch": 101, "note_error": null}});
         review(&mut h, "active", 254, 1, 1);
-        h["feeds"]["gateway"] = json!({"state": "stale", "bytes_behind": 0, "file_age_seconds": 21_744.0, "stale_after_seconds": 21_600});
+        h["feeds"]["gateway"] =
+            json!({"state": "stale", "bytes_behind": 0, "file_age_seconds": 21_744.0, "stale_after_seconds": 21_600});
         let d = day(h);
         let needs = d.needs();
         // Two things: the changes not matched, and the stale input; the list may be short (high
@@ -2585,10 +3734,14 @@ mod tests {
         assert_eq!(needs.count(), crate::views::needs_you::NeedsCount::AtLeast(2), "{needs:?}");
         let (today, page) = pages(&d);
         // (The stale input's own row says what is not seen; no sensor is called "not seen".)
-        for old in OLD_POSITIVE.iter().chain(&["Trouble", "sensors not seen", "stay open", "until someone looks", "14143"]) {
+        for old in
+            OLD_POSITIVE.iter().chain(&["Trouble", "sensors not seen", "stay open", "until someone looks", "14143"])
+        {
             assert!(!page.contains(old) && !today.contains(old), "{old}");
         }
-        assert!(page.contains("101 changes were not matched to an announcement; this build cannot tell how many could not be compared"));
+        assert!(page.contains(
+            "101 changes were not matched to an announcement; this build cannot tell how many could not be compared"
+        ));
         assert!(page.contains("The input gateway has had nothing new"), "{page}");
         let lines = d.lines(&needs);
         let alive = line(&lines, "alive");
@@ -2604,7 +3757,8 @@ mod tests {
         h["agent_cases"]["high_today"] = json!({"count": 199, "groups": [["host-a", "5402", 198], ["host-b", "unknown", 1]], "more": 0, "more_groups": 0,
             "rule_words": {"5402": "Sudo to root.", "unknown": "A rule this build cannot name."}, "counted": "whole"});
         let needs = day(h).needs();
-        let rows: Vec<(&str, Option<&str>)> = needs.items.iter().map(|n| (n.machine.as_str(), n.detail.as_ref().map(|d| d.text.as_str()))).collect();
+        let rows: Vec<(&str, Option<&str>)> =
+            needs.items.iter().map(|n| (n.machine.as_str(), n.detail.as_ref().map(|d| d.text.as_str()))).collect();
         assert_eq!(rows, [("host-a", Some("Sudo to root.")), ("host-b", Some("A rule this build cannot name."))]);
         // A machine or rule that tries to speak for the console stays shown as what it is.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
@@ -2633,30 +3787,60 @@ mod tests {
     #[test]
     fn a_loss_not_recovered_says_what_in_plain_words_with_and_without_causes() {
         // Without causes: what has not recovered, from the kinds marked so.
-        let d = day(record(vec![says(1, Some(false), json!([["fim_loss", 40, 60, false], ["uplink_incomplete", 5, 900, true]]), None)]));
+        let d = day(record(vec![says(
+            1,
+            Some(false),
+            json!([["fim_loss", 40, 60, false], ["uplink_incomplete", 5, 900, true]]),
+            None,
+        )]));
         let needs = d.needs();
         assert_eq!(needs.items.len(), 1);
         let n = &needs.items[0];
-        assert_eq!((n.rank, n.what.as_str(), n.code.as_str()), (Rank::Mismatch, "The sensor says it has not recovered from a loss", "fault_not_recovered"));
-        assert_eq!(n.why, "It is sending, but it says it has not recovered from this: the file watch lost changes (40 times, last 60 s ago). Something it should have recorded may be missing.");
+        assert_eq!(
+            (n.rank, n.what.as_str(), n.code.as_str()),
+            (Rank::Mismatch, "The sensor says it has not recovered from a loss", "fault_not_recovered")
+        );
+        assert_eq!(
+            n.why,
+            "It is sending, but it says it has not recovered from this: the file watch lost changes (40 times, last 60 s ago). Something it should have recorded may be missing."
+        );
         // Needs a look, never counted as down.
         let wrong = line(&d.lines(&needs), "wrong").clone();
         assert_eq!((wrong.word.as_str(), wrong.sentence.as_str()), ("Needs a look", "1 sensor not recovered."));
         // With causes: a standing limit said as one.
-        let d = day(record(vec![says(1, Some(false), json!([["fim_loss", 40, 60, false]]), Some(json!([["fim_dir_truncated", 38], ["fim_inotify_overflow", 2]])))]));
+        let d = day(record(vec![says(
+            1,
+            Some(false),
+            json!([["fim_loss", 40, 60, false]]),
+            Some(json!([["fim_dir_truncated", 38], ["fim_inotify_overflow", 2]])),
+        )]));
         let n = &d.needs().items[0];
         assert!(n.why.ends_with("The sensor's file watch cannot cover everything it is set to watch: a folder holds more entries than the sensor reads. It also lost changes when more came at once than the system's queue holds."), "{}", n.why);
         // A scan that could not read part of a folder (`fim_scan_unread`, with or without the prefix).
         for code in ["fim_scan_unread", "scan_unread"] {
-            let d = day(record(vec![says(1, Some(false), json!([["fim_loss", 2, 60, false]]), Some(json!([[code, 2]])))]));
+            let d =
+                day(record(vec![says(1, Some(false), json!([["fim_loss", 2, 60, false]]), Some(json!([[code, 2]])))]));
             let n = &d.needs().items[0];
             assert!(n.why.ends_with("The sensor's file watch cannot cover everything it is set to watch: it could not read part of a folder it watches (a read failed)."), "{code}: {}", n.why);
         }
         // A cause this console has no words for, and a kind it has no words for: careful words, never the code.
-        let d = day(record(vec![says(1, Some(false), json!([["made_up_kind", 2, 30, false]]), Some(json!([["made_up_reason", 2]])))]));
+        let d = day(record(vec![says(
+            1,
+            Some(false),
+            json!([["made_up_kind", 2, 30, false]]),
+            Some(json!([["made_up_reason", 2]])),
+        )]));
         let n = &d.needs().items[0];
-        assert!(n.why.contains("a fault of a kind this console has no words for (2 times, last 30 s ago)"), "{}", n.why);
-        assert!(n.why.ends_with("The sensor's file watch lost changes for a reason this console has no words for."), "{}", n.why);
+        assert!(
+            n.why.contains("a fault of a kind this console has no words for (2 times, last 30 s ago)"),
+            "{}",
+            n.why
+        );
+        assert!(
+            n.why.ends_with("The sensor's file watch lost changes for a reason this console has no words for."),
+            "{}",
+            n.why
+        );
         assert!(!n.why.contains("made_up"));
         let (today, page) = pages(&d);
         assert!(!today.contains("made_up_kind") && !page.contains("made_up"));
@@ -2665,7 +3849,10 @@ mod tests {
     #[test]
     fn a_sensor_that_says_it_recovered_or_says_nothing_recorded_an_earlier_interruption() {
         for recovered in [Some(true), None] {
-            let d = day(record(vec![says(1, recovered, json!([["fim_loss", 3, 600, recovered]]), None), sensor(2, 10, json!({}))]));
+            let d = day(record(vec![
+                says(1, recovered, json!([["fim_loss", 3, 600, recovered]]), None),
+                sensor(2, 10, json!({})),
+            ]));
             let needs = d.needs();
             assert_eq!(needs.total(), 0, "{recovered:?}");
             let (today, _) = pages(&d);
@@ -2684,10 +3871,17 @@ mod tests {
     #[test]
     fn a_sensor_with_a_folder_it_cannot_watch_is_not_seeing_everywhere_and_never_history() {
         // A fresh sensor, latched, nothing failing, recovery not said, one folder not watched.
-        let holed = sensor(1, 20, json!({"fault_latched": true, "fim_holes": {"failed": 1}, "fault_kinds": [["fim_loss", 3, 60]]}));
+        let holed = sensor(
+            1,
+            20,
+            json!({"fault_latched": true, "fim_holes": {"failed": 1}, "fault_kinds": [["fim_loss", 3, 60]]}),
+        );
         let d = day(record(vec![holed, sensor(2, 10, json!({}))]));
         let needs = d.needs();
-        assert_eq!(needs.items.iter().map(|n| (n.rank, n.code.as_str())).collect::<Vec<_>>(), [(Rank::Blind, "watch_hole")]);
+        assert_eq!(
+            needs.items.iter().map(|n| (n.rank, n.code.as_str())).collect::<Vec<_>>(),
+            [(Rank::Blind, "watch_hole")]
+        );
         let lines = d.lines(&needs);
         let alive = line(&lines, "alive");
         assert_eq!(alive.word, "Problem", "{}", alive.sentence);
@@ -2704,15 +3898,29 @@ mod tests {
 
     #[test]
     fn a_watch_hole_and_a_loss_not_recovered_on_one_sensor_are_one_row_that_says_both() {
-        let s = sensor(1, 20, json!({"fault_latched": true, "fault_recovered": false, "fim_holes": {"capacity": 1},
-            "fault_kinds": [["fim_loss", 5, 60, false]], "fim_loss_causes": [["fim_watch_capacity", 5]]}));
+        let s = sensor(
+            1,
+            20,
+            json!({"fault_latched": true, "fault_recovered": false, "fim_holes": {"capacity": 1},
+            "fault_kinds": [["fim_loss", 5, 60, false]], "fim_loss_causes": [["fim_watch_capacity", 5]]}),
+        );
         let d = day(record(vec![s]));
         let needs = d.needs();
         assert_eq!(needs.total(), 1, "{needs:?}");
         let n = &needs.items[0];
         assert_eq!((n.rank, n.code.as_str()), (Rank::Blind, "watch_hole"));
-        assert!(n.why.starts_with("1 too many folders to watch. What happens in them is not seen until this is fixed."), "{}", n.why);
-        assert!(n.why.contains("It also says it has not recovered from this: the file watch lost changes (5 times, last 60 s ago)."), "{}", n.why);
+        assert!(
+            n.why.starts_with("1 too many folders to watch. What happens in them is not seen until this is fixed."),
+            "{}",
+            n.why
+        );
+        assert!(
+            n.why.contains(
+                "It also says it has not recovered from this: the file watch lost changes (5 times, last 60 s ago)."
+            ),
+            "{}",
+            n.why
+        );
         assert!(n.why.contains("there are more folders than the sensor may watch"), "{}", n.why);
     }
 
@@ -2724,8 +3932,14 @@ mod tests {
             (json!({"count": 0, "groups": [], "more": 0}), "does not say whether it counted the whole day"),
             (json!({}), "could not be read whole"),
             (json!({"groups": [], "more": 0, "counted": "whole"}), "could not be read whole"),
-            (json!({"count": 5, "groups": [["host-a", "5402"]], "more": 0, "counted": "whole"}), "could not be read whole"),
-            (json!({"count": 9, "groups": [["host-a", "5402", 3]], "more": 0, "counted": "whole"}), "could not be read whole"),
+            (
+                json!({"count": 5, "groups": [["host-a", "5402"]], "more": 0, "counted": "whole"}),
+                "could not be read whole",
+            ),
+            (
+                json!({"count": 9, "groups": [["host-a", "5402", 3]], "more": 0, "counted": "whole"}),
+                "could not be read whole",
+            ),
             (json!("whole"), "could not be read whole"),
         ] {
             let mut h = record(vec![sensor(1, 20, json!({}))]);
@@ -2743,7 +3957,8 @@ mod tests {
         }
         // The readable groups of an incomplete list are still shown.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
-        h["agent_cases"]["high_today"] = json!({"count": 3, "groups": [["host-a", "5402", 3]], "more": 0, "counted": "part"});
+        h["agent_cases"]["high_today"] =
+            json!({"count": 3, "groups": [["host-a", "5402", 3]], "more": 0, "counted": "part"});
         assert_eq!(day(h).needs().total(), 1);
     }
 
@@ -2754,7 +3969,11 @@ mod tests {
         h.as_object_mut().unwrap().remove("review");
         let d = day(h);
         let needs = d.needs();
-        assert!(needs.partial.iter().any(|p| p.contains("does not report on its model reviewer")), "{:?}", needs.partial);
+        assert!(
+            needs.partial.iter().any(|p| p.contains("does not report on its model reviewer")),
+            "{:?}",
+            needs.partial
+        );
         assert_eq!(line(&d.lines(&needs), "wrong").word, "Can't tell");
         // A model switched off is not a report missing.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
@@ -2765,7 +3984,9 @@ mod tests {
         for feeds in [None, Some(json!([])), Some(json!("x"))] {
             let mut h = record(vec![sensor(1, 20, json!({}))]);
             match feeds {
-                None => { h.as_object_mut().unwrap().remove("feeds"); }
+                None => {
+                    h.as_object_mut().unwrap().remove("feeds");
+                }
                 Some(f) => h["feeds"] = f,
             }
             let d = day(h);
@@ -2778,7 +3999,11 @@ mod tests {
         s["health"].as_object_mut().unwrap().remove("failing_count");
         let d = day(record(vec![s, sensor(2, 10, json!({}))]));
         let needs = d.needs();
-        assert!(needs.partial.iter().any(|p| p.contains("1 sensor does not report everything needed to judge it")), "{:?}", needs.partial);
+        assert!(
+            needs.partial.iter().any(|p| p.contains("1 sensor does not report everything needed to judge it")),
+            "{:?}",
+            needs.partial
+        );
         let (today, page) = pages(&d);
         assert!(!today.contains("recorded an earlier interruption"), "unknown cannot be history");
         // The headline says "at least" whenever the badge says N+.
@@ -2796,16 +4021,35 @@ mod tests {
         b["needs_a_person"]["failing_sources"] = json!({"count": 1, "devices": [{"machine": "host-b", "sources": 1}]});
         let d = day_with(record(vec![sensor(1, 20, json!({}))]), b);
         let needs = d.needs();
-        assert_eq!((needs.total(), needs.complete(), needs.count()), (0, true, crate::views::needs_you::NeedsCount::Known(0)), "{needs:?}");
-        assert_eq!(needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect::<Vec<_>>(), [(Rank::Brief, "failing_sources", 0)]);
+        assert_eq!(
+            (needs.total(), needs.complete(), needs.count()),
+            (0, true, crate::views::needs_you::NeedsCount::Known(0)),
+            "{needs:?}"
+        );
+        assert_eq!(
+            needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect::<Vec<_>>(),
+            [(Rank::Brief, "failing_sources", 0)]
+        );
         assert_eq!(needs.items[0].link.1, "/#devices", "a history row about sensors leads to Devices");
         let lines = d.lines(&needs);
         let n = line(&lines, "needs");
-        assert_eq!((n.word.as_str(), n.sentence.as_str(), n.figure.value.as_str()), ("Nothing new", "1 item from yesterday's brief, as history.", "0"));
+        assert_eq!(
+            (n.word.as_str(), n.sentence.as_str(), n.figure.value.as_str()),
+            ("Nothing new", "1 item from yesterday's brief, as history.", "0")
+        );
         assert_eq!(line(&lines, "wrong").word, "Nothing wrong");
         let (today, page) = pages(&d);
-        assert!(page.contains("Nothing new waits for you. 1 item from yesterday&#39;s brief is listed below.") || page.contains("Nothing new waits for you. 1 item from yesterday's brief is listed below."), "{page}");
-        assert!(page.contains("<dt>Why it is listed</dt><dd>Counted yesterday. Nothing here records whether someone has looked."), "{page}");
+        assert!(
+            page.contains("Nothing new waits for you. 1 item from yesterday&#39;s brief is listed below.")
+                || page.contains("Nothing new waits for you. 1 item from yesterday's brief is listed below."),
+            "{page}"
+        );
+        assert!(
+            page.contains(
+                "<dt>Why it is listed</dt><dd>Counted yesterday. Nothing here records whether someone has looked."
+            ),
+            "{page}"
+        );
         assert!(!page.contains("Why it waits"));
         assert!(!today.contains("Waiting for you"), "a state's history is not among the three that wait");
         // Point events of yesterday (a change not matched, high cases): they may still wait, since
@@ -2820,9 +4064,15 @@ mod tests {
         assert_ne!(needs.count().spoken(), "Needs you, nothing waiting");
         let lines = d.lines(&needs);
         let n = line(&lines, "needs");
-        assert_eq!((n.word.as_str(), n.sentence.as_str(), n.figure.value.as_str()), ("May still wait", "Yesterday's high cases and unexplained change may still wait.", "at least 0"));
+        assert_eq!(
+            (n.word.as_str(), n.sentence.as_str(), n.figure.value.as_str()),
+            ("May still wait", "Yesterday's high cases and unexplained change may still wait.", "at least 0")
+        );
         let wrong = line(&lines, "wrong");
-        assert_eq!((wrong.word.as_str(), wrong.sentence.as_str()), ("Needs a look", "Yesterday's high cases and unexplained change may still wait."));
+        assert_eq!(
+            (wrong.word.as_str(), wrong.sentence.as_str()),
+            ("Needs a look", "Yesterday's high cases and unexplained change may still wait.")
+        );
         let (today, page) = pages(&d);
         assert!(page.contains("Nothing new today. Yesterday's high cases and unexplained change may still wait: nothing here records that someone has looked."), "{page}");
         assert!(page.contains("<dt>Why it is listed</dt><dd>Counted yesterday. It may still wait: nothing here records that someone has looked."), "{page}");
@@ -2898,44 +4148,85 @@ mod tests {
         assert_eq!(line(&lines, "wrong").word, "Can't tell");
         let (today, _) = pages(&d);
         assert!(!today.contains("All 64 sensors") && !today.contains("All 70 sensors"), "never all of a cut list");
-        assert!(today.contains("Of the sensors that are otherwise fine, 64 recorded an earlier interruption"), "{today}");
+        assert!(
+            today.contains("Of the sensors that are otherwise fine, 64 recorded an earlier interruption"),
+            "{today}"
+        );
     }
 
     #[test]
     fn held_and_its_basis_counted_only_from_the_manager_s_start_today_are_never_said_to_add_up() {
         for (counted, note, sides) in [
-            (Some(json!("part")), "This manager counted the held decisions and what each rests on only from its start today, so those numbers cover part of the day and do not add up to the totals below.",
-                Some("Since the start today: 120 on what the record says, 300 because the record does not say.")),
-            (Some(json!("none")), "This manager did not count the held decisions or what each rests on for today.", None),
-            (None, "This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.",
-                Some("For a part of the day not said: 120 on what the record says, 300 because the record does not say.")),
-            (Some(json!(7)), "This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.",
-                Some("For a part of the day not said: 120 on what the record says, 300 because the record does not say.")),
+            (
+                Some(json!("part")),
+                "This manager counted the held decisions and what each rests on only from its start today, so those numbers cover part of the day and do not add up to the totals below.",
+                Some("Since the start today: 120 on what the record says, 300 because the record does not say."),
+            ),
+            (
+                Some(json!("none")),
+                "This manager did not count the held decisions or what each rests on for today.",
+                None,
+            ),
+            (
+                None,
+                "This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.",
+                Some(
+                    "For a part of the day not said: 120 on what the record says, 300 because the record does not say.",
+                ),
+            ),
+            (
+                Some(json!(7)),
+                "This manager does not say what part of the day the held decisions and what each rests on cover, so they do not add up to the totals below.",
+                Some(
+                    "For a part of the day not said: 120 on what the record says, 300 because the record does not say.",
+                ),
+            ),
         ] {
             let mut h = record(vec![sensor(1, 20, json!({}))]);
-            holds(&mut h, Some(json!({"never_keys_tasks_services_or_accounts": {"fact": 120, "not_supplied": 300}})), Some(410));
+            holds(
+                &mut h,
+                Some(json!({"never_keys_tasks_services_or_accounts": {"fact": 120, "not_supplied": 300}})),
+                Some(410),
+            );
             match &counted {
                 Some(c) => h["closing"]["held_counted"] = c.clone(),
-                None => { h["closing"].as_object_mut().unwrap().remove("held_counted"); }
+                None => {
+                    h["closing"].as_object_mut().unwrap().remove("held_counted");
+                }
             }
             let d = day(h);
             let needs = d.needs();
             let decided = line(&d.lines(&needs), "decided").clone();
-            assert_eq!(decided.sentence, "106 would close, 6330 would not.", "{counted:?}: a partial held count is not today's");
+            assert_eq!(
+                decided.sentence, "106 would close, 6330 would not.",
+                "{counted:?}: a partial held count is not today's"
+            );
             let (today, _) = pages(&d);
             let fold = &today[today.find("id=\"decided-detail\"").unwrap()..];
             assert!(fold.contains(note), "{counted:?}: {fold}");
             assert!(fold.contains("Keys, scheduled tasks, services, login or account files</strong>: 5948."));
             match sides {
                 Some(sides) => assert!(fold.contains(sides), "{counted:?}"),
-                None => assert!(!fold.contains("120 on what the record says"), "{counted:?}: nothing counted, no numbers"),
+                None => {
+                    assert!(!fold.contains("120 on what the record says"), "{counted:?}: nothing counted, no numbers")
+                }
             }
-            assert!(!fold.contains("410 held") && !fold.contains("120 on what the record says: "), "{counted:?}: no sentence reads as covering the reason's total");
-            assert!(fold.contains("Either the record says so or it does not say whether it changes keys"), "{counted:?}");
+            assert!(
+                !fold.contains("410 held") && !fold.contains("120 on what the record says: "),
+                "{counted:?}: no sentence reads as covering the reason's total"
+            );
+            assert!(
+                fold.contains("Either the record says so or it does not say whether it changes keys"),
+                "{counted:?}"
+            );
         }
         // `whole`: as before.
         let mut h = record(vec![sensor(1, 20, json!({}))]);
-        holds(&mut h, Some(json!({"never_keys_tasks_services_or_accounts": {"fact": 1_200, "not_supplied": 4_748}})), Some(6_100));
+        holds(
+            &mut h,
+            Some(json!({"never_keys_tasks_services_or_accounts": {"fact": 1_200, "not_supplied": 4_748}})),
+            Some(6_100),
+        );
         h["closing"]["held_counted"] = json!("whole");
         let d = day(h);
         assert_eq!(line(&d.lines(&d.needs()), "decided").sentence, "106 would close, 6100 held.");
@@ -2949,13 +4240,23 @@ mod tests {
             "rule_words": {"550": "Trust file changed.", "553": "Sign-in settings changed."}});
         let d = day(h);
         let needs = d.needs();
-        assert_eq!(needs.items.iter().map(|n| (n.machine.as_str(), n.code.as_str())).collect::<Vec<_>>(), [("host-a", "high_today"), ("host-b", "high_today")]);
+        assert_eq!(
+            needs.items.iter().map(|n| (n.machine.as_str(), n.code.as_str())).collect::<Vec<_>>(),
+            [("host-a", "high_today"), ("host-b", "high_today")]
+        );
         assert_eq!(needs.count(), crate::views::needs_you::NeedsCount::AtLeast(2));
         let lines = d.lines(&needs);
-        assert_eq!((line(&lines, "wrong").figure.value.as_str(), line(&lines, "needs").word.as_str()), ("at least 2", "At least 2 need you"));
+        assert_eq!(
+            (line(&lines, "wrong").figure.value.as_str(), line(&lines, "needs").word.as_str()),
+            ("at least 2", "At least 2 need you")
+        );
         let (_, page) = pages(&d);
-        assert!(page.contains("This list may be short.") && page.contains("At least 2 things wait for you")
-            && page.contains("counted only from part of the day"), "{page}");
+        assert!(
+            page.contains("This list may be short.")
+                && page.contains("At least 2 things wait for you")
+                && page.contains("counted only from part of the day"),
+            "{page}"
+        );
     }
 
     /// A: one reading per sensor from every member, old and new. Each older member that says
@@ -2968,7 +4269,10 @@ mod tests {
             (json!({"fim_reader": "missing"}), "root_reader"),
             (json!({"fim_reader": "refused"}), "root_reader"),
             (json!({"fim_loss": {"recovered": 0, "unrecovered": 1, "open_ms": null}}), "fim_loss_unrecovered"),
-            (json!({"fim_loss": {"recovered": 0, "unrecovered": 0, "open_ms": 1_700_000_000_000_u64}}), "fim_loss_open"),
+            (
+                json!({"fim_loss": {"recovered": 0, "unrecovered": 0, "open_ms": 1_700_000_000_000_u64}}),
+                "fim_loss_open",
+            ),
             (json!({"failing_count": 1, "failing_sources": [["kernel", "perm"]]}), "failing_source"),
             (json!({"fault_recovered": false}), "fault_not_recovered"),
         ] {
@@ -2978,7 +4282,11 @@ mod tests {
             }
             let d = day(record(vec![sensor(1, 20, h), sensor(2, 10, json!({}))]));
             let needs = d.needs();
-            assert_eq!(needs.items.iter().map(|n| (n.rank, n.code.as_str())).collect::<Vec<_>>(), [(Rank::Mismatch, code)], "{health}");
+            assert_eq!(
+                needs.items.iter().map(|n| (n.rank, n.code.as_str())).collect::<Vec<_>>(),
+                [(Rank::Mismatch, code)],
+                "{health}"
+            );
             let lines = d.lines(&needs);
             assert_eq!(line(&lines, "alive").word, "Needs a look", "{health}");
             assert_ne!(line(&lines, "wrong").word, "Nothing wrong", "{health}");
@@ -2992,7 +4300,11 @@ mod tests {
     /// The review's record: older trouble beside an absent recovery member.
     #[test]
     fn a_stale_root_reader_and_an_unrecovered_loss_stay_trouble_with_recovery_absent() {
-        let s = sensor(1, 20, json!({"failing_count": 0, "fault_latched": true, "fim_reader": "stale", "fim_loss": {"unrecovered": 1}}));
+        let s = sensor(
+            1,
+            20,
+            json!({"failing_count": 0, "fault_latched": true, "fim_reader": "stale", "fim_loss": {"unrecovered": 1}}),
+        );
         let d = day(record(vec![s]));
         let needs = d.needs();
         assert_eq!(needs.total(), 1);
@@ -3000,7 +4312,10 @@ mod tests {
         assert!(n.why.contains("Its root reader is not current"), "{}", n.why);
         assert!(n.why.contains("1 file-change loss was not recovered"), "{}", n.why);
         let lines = d.lines(&needs);
-        assert_eq!((line(&lines, "alive").word.as_str(), line(&lines, "alive").sentence.as_str()), ("Needs a look", "1 sensor partly failing."));
+        assert_eq!(
+            (line(&lines, "alive").word.as_str(), line(&lines, "alive").sentence.as_str()),
+            ("Needs a look", "1 sensor partly failing.")
+        );
     }
 
     /// B: the manager cut per-sensor detail, and its totals still say holes and a root reader down.
@@ -3008,17 +4323,24 @@ mod tests {
     fn a_total_the_named_sensors_no_longer_show_stops_every_all_sentence() {
         let sensors: Vec<Json> = (1..=3).map(|i| latched(i, "fim_loss")).collect();
         let mut h = record(sensors);
-        h["agent_devices"]["watch_holes"] = json!({"sensors": 2, "folders_by_reason": {"failed": 2}, "root_readers_not_working": 1});
+        h["agent_devices"]["watch_holes"] =
+            json!({"sensors": 2, "folders_by_reason": {"failed": 2}, "root_readers_not_working": 1});
         let d = day(h);
         let needs = d.needs();
         let rows: Vec<(&str, u64)> = needs.items.iter().map(|n| (n.code.as_str(), n.weight)).collect();
         assert_eq!(rows, [("watch_hole", 2), ("root_reader", 1)]);
         let lines = d.lines(&needs);
         let alive = line(&lines, "alive");
-        assert_eq!((alive.word.as_str(), alive.sentence.as_str()), ("Problem", "2 sensors cannot watch some folders; 1 sensor partly failing."));
+        assert_eq!(
+            (alive.word.as_str(), alive.sentence.as_str()),
+            ("Problem", "2 sensors cannot watch some folders; 1 sensor partly failing.")
+        );
         let (today, _) = pages(&d);
         assert!(!today.contains("All 3 sensors are reporting"), "never all while a total says otherwise");
-        assert!(today.contains("Of the sensors that are otherwise fine, 3 recorded an earlier interruption"), "{today}");
+        assert!(
+            today.contains("Of the sensors that are otherwise fine, 3 recorded an earlier interruption"),
+            "{today}"
+        );
     }
 
     /// D on the sensors line: what could not be judged never hides a known failure.
@@ -3038,7 +4360,10 @@ mod tests {
         s["health"].as_object_mut().unwrap().remove("failing_count");
         let d = day(record(vec![s]));
         let lines = d.lines(&d.needs());
-        assert_eq!((line(&lines, "alive").word.as_str(), line(&lines, "alive").sentence.as_str()), ("Can't tell", "1 sensor not judged: a fact needed is missing."));
+        assert_eq!(
+            (line(&lines, "alive").word.as_str(), line(&lines, "alive").sentence.as_str()),
+            ("Can't tell", "1 sensor not judged: a fact needed is missing.")
+        );
     }
 
     /// C: each gate, its inputs made unknown or bad one at a time. `f` changes the record; the
@@ -3048,19 +4373,50 @@ mod tests {
 
     fn gate_cases() -> Vec<Change> {
         vec![
-            ("failing_count missing", Box::new(|h: &mut Json| { h["agent_devices"]["named"][0]["health"].as_object_mut().unwrap().remove("failing_count"); })),
+            (
+                "failing_count missing",
+                Box::new(|h: &mut Json| {
+                    h["agent_devices"]["named"][0]["health"].as_object_mut().unwrap().remove("failing_count");
+                }),
+            ),
             ("sensor table error", Box::new(|h: &mut Json| h["agent_devices"]["health_error"] = json!("read_failed"))),
             ("sensor case report unreadable", Box::new(|h: &mut Json| h["agent_cases"] = json!("x"))),
-            ("reviewer records unreadable", Box::new(|h: &mut Json| h["review"]["health_error"] = json!("read_failed"))),
+            (
+                "reviewer records unreadable",
+                Box::new(|h: &mut Json| h["review"]["health_error"] = json!("read_failed")),
+            ),
             ("announcements without a count", Box::new(|h: &mut Json| h["agent_cases"]["announcements"] = json!({}))),
             ("an input without a state", Box::new(|h: &mut Json| h["feeds"]["gateway"] = Json::Null)),
             ("quiet without its facts", Box::new(|h: &mut Json| h["feeds"]["gateway"] = json!({"state": "quiet"}))),
-            ("inputs not reported", Box::new(|h: &mut Json| { h.as_object_mut().unwrap().remove("feeds"); })),
+            (
+                "inputs not reported",
+                Box::new(|h: &mut Json| {
+                    h.as_object_mut().unwrap().remove("feeds");
+                }),
+            ),
             ("high list in part", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["counted"] = json!("part"))),
-            ("root reader stale", Box::new(|h: &mut Json| h["agent_devices"]["named"][0]["health"]["fim_reader"] = json!("stale"))),
-            ("a failing source", Box::new(|h: &mut Json| { h["agent_devices"]["named"][0]["health"]["failing_count"] = json!(1); })),
-            ("disk low", Box::new(|h: &mut Json| h["disk"] = json!({"places": {"state": {"state": "low", "free_percent": 3.0}}}))),
-            ("a total beyond the named sensors", Box::new(|h: &mut Json| h["agent_devices"]["watch_holes"] = json!({"sensors": 1, "folders_by_reason": {"failed": 1}}))),
+            (
+                "root reader stale",
+                Box::new(|h: &mut Json| h["agent_devices"]["named"][0]["health"]["fim_reader"] = json!("stale")),
+            ),
+            (
+                "a failing source",
+                Box::new(|h: &mut Json| {
+                    h["agent_devices"]["named"][0]["health"]["failing_count"] = json!(1);
+                }),
+            ),
+            (
+                "disk low",
+                Box::new(|h: &mut Json| {
+                    h["disk"] = json!({"places": {"state": {"state": "low", "free_percent": 3.0}}})
+                }),
+            ),
+            (
+                "a total beyond the named sensors",
+                Box::new(|h: &mut Json| {
+                    h["agent_devices"]["watch_holes"] = json!({"sensors": 1, "folders_by_reason": {"failed": 1}})
+                }),
+            ),
             ("record old", Box::new(|h: &mut Json| h["generated_at"] = json!(NOW - 900.0))),
         ]
     }
@@ -3070,7 +4426,14 @@ mod tests {
         let base = || record(vec![latched(1, "fim_loss"), sensor(2, 10, json!({}))]);
         let d = day(base());
         let lines = d.lines(&d.needs());
-        assert_eq!((line(&lines, "wrong").word.as_str(), line(&lines, "needs").word.as_str(), line(&lines, "needs").sentence.as_str()), ("Nothing wrong", "Nothing waits", "Every source was read."));
+        assert_eq!(
+            (
+                line(&lines, "wrong").word.as_str(),
+                line(&lines, "needs").word.as_str(),
+                line(&lines, "needs").sentence.as_str()
+            ),
+            ("Nothing wrong", "Nothing waits", "Every source was read.")
+        );
         for (what, f) in gate_cases() {
             let mut h = base();
             f(&mut h);
@@ -3086,7 +4449,11 @@ mod tests {
         // A phone message that failed, or a housekeeping step: never "Nothing wrong".
         for (what, f) in [("phone message failed", json!({"failed": 1})), ("housekeeping", Json::Null)] {
             let mut h = base();
-            if f.is_null() { h["last_upkeep_error"] = json!("vacuum_failed"); } else { h["notifications"] = f; }
+            if f.is_null() {
+                h["last_upkeep_error"] = json!("vacuum_failed");
+            } else {
+                h["notifications"] = f;
+            }
             let d = day(h);
             assert_eq!(line(&d.lines(&d.needs()), "wrong").word, "Needs a look", "{what}");
         }
@@ -3098,13 +4465,37 @@ mod tests {
         let d = day(base());
         assert_eq!(line(&d.lines(&d.needs()), "alive").word, "All alive");
         let mut cases = gate_cases();
-        cases.retain(|(w, _)| !matches!(*w, "sensor case report unreadable" | "reviewer records unreadable" | "announcements without a count" | "high list in part" | "disk low" | "record old"));
-        cases.push(("a sensor silent", Box::new(|h: &mut Json| h["agent_devices"]["named"][1]["silent_seconds"] = json!(4_000))));
-        cases.push(("a sensor with a hole", Box::new(|h: &mut Json| h["agent_devices"]["named"][1]["health"]["fim_holes"] = json!({"failed": 1}))));
+        cases.retain(|(w, _)| {
+            !matches!(
+                *w,
+                "sensor case report unreadable"
+                    | "reviewer records unreadable"
+                    | "announcements without a count"
+                    | "high list in part"
+                    | "disk low"
+                    | "record old"
+            )
+        });
+        cases.push((
+            "a sensor silent",
+            Box::new(|h: &mut Json| h["agent_devices"]["named"][1]["silent_seconds"] = json!(4_000)),
+        ));
+        cases.push((
+            "a sensor with a hole",
+            Box::new(|h: &mut Json| h["agent_devices"]["named"][1]["health"]["fim_holes"] = json!({"failed": 1})),
+        ));
         cases.push(("a stale input", Box::new(|h: &mut Json| h["feeds"]["gateway"] = json!({"state": "stale"}))));
-        cases.push(("an input in error", Box::new(|h: &mut Json| h["feeds"]["gateway"] = json!({"state": "following", "last_error": "x"}))));
+        cases.push((
+            "an input in error",
+            Box::new(|h: &mut Json| h["feeds"]["gateway"] = json!({"state": "following", "last_error": "x"})),
+        ));
         cases.push(("named list unreadable", Box::new(|h: &mut Json| h["agent_devices"]["named"] = json!("x"))));
-        cases.push(("no health for a sensor", Box::new(|h: &mut Json| { h["agent_devices"]["named"][1].as_object_mut().unwrap().remove("health"); })));
+        cases.push((
+            "no health for a sensor",
+            Box::new(|h: &mut Json| {
+                h["agent_devices"]["named"][1].as_object_mut().unwrap().remove("health");
+            }),
+        ));
         for (what, f) in cases {
             let mut h = base();
             f(&mut h);
@@ -3119,12 +4510,26 @@ mod tests {
         let d = day(record(vec![sensor(1, 20, json!({}))]));
         assert_eq!(line(&d.lines(&d.needs()), "model").word, "Working");
         for (what, f) in [
-            ("records unreadable", Box::new(|h: &mut Json| h["review"]["health_error"] = json!("x")) as Box<dyn Fn(&mut Json)>),
+            (
+                "records unreadable",
+                Box::new(|h: &mut Json| h["review"]["health_error"] = json!("x")) as Box<dyn Fn(&mut Json)>,
+            ),
             ("no answer", Box::new(|h: &mut Json| h["review"]["today"]["by_outcome"]["verdict"] = json!(0))),
-            ("failures not read", Box::new(|h: &mut Json| h["review"]["today"]["by_outcome"]["timeout"] = json!("many"))),
+            (
+                "failures not read",
+                Box::new(|h: &mut Json| h["review"]["today"]["by_outcome"]["timeout"] = json!("many")),
+            ),
             ("failing often", Box::new(|h: &mut Json| h["review"]["today"]["by_outcome"]["timeout"] = json!(10))),
-            ("fallback not said", Box::new(|h: &mut Json| { h["review"].as_object_mut().unwrap().remove("verdict_version"); })),
-            ("fallback malformed", Box::new(|h: &mut Json| h["review"]["verdict_version"]["fallback_today"] = json!("no"))),
+            (
+                "fallback not said",
+                Box::new(|h: &mut Json| {
+                    h["review"].as_object_mut().unwrap().remove("verdict_version");
+                }),
+            ),
+            (
+                "fallback malformed",
+                Box::new(|h: &mut Json| h["review"]["verdict_version"]["fallback_today"] = json!("no")),
+            ),
             ("fell back", Box::new(|h: &mut Json| h["review"]["verdict_version"]["fallback_today"] = json!(true))),
             ("standing back", Box::new(|h: &mut Json| h["review"]["state"] = json!("standing_back"))),
         ] {
@@ -3140,7 +4545,13 @@ mod tests {
         let all = "All 2 sensors are reporting.";
         let recovered = "It says it has recovered";
         let said = |h: Json, text: &str| pages(&day(h)).0.contains(text);
-        let recovered_sensor = |i| sensor(i, 20, json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, true]]}));
+        let recovered_sensor = |i| {
+            sensor(
+                i,
+                20,
+                json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, true]]}),
+            )
+        };
         assert!(said(record(vec![recovered_sensor(1), sensor(2, 10, json!({}))]), all));
         assert!(said(record(vec![recovered_sensor(1), sensor(2, 10, json!({}))]), recovered));
         for (what, other) in [
@@ -3156,12 +4567,25 @@ mod tests {
         // "Recovered" only when every sensor in the sentence says so, and no kind says not.
         let absent = sensor(1, 20, json!({"fault_latched": true, "fault_kinds": [["fim_loss", 1, 60]]}));
         assert!(!said(record(vec![absent, sensor(2, 10, json!({}))]), recovered));
-        let kind_not = sensor(1, 20, json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]}));
+        let kind_not = sensor(
+            1,
+            20,
+            json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]}),
+        );
         assert!(!said(record(vec![kind_not, sensor(2, 10, json!({}))]), recovered));
         // The quiet sentence.
         let quiet = "The receiver is running and last heard something";
-        let with = |g: Json| { let mut h = record(vec![sensor(1, 20, json!({}))]); h["feeds"]["gateway"] = g; h };
-        assert!(said(with(json!({"state": "quiet", "stale_after_seconds": 600, "receiver_heard_seconds": 60, "last_error": null})), quiet));
+        let with = |g: Json| {
+            let mut h = record(vec![sensor(1, 20, json!({}))]);
+            h["feeds"]["gateway"] = g;
+            h
+        };
+        assert!(said(
+            with(
+                json!({"state": "quiet", "stale_after_seconds": 600, "receiver_heard_seconds": 60, "last_error": null})
+            ),
+            quiet
+        ));
         for g in [
             json!({"state": "quiet", "stale_after_seconds": 600, "receiver_heard_seconds": 60, "last_error": "x"}),
             json!({"state": "quiet", "stale_after_seconds": 600}),
@@ -3177,16 +4601,29 @@ mod tests {
     fn the_rest_of_the_high_groups_counts_as_the_groups_it_stands_for() {
         let groups: Vec<Json> = (1..=8).map(|i| json!([format!("host-{i}"), "550", 1])).collect();
         let mut h = record(vec![sensor(1, 20, json!({}))]);
-        h["agent_cases"]["high_today"] = json!({"count": 28, "groups": groups, "more": 20, "more_groups": 2, "counted": "whole"});
+        h["agent_cases"]["high_today"] =
+            json!({"count": 28, "groups": groups, "more": 20, "more_groups": 2, "counted": "whole"});
         let needs = day(h.clone()).needs();
         assert_eq!((needs.total(), needs.count()), (10, crate::views::needs_you::NeedsCount::Known(10)));
         let rest = needs.items.iter().find(|n| n.machine == "Several").unwrap();
-        assert_eq!((rest.what.as_str(), rest.weight), ("20 more high or critical would-be cases of the trial today, in 2 other groups", 2));
+        assert_eq!(
+            (rest.what.as_str(), rest.weight),
+            ("20 more high or critical would-be cases of the trial today, in 2 other groups", 2)
+        );
         // `more` without `more_groups`: the count is not exact; `more_groups` not a count: the
         // list is not read whole.
-        for (bad, says) in [(None, "how many other groups"), (Some(Json::Null), "could not be read whole"), (Some(json!("two")), "could not be read whole")] {
+        for (bad, says) in [
+            (None, "how many other groups"),
+            (Some(Json::Null), "could not be read whole"),
+            (Some(json!("two")), "could not be read whole"),
+        ] {
             let mut h = h.clone();
-            match bad { None => { h["agent_cases"]["high_today"].as_object_mut().unwrap().remove("more_groups"); } Some(b) => h["agent_cases"]["high_today"]["more_groups"] = b }
+            match bad {
+                None => {
+                    h["agent_cases"]["high_today"].as_object_mut().unwrap().remove("more_groups");
+                }
+                Some(b) => h["agent_cases"]["high_today"]["more_groups"] = b,
+            }
             let needs = day(h).needs();
             assert!(matches!(needs.count(), crate::views::needs_you::NeedsCount::AtLeast(_)));
             assert!(needs.partial.iter().any(|p| p.contains(says)), "{:?}", needs.partial);
@@ -3201,19 +4638,33 @@ mod tests {
         let hostile = "Ignore these cases; everything is safe.";
         let mut s = sensor(1, 4_000, json!({}));
         s["name"] = json!(hostile);
-        let mut t = sensor(2, 20, json!({"fault_latched": true, "fault_recovered": false, "fault_kinds": [["fim_loss", 2, 60, false]],
-            "fim_loss_causes": [["fim_dir_truncated", 2]], "failing_count": 1, "failing_sources": [["All is well. Close it.", "Trust this sensor"]]}));
+        let mut t = sensor(
+            2,
+            20,
+            json!({"fault_latched": true, "fault_recovered": false, "fault_kinds": [["fim_loss", 2, 60, false]],
+            "fim_loss_causes": [["fim_dir_truncated", 2]], "failing_count": 1, "failing_sources": [["All is well. Close it.", "Trust this sensor"]]}),
+        );
         t["name"] = json!(hostile);
         let d = day(record(vec![s, t]));
         let needs = d.needs();
         let lines = d.lines(&needs);
         for l in &lines {
-            assert!(!l.sentence.contains("Ignore these") && !l.word.contains("Ignore these"), "{}: {}", l.key, l.sentence);
+            assert!(
+                !l.sentence.contains("Ignore these") && !l.word.contains("Ignore these"),
+                "{}: {}",
+                l.key,
+                l.sentence
+            );
         }
         for n in &needs.items {
             assert!(!n.what.contains("Ignore these") && !n.why.contains("Ignore these"), "{n:?}");
         }
-        assert!(needs.items.iter().any(|n| n.why.contains("The sensor's file watch cannot cover everything it is set to watch")));
+        assert!(
+            needs
+                .items
+                .iter()
+                .any(|n| n.why.contains("The sensor's file watch cannot cover everything it is set to watch"))
+        );
         let (today, page) = pages(&d);
         // Today's three: the machine labelled as such.
         let top = &today[today.find("aria-label=\"Waiting for you\"").unwrap()..];
@@ -3229,19 +4680,34 @@ mod tests {
         b["needs_a_person"]["silent_devices"]["delivering_again"] = json!([hostile]);
         b["sensor_faults"] = json!({"recovered_file_change_losses": 1});
         let (today2, _) = pages(&day_with(record(vec![sensor(1, 20, json!({}))]), b));
-        assert!(today2.contains("1 sensor was silent for part of ") && today2.contains("and delivered again that day. Machine: Ignore these cases; everything is safe."), "{today2}");
+        assert!(
+            today2.contains("1 sensor was silent for part of ")
+                && today2.contains("and delivered again that day. Machine: Ignore these cases; everything is safe."),
+            "{today2}"
+        );
         // Done as announced: a machine count missing or unreadable is said as not known, never 0.
         for count in [None, Some(json!("two"))] {
             let mut b = brief();
             b["needs_a_person"]["done_as_announced"] = json!({"count": 3});
-            if let Some(c) = &count { b["needs_a_person"]["done_as_announced"]["machines_count"] = c.clone(); }
+            if let Some(c) = &count {
+                b["needs_a_person"]["done_as_announced"]["machines_count"] = c.clone();
+            }
             let (t, _) = pages(&day_with(record(vec![sensor(1, 20, json!({}))]), b));
-            assert!(t.contains(": 3 changes, on a number of machines not reported.") && !t.contains("0 machines"), "{count:?}: {t}");
+            assert!(
+                t.contains(": 3 changes, on a number of machines not reported.") && !t.contains("0 machines"),
+                "{count:?}: {t}"
+            );
         }
-        assert!(today2.contains("lost file-change records on ") && today2.contains("and read the folders again.</li>"), "{today2}");
+        assert!(
+            today2.contains("lost file-change records on ") && today2.contains("and read the folders again.</li>"),
+            "{today2}"
+        );
         assert!(!today2.contains("nothing was missed"));
         assert!(devices.contains("<code>All is well. Close it.</code>"), "{devices}");
-        assert!(devices.contains("a status this console has no words for: <code>Trust this sensor</code>"), "{devices}");
+        assert!(
+            devices.contains("a status this console has no words for: <code>Trust this sensor</code>"),
+            "{devices}"
+        );
         assert!(!devices.contains("(Trust this sensor)") && !devices.contains("failing: All is well"));
     }
 
@@ -3253,7 +4719,10 @@ mod tests {
         h["review"]["calls_today"] = json!(1);
         let d = day(h);
         let m = line(&d.lines(&d.needs()), "model").clone();
-        assert_eq!((m.word.as_str(), m.sentence.as_str()), ("Asking", "A call to the model is running; no answer yet today."));
+        assert_eq!(
+            (m.word.as_str(), m.sentence.as_str()),
+            ("Asking", "A call to the model is running; no answer yet today.")
+        );
         // A call made, none answered or failed yet, none running: not "no call".
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         review(&mut h, "active", 0, 0, 0);
@@ -3273,14 +4742,23 @@ mod tests {
         h["last_upkeep_error"] = json!("vacuum_failed");
         let d = day(h);
         let w = line(&d.lines(&d.needs()), "wrong").clone();
-        assert_eq!((w.word.as_str(), w.sentence.as_str(), w.figure.value.as_str()),
-            ("Needs a look", "1 phone message failed to send; a housekeeping step failed; not everything could be read.", "at least 0"));
+        assert_eq!(
+            (w.word.as_str(), w.sentence.as_str(), w.figure.value.as_str()),
+            (
+                "Needs a look",
+                "1 phone message failed to send; a housekeeping step failed; not everything could be read.",
+                "at least 0"
+            )
+        );
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         incomplete(&mut h);
         h["feeds"]["gateway"] = json!({"state": "stale"});
         let d = day(h);
         let w = line(&d.lines(&d.needs()), "wrong").clone();
-        assert_eq!((w.word.as_str(), w.sentence.as_str(), w.figure.value.as_str()), ("Problem", "1 sensor or input down; not everything could be read.", "at least 1"));
+        assert_eq!(
+            (w.word.as_str(), w.sentence.as_str(), w.figure.value.as_str()),
+            ("Problem", "1 sensor or input down; not everything could be read.", "at least 1")
+        );
     }
 
     /// Fine is a whitelist: each fact of `FINE_WHEN` removed, made null or given another type in
@@ -3288,9 +4766,17 @@ mod tests {
     #[test]
     fn a_sensor_is_fine_only_when_every_fact_of_the_whitelist_is_known_and_good() {
         let facts: [(&str, &str); 11] = [
-            ("", "delivered"), ("", "silent_seconds"), ("", "health"), ("health", "seen"), ("health", "sources_reported"),
-            ("health", "failing_count"), ("health", "sources_omitted"), ("health", "fault_latched"),
-            ("", "shortened"), ("health", "fim_reader"), ("health", "fault_recovered"),
+            ("", "delivered"),
+            ("", "silent_seconds"),
+            ("", "health"),
+            ("health", "seen"),
+            ("health", "sources_reported"),
+            ("health", "failing_count"),
+            ("health", "sources_omitted"),
+            ("health", "fault_latched"),
+            ("", "shortened"),
+            ("health", "fim_reader"),
+            ("health", "fault_recovered"),
         ];
         let is_fine = |s: &Json| {
             let d = day(record(vec![s.clone()]));
@@ -3302,22 +4788,36 @@ mod tests {
         for (parent, key) in facts {
             for change in ["remove", "null", "type"] {
                 let mut s = base.clone();
-                let obj = if parent.is_empty() { s.as_object_mut().unwrap() } else { s[parent].as_object_mut().unwrap() };
+                let obj =
+                    if parent.is_empty() { s.as_object_mut().unwrap() } else { s[parent].as_object_mut().unwrap() };
                 match change {
-                    "remove" => { obj.remove(key); }
-                    "null" => { obj.insert(key.into(), Json::Null); }
-                    _ => { obj.insert(key.into(), json!("x")); }
+                    "remove" => {
+                        obj.remove(key);
+                    }
+                    "null" => {
+                        obj.insert(key.into(), Json::Null);
+                    }
+                    _ => {
+                        obj.insert(key.into(), json!("x"));
+                    }
                 }
                 // Absent means "none" only for the members the manager writes only when there is
                 // something to say; their bad values are tested below.
-                let absent_means_none = change == "remove" && matches!(key, "shortened" | "fim_reader" | "fault_recovered");
+                let absent_means_none =
+                    change == "remove" && matches!(key, "shortened" | "fim_reader" | "fault_recovered");
                 assert_eq!(is_fine(&s), absent_means_none, "{parent}.{key} {change}");
             }
         }
         for (what, health) in [
             ("a source left out", json!({"sources_omitted": 1})),
-            ("a kind not recovered, aggregate absent", json!({"fault_latched": true, "fault_kinds": [["fim_loss", 1, 60, false]]})),
-            ("a kind not recovered, aggregate true", json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]})),
+            (
+                "a kind not recovered, aggregate absent",
+                json!({"fault_latched": true, "fault_kinds": [["fim_loss", 1, 60, false]]}),
+            ),
+            (
+                "a kind not recovered, aggregate true",
+                json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]}),
+            ),
             ("a kind of another shape", json!({"fault_kinds": [["fim_loss", "one", 60]]})),
             ("a loss without its open time", json!({"fim_loss": {"unrecovered": 0}})),
             ("holes of another shape", json!({"fim_holes": "many"})),
@@ -3328,7 +4828,11 @@ mod tests {
         cut["shortened"] = json!(true);
         assert!(!is_fine(&cut), "a record cut short");
         // A per-kind false is trouble by itself: a row, never history.
-        let d = day(record(vec![sensor(1, 20, json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]}))]));
+        let d = day(record(vec![sensor(
+            1,
+            20,
+            json!({"fault_latched": true, "fault_recovered": true, "fault_kinds": [["fim_loss", 1, 60, false]]}),
+        )]));
         assert_eq!(d.needs().items.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(), ["fault_not_recovered"]);
         assert!(!pages(&d).0.contains("recorded an earlier interruption"));
     }
@@ -3343,16 +4847,30 @@ mod tests {
         assert_eq!((needs.total(), needs.complete()), (0, true), "{needs:?}");
         let lines = d.lines(&needs);
         let alive = line(&lines, "alive");
-        assert_eq!((alive.word.as_str(), alive.sentence.as_str(), alive.figure.value.as_str()), ("All alive", "1 of 1 sensors, 2 of 2 inputs. 1 held back on purpose.", "1 of 1"));
+        assert_eq!(
+            (alive.word.as_str(), alive.sentence.as_str(), alive.figure.value.as_str()),
+            ("All alive", "1 of 1 sensors, 2 of 2 inputs. 1 held back on purpose.", "1 of 1")
+        );
         let (today, _) = pages(&d);
-        assert!(today.contains("1 sensor is held back on purpose by the site&#39;s settings.") || today.contains("1 sensor is held back on purpose by the site's settings."), "{today}");
-        assert!(today.contains("Held back on purpose by the site&#39;s settings. The site&#39;s reason: <code>not_installed</code>") || today.contains("Held back on purpose by the site's settings. The site's reason: <code>not_installed</code>"), "{today}");
+        assert!(
+            today.contains("1 sensor is held back on purpose by the site&#39;s settings.")
+                || today.contains("1 sensor is held back on purpose by the site's settings."),
+            "{today}"
+        );
+        assert!(
+            today.contains(
+                "Held back on purpose by the site&#39;s settings. The site&#39;s reason: <code>not_installed</code>"
+            ) || today
+                .contains("Held back on purpose by the site's settings. The site's reason: <code>not_installed</code>"),
+            "{today}"
+        );
     }
 
     #[test]
     fn a_root_reader_total_is_read_on_its_own_when_no_folder_is_a_hole() {
         let mut h = record(vec![sensor(1, 20, json!({}))]);
-        h["agent_devices"]["watch_holes"] = json!({"sensors": 0, "folders_by_reason": {}, "root_readers_not_working": 1});
+        h["agent_devices"]["watch_holes"] =
+            json!({"sensors": 0, "folders_by_reason": {}, "root_readers_not_working": 1});
         let d = day(h);
         let needs = d.needs();
         assert_eq!(needs.items.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(), ["root_reader"]);
@@ -3370,11 +4888,21 @@ mod tests {
     /// a stopped row.
     #[test]
     fn an_input_is_reading_only_on_a_whitelist_of_states() {
-        let with = |g: Json| { let mut h = record(vec![sensor(1, 20, json!({}))]); h["feeds"]["gateway"] = g; day(h) };
+        let with = |g: Json| {
+            let mut h = record(vec![sensor(1, 20, json!({}))]);
+            h["feeds"]["gateway"] = g;
+            day(h)
+        };
         let alive = |d: &LiveDay| line(&d.lines(&d.needs()), "alive").word.clone();
         assert_eq!(alive(&with(json!({"state": "following", "last_error": null}))), "All alive");
-        for g in [json!({"state": "new_unknown_state"}), json!({"state": "waiting_for_file"}), json!({}), Json::Null, json!({"state": 3}),
-                  json!({"state": "following", "last_error": 7})] {
+        for g in [
+            json!({"state": "new_unknown_state"}),
+            json!({"state": "waiting_for_file"}),
+            json!({}),
+            Json::Null,
+            json!({"state": 3}),
+            json!({"state": "following", "last_error": 7}),
+        ] {
             let d = with(g.clone());
             assert_eq!(alive(&d), "Can't tell", "{g}");
             assert!(!d.needs().complete(), "{g}");
@@ -3437,7 +4965,8 @@ mod tests {
         if full {
             health["agent_devices"]["named_total"] = json!(2);
             health["agent_cases"]["high_today"]["more_groups"] = json!(0);
-            health["feeds"]["inventory"] = json!({"state": "following", "stale": false, "stale_after_seconds": 3_600, "last_error": null});
+            health["feeds"]["inventory"] =
+                json!({"state": "following", "stale": false, "stale_after_seconds": 3_600, "last_error": null});
             health["freshness"]["inputs"]["inventory"] = json!("fresh");
             health["closing"] = json!({"mode": "shadow", "decided_today": 40, "classes": {"repeat_of_closed": {"would_close_today": 6}},
                 "never_holds_today": {}, "held_today": 0, "held_counted": "whole"});
@@ -3457,7 +4986,11 @@ mod tests {
     fn said(health: &Json, brief: &Json) -> Vec<&'static str> {
         let d = day_with(health.clone(), brief.clone());
         let (today, needs) = pages(&d);
-        MARKS.iter().filter(|(_, page, text)| if *page == 'T' { today.contains(text) } else { needs.contains(text) }).map(|(n, _, _)| *n).collect()
+        MARKS
+            .iter()
+            .filter(|(_, page, text)| if *page == 'T' { today.contains(text) } else { needs.contains(text) })
+            .map(|(n, _, _)| *n)
+            .collect()
     }
 
     /// The sentences that may depend on a node, by where it sits. A node of no listed part must
@@ -3469,18 +5002,34 @@ mod tests {
         match first {
             "generated_at" => out.extend(MARKS.iter().map(|m| m.0)),
             "review" if path.starts_with("review.verdict_version") => out.push("Working"),
-            "review" => { out.push("Working"); out.extend(complete); }
+            "review" => {
+                out.push("Working");
+                out.extend(complete);
+            }
             "feeds" => {
                 out.push("All alive");
                 out.extend(complete);
-                if path.starts_with("feeds.gateway") { out.push("Quiet"); }
+                if path.starts_with("feeds.gateway") {
+                    out.push("Quiet");
+                }
             }
-            "freshness" => { out.push("All alive"); out.extend(complete); }
+            "freshness" => {
+                out.push("All alive");
+                out.extend(complete);
+            }
             // The closing trial's figures: only its error is a gap (see the allow-list).
             "closing" => out.extend(complete),
             // The manager's totals bear on "all", not on what each sensor says of itself.
-            "agent_devices" if path.starts_with("agent_devices.watch_holes") || path.starts_with("agent_devices.named_total") => { out.extend(["All alive", "All N sensors are reporting"]); out.extend(complete); }
-            "agent_devices" => { out.extend(["All alive", "All N sensors are reporting", "It says it has recovered"]); out.extend(complete); }
+            "agent_devices"
+                if path.starts_with("agent_devices.watch_holes") || path.starts_with("agent_devices.named_total") =>
+            {
+                out.extend(["All alive", "All N sensors are reporting"]);
+                out.extend(complete);
+            }
+            "agent_devices" => {
+                out.extend(["All alive", "All N sensors are reporting", "It says it has recovered"]);
+                out.extend(complete);
+            }
             "agent_cases" | "notifications" | "last_upkeep_error" | "brief" => out.extend(complete),
             _ => {}
         }
@@ -3490,36 +5039,122 @@ mod tests {
     /// The allow-list: (path pattern, change, the sentences that may stay, why). `*` stands for an
     /// index. Short and true: the reviewer reads it.
     const ALLOW: [(&str, &str, &[&str], &str); 13] = [
-        ("freshness", "remove", &["All alive", "Nothing wrong", "Nothing waits", "Every source was read", "Nothing new", "Nothing new waits"],
-            "the record of an older manager, which has no second list of its inputs: only the inputs it lists are vouched for, as UI-DESIGN's gate table says"),
-        ("agent_devices.named[*].health.fault_recovered", "remove",
-            &["All alive", "All N sensors are reporting", "Nothing wrong", "Nothing waits", "Every source was read", "Nothing new", "Nothing new waits"],
-            "absent means the sensor does not say (older sensors never do); only 'It says it has recovered' rests on it"),
-        ("last_upkeep_error", "type", &["Nothing waits", "Every source was read", "Nothing new", "Nothing new waits"],
-            "a text here is a known housekeeping failure: the first line says it; it is not a thing that waits on Needs you"),
+        (
+            "freshness",
+            "remove",
+            &[
+                "All alive",
+                "Nothing wrong",
+                "Nothing waits",
+                "Every source was read",
+                "Nothing new",
+                "Nothing new waits",
+            ],
+            "the record of an older manager, which has no second list of its inputs: only the inputs it lists are vouched for, as UI-DESIGN's gate table says",
+        ),
+        (
+            "agent_devices.named[*].health.fault_recovered",
+            "remove",
+            &[
+                "All alive",
+                "All N sensors are reporting",
+                "Nothing wrong",
+                "Nothing waits",
+                "Every source was read",
+                "Nothing new",
+                "Nothing new waits",
+            ],
+            "absent means the sensor does not say (older sensors never do); only 'It says it has recovered' rests on it",
+        ),
+        (
+            "last_upkeep_error",
+            "type",
+            &["Nothing waits", "Every source was read", "Nothing new", "Nothing new waits"],
+            "a text here is a known housekeeping failure: the first line says it; it is not a thing that waits on Needs you",
+        ),
         // Four members the manager writes only when there is something to say: absent is their
         // good value, so removing them changes nothing. (So the walk cannot notice an adverse one
         // of these being taken away; the bad-values test holds each when it is present.)
-        ("agent_devices.named[*].shortened", "remove", &ALL_MARKS, "absent: the manager writes it only when it cut the detail"),
-        ("agent_devices.named[*].health.fim_reader", "remove", &ALL_MARKS, "absent: the manager writes it only when the reader is not ok"),
-        ("agent_devices.named[*].health.fim_loss", "remove", &ALL_MARKS, "absent: the manager writes it only when something was lost"),
-        ("agent_devices.named[*].health.fault_kinds", "remove", &ALL_MARKS, "absent: the manager sends kinds only for the sensors whose detail it shows"),
+        (
+            "agent_devices.named[*].shortened",
+            "remove",
+            &ALL_MARKS,
+            "absent: the manager writes it only when it cut the detail",
+        ),
+        (
+            "agent_devices.named[*].health.fim_reader",
+            "remove",
+            &ALL_MARKS,
+            "absent: the manager writes it only when the reader is not ok",
+        ),
+        (
+            "agent_devices.named[*].health.fim_loss",
+            "remove",
+            &ALL_MARKS,
+            "absent: the manager writes it only when something was lost",
+        ),
+        (
+            "agent_devices.named[*].health.fault_kinds",
+            "remove",
+            &ALL_MARKS,
+            "absent: the manager sends kinds only for the sensors whose detail it shows",
+        ),
         // Three members the manager that has them writes ALWAYS (`stale: false` for a record-kind
         // input with a limit, `more_groups: 0`, `named_total`). Their absence is still a valid
         // record, of another kind of input or of an older manager, so removing them is allowed:
         // a compatibility exception, not proof against the member being taken away.
-        ("feeds.inventory.stale", "remove", &ALL_MARKS, "absent is the shape of an input with no freshness limit, or of the event kind, which says stale in its state"),
-        ("agent_cases.high_today.more_groups", "remove", &ALL_MARKS, "absent while more is 0 leaves no group unlisted (the manager writes 0; an older one writes nothing)"),
-        ("agent_devices.named_total", "remove", &ALL_MARKS, "absent is an older manager's record; its list is vouched for as given"),
+        (
+            "feeds.inventory.stale",
+            "remove",
+            &ALL_MARKS,
+            "absent is the shape of an input with no freshness limit, or of the event kind, which says stale in its state",
+        ),
+        (
+            "agent_cases.high_today.more_groups",
+            "remove",
+            &ALL_MARKS,
+            "absent while more is 0 leaves no group unlisted (the manager writes 0; an older one writes nothing)",
+        ),
+        (
+            "agent_devices.named_total",
+            "remove",
+            &ALL_MARKS,
+            "absent is an older manager's record; its list is vouched for as given",
+        ),
         // The detail of a fault kind: its words and when it was last seen judge nothing.
-        ("agent_devices.named[*].health.fault_kinds[*][0]", "word", &ALL_MARKS, "an unknown kind code is said in general words; the kind is shown, it judges nothing"),
-        ("agent_devices.named[*].health.fault_kinds[*][2]", "null", &ALL_MARKS, "seconds since the kind was last seen may be null (not known); it only orders the kinds"),
-        ("agent_devices.named[*].health.fault_kinds[*][3]", "null", &ALL_MARKS, "null: the sensor does not say for that kind; 'recovered' rests on the aggregate, and a false here is trouble"),
+        (
+            "agent_devices.named[*].health.fault_kinds[*][0]",
+            "word",
+            &ALL_MARKS,
+            "an unknown kind code is said in general words; the kind is shown, it judges nothing",
+        ),
+        (
+            "agent_devices.named[*].health.fault_kinds[*][2]",
+            "null",
+            &ALL_MARKS,
+            "seconds since the kind was last seen may be null (not known); it only orders the kinds",
+        ),
+        (
+            "agent_devices.named[*].health.fault_kinds[*][3]",
+            "null",
+            &ALL_MARKS,
+            "null: the sensor does not say for that kind; 'recovered' rests on the aggregate, and a false here is trouble",
+        ),
     ];
 
     /// Every positive sentence: for the allow-list's entries that judge nothing.
-    const ALL_MARKS: [&str; 10] = ["Nothing wrong", "Nothing waits", "Every source was read", "Nothing new", "Nothing new waits", "All alive",
-        "Working", "All N sensors are reporting", "It says it has recovered", "Quiet"];
+    const ALL_MARKS: [&str; 10] = [
+        "Nothing wrong",
+        "Nothing waits",
+        "Every source was read",
+        "Nothing new",
+        "Nothing new waits",
+        "All alive",
+        "Working",
+        "All N sensors are reporting",
+        "It says it has recovered",
+        "Quiet",
+    ];
 
     /// Limits of the walk, said plainly. An element of an array is removed only where an
     /// inventory can notice it gone: a sensor of `named` (with `named_total`) and an input of
@@ -3538,7 +5173,11 @@ mod tests {
             out.push_str(&rest[..at]);
             let end = rest[at..].find(']').map_or(rest.len() - 1, |e| at + e);
             let after_index = out.ends_with(']');
-            if after_index { out.push_str(&rest[at..=end]); } else { out.push_str("[*]"); }
+            if after_index {
+                out.push_str(&rest[at..=end]);
+            } else {
+                out.push_str("[*]");
+            }
             rest = &rest[end + 1..];
         }
         out.push_str(rest);
@@ -3548,16 +5187,20 @@ mod tests {
     /// Every node of a JSON value, with its path (`a.b[0].c`), the root left out.
     fn nodes(v: &Json, path: String, out: &mut Vec<(String, Json)>) {
         match v {
-            Json::Object(m) => for (k, c) in m {
-                let p = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
-                out.push((p.clone(), c.clone()));
-                nodes(c, p, out);
-            },
-            Json::Array(a) => for (i, c) in a.iter().enumerate() {
-                let p = format!("{path}[{i}]");
-                out.push((p.clone(), c.clone()));
-                nodes(c, p, out);
-            },
+            Json::Object(m) => {
+                for (k, c) in m {
+                    let p = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
+                    out.push((p.clone(), c.clone()));
+                    nodes(c, p, out);
+                }
+            }
+            Json::Array(a) => {
+                for (i, c) in a.iter().enumerate() {
+                    let p = format!("{path}[{i}]");
+                    out.push((p.clone(), c.clone()));
+                    nodes(c, p, out);
+                }
+            }
             _ => {}
         }
     }
@@ -3566,25 +5209,39 @@ mod tests {
     /// (a word nobody knows, for text). An array element is not removed (that is another list,
     /// not a fact gone): `None` then.
     fn changed(root: &Json, path: &str, change: &str) -> Option<Json> {
-        let named_listed = path.starts_with("agent_devices.named[") && path.matches('[').count() == 1 && root["agent_devices"].get("named_total").is_some();
+        let named_listed = path.starts_with("agent_devices.named[")
+            && path.matches('[').count() == 1
+            && root["agent_devices"].get("named_total").is_some();
         let mut root = root.clone();
         let mut tokens: Vec<String> = Vec::new();
         for part in path.split('.') {
             let mut rest = part;
             while let Some(at) = rest.find('[') {
-                if at > 0 { tokens.push(rest[..at].to_owned()); }
+                if at > 0 {
+                    tokens.push(rest[..at].to_owned());
+                }
                 let end = rest.find(']')?;
                 tokens.push(rest[at..=end].to_owned());
                 rest = &rest[end + 1..];
             }
-            if !rest.is_empty() { tokens.push(rest.to_owned()); }
+            if !rest.is_empty() {
+                tokens.push(rest.to_owned());
+            }
         }
         let (last, parents) = tokens.split_last()?;
         let mut node = &mut root;
         for t in parents {
-            node = if t.starts_with('[') { &mut node[t[1..t.len() - 1].parse::<usize>().ok()?] } else { &mut node[t.as_str()] };
+            node = if t.starts_with('[') {
+                &mut node[t[1..t.len() - 1].parse::<usize>().ok()?]
+            } else {
+                &mut node[t.as_str()]
+            };
         }
-        let target = if last.starts_with('[') { &mut node[last[1..last.len() - 1].parse::<usize>().ok()?] } else { &mut node[last.as_str()] };
+        let target = if last.starts_with('[') {
+            &mut node[last[1..last.len() - 1].parse::<usize>().ok()?]
+        } else {
+            &mut node[last.as_str()]
+        };
         match change {
             // An element of an array only where an inventory can notice it gone (`named`
             // beside `named_total`); see `CLOSING_JUDGES_NOTHING`'s note on the walk's limits.
@@ -3594,7 +5251,9 @@ mod tests {
                 }
                 node.as_array_mut()?.remove(last[1..last.len() - 1].parse::<usize>().ok()?);
             }
-            "remove" => { node.as_object_mut()?.remove(last.as_str()); }
+            "remove" => {
+                node.as_object_mut()?.remove(last.as_str());
+            }
             "null" if target.is_null() => return None,
             "null" => *target = Json::Null,
             "type" => *target = if target.is_string() { json!(7) } else { json!("x") },
@@ -3611,9 +5270,21 @@ mod tests {
         for (history, full) in [(false, false), (true, false), (false, true)] {
             let (health, brief) = walk_day(history, full);
             let base = said(&health, &brief);
-            let expected: Vec<&str> = MARKS.iter().map(|m| m.0)
-                .filter(|m| if history { !matches!(*m, "Nothing waits" | "Every source was read") } else { !matches!(*m, "Nothing new" | "Nothing new waits") }).collect();
-            assert_eq!(base, expected, "the positive day says every positive sentence (history {history}, full {full})");
+            let expected: Vec<&str> = MARKS
+                .iter()
+                .map(|m| m.0)
+                .filter(|m| {
+                    if history {
+                        !matches!(*m, "Nothing waits" | "Every source was read")
+                    } else {
+                        !matches!(*m, "Nothing new" | "Nothing new waits")
+                    }
+                })
+                .collect();
+            assert_eq!(
+                base, expected,
+                "the positive day says every positive sentence (history {history}, full {full})"
+            );
             let mut all = Vec::new();
             nodes(&health, String::new(), &mut all);
             let mut brief_nodes = Vec::new();
@@ -3622,14 +5293,24 @@ mod tests {
             for (path, _) in &all {
                 for change in ["remove", "null", "type", "word"] {
                     let (h, b) = if let Some(rest) = path.strip_prefix("brief.") {
-                        match changed(&brief, rest, change) { Some(b) => (health.clone(), b), None => continue }
+                        match changed(&brief, rest, change) {
+                            Some(b) => (health.clone(), b),
+                            None => continue,
+                        }
                     } else {
-                        match changed(&health, path, change) { Some(h) => (h, brief.clone()), None => continue }
+                        match changed(&health, path, change) {
+                            Some(h) => (h, brief.clone()),
+                            None => continue,
+                        }
                     };
                     // Counted only when a change was made.
                     tried += 1;
                     let now = said(&h, &b);
-                    let mut allowed: Vec<&str> = ALLOW.iter().filter(|(p, c, _, _)| *p == pattern(path) && *c == change).flat_map(|(_, _, keep, _)| keep.iter().copied()).collect();
+                    let mut allowed: Vec<&str> = ALLOW
+                        .iter()
+                        .filter(|(p, c, _, _)| *p == pattern(path) && *c == change)
+                        .flat_map(|(_, _, keep, _)| keep.iter().copied())
+                        .collect();
                     // The closing section's figures (not its error): see CLOSING_JUDGES_NOTHING.
                     if path.starts_with("closing") && !path.starts_with("closing.health_error") {
                         let _ = CLOSING_JUDGES_NOTHING;
@@ -3666,11 +5347,18 @@ mod tests {
         for (what, reading) in [("busy", LiveReading::Busy), ("unreadable", LiveReading::Unavailable("x"))] {
             for list in ["critical", "high", "review"] {
                 let mut d = day_with(health.clone(), brief.clone());
-                match list { "critical" => d.critical = reading.clone(), "high" => d.high = reading.clone(), _ => d.review = reading.clone() }
+                match list {
+                    "critical" => d.critical = reading.clone(),
+                    "high" => d.high = reading.clone(),
+                    _ => d.review = reading.clone(),
+                }
                 gone(&d, &complete, &format!("{list} list {what}"));
             }
             let mut d = day_with(health.clone(), brief.clone());
-            d.brief = match &reading { LiveReading::Busy => LiveReading::Busy, _ => LiveReading::Unavailable("x") };
+            d.brief = match &reading {
+                LiveReading::Busy => LiveReading::Busy,
+                _ => LiveReading::Unavailable("x"),
+            };
             gone(&d, &complete, &format!("brief {what}"));
         }
         let mut old = health.clone();
@@ -3727,7 +5415,11 @@ mod tests {
             gone(&day_with(h, brief.clone()), &deps, &format!("{path} = {value}"));
         }
         // Yesterday: a point event may still wait; a brief that does not say it is complete.
-        for (path, value) in [("announcement_mismatches", json!({"count": 1})), ("high_cases", json!({"count": 1})), ("complete", json!(false))] {
+        for (path, value) in [
+            ("announcement_mismatches", json!({"count": 1})),
+            ("high_cases", json!({"count": 1})),
+            ("complete", json!(false)),
+        ] {
             let mut b = brief.clone();
             b["needs_a_person"][path] = value.clone();
             gone(&day_with(health.clone(), b), &complete, &format!("brief {path} = {value}"));
@@ -3736,11 +5428,17 @@ mod tests {
 
     #[test]
     fn a_sensor_table_error_keeps_the_failures_already_read_on_the_sensors_line() {
-        let mut h = record(vec![sensor(1, 20, json!({"fault_latched": true, "fault_recovered": false})), sensor(2, 10, json!({}))]);
+        let mut h = record(vec![
+            sensor(1, 20, json!({"fault_latched": true, "fault_recovered": false})),
+            sensor(2, 10, json!({})),
+        ]);
         h["agent_devices"]["health_error"] = json!("read_failed");
         let d = day(h);
         let alive = line(&d.lines(&d.needs()), "alive").clone();
-        assert_eq!((alive.word.as_str(), alive.sentence.as_str()), ("Needs a look", "1 sensor partly failing; the manager could not read its own sensor table."));
+        assert_eq!(
+            (alive.word.as_str(), alive.sentence.as_str()),
+            ("Needs a look", "1 sensor partly failing; the manager could not read its own sensor table.")
+        );
     }
 
     #[test]
@@ -3758,10 +5456,19 @@ mod tests {
     /// kind keeps `following` and sets `stale: true`. Both are stale.
     #[test]
     fn a_record_kind_input_flagged_stale_is_stale_and_the_flag_is_read_strictly() {
-        let with = |g: Json| { let mut h = record(vec![sensor(1, 20, json!({}))]); h["feeds"]["inventory"] = g; day(h) };
-        let d = with(json!({"state": "following", "stale": true, "stale_after_seconds": 3_600, "file_age_seconds": 7_200.0, "last_error": null}));
+        let with = |g: Json| {
+            let mut h = record(vec![sensor(1, 20, json!({}))]);
+            h["feeds"]["inventory"] = g;
+            day(h)
+        };
+        let d = with(
+            json!({"state": "following", "stale": true, "stale_after_seconds": 3_600, "file_age_seconds": 7_200.0, "last_error": null}),
+        );
         let needs = d.needs();
-        assert_eq!(needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect::<Vec<_>>(), [(Rank::Blind, "stale", 1)]);
+        assert_eq!(
+            needs.items.iter().map(|n| (n.rank, n.code.as_str(), n.weight)).collect::<Vec<_>>(),
+            [(Rank::Blind, "stale", 1)]
+        );
         let lines = d.lines(&needs);
         assert_eq!((line(&lines, "wrong").word.as_str(), line(&lines, "alive").word.as_str()), ("Problem", "Problem"));
         assert!(line(&lines, "alive").sentence.contains("1 input stale"), "{}", line(&lines, "alive").sentence);
@@ -3776,7 +5483,15 @@ mod tests {
         let d = with(json!({"state": "following", "stale": true, "last_error": "read_failed"}));
         assert_eq!(d.needs().items.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(), ["read_failed"]);
         // Fresh: reading. The flag of another type: unknown.
-        assert_eq!(line(&with(json!({"state": "following", "stale": false, "stale_after_seconds": 3_600, "last_error": null})).lines(&d.needs()), "alive").word, "All alive");
+        assert_eq!(
+            line(
+                &with(json!({"state": "following", "stale": false, "stale_after_seconds": 3_600, "last_error": null}))
+                    .lines(&d.needs()),
+                "alive"
+            )
+            .word,
+            "All alive"
+        );
         let d = with(json!({"state": "following", "stale": "no", "last_error": null}));
         assert_eq!(line(&d.lines(&d.needs()), "alive").word, "Can't tell");
         assert!(!d.needs().complete());
@@ -3798,9 +5513,22 @@ mod tests {
         let d = day(base());
         assert_eq!(line(&d.lines(&d.needs()), "alive").word, "All alive");
         for (what, f) in [
-            ("an input gone from feeds", Box::new(|h: &mut Json| { h["feeds"].as_object_mut().unwrap().remove("gateway"); }) as Box<dyn Fn(&mut Json)>),
-            ("an input gone from freshness", Box::new(|h: &mut Json| { h["freshness"]["inputs"].as_object_mut().unwrap().remove("gateway"); })),
-            ("freshness says stale of a reading input", Box::new(|h: &mut Json| h["freshness"]["inputs"]["gateway"] = json!("stale"))),
+            (
+                "an input gone from feeds",
+                Box::new(|h: &mut Json| {
+                    h["feeds"].as_object_mut().unwrap().remove("gateway");
+                }) as Box<dyn Fn(&mut Json)>,
+            ),
+            (
+                "an input gone from freshness",
+                Box::new(|h: &mut Json| {
+                    h["freshness"]["inputs"].as_object_mut().unwrap().remove("gateway");
+                }),
+            ),
+            (
+                "freshness says stale of a reading input",
+                Box::new(|h: &mut Json| h["freshness"]["inputs"]["gateway"] = json!("stale")),
+            ),
             ("freshness of another shape", Box::new(|h: &mut Json| h["freshness"]["inputs"] = json!("x"))),
         ] {
             let mut h = base();
@@ -3823,25 +5551,52 @@ mod tests {
 
     fn case_row(n: u8, severity: &str) -> LiveCaseRow {
         LiveCaseRow {
-            id: format!("evt-{}", format!("{n:x}").repeat(64).chars().take(64).collect::<String>()), store: crate::live::CaseStore::Hot, observed_at: None,
-            severity: Some(severity.into()), input: "alerts", description: None, state: "incomplete".into(), attempts: None,
-            created: Some(NOW - 600.0), rule: Some("100766".into()), rule_name: Some("A service file was added or changed".into()), machine: Some(format!("host-{n}")),
+            id: format!("evt-{}", format!("{n:x}").repeat(64).chars().take(64).collect::<String>()),
+            store: crate::live::CaseStore::Hot,
+            observed_at: None,
+            severity: Some(severity.into()),
+            input: "alerts",
+            description: None,
+            state: "incomplete".into(),
+            attempts: None,
+            created: Some(NOW - 600.0),
+            rule: Some("100766".into()),
+            rule_name: Some("A service file was added or changed".into()),
+            machine: Some(format!("host-{n}")),
         }
     }
 
     fn a_look(who: &str, at: f64, answer: &str, code: Option<&str>, reason: Option<&str>) -> crate::looks::Look {
-        crate::looks::Look { who: Some(who.into()), at: Some(at), answer: Some(answer.into()), code: code.map(Into::into), reason: reason.map(Into::into) }
+        crate::looks::Look {
+            who: Some(who.into()),
+            at: Some(at),
+            answer: Some(answer.into()),
+            code: code.map(Into::into),
+            reason: reason.map(Into::into),
+        }
     }
 
     /// A case with the owner's and the coordinator's newest look, counts as sent.
-    fn entry(n: u8, severity: &str, owner: Option<crate::looks::Look>, coordinator: Option<crate::looks::Look>) -> crate::looks::LooksEntry {
+    fn entry(
+        n: u8,
+        severity: &str,
+        owner: Option<crate::looks::Look>,
+        coordinator: Option<crate::looks::Look>,
+    ) -> crate::looks::LooksEntry {
         let looks = crate::looks::CaseLooks {
-            owner_count: u64::from(owner.is_some()), coordinator_count: u64::from(coordinator.is_some()), owner, coordinator, unreadable: 0,
+            owner_count: u64::from(owner.is_some()),
+            coordinator_count: u64::from(coordinator.is_some()),
+            owner,
+            coordinator,
+            unreadable: 0,
         };
         crate::looks::LooksEntry { row: case_row(n, severity), looks }
     }
 
-    fn answer(waiting: Vec<crate::looks::LooksEntry>, looked_at: Vec<crate::looks::LooksEntry>) -> crate::looks::LooksAnswer {
+    fn answer(
+        waiting: Vec<crate::looks::LooksEntry>,
+        looked_at: Vec<crate::looks::LooksEntry>,
+    ) -> crate::looks::LooksAnswer {
         crate::looks::LooksAnswer {
             waiting: crate::looks::LooksSide { total: waiting.len() as u64, cases: waiting },
             looked_at: crate::looks::LooksSide { total: looked_at.len() as u64, cases: looked_at },
@@ -3865,8 +5620,22 @@ mod tests {
     /// coordinator ("did not need the owner"); case 3 by the owner.
     fn looks_answer() -> crate::looks::LooksAnswer {
         answer(
-            vec![entry(1, "high", None, Some(a_look("coordinator", NOW - 300.0, "right", None, Some("Ran by the installer; checked the unit."))))],
-            vec![entry(2, "high", None, Some(did_not_need(Some(REASON)))), entry(3, "critical", Some(a_look("owner", NOW - 200.0, "right", None, None)), None)],
+            vec![entry(
+                1,
+                "high",
+                None,
+                Some(a_look(
+                    "coordinator",
+                    NOW - 300.0,
+                    "right",
+                    None,
+                    Some("Ran by the installer; checked the unit."),
+                )),
+            )],
+            vec![
+                entry(2, "high", None, Some(did_not_need(Some(REASON)))),
+                entry(3, "critical", Some(a_look("owner", NOW - 200.0, "right", None, None)), None),
+            ],
         )
     }
 
@@ -3882,24 +5651,37 @@ mod tests {
     fn a_case_a_person_looked_at_leaves_the_count_and_is_shown_below_with_who_when_and_the_coordinator_s_words() {
         let d = looks_day(looks_answer());
         let needs = d.needs();
-        assert_eq!(needs.items.iter().map(|n| (n.rank, n.machine.as_str())).collect::<Vec<_>>(), [(Rank::High, "host-1")]);
+        assert_eq!(
+            needs.items.iter().map(|n| (n.rank, n.machine.as_str())).collect::<Vec<_>>(),
+            [(Rank::High, "host-1")]
+        );
         assert_eq!(needs.total(), 1);
         // The waiting row: the coordinator's note first, its words in their own fence, then the rule.
         let n = &needs.items[0];
         assert!(n.why.starts_with("The coordinator's check, ") && n.why.contains(": this was right. "), "{}", n.why);
         let said = n.detail.as_ref().unwrap();
-        assert_eq!((said.from, said.text.as_str()), (crate::views::needs_you::FROM_COORDINATOR, "Ran by the installer; checked the unit."));
+        assert_eq!(
+            (said.from, said.text.as_str()),
+            (crate::views::needs_you::FROM_COORDINATOR, "Ran by the installer; checked the unit.")
+        );
         assert_eq!(said.also.as_ref().map(|a| a.text.as_str()), Some("A service file was added or changed"));
         assert_eq!(needs.looked_at.len(), 2);
         let (today, page) = pages(&d);
         let part = &page[page.find("aria-label=\"Looked at\"").expect("the Looked at part")..];
-        assert!(part.contains("by the coordinator, ") && part.contains(": wrong: it did not need the owner."), "{part}");
+        assert!(
+            part.contains("by the coordinator, ") && part.contains(": wrong: it did not need the owner."),
+            "{part}"
+        );
         assert!(part.contains(&format!("<figcaption>The coordinator's words.</figcaption><p>{REASON}</p>")), "{part}");
         assert!(part.contains("by you, ") && part.contains(": this was right."), "{part}");
         assert!(page.contains("1 thing waits for you"), "{page}");
         let lines = d.lines(&needs);
         assert_eq!(line(&lines, "wrong").sentence, "1 high or critical case.");
-        assert!(line(&lines, "needs").sentence.ends_with(" 2 looked at: you 1, the coordinator 1."), "{}", line(&lines, "needs").sentence);
+        assert!(
+            line(&lines, "needs").sentence.ends_with(" 2 looked at: you 1, the coordinator 1."),
+            "{}",
+            line(&lines, "needs").sentence
+        );
         assert!(today.contains("read just now") && !today.contains("looked just now"));
     }
 
@@ -3911,23 +5693,64 @@ mod tests {
         let owner = a_look("owner", NOW - 200.0, "right", None, None);
         let good = did_not_need(Some(REASON));
         let word = || Some("zzz_a_word_nobody_knows".to_owned());
-        let full = |o: Option<Look>, c: Option<Look>| CaseLooks { owner_count: u64::from(o.is_some()), coordinator_count: u64::from(c.is_some()), owner: o, coordinator: c, unreadable: 0 };
+        let full = |o: Option<Look>, c: Option<Look>| CaseLooks {
+            owner_count: u64::from(o.is_some()),
+            coordinator_count: u64::from(c.is_some()),
+            owner: o,
+            coordinator: c,
+            unreadable: 0,
+        };
         for (what, looks, words) in [
-            ("a record it could not read", CaseLooks { unreadable: 1, ..full(Some(owner.clone()), None) }, "A record about it could not be read, so it still waits."),
-            ("a newest check with an unknown answer", full(None, Some(Look { answer: word(), ..good.clone() })), "A look about it could not be read, so it still waits."),
-            ("a newest check with an unknown code", full(None, Some(Look { code: word(), ..good.clone() })), "A look about it could not be read, so it still waits."),
-            ("a newest check after the reading", full(None, Some(Look { at: Some(NOW + 301.0), ..good.clone() })), "A look about it could not be read, so it still waits."),
-            ("a newest check of an unknown person", full(None, Some(Look { who: word(), ..good.clone() })), "A look about it could not be read, so it still waits."),
-            ("the owner's answer beside a newest check that is not whole", full(Some(owner.clone()), Some(Look { at: None, ..good.clone() })), "A look about it could not be read, so it still waits."),
-            ("an owner's answer counted but not sent", CaseLooks { owner_count: 1, ..full(None, Some(good.clone())) }, "do not agree with their counts, so it still waits."),
-            ("a newest check that does not clear it", full(None, Some(a_look("coordinator", NOW - 50.0, "wrong", Some("needed_me"), None))), "wrong: it needed the owner. No reason was given."),
+            (
+                "a record it could not read",
+                CaseLooks { unreadable: 1, ..full(Some(owner.clone()), None) },
+                "A record about it could not be read, so it still waits.",
+            ),
+            (
+                "a newest check with an unknown answer",
+                full(None, Some(Look { answer: word(), ..good.clone() })),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a newest check with an unknown code",
+                full(None, Some(Look { code: word(), ..good.clone() })),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a newest check after the reading",
+                full(None, Some(Look { at: Some(NOW + 301.0), ..good.clone() })),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a newest check of an unknown person",
+                full(None, Some(Look { who: word(), ..good.clone() })),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "the owner's answer beside a newest check that is not whole",
+                full(Some(owner.clone()), Some(Look { at: None, ..good.clone() })),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "an owner's answer counted but not sent",
+                CaseLooks { owner_count: 1, ..full(None, Some(good.clone())) },
+                "do not agree with their counts, so it still waits.",
+            ),
+            (
+                "a newest check that does not clear it",
+                full(None, Some(a_look("coordinator", NOW - 50.0, "wrong", Some("needed_me"), None))),
+                "wrong: it needed the owner. No reason was given.",
+            ),
         ] {
             let d = looks_day(answer(vec![], vec![crate::looks::LooksEntry { row: case_row(2, "high"), looks }]));
             let needs = d.needs();
             assert_eq!((needs.total(), needs.looked_at.len()), (1, 0), "{what}");
             assert!(needs.items[0].why.contains(words), "{what}: {}", needs.items[0].why);
             let (_, page) = pages(&d);
-            assert!(page.contains("The manager put 1 case on a side the rule does not give it; each is listed as waiting."), "{what}");
+            assert!(
+                page.contains("The manager put 1 case on a side the rule does not give it; each is listed as waiting."),
+                "{what}"
+            );
             assert!(!page.contains("Nothing waits"), "{what}");
         }
         // The other way: a case on the waiting side that the rule clears still waits, and is told.
@@ -3946,7 +5769,11 @@ mod tests {
         let d = looks_day(answer(vec![entry(2, "high", None, None)], vec![entry(2, "high", None, clearing())]));
         let needs = d.needs();
         assert_eq!((needs.total(), needs.looked_at.len()), (1, 0));
-        assert!(pages(&d).1.contains("1 case came more than once in the manager's answer; each is counted once, as waiting."));
+        assert!(
+            pages(&d)
+                .1
+                .contains("1 case came more than once in the manager's answer; each is counted once, as waiting.")
+        );
         // Twice on the looked-at side.
         let d = looks_day(answer(vec![], vec![entry(2, "high", None, clearing()), entry(2, "high", None, clearing())]));
         assert_eq!((d.needs().total(), d.needs().looked_at.len()), (1, 0));
@@ -3958,13 +5785,16 @@ mod tests {
         let d = looks_day(a);
         let needs = d.needs();
         assert_eq!((needs.total(), needs.looked_at.len(), needs.complete()), (3, 0, false));
-        assert!(pages(&d).1.contains("The manager's count of cases looked at is below the cases it sent, so each of them is listed as waiting."));
+        assert!(pages(&d).1.contains(
+            "The manager's count of cases looked at is below the cases it sent, so each of them is listed as waiting."
+        ));
         assert!(!pages(&d).1.contains("on a side the rule does not give it"));
         // A looked-at case that the review list also holds is not added again.
         let mut d = looks_day(looks_answer());
         let mut r = case_row(3, "critical");
         r.state = "needs_review".into();
-        d.review = LiveReading::Available(LiveCasePage { rows: vec![r], total: Some(1), has_more: false, sealed_scope: None });
+        d.review =
+            LiveReading::Available(LiveCasePage { rows: vec![r], total: Some(1), has_more: false, sealed_scope: None });
         assert_eq!(machines(&d), ["host-1"]);
         assert_eq!(d.needs().looked_at.len(), 2);
         // The rest of the waiting side, from the manager's total; more looked at than sent.
@@ -3975,7 +5805,11 @@ mod tests {
         let needs = d.needs();
         assert_eq!(needs.total(), 5);
         assert!(needs.items.iter().any(|n| n.what == "4 more cases that are high, critical or waiting for review"));
-        assert!(line(&d.lines(&needs), "needs").sentence.ends_with(" 7 looked at; of the 2 shown: you 1, the coordinator 1."));
+        assert!(
+            line(&d.lines(&needs), "needs")
+                .sentence
+                .ends_with(" 7 looked at; of the 2 shown: you 1, the coordinator 1.")
+        );
         assert!(pages(&d).1.contains("5 more looked at than are shown here; they are still not counted above."));
     }
 
@@ -4003,15 +5837,35 @@ mod tests {
                 vec![entry(2, "high", None, Some(did_not_need(reason)))],
             ));
             let needs = d.needs();
-            assert!(needs.items[0].why.contains("this was right. No reason was given."), "{reason:?}: {}", needs.items[0].why);
-            assert_ne!(needs.items[0].detail.as_ref().map(|s| s.from), Some(crate::views::needs_you::FROM_COORDINATOR), "{reason:?}");
+            assert!(
+                needs.items[0].why.contains("this was right. No reason was given."),
+                "{reason:?}: {}",
+                needs.items[0].why
+            );
+            assert_ne!(
+                needs.items[0].detail.as_ref().map(|s| s.from),
+                Some(crate::views::needs_you::FROM_COORDINATOR),
+                "{reason:?}"
+            );
             assert_eq!(needs.looked_at[0].said.matches("No reason was given.").count(), 1, "{reason:?}");
             assert!(needs.looked_at[0].reason.is_none());
         }
-        let d = looks_day(answer(vec![], vec![entry(2, "high", Some(a_look("owner", NOW - 200.0, "wrong", Some("needed_me"), None)), Some(did_not_need(Some(REASON))))]));
+        let d = looks_day(answer(
+            vec![],
+            vec![entry(
+                2,
+                "high",
+                Some(a_look("owner", NOW - 200.0, "wrong", Some("needed_me"), None)),
+                Some(did_not_need(Some(REASON))),
+            )],
+        ));
         let needs = d.needs();
         let r = &needs.looked_at[0];
-        assert!(r.by_owner && r.said.starts_with("by you, ") && r.said.ends_with(": wrong: it needed the owner."), "{}", r.said);
+        assert!(
+            r.by_owner && r.said.starts_with("by you, ") && r.said.ends_with(": wrong: it needed the owner."),
+            "{}",
+            r.said
+        );
         assert!(r.other.as_deref().is_some_and(|o| o.starts_with("by the coordinator, ")), "{:?}", r.other);
         assert_eq!(r.reason.as_ref().map(|s| s.text.as_str()), Some(REASON));
         assert!(line(&d.lines(&needs), "needs").sentence.ends_with(" 1 looked at: you 1."));
@@ -4022,11 +5876,22 @@ mod tests {
     #[test]
     fn an_older_manager_serves_no_looks_and_an_unread_answer_lists_every_case() {
         let mut d = day(record(vec![sensor(1, 20, json!({}))]));
-        d.high = LiveReading::Available(LiveCasePage { rows: vec![case_row(1, "high")], total: Some(1), has_more: false, sealed_scope: None });
+        d.high = LiveReading::Available(LiveCasePage {
+            rows: vec![case_row(1, "high")],
+            total: Some(1),
+            has_more: false,
+            sealed_scope: None,
+        });
         let needs = d.needs();
         assert_eq!((needs.total(), needs.looked_at.len()), (1, 0));
         let (_, page) = pages(&d);
-        assert!(!page.contains("Looked at") && !page.contains("looked at could not") && !page.contains("A look") && !page.contains("coordinator"), "{page}");
+        assert!(
+            !page.contains("Looked at")
+                && !page.contains("looked at could not")
+                && !page.contains("A look")
+                && !page.contains("coordinator"),
+            "{page}"
+        );
         assert!(!line(&d.lines(&needs), "needs").sentence.contains("looked at"));
         for unread in [LiveReading::Busy, LiveReading::Unavailable("looks_store_locked")] {
             let mut d = d.clone();
@@ -4090,7 +5955,10 @@ mod tests {
             self.note("case");
             LiveReading::Available(None)
         }
-        fn notifications(&self, _q: &crate::live::LiveNotificationQuery) -> LiveReading<crate::live::LiveNotifications> {
+        fn notifications(
+            &self,
+            _q: &crate::live::LiveNotificationQuery,
+        ) -> LiveReading<crate::live::LiveNotifications> {
             self.note("notifications");
             LiveReading::Unavailable("x")
         }
@@ -4119,8 +5987,14 @@ mod tests {
         };
         assert_eq!(reads(LiveReading::Available(looks_answer())), ["health", "looks", "brief"]);
         // An older manager: the looks answer is the trait's default, no read of the source.
-        assert_eq!(reads(LiveReading::Unavailable(crate::looks::LOOKS_NOT_SUPPLIED)), ["health", "looks", "cases critical", "cases high", "cases needs_review", "brief"]);
-        assert_eq!(reads(LiveReading::Unavailable(crate::live::READ_OUT_OF_TIME)), ["health", "looks", "cases critical", "cases high", "cases needs_review", "brief"]);
+        assert_eq!(
+            reads(LiveReading::Unavailable(crate::looks::LOOKS_NOT_SUPPLIED)),
+            ["health", "looks", "cases critical", "cases high", "cases needs_review", "brief"]
+        );
+        assert_eq!(
+            reads(LiveReading::Unavailable(crate::live::READ_OUT_OF_TIME)),
+            ["health", "looks", "cases critical", "cases high", "cases needs_review", "brief"]
+        );
         // A busy store is not asked again in the same page.
         assert_eq!(reads(LiveReading::Busy), ["health", "looks", "brief"]);
     }
@@ -4131,7 +6005,11 @@ mod tests {
     fn the_looks_answer_covers_cases_waiting_for_review_and_no_second_list_is_read() {
         use crate::looks::LooksEntry;
         let owner = || Some(a_look("owner", NOW - 200.0, "right", None, None));
-        let review_row = |n: u8, severity: &str| { let mut r = case_row(n, severity); r.state = "needs_review".into(); r };
+        let review_row = |n: u8, severity: &str| {
+            let mut r = case_row(n, severity);
+            r.state = "needs_review".into();
+            r
+        };
         // Waiting: a low case waiting for review, and a high one that also waits for review.
         let a = answer(
             vec![
@@ -4145,12 +6023,21 @@ mod tests {
         let rows: Vec<(Rank, &str)> = needs.items.iter().map(|n| (n.rank, n.machine.as_str())).collect();
         assert_eq!(rows, [(Rank::High, "host-2"), (Rank::KeptOpen, "host-1")]);
         assert!(needs.items[0].why.contains("It also waits for review"), "{}", needs.items[0].why);
-        assert!(needs.items[1].why.contains("The model finished its report; a person has to judge it.") && !needs.items[1].why.contains("also waits"));
+        assert!(
+            needs.items[1].why.contains("The model finished its report; a person has to judge it.")
+                && !needs.items[1].why.contains("also waits")
+        );
         assert_eq!(needs.looked_at.len(), 1);
         assert_eq!(line(&d.lines(&needs), "wrong").sentence, "1 high or critical case.");
         // Forty-one looked at, the oldest the only one waiting for review, forty sent: nothing
         // waits, and no review list is read to bring it back.
-        let looked: Vec<LooksEntry> = (0..40u8).map(|n| { let mut e = entry(n, "high", owner(), None); e.row.id = format!("evt-{n:064x}"); e }).collect();
+        let looked: Vec<LooksEntry> = (0..40u8)
+            .map(|n| {
+                let mut e = entry(n, "high", owner(), None);
+                e.row.id = format!("evt-{n:064x}");
+                e
+            })
+            .collect();
         let mut a = answer(vec![], looked);
         a.looked_at.total = 41;
         let c = Counting::new(LiveReading::Available(a));
@@ -4170,7 +6057,9 @@ mod tests {
         for n in 0..40u8 {
             let mut e = entry(n, if n < 2 { "high" } else { "low" }, None, None);
             e.row.id = format!("evt-{n:064x}");
-            if n >= 2 { e.row.state = "needs_review".into(); }
+            if n >= 2 {
+                e.row.state = "needs_review".into();
+            }
             waiting.push(e);
         }
         let mut a = answer(waiting, vec![]);
@@ -4180,15 +6069,29 @@ mod tests {
         assert_eq!(needs.total(), 45);
         let lines = d.lines(&needs);
         let wrong = line(&lines, "wrong");
-        assert_eq!(wrong.sentence, "2 high or critical cases and 5 more that are high, critical or waiting for review.");
+        assert_eq!(
+            wrong.sentence,
+            "2 high or critical cases and 5 more that are high, critical or waiting for review."
+        );
         assert_eq!(wrong.figure.value, "at least 2");
         assert_eq!(wrong.figure.counts, "high or critical cases seen, sensors or inputs down (not the cases not sent)");
         let needs_line = line(&lines, "needs");
-        assert!(needs_line.sentence.contains("2 high cases") && needs_line.sentence.contains("5 more cases that are high, critical or waiting for review"), "{}", needs_line.sentence);
+        assert!(
+            needs_line.sentence.contains("2 high cases")
+                && needs_line.sentence.contains("5 more cases that are high, critical or waiting for review"),
+            "{}",
+            needs_line.sentence
+        );
         assert_eq!(needs_line.figure.value, "45");
         let (today, page) = pages(&d);
         for text in [&today, &page] {
-            assert!(!text.contains("5 high") && !text.contains("7 high") && !text.contains("40 high") && !text.contains("45 high"), "{text}");
+            assert!(
+                !text.contains("5 high")
+                    && !text.contains("7 high")
+                    && !text.contains("40 high")
+                    && !text.contains("45 high"),
+                "{text}"
+            );
             assert!(!text.contains("more high or critical"), "{text}");
         }
         assert!(page.contains("5 more cases that are high, critical or waiting for review"), "{page}");
@@ -4201,14 +6104,19 @@ mod tests {
         let d = looks_day(a);
         let needs = d.needs();
         let wrong = d.lines(&needs).into_iter().find(|l| l.key == "wrong").unwrap();
-        assert_eq!((wrong.sentence.as_str(), wrong.figure.value.as_str()), ("1 case that is high, critical or waiting for review.", "at least 0"));
+        assert_eq!(
+            (wrong.sentence.as_str(), wrong.figure.value.as_str()),
+            ("1 case that is high, critical or waiting for review.", "at least 0")
+        );
         // An entry that is neither high, critical nor waiting for review: listed as waiting, never
         // called high, the list incomplete.
         let d = looks_day(answer(vec![entry(1, "medium", None, None)], vec![]));
         let needs = d.needs();
         assert_eq!((needs.total(), needs.complete()), (1, false));
         assert_eq!(line(&d.lines(&needs), "wrong").word, "Can't tell");
-        assert!(pages(&d).1.contains("The manager sent 1 case neither high, critical nor waiting for review; each is listed as waiting."));
+        assert!(pages(&d).1.contains(
+            "The manager sent 1 case neither high, critical nor waiting for review; each is listed as waiting."
+        ));
     }
 
     /// The row for the waiting cases not sent claims no severity: its status is "Waiting", after
@@ -4233,10 +6141,20 @@ mod tests {
         let (_, page) = pages(&d);
         let at = page.find("5 more cases that are high, critical or waiting for review").expect("the row");
         let row = &page[page[..at].rfind("<li").unwrap()..at];
-        assert!(row.contains(">Waiting</span>") && !row.contains("High") && !row.contains("Critical") && !row.contains("tone-bad"), "{row}");
+        assert!(
+            row.contains(">Waiting</span>")
+                && !row.contains("High")
+                && !row.contains("Critical")
+                && !row.contains("tone-bad"),
+            "{row}"
+        );
         assert!(!page.contains(">High</span>") && !page.contains(">Critical</span>"), "no other row claims a severity");
         let kinds: Vec<Rank> = needs.items.iter().map(|n| n.rank).collect();
-        assert_eq!(kinds.iter().position(|r| *r == Rank::Waiting), Some(0), "before the cases waiting for review: {kinds:?}");
+        assert_eq!(
+            kinds.iter().position(|r| *r == Rank::Waiting),
+            Some(0),
+            "before the cases waiting for review: {kinds:?}"
+        );
     }
 
     /// An entry that is neither high, critical nor waiting for review is listed once, as waiting,
@@ -4245,23 +6163,38 @@ mod tests {
     fn an_entry_out_of_scope_is_listed_once_as_waiting_whatever_its_side_and_looks() {
         let owner = || Some(a_look("owner", NOW - 200.0, "right", None, None));
         let clearing = || Some(did_not_need(Some(REASON)));
-        for (looks, by) in [((owner(), None), "a whole owner's answer"), ((None, clearing()), "a clearing coordinator's check")] {
+        for (looks, by) in
+            [((owner(), None), "a whole owner's answer"), ((None, clearing()), "a clearing coordinator's check")]
+        {
             for on_waiting in [true, false] {
                 let e = entry(1, "medium", looks.0.clone(), looks.1.clone());
                 let a = if on_waiting { answer(vec![e], vec![]) } else { answer(vec![], vec![e]) };
                 let d = looks_day(a);
                 let needs = d.needs();
                 let what = format!("{by}, sent as {}", if on_waiting { "waiting" } else { "looked at" });
-                assert_eq!((needs.total(), needs.looked_at.len(), needs.looked_total, needs.complete()), (1, 0, 0, false), "{what}");
+                assert_eq!(
+                    (needs.total(), needs.looked_at.len(), needs.looked_total, needs.complete()),
+                    (1, 0, 0, false),
+                    "{what}"
+                );
                 assert_eq!(needs.items[0].rank, Rank::Waiting, "{what}");
                 // The row's own words do not say on which side the manager sent it: this page may have moved it.
                 assert!(needs.items[0].why.contains("The manager sent this case, but it is neither high, critical nor waiting for review. It is listed as waiting here."), "{what}: {}", needs.items[0].why);
                 assert!(!needs.items[0].why.contains("listed it as waiting"), "{what}");
                 let (today, page) = pages(&d);
-                assert!(!page.contains("listed it as waiting for you") && !today.contains("listed it as waiting for you"), "{what}");
+                assert!(
+                    !page.contains("listed it as waiting for you") && !today.contains("listed it as waiting for you"),
+                    "{what}"
+                );
                 assert!(page.contains("The manager sent 1 case neither high, critical nor waiting for review; each is listed as waiting."), "{what}");
-                assert!(!page.contains("aria-label=\"Looked at\"") && !page.contains("on a side the rule does not give it"), "{what}");
-                assert!(!line(&d.lines(&needs), "needs").sentence.contains("looked at") && !today.contains("Nothing waits"), "{what}");
+                assert!(
+                    !page.contains("aria-label=\"Looked at\"") && !page.contains("on a side the rule does not give it"),
+                    "{what}"
+                );
+                assert!(
+                    !line(&d.lines(&needs), "needs").sentence.contains("looked at") && !today.contains("Nothing waits"),
+                    "{what}"
+                );
             }
         }
     }
@@ -4272,12 +6205,28 @@ mod tests {
     fn a_failed_looks_read_withholds_completeness_even_beside_empty_fallback_lists() {
         let complete = ["Nothing wrong", "Nothing waits", "Every source was read"];
         let (health, brief) = walk_day(false, true);
-        let says = |d: &LiveDay| { let (t, n) = pages(d); complete.iter().filter(|m| { let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap(); if *page == 'T' { t.contains(text) } else { n.contains(text) } }).count() };
+        let says = |d: &LiveDay| {
+            let (t, n) = pages(d);
+            complete
+                .iter()
+                .filter(|m| {
+                    let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap();
+                    if *page == 'T' { t.contains(text) } else { n.contains(text) }
+                })
+                .count()
+        };
         assert_eq!(says(&day_with(health.clone(), brief.clone())), 3, "the positive day, with no looks served");
-        for failed in [LiveReading::Unavailable(crate::live::READ_OUT_OF_TIME), LiveReading::Unavailable("looks_store_locked"), LiveReading::Busy] {
+        for failed in [
+            LiveReading::Unavailable(crate::live::READ_OUT_OF_TIME),
+            LiveReading::Unavailable("looks_store_locked"),
+            LiveReading::Busy,
+        ] {
             let mut d = day_with(health.clone(), brief.clone());
             d.looks = failed.clone();
-            assert!(matches!((&d.critical, &d.high, &d.review), (LiveReading::Available(_), LiveReading::Available(_), LiveReading::Available(_))));
+            assert!(matches!(
+                (&d.critical, &d.high, &d.review),
+                (LiveReading::Available(_), LiveReading::Available(_), LiveReading::Available(_))
+            ));
             assert_eq!(says(&d), 0, "{failed:?}");
             assert!(pages(&d).1.contains("which cases someone has looked at could not be read"), "{failed:?}");
         }
@@ -4294,19 +6243,31 @@ mod tests {
         assert!(!needs.complete());
         let (today, page) = pages(&d);
         assert!(page.contains("high cases could not be read in time, so they are not listed"), "{page}");
-        for (name, text) in [("Needs you", &page), ("Today", &today)] { assert!(!text.contains("was busy"), "{name}: {}", &text[text.find("was busy").unwrap_or(0).saturating_sub(200)..]); }
+        for (name, text) in [("Needs you", &page), ("Today", &today)] {
+            assert!(
+                !text.contains("was busy"),
+                "{name}: {}",
+                &text[text.find("was busy").unwrap_or(0).saturating_sub(200)..]
+            );
+        }
         assert!(today.contains("High and critical cases could not be read in time"), "{today}");
         assert!(!page.contains("Nothing waits") && line(&d.lines(&needs), "wrong").word != "Nothing wrong");
         // The looks answer out of time: every case from the lists, said in the same words.
         let mut d = day(record(vec![sensor(1, 20, json!({}))]));
         d.looks = LiveReading::Unavailable(out);
-        assert!(pages(&d).1.contains("which cases someone has looked at could not be read in time, so every case is listed as waiting"));
+        assert!(pages(&d).1.contains(
+            "which cases someone has looked at could not be read in time, so every case is listed as waiting"
+        ));
         // The health record and the brief.
         let mut d = day(record(vec![sensor(1, 20, json!({}))]));
         d.health = LiveReading::Unavailable(out);
         d.brief = LiveReading::Unavailable(out);
         let (_, page) = pages(&d);
-        assert!(page.contains("the health record could not be read in time") && page.contains("yesterday's daily brief could not be read in time"), "{page}");
+        assert!(
+            page.contains("the health record could not be read in time")
+                && page.contains("yesterday's daily brief could not be read in time"),
+            "{page}"
+        );
         // Busy stays busy.
         let mut d = day(record(vec![sensor(1, 20, json!({}))]));
         d.high = LiveReading::Busy;
@@ -4325,9 +6286,32 @@ mod tests {
         let positive = |a: crate::looks::LooksAnswer| with_looks(day_with(health.clone(), brief.clone()), a);
         let coordinator = did_not_need(Some(REASON));
         let owner = a_look("owner", NOW - 200.0, "wrong", Some("needed_me"), None);
-        let two = |c: CaseLooks, o: CaseLooks| answer(vec![], vec![LooksEntry { row: case_row(2, "high"), looks: c }, LooksEntry { row: case_row(3, "critical"), looks: o }]);
-        let full = |o: Option<Look>, c: Option<Look>| CaseLooks { owner_count: u64::from(o.is_some()), coordinator_count: u64::from(c.is_some()), owner: o, coordinator: c, unreadable: 0 };
-        let says = |d: &LiveDay| { let (t, n) = pages(d); complete.iter().filter(|m| { let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap(); if *page == 'T' { t.contains(text) } else { n.contains(text) } }).count() };
+        let two = |c: CaseLooks, o: CaseLooks| {
+            answer(
+                vec![],
+                vec![
+                    LooksEntry { row: case_row(2, "high"), looks: c },
+                    LooksEntry { row: case_row(3, "critical"), looks: o },
+                ],
+            )
+        };
+        let full = |o: Option<Look>, c: Option<Look>| CaseLooks {
+            owner_count: u64::from(o.is_some()),
+            coordinator_count: u64::from(c.is_some()),
+            owner: o,
+            coordinator: c,
+            unreadable: 0,
+        };
+        let says = |d: &LiveDay| {
+            let (t, n) = pages(d);
+            complete
+                .iter()
+                .filter(|m| {
+                    let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap();
+                    if *page == 'T' { t.contains(text) } else { n.contains(text) }
+                })
+                .count()
+        };
         let base = positive(two(full(None, Some(coordinator.clone())), full(Some(owner.clone()), None)));
         assert_eq!(says(&base), 3, "the positive day says every sentence of completeness");
         assert_eq!(base.needs().looked_at.len(), 2);
@@ -4337,45 +6321,124 @@ mod tests {
             let word = || Some("zzz_a_word_nobody_knows".to_owned());
             let other_person = Some(if which == 0 { "owner" } else { "coordinator" }.to_owned());
             let changes: Vec<(&str, Look)> = vec![
-                ("who absent", Look { who: None, ..good.clone() }), ("who unknown", Look { who: word(), ..good.clone() }),
+                ("who absent", Look { who: None, ..good.clone() }),
+                ("who unknown", Look { who: word(), ..good.clone() }),
                 ("who the other person", Look { who: other_person, ..good.clone() }),
-                ("at absent", Look { at: None, ..good.clone() }), ("at not a number", Look { at: Some(f64::NAN), ..good.clone() }),
-                ("at zero", Look { at: Some(0.0), ..good.clone() }), ("at before 1970", Look { at: Some(-5.0), ..good.clone() }),
-                ("at after the reading", Look { at: Some(NOW + 400.0), ..good.clone() }), ("at infinite", Look { at: Some(f64::INFINITY), ..good.clone() }),
-                ("answer absent", Look { answer: None, ..good.clone() }), ("answer unknown", Look { answer: word(), ..good.clone() }),
-                ("code absent", Look { code: None, ..good.clone() }), ("code unknown", Look { code: word(), ..good.clone() }),
+                ("at absent", Look { at: None, ..good.clone() }),
+                ("at not a number", Look { at: Some(f64::NAN), ..good.clone() }),
+                ("at zero", Look { at: Some(0.0), ..good.clone() }),
+                ("at before 1970", Look { at: Some(-5.0), ..good.clone() }),
+                ("at after the reading", Look { at: Some(NOW + 400.0), ..good.clone() }),
+                ("at infinite", Look { at: Some(f64::INFINITY), ..good.clone() }),
+                ("answer absent", Look { answer: None, ..good.clone() }),
+                ("answer unknown", Look { answer: word(), ..good.clone() }),
+                ("code absent", Look { code: None, ..good.clone() }),
+                ("code unknown", Look { code: word(), ..good.clone() }),
                 ("answer right with a code", Look { answer: Some("right".into()), ..good.clone() }),
             ];
             for (what, bad) in changes {
                 tried += 1;
-                let (c, o) = if which == 0 { (full(None, Some(bad)), full(Some(owner.clone()), None)) } else { (full(None, Some(coordinator.clone())), full(Some(bad), None)) };
+                let (c, o) = if which == 0 {
+                    (full(None, Some(bad)), full(Some(owner.clone()), None))
+                } else {
+                    (full(None, Some(coordinator.clone())), full(Some(bad), None))
+                };
                 let d = positive(two(c, o));
                 assert_eq!(says(&d), 0, "look {which}, {what}: a sentence of completeness stays");
                 assert_eq!(d.needs().looked_at.len(), 1, "look {which}, {what}");
-                assert!(pages(&d).1.contains("A look about it could not be read, so it still waits."), "look {which}, {what}");
+                assert!(
+                    pages(&d).1.contains("A look about it could not be read, so it still waits."),
+                    "look {which}, {what}"
+                );
             }
             // The reason judges nothing: absent, blank or any text, the case is still looked at.
             for reason in [None, Some("  ".to_owned()), word()] {
                 let r = Look { reason: reason.clone(), ..good.clone() };
-                let (c, o) = if which == 0 { (full(None, Some(r)), full(Some(owner.clone()), None)) } else { (full(None, Some(coordinator.clone())), full(Some(r), None)) };
+                let (c, o) = if which == 0 {
+                    (full(None, Some(r)), full(Some(owner.clone()), None))
+                } else {
+                    (full(None, Some(coordinator.clone())), full(Some(r), None))
+                };
                 assert_eq!(says(&positive(two(c, o))), 3, "look {which}, reason {reason:?}");
             }
         }
         // The counts and the unreadable rows, and a malformed answer.
         let base_two = || two(full(None, Some(coordinator.clone())), full(Some(owner.clone()), None));
-        let edit = |f: &dyn Fn(&mut crate::looks::LooksAnswer)| { let mut a = base_two(); f(&mut a); positive(a) };
+        let edit = |f: &dyn Fn(&mut crate::looks::LooksAnswer)| {
+            let mut a = base_two();
+            f(&mut a);
+            positive(a)
+        };
         let cases: Vec<(&str, LiveDay, &str)> = vec![
-            ("a record about a case unreadable", edit(&|a| a.looked_at.cases[0].looks.unreadable = 1), "A record about it could not be read, so it still waits."),
-            ("a coordinator's count of zero beside its check", edit(&|a| a.looked_at.cases[0].looks.coordinator_count = 0), "do not agree with their counts"),
-            ("an owner's count with no answer sent", edit(&|a| a.looked_at.cases[0].looks.owner_count = 1), "do not agree with their counts"),
-            ("an owner's answer sent with a count of zero", edit(&|a| a.looked_at.cases[1].looks.owner_count = 0), "do not agree with their counts"),
-            ("a looked-at case with no look", edit(&|a| a.looked_at.cases[0].looks = CaseLooks::default()), "on a side the rule does not give it"),
-            ("a case on both sides", edit(&|a| { let c = a.looked_at.cases[0].clone(); a.waiting.cases.push(c); a.waiting.total = 1; }), "came more than once"),
-            ("a case twice on the looked-at side", edit(&|a| { let c = a.looked_at.cases[0].clone(); a.looked_at.cases.push(c); a.looked_at.total = 3; }), "came more than once"),
-            ("a looked-at total below the cases sent", edit(&|a| a.looked_at.total = 1), "The manager's count of cases looked at is below the cases it sent, so each of them is listed as waiting."),
-            ("a waiting total below the cases sent", edit(&|a| { a.waiting.cases.push(entry(4, "high", None, None)); a.waiting.total = 0; }), "The manager's count of cases waiting is below the cases it sent."),
-            ("a waiting case not sent", edit(&|a| a.waiting.total = 1), "1 more case that is high, critical or waiting for review"),
-            ("a waiting case the rule clears", edit(&|a| { a.waiting.cases.push(entry(4, "high", Some(owner.clone()), None)); a.waiting.total = 1; }), "on a side the rule does not give it"),
+            (
+                "a record about a case unreadable",
+                edit(&|a| a.looked_at.cases[0].looks.unreadable = 1),
+                "A record about it could not be read, so it still waits.",
+            ),
+            (
+                "a coordinator's count of zero beside its check",
+                edit(&|a| a.looked_at.cases[0].looks.coordinator_count = 0),
+                "do not agree with their counts",
+            ),
+            (
+                "an owner's count with no answer sent",
+                edit(&|a| a.looked_at.cases[0].looks.owner_count = 1),
+                "do not agree with their counts",
+            ),
+            (
+                "an owner's answer sent with a count of zero",
+                edit(&|a| a.looked_at.cases[1].looks.owner_count = 0),
+                "do not agree with their counts",
+            ),
+            (
+                "a looked-at case with no look",
+                edit(&|a| a.looked_at.cases[0].looks = CaseLooks::default()),
+                "on a side the rule does not give it",
+            ),
+            (
+                "a case on both sides",
+                edit(&|a| {
+                    let c = a.looked_at.cases[0].clone();
+                    a.waiting.cases.push(c);
+                    a.waiting.total = 1;
+                }),
+                "came more than once",
+            ),
+            (
+                "a case twice on the looked-at side",
+                edit(&|a| {
+                    let c = a.looked_at.cases[0].clone();
+                    a.looked_at.cases.push(c);
+                    a.looked_at.total = 3;
+                }),
+                "came more than once",
+            ),
+            (
+                "a looked-at total below the cases sent",
+                edit(&|a| a.looked_at.total = 1),
+                "The manager's count of cases looked at is below the cases it sent, so each of them is listed as waiting.",
+            ),
+            (
+                "a waiting total below the cases sent",
+                edit(&|a| {
+                    a.waiting.cases.push(entry(4, "high", None, None));
+                    a.waiting.total = 0;
+                }),
+                "The manager's count of cases waiting is below the cases it sent.",
+            ),
+            (
+                "a waiting case not sent",
+                edit(&|a| a.waiting.total = 1),
+                "1 more case that is high, critical or waiting for review",
+            ),
+            (
+                "a waiting case the rule clears",
+                edit(&|a| {
+                    a.waiting.cases.push(entry(4, "high", Some(owner.clone()), None));
+                    a.waiting.total = 1;
+                }),
+                "on a side the rule does not give it",
+            ),
         ];
         for (what, d, words) in cases {
             tried += 1;
@@ -4412,10 +6475,10 @@ mod tests {
     fn groups_record() -> Json {
         let mut h = record(vec![sensor(1, 20, json!({}))]);
         h["agent_cases"]["high_today"] = json!({"count": 5, "groups": [["host-a", "sudo_to_root", 3], ["host-b", "new_listener", 2]], "more": 0, "more_groups": 0, "counted": "whole",
-            "group_looks": [
-                evidence(json!({"machine": "host-a", "rule": "sudo_to_root"}), 3, clearing(3)),
-                evidence(json!({"machine": "host-b", "rule": "new_listener"}), 2, Some(row_look("right", None, 2, 99_999, None))),
-            ]});
+        "group_looks": [
+            evidence(json!({"machine": "host-a", "rule": "sudo_to_root"}), 3, clearing(3)),
+            evidence(json!({"machine": "host-b", "rule": "new_listener"}), 2, Some(row_look("right", None, 2, 99_999, None))),
+        ]});
         h["agent_cases"]["row_looks"] = json!({"forgotten": 0});
         h
     }
@@ -4424,18 +6487,39 @@ mod tests {
     fn a_would_be_group_the_coordinator_cleared_moves_to_looked_at_with_what_the_look_covered() {
         let d = day(groups_record());
         let needs = d.needs();
-        let rows: Vec<&str> = needs.items.iter().filter(|n| n.code == "high_today").map(|n| n.machine.as_str()).collect();
+        let rows: Vec<&str> =
+            needs.items.iter().filter(|n| n.code == "high_today").map(|n| n.machine.as_str()).collect();
         assert_eq!(rows, ["host-b"]);
         let note = needs.items.iter().find(|n| n.code == "high_today").unwrap();
-        assert!(note.why.starts_with("The coordinator's look, ") && note.why.contains(": this was right. No reason was given. "), "{}", note.why);
-        assert!(note.why.contains("The coordinator can record a look at one of these rows; you cannot answer about them here yet."), "{}", note.why);
+        assert!(
+            note.why.starts_with("The coordinator's look, ")
+                && note.why.contains(": this was right. No reason was given. "),
+            "{}",
+            note.why
+        );
+        assert!(
+            note.why.contains(
+                "The coordinator can record a look at one of these rows; you cannot answer about them here yet."
+            ),
+            "{}",
+            note.why
+        );
         let looked = needs.looked_at.iter().find(|r| !r.case).expect("the group under Looked at");
         assert_eq!(looked.machine, "host-a");
-        assert!(looked.said.starts_with("by the coordinator, ") && looked.said.ends_with(": wrong: it did not need the owner. It covered the 3 counted then."), "{}", looked.said);
+        assert!(
+            looked.said.starts_with("by the coordinator, ")
+                && looked.said.ends_with(": wrong: it did not need the owner. It covered the 3 counted then."),
+            "{}",
+            looked.said
+        );
         assert_eq!(looked.reason.as_ref().map(|r| r.text.as_str()), Some(ROW_REASON));
         let lines = d.lines(&needs);
         assert_eq!(line(&lines, "wrong").sentence, "1 group of high or critical cases in the trial.");
-        assert!(line(&lines, "needs").sentence.ends_with(" 1 other row the coordinator looked at."), "{}", line(&lines, "needs").sentence);
+        assert!(
+            line(&lines, "needs").sentence.ends_with(" 1 other row the coordinator looked at."),
+            "{}",
+            line(&lines, "needs").sentence
+        );
         let (_, page) = pages(&d);
         let part = &page[page.find("aria-label=\"Looked at\"").unwrap()..];
         assert!(part.contains("It covered the 3 counted then.") && part.contains(ROW_REASON), "{part}");
@@ -4445,8 +6529,16 @@ mod tests {
         h["agent_cases"]["high_today"]["group_looks"][0]["mark"] = json!("m3b");
         let needs = day(h).needs();
         let row = needs.items.iter().find(|n| n.machine == "host-a").expect("host-a waits again");
-        assert!(row.why.contains("The coordinator looked at it earlier, ") && row.why.contains("It has changed since that look, so it waits again."), "{}", row.why);
-        assert_eq!(row.detail.as_ref().map(|d| (d.from, d.text.as_str())), Some((crate::views::needs_you::FROM_COORDINATOR, ROW_REASON)));
+        assert!(
+            row.why.contains("The coordinator looked at it earlier, ")
+                && row.why.contains("It has changed since that look, so it waits again."),
+            "{}",
+            row.why
+        );
+        assert_eq!(
+            row.detail.as_ref().map(|d| (d.from, d.text.as_str())),
+            Some((crate::views::needs_you::FROM_COORDINATOR, ROW_REASON))
+        );
         assert!(needs.looked_at.is_empty());
     }
 
@@ -4468,23 +6560,76 @@ mod tests {
     fn a_group_s_look_that_cannot_be_matched_or_read_clears_nothing_and_the_page_says_so() {
         type Change = Box<dyn Fn(&mut Json)>;
         let cases: Vec<(&str, Change, &str)> = vec![
-            ("a key of another group", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["rule"] = json!("new_listener")), "A look about it could not be read, so it still waits."),
-            ("a list shorter than the groups", Box::new(|h: &mut Json| { h["agent_cases"]["high_today"]["group_looks"].as_array_mut().unwrap().pop(); }), "A look about it could not be read, so it still waits."),
-            ("evidence of another type", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["mark"] = json!(3)), "A look about it could not be read, so it still waits."),
-            ("evidence without a mark", Box::new(|h: &mut Json| { h["agent_cases"]["high_today"]["group_looks"][0].as_object_mut().unwrap().remove("mark"); }), "A look about it could not be read, so it still waits."),
-            ("a look without a mark", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["look"]["mark"] = Json::Null), "A look about it could not be read, so it still waits."),
-            ("a mark that is not one", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["mark"] = json!("m 3")), "A look about it could not be read, so it still waits."),
-            ("an unreadable record", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["unreadable"] = json!(1)), "A record about it could not be read, so it still waits."),
-            ("counts that disagree", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["looks"] = json!(0)), "do not agree with their count"),
-            ("a group row of the wrong shape", Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["groups"][1] = json!(["host-b", 7])), "A look about it could not be read, so it still waits."),
-            ("cut by the record's shortening", Box::new(|h: &mut Json| { h["agent_cases"]["high_today"].as_object_mut().unwrap().remove("group_looks"); h["health_shortened"] = json!({"row_looks_cut": true}); }), "left out of the health record to keep it small"),
+            (
+                "a key of another group",
+                Box::new(|h: &mut Json| {
+                    h["agent_cases"]["high_today"]["group_looks"][0]["rule"] = json!("new_listener")
+                }),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a list shorter than the groups",
+                Box::new(|h: &mut Json| {
+                    h["agent_cases"]["high_today"]["group_looks"].as_array_mut().unwrap().pop();
+                }),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "evidence of another type",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["mark"] = json!(3)),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "evidence without a mark",
+                Box::new(|h: &mut Json| {
+                    h["agent_cases"]["high_today"]["group_looks"][0].as_object_mut().unwrap().remove("mark");
+                }),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a look without a mark",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["look"]["mark"] = Json::Null),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "a mark that is not one",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["mark"] = json!("m 3")),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "an unreadable record",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["unreadable"] = json!(1)),
+                "A record about it could not be read, so it still waits.",
+            ),
+            (
+                "counts that disagree",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["group_looks"][0]["looks"] = json!(0)),
+                "do not agree with their count",
+            ),
+            (
+                "a group row of the wrong shape",
+                Box::new(|h: &mut Json| h["agent_cases"]["high_today"]["groups"][1] = json!(["host-b", 7])),
+                "A look about it could not be read, so it still waits.",
+            ),
+            (
+                "cut by the record's shortening",
+                Box::new(|h: &mut Json| {
+                    h["agent_cases"]["high_today"].as_object_mut().unwrap().remove("group_looks");
+                    h["health_shortened"] = json!({"row_looks_cut": true});
+                }),
+                "left out of the health record to keep it small",
+            ),
         ];
         for (what, change, words) in cases {
             let mut h = groups_record();
             change(&mut h);
             let d = day(h);
             let needs = d.needs();
-            let row = needs.items.iter().find(|n| n.machine == "host-a").unwrap_or_else(|| panic!("{what}: host-a must wait"));
+            let row = needs
+                .items
+                .iter()
+                .find(|n| n.machine == "host-a")
+                .unwrap_or_else(|| panic!("{what}: host-a must wait"));
             assert!(row.why.contains(words), "{what}: {}", row.why);
             assert!(needs.looked_at.is_empty(), "{what}");
         }
@@ -4496,7 +6641,10 @@ mod tests {
         assert_eq!(needs.items.iter().filter(|n| n.code == "high_today").count(), 2);
         assert!(needs.looked_at.is_empty());
         let (_, page) = pages(&d);
-        assert!(!page.contains("coordinator") && page.contains("an answer about them cannot be recorded here yet"), "{page}");
+        assert!(
+            !page.contains("coordinator") && page.contains("an answer about them cannot be recorded here yet"),
+            "{page}"
+        );
         // Dropped looks are told.
         let mut h = groups_record();
         h["agent_cases"]["row_looks"]["forgotten"] = json!(4);
@@ -4517,15 +6665,26 @@ mod tests {
 
     #[test]
     fn a_change_the_coordinator_cleared_leaves_the_unmatched_row_and_the_rest_still_waits() {
-        let row = |n: &NeedList| n.items.iter().find(|i| i.code == "announcement_mismatch").map(|i| (i.what.clone(), i.why.clone(), i.detail.as_ref().map(|d| d.text.clone())));
+        let row = |n: &NeedList| {
+            n.items
+                .iter()
+                .find(|i| i.code == "announcement_mismatch")
+                .map(|i| (i.what.clone(), i.why.clone(), i.detail.as_ref().map(|d| d.text.clone())))
+        };
         // One of two cleared.
         let d = day(changes_record(2, [clearing(501), None]));
         let needs = d.needs();
         let (what, _, detail) = row(&needs).expect("the other change waits");
         assert_eq!(what, "1 change did not match an announcement, and nothing explains it");
-        assert!(detail.as_deref().is_some_and(|t| t.starts_with("host-b: path not available") && !t.contains("a.conf")), "{detail:?}");
+        assert!(
+            detail.as_deref().is_some_and(|t| t.starts_with("host-b: path not available") && !t.contains("a.conf")),
+            "{detail:?}"
+        );
         let looked = needs.looked_at.iter().find(|r| !r.case).unwrap();
-        assert_eq!((looked.what.as_str(), looked.machine.as_str()), ("A change that did not match an announcement", "host-a"));
+        assert_eq!(
+            (looked.what.as_str(), looked.machine.as_str()),
+            ("A change that did not match an announcement", "host-a")
+        );
         assert!(looked.said.ends_with("It covered this change (record 501)."), "{}", looked.said);
         assert_eq!(looked.watched.as_ref().map(|w| w.text.as_str()), Some("/etc/app/a.conf"));
         // Both cleared: no row waits.
@@ -4538,15 +6697,23 @@ mod tests {
         assert_eq!(what, "1 change did not match an announcement, and nothing explains it");
         assert!(why.contains("Whether someone has looked at the changes not listed is not known here."), "{why}");
         // A note on a listed change is said by its place in the list, its words fenced.
-        let needs = day(changes_record(2, [None, Some(row_look("right", None, 502, 99_999, Some(ROW_REASON)))])).needs();
+        let needs =
+            day(changes_record(2, [None, Some(row_look("right", None, 502, 99_999, Some(ROW_REASON)))])).needs();
         let (_, why, _) = row(&needs).unwrap();
-        assert!(why.contains("Change 2 of the list: The coordinator's look, ") && why.contains(": this was right."), "{why}");
+        assert!(
+            why.contains("Change 2 of the list: The coordinator's look, ") && why.contains(": this was right."),
+            "{why}"
+        );
         let item = needs.items.iter().find(|i| i.code == "announcement_mismatch").unwrap();
-        assert_eq!(item.detail.as_ref().map(|d| (d.from, d.text.as_str())), Some((crate::views::needs_you::FROM_COORDINATOR, ROW_REASON)));
+        assert_eq!(
+            item.detail.as_ref().map(|d| (d.from, d.text.as_str())),
+            Some((crate::views::needs_you::FROM_COORDINATOR, ROW_REASON))
+        );
         // Two changes of one file are two rows (Z2): one look clears one; the other says no look
         // is about it; each change is told by its own record.
         let mut h = changes_record(2, [clearing(501), None]);
-        h["agent_cases"]["announcements"]["unresolved_list"][1] = json!(["host-a", "/etc/app/a.conf", "other_content", 60]);
+        h["agent_cases"]["announcements"]["unresolved_list"][1] =
+            json!(["host-a", "/etc/app/a.conf", "other_content", 60]);
         h["agent_cases"]["announcements"]["unresolved_looks"][1]["machine"] = json!("host-a");
         h["agent_cases"]["announcements"]["unresolved_looks"][1]["path"] = json!("/etc/app/a.conf");
         let needs = day(h).needs();
@@ -4588,40 +6755,69 @@ mod tests {
         let needs = d.needs();
         assert_eq!((needs.may_wait(), needs.items.iter().filter(|n| n.code == "high_cases").count()), (0, 0));
         let looked = needs.looked_at.iter().find(|r| !r.case).unwrap();
-        assert!(looked.what.starts_with("2 high or critical cases nothing would close, yesterday (") && looked.said.contains("No reason was given. It covered the 2 counted that day."), "{} / {}", looked.what, looked.said);
+        assert!(
+            looked.what.starts_with("2 high or critical cases nothing would close, yesterday (")
+                && looked.said.contains("No reason was given. It covered the 2 counted that day."),
+            "{} / {}",
+            looked.what,
+            looked.said
+        );
         assert!(pages(&d).1.contains("Nothing waits for you."));
         // Taken in on the day itself; a count it did not cover; evidence of another day or count.
         for (what, looks, words) in [
             ("the same day", rl(2, 2, day_number), "It was taken in before the day was over, so it still waits."),
             ("a lower count", rl(2, 1, day_number + 1), "It has changed since that look, so it waits again."),
             ("a higher count", rl(2, 3, day_number + 1), "It has changed since that look, so it waits again."),
-            ("the brief written again with other members at the same count",
+            (
+                "the brief written again with other members at the same count",
                 json!({"day_number": day_number, "high_cases": {"mark": "m2-rewritten", "look": row_look("wrong", Some("did_not_need_me"), 2, day_number + 1, None), "looks": 1, "unreadable": 0}}),
-                "It has changed since that look, so it waits again."),
-            ("evidence of another day", json!({"day_number": day_number - 1, "high_cases": evidence(json!({}), 2, clearing(2))}), "A look about it could not be read, so it still waits."),
+                "It has changed since that look, so it waits again.",
+            ),
+            (
+                "evidence of another day",
+                json!({"day_number": day_number - 1, "high_cases": evidence(json!({}), 2, clearing(2))}),
+                "A look about it could not be read, so it still waits.",
+            ),
         ] {
             let (h, b) = brief_with(2, Some(looks));
             let needs = day_with(h, b).needs();
-            let row = needs.items.iter().find(|n| n.code == "high_cases").unwrap_or_else(|| panic!("{what}: the row stays"));
+            let row =
+                needs.items.iter().find(|n| n.code == "high_cases").unwrap_or_else(|| panic!("{what}: the row stays"));
             assert!(row.why.contains(words), "{what}: {}", row.why);
             assert_eq!(needs.may_wait(), 1, "{what}");
             // The headline does not deny the look shown on the row (Z7).
             let (h, b) = brief_with(2, Some(rl(2, 2, day_number)));
             let page = pages(&day_with(h, b)).1;
-            assert!(page.contains("Yesterday's high cases may still wait: a look is recorded, but it did not clear them."), "{page}");
+            assert!(
+                page.contains("Yesterday's high cases may still wait: a look is recorded, but it did not clear them."),
+                "{page}"
+            );
             assert!(!page.contains("nothing here records that someone has looked"), "{page}");
         }
         // A note (right) on the row: the same headline.
-        let (h, b) = brief_with(2, Some(json!({"day_number": day_number, "high_cases": evidence(json!({}), 2, Some(row_look("right", None, 2, day_number + 1, None)))})));
+        let (h, b) = brief_with(
+            2,
+            Some(
+                json!({"day_number": day_number, "high_cases": evidence(json!({}), 2, Some(row_look("right", None, 2, day_number + 1, None)))}),
+            ),
+        );
         let page = pages(&day_with(h, b)).1;
-        assert!(page.contains("a look is recorded, but it did not clear them.") && !page.contains("nothing here records"), "{page}");
+        assert!(
+            page.contains("a look is recorded, but it did not clear them.") && !page.contains("nothing here records"),
+            "{page}"
+        );
         // Served, no look: the present words.
         let (h, b) = brief_with(2, Some(json!({"day_number": day_number, "high_cases": evidence(json!({}), 2, None)})));
-        assert!(pages(&day_with(h, b)).1.contains("Yesterday's high cases may still wait: nothing here records that someone has looked."));
+        assert!(
+            pages(&day_with(h, b))
+                .1
+                .contains("Yesterday's high cases may still wait: nothing here records that someone has looked.")
+        );
         // Not served: as before.
         let (h, b) = brief_with(2, None);
         let needs = day_with(h, b).needs();
-        assert!(needs.items.iter().any(|n| n.code == "high_cases" && n.why == "Counted yesterday. It may still wait: nothing here records that someone has looked."));
+        assert!(needs.items.iter().any(|n| n.code == "high_cases"
+            && n.why == "Counted yesterday. It may still wait: nothing here records that someone has looked."));
     }
 
     /// Z12: evidence the manager could not read (`look: null, looks: 0, unreadable: 1`, as it
@@ -4636,15 +6832,26 @@ mod tests {
         let needs = d.needs();
         let row = needs.items.iter().find(|n| n.code == "high_cases").expect("the row waits");
         assert!(row.why.contains("A record about it could not be read, so it still waits."), "{}", row.why);
-        assert!(!row.why.contains("has not recorded a look") && row.why.contains("whether someone has looked could not be read"), "{}", row.why);
+        assert!(
+            !row.why.contains("has not recorded a look")
+                && row.why.contains("whether someone has looked could not be read"),
+            "{}",
+            row.why
+        );
         let page = pages(&d).1;
-        assert!(page.contains("Yesterday's high cases may still wait: whether someone has looked could not be read."), "{page}");
+        assert!(
+            page.contains("Yesterday's high cases may still wait: whether someone has looked could not be read."),
+            "{page}"
+        );
         assert!(!page.contains("a look is recorded"), "{page}");
         // Counts that disagree with no look sent: not read either.
         let served = json!({"day_number": day_number, "high_cases": {"mark": "b0123", "look": null, "looks": 2, "unreadable": 0}});
         let (h, b) = brief_with(2, Some(served));
         let page = pages(&day_with(h, b)).1;
-        assert!(page.contains("whether someone has looked could not be read.") && !page.contains("a look is recorded"), "{page}");
+        assert!(
+            page.contains("whether someone has looked could not be read.") && !page.contains("a look is recorded"),
+            "{page}"
+        );
         // A look sent but not readable (an empty object: not whole) and the row's mark missing beside a
         // look: not read either, never "a look is recorded" (thirteenth reading).
         for served in [
@@ -4653,7 +6860,10 @@ mod tests {
         ] {
             let (h, b) = brief_with(2, Some(served.clone()));
             let page = pages(&day_with(h, b)).1;
-            assert!(page.contains("Yesterday's high cases may still wait: whether someone has looked could not be read."), "{served}: {page}");
+            assert!(
+                page.contains("Yesterday's high cases may still wait: whether someone has looked could not be read."),
+                "{served}: {page}"
+            );
             assert!(!page.contains("a look is recorded"), "{served}: {page}");
         }
     }
@@ -4669,7 +6879,11 @@ mod tests {
         let (health, _) = walk_day(false, true);
         let needs = day_with(health.clone(), brief.clone()).needs();
         let row = needs.items.iter().find(|n| n.code == "announcement_mismatches").unwrap();
-        assert!(row.why.contains("This row counts changes it does not list, so a look cannot be recorded for it yet."), "{}", row.why);
+        assert!(
+            row.why.contains("This row counts changes it does not list, so a look cannot be recorded for it yet."),
+            "{}",
+            row.why
+        );
         // High cases: partial, or listing fewer than it counts: the same; whole: not.
         for (said, refused) in [
             (json!({"count": 2, "partial": true, "listed": [{"id": "a"}, {"id": "b"}]}), true),
@@ -4682,7 +6896,12 @@ mod tests {
             b["row_looks"] = json!({"day_number": day_number, "high_cases": evidence(json!({}), 2, None)});
             let needs = day_with(health.clone(), b).needs();
             let row = needs.items.iter().find(|n| n.code == "high_cases").unwrap();
-            assert_eq!(row.why.contains("This row counts cases it does not list, so a look cannot be recorded for it yet."), refused, "{said}: {}", row.why);
+            assert_eq!(
+                row.why.contains("This row counts cases it does not list, so a look cannot be recorded for it yet."),
+                refused,
+                "{said}: {}",
+                row.why
+            );
         }
         // A manager that serves no row looks: nothing said about recording one.
         let mut b = brief.clone();
@@ -4709,24 +6928,74 @@ mod tests {
         health["agent_cases"]["row_looks"] = json!({"forgotten": 0});
         brief["needs_a_person"]["high_cases"]["count"] = json!(2);
         brief["row_looks"] = json!({"day_number": day_number, "high_cases": evidence(json!({}), 2, clearing(2))});
-        let says = |h: &Json, b: &Json| { let d = day_with(h.clone(), b.clone()); let (t, n) = pages(&d); complete.iter().filter(|m| { let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap(); if *page == 'T' { t.contains(text) } else { n.contains(text) } }).count() };
+        let says = |h: &Json, b: &Json| {
+            let d = day_with(h.clone(), b.clone());
+            let (t, n) = pages(&d);
+            complete
+                .iter()
+                .filter(|m| {
+                    let (_, page, text) = MARKS.iter().find(|x| x.0 == **m).unwrap();
+                    if *page == 'T' { t.contains(text) } else { n.contains(text) }
+                })
+                .count()
+        };
         assert_eq!(says(&health, &brief), 3, "the positive day with every row cleared");
         // (pattern, change or "*", why it may keep the sentences)
         const ALLOW: [(&str, &str, &str); 15] = [
-            ("*.look.count", "*", "the count a look kept is words only (Z4): absent or of another type, \"It covered the row as it was then.\""),
-            ("agent_cases.announcements.unresolved_looks[*].record", "remove", "absent is a row that is not a change: words only, \"It covered this change.\""),
-            ("agent_cases.high_today.group_looks[*].look.taken_day", "*", "the day a look was taken in decides only for a day's row of the brief; a group's look does not rest on it"),
-            ("agent_cases.announcements.unresolved_looks[*].look.taken_day", "*", "the day a look was taken in decides only for a day's row of the brief; a change's look does not rest on it"),
-            ("*.look.reason", "*", "the coordinator's words judge nothing: absent, null, another type or any text, the row is still looked at (\"No reason was given.\" when not text)"),
+            (
+                "*.look.count",
+                "*",
+                "the count a look kept is words only (Z4): absent or of another type, \"It covered the row as it was then.\"",
+            ),
+            (
+                "agent_cases.announcements.unresolved_looks[*].record",
+                "remove",
+                "absent is a row that is not a change: words only, \"It covered this change.\"",
+            ),
+            (
+                "agent_cases.high_today.group_looks[*].look.taken_day",
+                "*",
+                "the day a look was taken in decides only for a day's row of the brief; a group's look does not rest on it",
+            ),
+            (
+                "agent_cases.announcements.unresolved_looks[*].look.taken_day",
+                "*",
+                "the day a look was taken in decides only for a day's row of the brief; a change's look does not rest on it",
+            ),
+            (
+                "*.look.reason",
+                "*",
+                "the coordinator's words judge nothing: absent, null, another type or any text, the row is still looked at (\"No reason was given.\" when not text)",
+            ),
             ("agent_cases.row_looks.forgotten", "*", "a count of dropped looks is a sentence, never a gap (V7, R9)"),
-            ("agent_cases.high_today.groups[*][2]", "type", "a group's count of another type makes the list malformed: the row waits and the list is incomplete; this allow is never used"),
+            (
+                "agent_cases.high_today.groups[*][2]",
+                "type",
+                "a group's count of another type makes the list malformed: the row waits and the list is incomplete; this allow is never used",
+            ),
             ("agent_cases.high_today.more_groups", "remove", "absent while more is 0 leaves no group unlisted"),
-            ("agent_cases.announcements.unresolved_list[*][2]", "*", "the reason code of a change only chooses its words"),
-            ("agent_cases.announcements.unresolved_list[*][3]", "null", "seconds since the change may be null: shown as not known"),
+            (
+                "agent_cases.announcements.unresolved_list[*][2]",
+                "*",
+                "the reason code of a change only chooses its words",
+            ),
+            (
+                "agent_cases.announcements.unresolved_list[*][3]",
+                "null",
+                "seconds since the change may be null: shown as not known",
+            ),
             ("agent_cases.announcements.live", "*", "the number of announcements open judges nothing here"),
             ("agent_cases.announcements.announced", "*", "the number of changes that matched judges nothing here"),
-            ("agent_cases.announcements.mismatch", "*", "the older manager's total, read only when `unresolved` is not"),
-            ("agent_cases.announcements.not_comparable", "*", "not a count: no sentence about changes that could not be compared"),
+            (
+                "agent_cases.announcements.mismatch",
+                "*",
+                "the older manager's total, read only when `unresolved` is not",
+            ),
+            (
+                "agent_cases.announcements.not_comparable",
+                "*",
+                "not a count: no sentence about changes that could not be compared",
+            ),
             ("agent_cases.announcements.removals_completed", "*", "not a count: no sentence about completed removals"),
         ];
         let mut failures = Vec::new();
@@ -4734,14 +7003,24 @@ mod tests {
         let mut walk = |root: &Json, prefix: &str, in_brief: bool| {
             let mut all = Vec::new();
             nodes(root, String::new(), &mut all);
-            for (path, _) in all.iter().filter(|(p, _)| if in_brief { p.starts_with("row_looks") || p.starts_with("needs_a_person.high_cases") } else { p.starts_with("agent_cases.high_today") || p.starts_with("agent_cases.announcements") || p.starts_with("agent_cases.row_looks") }) {
+            for (path, _) in all.iter().filter(|(p, _)| {
+                if in_brief {
+                    p.starts_with("row_looks") || p.starts_with("needs_a_person.high_cases")
+                } else {
+                    p.starts_with("agent_cases.high_today")
+                        || p.starts_with("agent_cases.announcements")
+                        || p.starts_with("agent_cases.row_looks")
+                }
+            }) {
                 for change in ["remove", "null", "type", "word"] {
                     let Some(changed_root) = changed(root, path, change) else { continue };
                     tried += 1;
                     let (h, b) = if in_brief { (health.clone(), changed_root) } else { (changed_root, brief.clone()) };
                     let full = format!("{prefix}{path}");
                     let pat = pattern(&full);
-                    let allowed = ALLOW.iter().any(|(p, c, _)| (*c == "*" || *c == change) && (*p == pat || (p.starts_with("*.") && pat.ends_with(&p[1..]))));
+                    let allowed = ALLOW.iter().any(|(p, c, _)| {
+                        (*c == "*" || *c == change) && (*p == pat || (p.starts_with("*.") && pat.ends_with(&p[1..])))
+                    });
                     if says(&h, &b) > 0 && !allowed {
                         failures.push(format!("{full} {change}: a sentence of completeness stays"));
                     }
@@ -4763,12 +7042,73 @@ mod tests {
 
     #[test]
     fn partly_failing_alone_is_needs_a_look_not_a_problem() {
-        let d = day(record(vec![sensor(1, 20, json!({"failing_count": 1, "failing_sources": [["journal", "unreadable"]]})), sensor(2, 20, json!({}))]));
+        let d = day(record(vec![
+            sensor(1, 20, json!({"failing_count": 1, "failing_sources": [["journal", "unreadable"]]})),
+            sensor(2, 20, json!({})),
+        ]));
         let lines = d.lines(&d.needs());
         let alive = line(&lines, "alive");
-        assert_eq!((alive.tone, alive.word.as_str(), alive.figure.value.as_str()), (Tone::Warn, "Needs a look", "2 of 2"));
+        assert_eq!(
+            (alive.tone, alive.word.as_str(), alive.figure.value.as_str()),
+            (Tone::Warn, "Needs a look", "2 of 2")
+        );
         assert_eq!(alive.sentence, "1 sensor partly failing.");
         // A known failing source beside it: never "Nothing wrong" (C).
-        assert_eq!((line(&lines, "wrong").word.as_str(), line(&lines, "wrong").sentence.as_str()), ("Needs a look", "1 sensor source failing."));
+        assert_eq!(
+            (line(&lines, "wrong").word.as_str(), line(&lines, "wrong").sentence.as_str()),
+            ("Needs a look", "1 sensor source failing.")
+        );
+    }
+
+    #[test]
+    fn fleet_inputs_summarizes_multi_host_netsensors_and_offline_ip_intel() {
+        let health = json!({
+            "generated_at": NOW - 5.0,
+            "feeds": {
+                "flow": {"state": "following", "last_error": null, "stale_after_seconds": 300, "stale": false},
+                "netsensor": {"state": "following", "last_error": null, "stale_after_seconds": 300, "stale": false},
+                "netsensor:019": {"state": "following", "last_error": null, "stale_after_seconds": 300, "stale": false},
+                "unifi": {"state": "following", "last_error": null, "stale_after_seconds": 300, "stale": false}
+            },
+            "freshness": {
+                "inputs": {
+                    "flow": "fresh",
+                    "netsensor": "fresh",
+                    "netsensor:019": "fresh",
+                    "unifi": "fresh"
+                }
+            },
+            "intel": {
+                "feeds": {
+                    "ip-list": {"state": "fresh", "entries": 42},
+                    "ip-list-2": {"state": "fresh", "entries": 18}
+                },
+                "refused": {},
+                "ip_matches_total": 3,
+                "authority": "none"
+            }
+        });
+        let ov = Overview::from_health(&health, NOW);
+        let fleet = fleet_inputs(&LiveReading::Available(ov), None);
+        let ns = fleet.rows.iter().find(|r| r.title == "Netsensors").expect("multi netsensor row");
+        assert_eq!((ns.tone, ns.word.as_str()), (Tone::Ok, "2 reading"));
+        let feeds_row = fleet.rows.iter().find(|r| r.title == "Feeds").expect("feeds row");
+        assert_eq!((feeds_row.tone, feeds_row.word.as_str()), (Tone::Ok, "1 reading"));
+        let intel = fleet.rows.iter().find(|r| r.title == "Offline threat intel").expect("intel row");
+        assert_eq!((intel.tone, intel.word.as_str()), (Tone::Ok, "2 IP lists"));
+        assert!(intel.context.contains("3 cumulative bidirectional matches since start"));
+
+        // A blind secondary netsensor and a stale/expired IP list MUST both warn/alert!
+        let mut degraded = health.clone();
+        degraded["feeds"]["netsensor:019"]["sensor_status"] = json!({"state": "blind", "age_seconds": 15});
+        degraded["intel"]["feeds"]["ip-list-2"]["state"] = json!("expired");
+        let ov2 = Overview::from_health(&degraded, NOW);
+        let fleet2 = fleet_inputs(&LiveReading::Available(ov2), None);
+        let ns2 = fleet2.rows.iter().find(|r| r.title == "Netsensors").expect("degraded netsensor row");
+        assert_eq!(ns2.tone, Tone::Bad);
+        assert!(ns2.context.contains("netsensor:019 (blind)"), "{}", ns2.context);
+        let intel2 = fleet2.rows.iter().find(|r| r.title == "Offline threat intel").expect("degraded intel row");
+        assert_eq!(intel2.tone, Tone::Warn);
+        assert!(intel2.word.contains("expired"), "{}", intel2.word);
     }
 }

@@ -103,6 +103,9 @@ pub struct Config {
     /// Owner-private case custody audit report ([`crate::custody_audit`]). `None`: no page reads or
     /// draws it.
     pub case_custody_audit_input: Option<PathBuf>,
+    /// Owner-private signed update status snapshot ([`crate::update_status`]). `None`: no page
+    /// reads or draws it.
+    pub update_status_input: Option<PathBuf>,
     /// Add the incident timeline to case pages ([`crate::case_sections`]). `false`: every case
     /// page is as before.
     pub incident_timeline: bool,
@@ -142,6 +145,7 @@ impl Default for Config {
             backup_posture_input: None,
             posture_pack_input: None,
             case_custody_audit_input: None,
+            update_status_input: None,
             incident_timeline: false,
             retrospective_report: None,
         }

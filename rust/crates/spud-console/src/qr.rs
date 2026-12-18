@@ -338,6 +338,38 @@ pub fn terminal(text: &str, colour: bool) -> Option<String> {
     Some(out)
 }
 
+/// Render `text` as a zero-JS, CSP-safe inline `<svg class="qr-code">` with a standard 4-module
+/// light quiet zone around the dark modules. Returns `None` if `text` is empty or longer than
+/// [`MAX_BYTES`]. Never put a bearer token or session secret into a QR rendered on a web page.
+pub fn svg_markup(text: &str, label: &str) -> Option<maud::Markup> {
+    use std::fmt::Write as _;
+    let matrix = encode(text)?;
+    let side = matrix.size + QUIET * 2;
+    let mut path = String::with_capacity(matrix.size * matrix.size * 6);
+    for y in 0..matrix.size {
+        let mut x = 0usize;
+        while x < matrix.size {
+            if !matrix.at(x, y) {
+                x += 1;
+                continue;
+            }
+            let start = x;
+            while x < matrix.size && matrix.at(x, y) {
+                x += 1;
+            }
+            let run = x - start;
+            let _ = write!(path, "M{} {}h{run}v1h-{run}z", start + QUIET, y + QUIET);
+        }
+    }
+    let view_box = format!("0 0 {side} {side}");
+    Some(maud::html! {
+        svg.qr-code viewBox=(view_box) width="192" height="192" role="img" aria-label=(label) {
+            rect width=(side) height=(side) fill="#ffffff" {}
+            path d=(path) fill="#000000" {}
+        }
+    })
+}
+
 #[cfg(test)]
 #[path = "qr_tests.rs"]
 pub(crate) mod tests;

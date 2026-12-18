@@ -1,0 +1,13 @@
+# Opt-in daily read-only check for signed SpudGuard releases.
+# Not enabled by default. Enable with: systemctl enable --now spudguard-update-check.timer
+[Unit]
+Description=Check daily for signed SpudGuard releases (opt-in, read-only)
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1800
+Persistent=true
+Unit=spudguard-update-check.service
+
+[Install]
+WantedBy=timers.target

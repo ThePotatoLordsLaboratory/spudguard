@@ -40,6 +40,7 @@ pub(super) fn refuse_error(app: &App, e: ConsoleError) -> Box<Response> {
         "admin_locked_out" => refuse(app, AdminRefusal::LockedOut),
         "admin_unlock_refused" => refuse(app, AdminRefusal::Wrong),
         "admin_unlock_required" => refuse(app, AdminRefusal::Locked),
+        "admin_hardware_key_required" => refuse(app, AdminRefusal::HardwareKeyRequired),
         "admin_file_unreadable" | "admin_file_invalid" => refuse(app, AdminRefusal::Files),
         "model_key_not_saved" | "model_key_unreadable" | "model_key_mismatch" => refuse(app, AdminRefusal::Key),
         "invalid_model_key" => refuse(app, AdminRefusal::BadModel),
@@ -99,7 +100,11 @@ fn home_of(app: &App, form: &[(String, String)]) -> Outcome<Home> {
 
 pub(super) fn post_unlock(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
     settle((|| {
-        let s = session(app, form, &["method", "key", "code", "signature", "back"])?;
+        let s = session(
+            app,
+            form,
+            &["method", "key", "code", "signature", "credential_id", "authenticator_data", "client_data_json", "back"],
+        )?;
         let home = home_of(app, form)?;
         let desk = desk(app, si)?;
         let given = |k: &str| field(form, k).unwrap_or("");
@@ -115,11 +120,111 @@ pub(super) fn post_unlock(app: &App, si: &SignInApp, form: &[(String, String)]) 
             "admin_key" => Attempt::Key(given("key")),
             "totp" => Attempt::Code(given("code")),
             "ssh" => Attempt::Signature(given("signature")),
+            "webauthn" => Attempt::WebAuthn {
+                credential_id: given("credential_id"),
+                authenticator_data: given("authenticator_data"),
+                client_data_json: given("client_data_json"),
+                signature: given("signature"),
+            },
             _ => return Err(not_asked(app, Refusal::BadForm)),
         };
-        admin::unlock(&mut store, &desk.settings, s, &attempt).map_err(|e| refuse_error(app, e))?;
+        admin::unlock(&mut store, &desk.settings, s, &attempt).map_err(|e| refuse_error_at(app, e, home))?;
         sweep_keys(app, si, desk);
         Ok(see_other(home.admin_anchor(), None))
+    })())
+}
+
+/// Refusal variant preserving the page (`settings` vs `models`) that initiated the unlock attempt.
+fn refuse_error_at(app: &App, e: ConsoleError, home: Home) -> Box<Response> {
+    if home == Home::Models && matches!(e.code(), "admin_locked_out" | "admin_unlock_refused" | "admin_unlock_required")
+    {
+        let refusal = match e.code() {
+            "admin_locked_out" => AdminRefusal::LockedOut,
+            "admin_unlock_refused" => AdminRefusal::Wrong,
+            _ => AdminRefusal::Locked,
+        };
+        let body = maud::html! {
+            (crate::views::admin::refusal(refusal))
+            p.fine { a href=(home.admin_anchor()) { "Return to AI & Models admin access" } }
+        };
+        let html = phone_shell(app, "Not done", None, "models", true, body);
+        let mut res = html_status(refusal.status(), html);
+        if refusal == AdminRefusal::LockedOut {
+            res.headers_mut()
+                .insert(axum::http::header::RETRY_AFTER, HeaderValue::from(admin::LOCKOUT_SECONDS.unsigned_abs()));
+        }
+        return Box::new(res);
+    }
+    refuse_error(app, e)
+}
+
+/// Extract the bare hostname/IP (without scheme, path, or `:port`) for WebAuthn RP ID.
+fn strip_host_port(raw: &str) -> String {
+    let trimmed =
+        raw.trim().trim_start_matches("https://").trim_start_matches("http://").split('/').next().unwrap_or("");
+    let host = if let Some(rest) = trimmed.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        trimmed.split(':').next().unwrap_or("")
+    };
+    host.to_ascii_lowercase()
+}
+
+/// Derive the WebAuthn RP ID from `public_host` (stripping optional `:port`) or fallback to the
+/// console's bound host when `admin_passkeys_file` does not exist yet (first-time enrollment).
+fn bootstrap_rp_id(app: &App, si: &SignInApp) -> String {
+    if let Some(pub_host) = si.settings.public_host.as_deref() {
+        let host = strip_host_port(pub_host);
+        if !host.is_empty() {
+            return host;
+        }
+    }
+    strip_host_port(app.host.as_str())
+}
+
+/// Render the isolated `/settings/passkey` WebAuthn ceremony page with a fresh single-use challenge
+/// and dedicated `PASSKEY_CSP` + `PASSKEY_PERMISSIONS_POLICY` headers.
+/// When `admin_passkeys_file` is configured and genuinely absent (`NotFound`), renders in
+/// registration-only mode so the operator can enroll their very first key without a 503 deadlock.
+/// Existing files that are malformed, unreadable, or unsafe still fail closed with 503.
+pub(super) fn passkey_ceremony_response(app: &App, back: Option<&str>) -> Response {
+    settle((|| {
+        let Access::Session(s) = &app.access else { return Err(not_asked(app, Refusal::SignedOut)) };
+        if !s.may_answer((app.api.clock)()) {
+            return Err(not_asked(app, Refusal::Stale));
+        }
+        let Some(si) = app.sign_in.as_ref() else { return Err(not_asked(app, Refusal::NotSetUp)) };
+        let desk = desk(app, si)?;
+        let Some(passkeys_path) = desk.settings.passkeys_file.as_deref() else {
+            return Err(not_asked(app, Refusal::NotSetUp));
+        };
+        let (rp_id, challenge, cred_csv, labels_owned) = match std::fs::symlink_metadata(passkeys_path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // First-time registration mode: no key pinned yet, no unlock challenge minted.
+                (bootstrap_rp_id(app, si), String::new(), String::new(), Vec::new())
+            }
+            _ => {
+                let cfg = crate::webauthn::PasskeyConfig::load(passkeys_path)
+                    .map_err(|code| refuse_error(app, ConsoleError::new(503, code)))?;
+                let mut store = store(app, si)?;
+                let challenge =
+                    admin::new_webauthn_challenge(&mut store, &desk.settings, s).map_err(|e| refuse_error(app, e))?;
+                let labels: Vec<(String, String)> =
+                    cfg.credentials.iter().map(|c| (c.label.clone(), c.kind.as_str().to_owned())).collect();
+                let cred_csv = cfg.credential_ids_csv();
+                (cfg.rp_id, challenge, cred_csv, labels)
+            }
+        };
+        let labels: Vec<(&str, &str)> = labels_owned.iter().map(|(l, k)| (l.as_str(), k.as_str())).collect();
+        let body =
+            crate::views::admin::passkey_ceremony_page(s.csrf.as_str(), &rp_id, &challenge, &cred_csv, back, &labels);
+        let html = phone_shell(app, "Passkey unlock", None, "settings", true, body);
+        let mut res = Html(html).into_response();
+        res.extensions_mut().insert(ExportHeaders(vec![
+            ("content-security-policy", crate::webauthn::PASSKEY_CSP.to_owned()),
+            ("permissions-policy", crate::webauthn::PASSKEY_PERMISSIONS_POLICY.to_owned()),
+        ]));
+        Ok(res)
     })())
 }
 
@@ -144,7 +249,20 @@ pub(super) fn post_lock(app: &App, si: &SignInApp, form: &[(String, String)]) ->
     })())
 }
 
-const MODEL_KEYS: [&str; 12] = ["request_id", "slot", "kind", "old", "profile", "endpoint", "model", "api_key", "plain_http", "allow_external", "back", "oauth_provider"];
+const MODEL_KEYS: [&str; 12] = [
+    "request_id",
+    "slot",
+    "kind",
+    "old",
+    "profile",
+    "endpoint",
+    "model",
+    "api_key",
+    "plain_http",
+    "allow_external",
+    "back",
+    "oauth_provider",
+];
 
 /// A custom model as a form gave it.
 struct Given<'a> {
@@ -164,7 +282,12 @@ fn may_carry_key(endpoint: &str) -> bool {
     }
     let Some(host) = endpoint.strip_prefix("http://").and_then(|rest| rest.split('/').next()) else { return false };
     let bracketed = || host.strip_prefix('[')?.strip_suffix(']')?.parse::<Ipv6Addr>().ok();
-    let ip = host.parse::<SocketAddr>().map(|a| a.ip()).ok().or_else(|| host.parse::<Ipv4Addr>().ok().map(IpAddr::V4)).or_else(|| bracketed().map(IpAddr::V6));
+    let ip = host
+        .parse::<SocketAddr>()
+        .map(|a| a.ip())
+        .ok()
+        .or_else(|| host.parse::<Ipv4Addr>().ok().map(IpAddr::V4))
+        .or_else(|| bracketed().map(IpAddr::V6));
     ip.is_some_and(|ip| ip.is_loopback())
 }
 
@@ -185,7 +308,12 @@ fn given<'a>(app: &App, desk: &AdminDesk, control: &ModelControl, form: &'a [(St
         return Err(refuse(app, AdminRefusal::NotTaken));
     }
     let keyed = match g.key {
-        Some(k) => admin::is_model_key(k) && control.takes.model_keys && desk.settings.model_keys_dir.is_some() && may_carry_key(g.endpoint),
+        Some(k) => {
+            admin::is_model_key(k)
+                && control.takes.model_keys
+                && desk.settings.model_keys_dir.is_some()
+                && may_carry_key(g.endpoint)
+        }
         None => true,
     };
     if !keyed || !crate::model_control::is_endpoint_shape(g.endpoint) || !crate::model_control::is_model_name(g.model) {
@@ -220,7 +348,8 @@ fn sweep_keys(app: &App, si: &SignInApp, desk: &AdminDesk) {
         .filter(|s| s.available)
         .filter_map(|s| {
             let newest = asked.iter().find(|a| a.setting == s.slot.selection()).map(|a| a.seq);
-            let decided = newest == s.last.as_ref().map(|l| l.seq) && s.last.as_ref().is_none_or(|l| l.outcome != "checking");
+            let decided =
+                newest == s.last.as_ref().map(|l| l.seq) && s.last.as_ref().is_none_or(|l| l.outcome != "checking");
             let used = match Selection::parse(&s.selection).filter(|_| decided)? {
                 Selection::Custom(c) => c.key_sha256.into_iter().collect(),
                 _ => Vec::new(),
@@ -237,7 +366,10 @@ fn sweep_keys(app: &App, si: &SignInApp, desk: &AdminDesk) {
 
 fn slot_of<'a>(app: &App, control: &'a ModelControl, form: &[(String, String)]) -> Outcome<&'a SlotNow> {
     let slot = field(form, "slot").and_then(Slot::from_id).ok_or_else(|| not_asked(app, Refusal::BadForm))?;
-    control.slot(slot).filter(|s| s.available && control.takes.model_changes).ok_or_else(|| refuse(app, AdminRefusal::NotTaken))
+    control
+        .slot(slot)
+        .filter(|s| s.available && control.takes.model_changes)
+        .ok_or_else(|| refuse(app, AdminRefusal::NotTaken))
 }
 
 pub(super) fn post_test(app: &App, si: &SignInApp, form: &[(String, String)]) -> Response {
@@ -255,19 +387,35 @@ pub(super) fn post_test(app: &App, si: &SignInApp, form: &[(String, String)]) ->
         let kept = Selection::parse(&slot.selection).and_then(|current| kept_key_sha(&current, g.endpoint));
         let key = match (g.key, kept, &desk.settings.model_keys_dir) {
             (Some(k), _, _) => Some(zeroize::Zeroizing::new(k.to_owned())),
-            (None, Some(sha), Some(dir)) => Some(admin::read_model_key(dir, slot.slot, &sha).map_err(|e| refuse_error(app, e))?),
+            (None, Some(sha), Some(dir)) => {
+                Some(admin::read_model_key(dir, slot.slot, &sha).map_err(|e| refuse_error(app, e))?)
+            }
             _ => None,
         };
         {
             let mut store = store(app, si)?;
-            admin::authorize(&mut store, s, "admin_model_test", vec![("slot", spud_proto::Value::from(slot.slot.id()))]).map_err(|e| refuse_error(app, e))?;
+            admin::authorize(
+                &mut store,
+                s,
+                "admin_model_test",
+                vec![("slot", spud_proto::Value::from(slot.slot.id()))],
+            )
+            .map_err(|e| refuse_error(app, e))?;
         }
         // The store is not held open while the model is tried.
-        let test = ModelTest { endpoint: g.endpoint.to_owned(), model: g.model.to_owned(), key, plain_http: g.plain_http, allow_external: g.allow_external };
+        let test = ModelTest {
+            endpoint: g.endpoint.to_owned(),
+            model: g.model.to_owned(),
+            key,
+            plain_http: g.plain_http,
+            allow_external: g.allow_external,
+        };
         let found = tester(&test);
         // Only codes and a model's name, whatever answered.
         let served_model = found.served_model.filter(|m| crate::model_control::is_model_name(m));
-        let error_code = found.error_code.map(|c| if crate::answers::is_about_code(&c) { c } else { "inference_transport_failed".to_owned() });
+        let error_code = found
+            .error_code
+            .map(|c| if crate::answers::is_about_code(&c) { c } else { "inference_transport_failed".to_owned() });
         let receipt = Receipt {
             slot: slot.slot,
             endpoint: test.endpoint,
@@ -295,7 +443,9 @@ pub(super) fn post_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -
         let control = control(app)?;
         let slot = slot_of(app, &control, form)?;
         let back = || see_other(&home.slot_anchor(slot.slot), None);
-        let (Some(request_id), Some(inbox_path)) = (field(form, "request_id").filter(|r| crate::validate::is_request_id(r)), &si.settings.change_inbox) else {
+        let (Some(request_id), Some(inbox_path)) =
+            (field(form, "request_id").filter(|r| crate::validate::is_request_id(r)), &si.settings.change_inbox)
+        else {
             return Err(not_asked(app, Refusal::BadForm));
         };
         let mut inbox = ChangeInbox::open(inbox_path).map_err(|_| not_asked(app, Refusal::Unavailable))?;
@@ -327,7 +477,8 @@ pub(super) fn post_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -
                 }
                 let provider = field(form, "oauth_provider").map(str::trim_ascii).unwrap_or("");
                 let model = field(form, "model").map(str::trim_ascii).unwrap_or("");
-                if !crate::model_control::is_oauth_provider_id(provider) || !crate::model_control::is_model_name(model) {
+                if !crate::model_control::is_oauth_provider_id(provider) || !crate::model_control::is_model_name(model)
+                {
                     return Err(refuse(app, AdminRefusal::BadModel));
                 }
                 if seen.is_none() && !control.oauth_providers.iter().any(|p| p.id == provider) {
@@ -387,7 +538,9 @@ pub(super) fn post_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -
         // A key's file is there before the manager can be told of it, beside the one in use. That
         // one is never touched here: the manager may have to go back to it.
         let saved = match (typed, keys) {
-            (Some(key), Some(dir)) => Some((dir, admin::save_model_key(dir, slot.slot, key).map_err(|e| refuse_error(app, e))?)),
+            (Some(key), Some(dir)) => {
+                Some((dir, admin::save_model_key(dir, slot.slot, key).map_err(|e| refuse_error(app, e))?))
+            }
             _ => None,
         };
         if let Err(refused) = record(app, &mut inbox, &change, s, &auth) {
@@ -395,7 +548,9 @@ pub(super) fn post_apply(app: &App, si: &SignInApp, form: &[(String, String)]) -
             // force has it, or another form has asked for it meanwhile.
             let names = |code: &str, sha: &str| matches!(Selection::parse(code), Some(Selection::Custom(c)) if c.key_sha256.as_deref() == Some(sha));
             let asked = crate::changes::newest_asked(inbox_path).unwrap_or_default();
-            let in_use = |sha: &str| names(old_value, sha) || asked.iter().any(|a| a.setting == change.setting && names(&a.new_value, sha));
+            let in_use = |sha: &str| {
+                names(old_value, sha) || asked.iter().any(|a| a.setting == change.setting && names(&a.new_value, sha))
+            };
             if let Some((dir, saved)) = saved
                 && saved.new
                 && !in_use(&saved.sha256)
@@ -447,7 +602,13 @@ pub(super) fn drain(app: &App, si: &SignInApp) {
     }
 }
 
-pub(super) fn record(app: &App, inbox: &mut ChangeInbox, change: &NewChange, s: &SignedIn, auth: &AdminAuth) -> Outcome<()> {
+pub(super) fn record(
+    app: &App,
+    inbox: &mut ChangeInbox,
+    change: &NewChange,
+    s: &SignedIn,
+    auth: &AdminAuth,
+) -> Outcome<()> {
     // Any unlock ended since (a sign-out everywhere from the command line, a relay that failed)
     // reaches the manager before a new request does: while one cannot, nothing new is asked.
     let Some(si) = app.sign_in.as_deref() else { return Err(not_asked(app, Refusal::Unavailable)) };
@@ -502,7 +663,13 @@ pub(super) fn switch_confirm(app: &App, si: &SignInApp, setting: &str, old: &str
 }
 
 /// The POST of a switch, whose session and token `post_change` has checked.
-pub(super) fn post_switch(app: &App, si: &SignInApp, s: &SignedIn, inbox_path: &std::path::Path, change: &NewChange) -> Response {
+pub(super) fn post_switch(
+    app: &App,
+    si: &SignInApp,
+    s: &SignedIn,
+    inbox_path: &std::path::Path,
+    change: &NewChange,
+) -> Response {
     settle((|| {
         desk(app, si)?;
         // A model is chosen by its own form only.
@@ -523,7 +690,10 @@ pub(super) fn post_switch(app: &App, si: &SignInApp, s: &SignedIn, inbox_path: &
         check_switch(app, &change.setting, &change.old_value, &change.new_value)?;
         let auth = {
             let mut store = store(app, si)?;
-            let what = vec![("setting", spud_proto::Value::from(change.setting.as_str())), ("value", spud_proto::Value::from(change.new_value.as_str()))];
+            let what = vec![
+                ("setting", spud_proto::Value::from(change.setting.as_str())),
+                ("value", spud_proto::Value::from(change.new_value.as_str())),
+            ];
             admin::authorize(&mut store, s, "admin_switch", what).map_err(|e| refuse_error(app, e))?
         };
         record(app, &mut inbox, change, s, &auth)?;
@@ -548,7 +718,9 @@ pub(super) fn post_mode(app: &App, si: &SignInApp, form: &[(String, String)]) ->
     settle((|| {
         let s = session(app, form, &["setting", "value"])?;
         desk(app, si)?;
-        let (Some(setting), Some(value)) = (field(form, "setting"), field(form, "value")) else { return Err(not_asked(app, Refusal::BadForm)) };
+        let (Some(setting), Some(value)) = (field(form, "setting"), field(form, "value")) else {
+            return Err(not_asked(app, Refusal::BadForm));
+        };
         if !crate::changes::is_mode_setting(setting) || !crate::changes::is_mode_code(setting, value) {
             return Err(not_asked(app, Refusal::BadForm));
         }
@@ -613,8 +785,20 @@ pub(super) fn settings_page_live(
         }
         _ => Who::SignedOut,
     };
-    let control = app.views.live.as_ref().map_or(crate::live::LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED), |l| l.model_control());
-    let page = AdminPage { settings: &desk.settings, who, control: &control, asked, tester: desk.tester.is_some(), now, home: Home::Settings };
+    let control = app
+        .views
+        .live
+        .as_ref()
+        .map_or(crate::live::LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED), |l| l.model_control());
+    let page = AdminPage {
+        settings: &desk.settings,
+        who,
+        control: &control,
+        asked,
+        tester: desk.tester.is_some(),
+        now,
+        home: Home::Settings,
+    };
     let access = match who {
         Who::SignedOut => ModeAccess::SignedOut,
         Who::Stale(_) => ModeAccess::Stale,
@@ -633,35 +817,96 @@ pub(super) fn settings_page_live(
 }
 
 /// The demo's Settings page: the same parts, from a sample, with nothing to press.
-pub(super) fn settings_page_sample(view: &crate::views::settings::SettingsView<'_>, sample: ModelControl, now: f64, parts: &crate::views::settings::PageParts) -> maud::Markup {
+pub(super) fn settings_page_sample(
+    view: &crate::views::settings::SettingsView<'_>,
+    sample: ModelControl,
+    now: f64,
+    parts: &crate::views::settings::PageParts,
+) -> maud::Markup {
     let named = || Some(std::path::PathBuf::from("/"));
-    let settings = admin::AdminSettings { key_file: named(), totp_file: named(), ssh_keys_file: named(), model_keys_dir: named() };
+    let settings = admin::AdminSettings {
+        key_file: named(),
+        totp_file: named(),
+        ssh_keys_file: named(),
+        model_keys_dir: named(),
+        ..admin::AdminSettings::default()
+    };
     let at = now.floor() as i64;
     let state = AdminState {
-        unlocked: Some(AdminAuth { method: admin::Method::Totp, unlocked_at: at - 120, expires: at - 120 + crate::phone::VIEW_SECONDS as i64, unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(), signed_in_at: at - 120 }),
+        unlocked: Some(AdminAuth {
+            method: admin::Method::Totp,
+            unlocked_at: at - 120,
+            expires: at - 120 + crate::phone::VIEW_SECONDS as i64,
+            unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(),
+            signed_in_at: at - 120,
+        }),
         ..AdminState::default()
     };
     let control = crate::live::LiveReading::Available(sample);
-    let page = AdminPage { settings: &settings, who: Who::Preview(&state), control: &control, asked: None, tester: true, now, home: Home::Settings };
-    let modes = crate::changes::ModesNow { cases: Some("shadow".into()), role: Some("trial".into()), publishing: true, switches_allowed: true };
-    let card = crate::views::settings::ModeCard { modes: Some(&modes), access: crate::views::settings::ModeAccess::Preview, asked: None, now };
+    let page = AdminPage {
+        settings: &settings,
+        who: Who::Preview(&state),
+        control: &control,
+        asked: None,
+        tester: true,
+        now,
+        home: Home::Settings,
+    };
+    let modes = crate::changes::ModesNow {
+        cases: Some("shadow".into()),
+        role: Some("trial".into()),
+        publishing: true,
+        switches_allowed: true,
+    };
+    let card = crate::views::settings::ModeCard {
+        modes: Some(&modes),
+        access: crate::views::settings::ModeAccess::Preview,
+        asked: None,
+        now,
+    };
     crate::views::settings::render_page(view, Some(&page), Some(&card), parts)
 }
 
 /// The admin parts of a page for whoever looks now: the live console's own, the demo's sample of
 /// them with nothing to press, or none on a console that has neither.
-pub(super) fn with_admin_page<T>(app: &App, home: Home, asked: Option<&[crate::changes::Asked]>, now: f64, draw: impl FnOnce(Option<&AdminPage<'_>>) -> T) -> T {
+pub(super) fn with_admin_page<T>(
+    app: &App,
+    home: Home,
+    asked: Option<&[crate::changes::Asked]>,
+    now: f64,
+    draw: impl FnOnce(Option<&AdminPage<'_>>) -> T,
+) -> T {
     if app.pages != CasePageMode::LiveShadow {
         let Some(sample) = app.views.settings.admin_sample() else { return draw(None) };
         let named = || Some(std::path::PathBuf::from("/"));
-        let settings = admin::AdminSettings { key_file: named(), totp_file: named(), ssh_keys_file: named(), model_keys_dir: named() };
+        let settings = admin::AdminSettings {
+            key_file: named(),
+            totp_file: named(),
+            ssh_keys_file: named(),
+            model_keys_dir: named(),
+            ..admin::AdminSettings::default()
+        };
         let at = now.floor() as i64;
         let state = AdminState {
-            unlocked: Some(AdminAuth { method: admin::Method::Totp, unlocked_at: at - 120, expires: at - 120 + crate::phone::VIEW_SECONDS as i64, unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(), signed_in_at: at - 120 }),
+            unlocked: Some(AdminAuth {
+                method: admin::Method::Totp,
+                unlocked_at: at - 120,
+                expires: at - 120 + crate::phone::VIEW_SECONDS as i64,
+                unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(),
+                signed_in_at: at - 120,
+            }),
             ..AdminState::default()
         };
         let control = crate::live::LiveReading::Available(sample);
-        return draw(Some(&AdminPage { settings: &settings, who: Who::Preview(&state), control: &control, asked: None, tester: true, now, home }));
+        return draw(Some(&AdminPage {
+            settings: &settings,
+            who: Who::Preview(&state),
+            control: &control,
+            asked: None,
+            tester: true,
+            now,
+            home,
+        }));
     }
     let none = admin::AdminSettings::default();
     let si = app.sign_in.as_deref();
@@ -669,7 +914,9 @@ pub(super) fn with_admin_page<T>(app: &App, home: Home, asked: Option<&[crate::c
     let state: Option<AdminState>;
     let who = match (&app.access, si) {
         (Access::Session(s), si) if !s.may_answer(now) => {
-            let held = si.is_some_and(|si| admin::state(&si.settings.operator_store, &s.token, now).is_ok_and(|st| st.unlocked.is_some()));
+            let held = si.is_some_and(|si| {
+                admin::state(&si.settings.operator_store, &s.token, now).is_ok_and(|st| st.unlocked.is_some())
+            });
             Who::Stale(held.then_some(s.csrf.as_str()))
         }
         (Access::Session(s), Some(si)) => {
@@ -683,8 +930,20 @@ pub(super) fn with_admin_page<T>(app: &App, home: Home, asked: Option<&[crate::c
         }
         _ => Who::SignedOut,
     };
-    let control = app.views.live.as_ref().map_or(crate::live::LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED), |l| l.model_control());
-    draw(Some(&AdminPage { settings: desk.map_or(&none, |d| &d.settings), who, control: &control, asked, tester: desk.is_some_and(|d| d.tester.is_some()), now, home }))
+    let control = app
+        .views
+        .live
+        .as_ref()
+        .map_or(crate::live::LiveReading::Unavailable(crate::model_control::NOT_SUPPLIED), |l| l.model_control());
+    draw(Some(&AdminPage {
+        settings: desk.map_or(&none, |d| &d.settings),
+        who,
+        control: &control,
+        asked,
+        tester: desk.is_some_and(|d| d.tester.is_some()),
+        now,
+        home,
+    }))
 }
 
 #[cfg(test)]

@@ -58,9 +58,7 @@ use spud_detect::{
     RuleEvent, RuleMatch,
     agentic::{AGENTIC_RULES, AgenticCorrelator, AgenticFinding, ChainStage},
     canary::{CANARY_DESCRIPTION, CANARY_GROUPS, CANARY_RULE, CanaryDetector},
-    chain::{
-        CHAIN_RULES, ChainContext, ChainCorrelator, ChainInput, ChainSignal, IdentityConfidence, PersistencePath,
-    },
+    chain::{CHAIN_RULES, ChainContext, ChainCorrelator, ChainInput, ChainSignal, IdentityConfidence, PersistencePath},
 };
 use spud_ingest::rollup::{
     AuthenticatedSource, BurstRollup, EventClass, GroupingDigest, Lane, Limits, Observation, Rollup as Burst,
@@ -239,10 +237,20 @@ pub(crate) struct Step {
     verified: bool,
 }
 
+#[cfg(test)]
+impl Step {
+    pub(crate) fn for_test(signal: ChainSignal, verified: bool) -> Self {
+        Self { signal: Some(signal), verified }
+    }
+}
+
 /// The step the native pack's finding for a record names. A file change counts only when the pack
 /// judged it one, so never the first read of a place.
 fn native_signal(source: &str, data: Option<&Value>, rule: spud_detect::Rule) -> Option<ChainSignal> {
     use spud_detect::Rule;
+    if source == "net" {
+        return net_conn_signal(data);
+    }
     match rule {
         Rule::TrustChange | Rule::AccountChange if source == "fim" => {
             let group = data.and_then(|d| d.get("group")).and_then(Value::as_str)?;
@@ -255,13 +263,45 @@ fn native_signal(source: &str, data: Option<&Value>, rule: spud_detect::Rule) ->
     }
 }
 
+/// Map `spud-agent` `net_conn` sensor alerts (`source == "net"`) into [`ChainSignal`] steps:
+/// - `net_listener_new` on a non-loopback address opens a new remote entry path (`NewAdminEntry`);
+/// - `net_watch_port` / `net_scan_burst` marks active network recon or suspicious egress (`SuspiciousExec`).
+pub(crate) fn net_conn_signal(data: Option<&Value>) -> Option<ChainSignal> {
+    let data = data?.as_object()?;
+    let kind = data.get("kind").or_else(|| data.get("event")).and_then(Value::as_str)?;
+    match kind {
+        "net_listener_new" => {
+            let local_ip = data.get("local_ip").and_then(Value::as_str).unwrap_or_default();
+            let is_loopback = local_ip.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback());
+            (!is_loopback).then_some(ChainSignal::NewAdminEntry)
+        }
+        "net_watch_port" | "net_scan_burst" => Some(ChainSignal::SuspiciousExec),
+        _ => None,
+    }
+}
+
+/// Map `spud-flowd` alert types (`defense_flow_type`) into [`ChainSignal`] steps for cross-source
+/// correlation alongside endpoint signals.
+pub fn flow_alert_signal(kind: &str) -> Option<ChainSignal> {
+    match kind {
+        "new_admin_path" | "untrusted_admin_attempt" => Some(ChainSignal::NewAdminEntry),
+        "vertical_scan" | "horizontal_scan" | "threat_intel_contact" | "c2_beaconing" => {
+            Some(ChainSignal::SuspiciousExec)
+        }
+        _ => None,
+    }
+}
+
 /// The step a typed rule names. A failed login is none, however many: the Internet supplies them
-/// all day. Neither is a routine use of sudo, which only the rule that is never found would read.
+/// all day. Non-routine `sudo` / `su` (`5402` / `5303`) maps to [`ChainSignal::PrivilegeTool`],
+/// which participates only in `sg-chain-new-admin-path-v1` alongside a new admin entry + persistence.
 fn typed_signal(id: u32) -> Option<ChainSignal> {
     Some(match id {
         // A login that worked after failures, or of an account that should stay unused; audit's
         // own anomalies of who logged in, from where, how often and when.
         40101 | 40112 | 80722 | 80724..=80726 => ChainSignal::AuthAnomaly,
+        // Non-routine privilege tool invocation (feeds only NewAdminPath when paired with entry + persistence).
+        5303 | 5402 => ChainSignal::PrivilegeTool,
         // Audit's anomaly of a switch to root.
         80721 => ChainSignal::PrivilegeEscalation,
         // The refusals `spud_detect::agentic` counts.
@@ -376,8 +416,7 @@ impl Counted<'_> {
             None => EventId::from_digest(&Sha256Hex::parse(self.digest).ok()?),
         };
         let rule = self.rule.map(|r| r.0.to_string());
-        let grouping =
-            GroupingDigest::of(&[Some(self.source), rule.as_deref(), self.native.map(|n| n.0), self.code]);
+        let grouping = GroupingDigest::of(&[Some(self.source), rule.as_deref(), self.native.map(|n| n.0), self.code]);
         // A record that could not be read has no time of its own.
         let observed = (!self.source.is_empty()).then_some(self.observed_ms);
         Observation::new(source, self.class(), self.severity(), grouping, &evidence, observed, self.received_ms).ok()
@@ -485,10 +524,7 @@ pub(crate) struct AgentRecords {
 }
 impl AgentRecords {
     /// `None`, and nothing allocated, with every flag off. `devices`: those the site names.
-    pub(crate) fn open<'a>(
-        section: DetectionSection,
-        devices: impl Iterator<Item = &'a str>,
-    ) -> Option<Box<Self>> {
+    pub(crate) fn open<'a>(section: DetectionSection, devices: impl Iterator<Item = &'a str>) -> Option<Box<Self>> {
         if section == DetectionSection::default() {
             return None;
         }
@@ -513,10 +549,12 @@ impl AgentRecords {
             return Step::default();
         }
         let data = record.body.get("data");
-        Step {
-            signal: native.and_then(|rule| native_signal(&record.source, data, rule)),
-            verified: named && data.is_some_and(|d| agent_native::origin_flags_verified(&record.source, d)),
-        }
+        let signal = if record.source == "net" {
+            net_conn_signal(data)
+        } else {
+            native.and_then(|rule| native_signal(&record.source, data, rule))
+        };
+        Step { signal, verified: named && data.is_some_and(|d| agent_native::origin_flags_verified(&record.source, d)) }
     }
 
     /// One record as a step of a chain: one the engine decided, with its result, or one that
@@ -573,6 +611,26 @@ impl AgentRecords {
         let found = self.tally.note(found)??;
         self.tally.count(found.code);
         recorded(found.code, agent_native::level(found.level))
+    }
+
+    /// Feed a newly admitted `spud-flow-alert-v1` signal (`new_admin_path`, `c2_beaconing`, etc.)
+    /// into the cross-source intrusion chain correlator for the matching site machine (`asset`).
+    /// Marked unverified (`verified = false`) because flow IP claims are not agent-authenticated.
+    pub(crate) fn observe_flow_alert(
+        &mut self,
+        asset: &str,
+        flow_type: &str,
+        record_seq: i64,
+        event_seconds: u64,
+        now: u64,
+    ) -> Option<SensorFinding> {
+        let signal = flow_alert_signal(flow_type)?;
+        let chains = self.chains.as_mut()?;
+        chains.observe(&mut self.tally, asset, record_seq, (signal, false), (event_seconds, now))
+    }
+
+    pub(crate) fn chains_enabled(&self) -> bool {
+        self.chains.is_some()
     }
 
     pub(crate) fn health(&self) -> serde_json::Value {
@@ -715,4 +773,51 @@ fn finding_record(alert: &Value, found: &AgenticFinding) -> Value {
         ])),
     );
     Value::Object(record)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+mod chain_network_tests {
+    use super::*;
+
+    #[test]
+    fn net_conn_and_flow_signals_wire_new_admin_path_and_auth_exec_persist_chains() {
+        let mut tally = Tally::default();
+        let mut chains = Chains::default();
+        let now = 1_700_000_500u64;
+
+        // Non-loopback net_listener_new -> NewAdminEntry; loopback ignored.
+        let listener_exposed: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "net_listener_new", "local_ip": "0.0.0.0", "local_port": 2222
+        }))
+        .unwrap();
+        let listener_loopback: Value = spud_proto::to_value(&serde_json::json!({
+            "kind": "net_listener_new", "local_ip": "127.0.0.1", "local_port": 2222
+        }))
+        .unwrap();
+        assert_eq!(net_conn_signal(Some(&listener_exposed)), Some(ChainSignal::NewAdminEntry));
+        assert_eq!(net_conn_signal(Some(&listener_loopback)), None);
+        assert_eq!(flow_alert_signal("new_admin_path"), Some(ChainSignal::NewAdminEntry));
+        assert_eq!(flow_alert_signal("c2_beaconing"), Some(ChainSignal::SuspiciousExec));
+
+        // 1. NewAdminEntry (exposed net_listener_new) + 2. PrivilegeTool (5402) + 3. Persistence (AuthorizedKeys)
+        // completes sg-chain-new-admin-path-v1!
+        let s1 = net_conn_signal(Some(&listener_exposed)).unwrap();
+        let s2 = typed_signal(5402).unwrap();
+        let s3 = ChainSignal::Persistence(PersistencePath::AuthorizedKeys);
+        assert!(chains.observe(&mut tally, "018", 1, (s1, true), (now - 120, now)).is_none());
+        assert!(chains.observe(&mut tally, "018", 2, (s2, true), (now - 60, now)).is_none());
+        let found = chains.observe(&mut tally, "018", 3, (s3, true), (now, now)).expect("chain completed");
+        assert_eq!(found.code, "sg-chain-new-admin-path-v1");
+
+        // net_scan_burst (SuspiciousExec) + AuthAnomaly + Persistence completes sg-chain-auth-exec-persist-v1!
+        let scan: Value = spud_proto::to_value(&serde_json::json!({"kind": "net_scan_burst"})).unwrap();
+        let s_scan = net_conn_signal(Some(&scan)).unwrap();
+        assert!(chains.observe(&mut tally, "019", 10, (ChainSignal::AuthAnomaly, true), (now - 90, now)).is_none());
+        assert!(chains.observe(&mut tally, "019", 11, (s_scan, true), (now - 30, now)).is_none());
+        let found2 = chains
+            .observe(&mut tally, "019", 12, (ChainSignal::Persistence(PersistencePath::SystemdUnit), true), (now, now))
+            .expect("auth-exec-persist completed");
+        assert_eq!(found2.code, "sg-chain-auth-exec-persist-v1");
+    }
 }

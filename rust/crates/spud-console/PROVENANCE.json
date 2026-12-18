@@ -3242,6 +3242,48 @@
    "writer_model_basis": "recorded by the task that wrote the file",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/update_status.rs",
+   "adoption_ids": [],
+   "origin": "original design (no adoption recorded)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 48: read-only opt-in /updates console status page",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "1269f3512096289bef1c271921114e2ff5176c22",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/webauthn.rs",
+   "adoption_ids": [],
+   "origin": "original design (no adoption recorded)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "W3C WebAuthn Level 2",
+    "RFC 8152 COSE",
+    "RFC 8949 CBOR"
+   ],
+   "task": {
+    "name": "Wave 49: browser WebAuthn passkey and FIDO2 hardware security key admin unlock",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "fc6b6ac70553bec2e0237482725fe342c5f24b1e",
+   "commit_date": "2026-12-17",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

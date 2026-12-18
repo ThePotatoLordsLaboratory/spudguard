@@ -150,6 +150,11 @@ pub struct RecordInput {
     /// Where a path this input never opened begins: `"beginning"` (the default) or `"end"`.
     #[serde(default)]
     pub new_path_start: Option<String>,
+    /// Opt-in (default `false`): promote unannounced high-impact gateway settings drift (new port
+    /// forwards, UPnP, IPS disabled, remote management) and DNS counter outliers from shadow-only
+    /// rows into live triaged cases.
+    #[serde(default)]
+    pub promote_high_impact_to_cases: bool,
 }
 
 impl RecordInput {
@@ -209,7 +214,10 @@ pub(crate) fn source_of(event: &Map) -> Option<Source> {
 
 /// Whether a settings announcement covers a finding, as the finding carries it.
 pub(crate) fn announcement_of(event: &Map, source: Source) -> Option<(Answer, &'static str)> {
-    if !matches!(source, Source::GatewaySettings | Source::StorageAudit | Source::StorageInventory | Source::DnsCounters) {
+    if !matches!(
+        source,
+        Source::GatewaySettings | Source::StorageAudit | Source::StorageInventory | Source::DnsCounters
+    ) {
         return None;
     }
     match event.get("announcement").and_then(Value::as_str)? {
@@ -255,7 +263,10 @@ fn finding(
     parts.extend_from_slice(key);
     let digest = spud_proto::digest::sha256_hex(parts.join("\0").as_bytes());
     let mut m = Map::new();
-    m.insert("event_id".into(), Value::from(format!("rf-{}-{}", tag(kind), digest.as_str().get(..32).unwrap_or_default())));
+    m.insert(
+        "event_id".into(),
+        Value::from(format!("rf-{}-{}", tag(kind), digest.as_str().get(..32).unwrap_or_default())),
+    );
     m.insert(crate::agent_decide::INPUT_MEMBER.into(), Value::from(INPUT_NAME));
     m.insert("source_format".into(), Value::from(kind.schema()));
     m.insert("signature_id".into(), Value::from(rule));
@@ -295,7 +306,9 @@ pub fn gateway_findings(r: &fr::GatewaySettings, notes: &Notes) -> Vec<Map> {
     pb::GATEWAY_CHANGE_RULES
         .into_iter()
         .filter(|rule| rules.contains(rule))
-        .map(|rule| finding(RecordKind::GatewaySettings, &[&r.id, rule], rule, r.observed_at, &r.site_name, None, Some(covered)))
+        .map(|rule| {
+            finding(RecordKind::GatewaySettings, &[&r.id, rule], rule, r.observed_at, &r.site_name, None, Some(covered))
+        })
         .collect()
 }
 
@@ -343,7 +356,8 @@ pub struct PoolView {
 /// day (or `*/N` hours), else minutes. `None` when a field is unknown.
 pub fn schedule_period(schedule: &[Option<String>; 5]) -> Option<i64> {
     let [minute, hour, dom, month, dow] = schedule;
-    let (minute, hour, dom, month, dow) = (minute.as_deref()?, hour.as_deref()?, dom.as_deref()?, month.as_deref()?, dow.as_deref()?);
+    let (minute, hour, dom, month, dow) =
+        (minute.as_deref()?, hour.as_deref()?, dom.as_deref()?, month.as_deref()?, dow.as_deref()?);
     let step = |f: &str| -> Option<i64> {
         if f == "*" {
             return Some(1);
@@ -395,7 +409,15 @@ pub fn inventory_findings(r: &fr::Inventory, views: &mut BTreeMap<String, Server
     if let (Some(before), Some(now)) = (previous.as_ref().and_then(|v| v.tasks.as_ref()), whole) {
         let ids: BTreeSet<String> = now.items.iter().filter_map(|t| t.id).map(|id| id.to_string()).collect();
         for id in before.keys().filter(|id| !ids.contains(*id)) {
-            out.push(finding(RecordKind::TruenasInventory, &[&r.id, "gone", id], pb::NAS_TASK_GONE_RULE, r.observed_at, &r.server, None, Some(covered)));
+            out.push(finding(
+                RecordKind::TruenasInventory,
+                &[&r.id, "gone", id],
+                pb::NAS_TASK_GONE_RULE,
+                r.observed_at,
+                &r.server,
+                None,
+                Some(covered),
+            ));
         }
     }
     // The tasks now, each with the time it was first known.
@@ -405,7 +427,11 @@ pub fn inventory_findings(r: &fr::Inventory, views: &mut BTreeMap<String, Server
                 .iter()
                 .filter_map(|t| {
                     let id = t.id?.to_string();
-                    let first = previous.as_ref().and_then(|v| v.tasks.as_ref()).and_then(|m| m.get(&id)).map_or(r.observed_at, |t| t.first_seen);
+                    let first = previous
+                        .as_ref()
+                        .and_then(|v| v.tasks.as_ref())
+                        .and_then(|m| m.get(&id))
+                        .map_or(r.observed_at, |t| t.first_seen);
                     Some((id, TaskView { dataset: t.dataset.clone(), first_seen: first }))
                 })
                 .collect::<BTreeMap<_, _>>(),
@@ -416,7 +442,9 @@ pub fn inventory_findings(r: &fr::Inventory, views: &mut BTreeMap<String, Server
     if let (Some(list), Some(snaps)) = (&r.snapshot_tasks, &r.snapshots) {
         let day = r.observed_at.div_euclid(86_400).to_string();
         for t in list.items.iter().filter(|t| t.enabled == Some(true)) {
-            let (Some(id), Some(dataset), Some(schedule)) = (t.id, t.dataset.as_deref(), t.schedule.as_ref()) else { continue };
+            let (Some(id), Some(dataset), Some(schedule)) = (t.id, t.dataset.as_deref(), t.schedule.as_ref()) else {
+                continue;
+            };
             let Some(period) = schedule_period(schedule) else { continue };
             let limit = period + if period >= 86_400 { DAILY_GRACE_SECONDS } else { SUBDAILY_GRACE_SECONDS };
             let id = id.to_string();
@@ -454,8 +482,19 @@ pub fn inventory_findings(r: &fr::Inventory, views: &mut BTreeMap<String, Server
             if let Some(before) = pools.get(name) {
                 let used = before.size.saturating_sub(before.free);
                 let span = r.observed_at - before.at;
-                if (1..=FREE_SPACE_SPAN_SECONDS).contains(&span) && used > 0 && free.saturating_sub(before.free) > used / 5 {
-                    out.push(finding(RecordKind::TruenasInventory, &[&r.id, "jump", name], pb::NAS_FREE_SPACE_JUMP_RULE, r.observed_at, &r.server, None, Some(covered)));
+                if (1..=FREE_SPACE_SPAN_SECONDS).contains(&span)
+                    && used > 0
+                    && free.saturating_sub(before.free) > used / 5
+                {
+                    out.push(finding(
+                        RecordKind::TruenasInventory,
+                        &[&r.id, "jump", name],
+                        pb::NAS_FREE_SPACE_JUMP_RULE,
+                        r.observed_at,
+                        &r.server,
+                        None,
+                        Some(covered),
+                    ));
                 }
             }
             pools.insert(name.to_owned(), PoolView { size, free, at: r.observed_at });
@@ -492,10 +531,17 @@ pub fn dns_findings(r: &fr::Counters, clients: &mut BTreeMap<String, ClientDays>
     let day = r.hour_start.div_euclid(86_400);
     let mut out = Vec::new();
     for c in &r.clients {
-        let values = [c.queries, c.long_names, c.parent_zones, c.txt, c.list_matches.values().fold(0i64, |a, n| a.saturating_add(*n))];
+        let values = [
+            c.queries,
+            c.long_names,
+            c.parent_zones,
+            c.txt,
+            c.list_matches.values().fold(0i64, |a, n| a.saturating_add(*n)),
+        ];
         let key = format!("{}|{}", r.site_id, c.client);
         let entry = clients.entry(key).or_default();
-        let past: Vec<&[i64; 5]> = entry.days.iter().filter(|(d, _)| *d < day && *d >= day - DNS_LEARN_DAYS).map(|(_, v)| v).collect();
+        let past: Vec<&[i64; 5]> =
+            entry.days.iter().filter(|(d, _)| *d < day && *d >= day - DNS_LEARN_DAYS).map(|(_, v)| v).collect();
         if past.len() >= DNS_MIN_DAYS {
             let over = (0..5).any(|i| {
                 let high = past.iter().map(|v| v.get(i).copied().unwrap_or(0)).max().unwrap_or(0);
@@ -503,7 +549,15 @@ pub fn dns_findings(r: &fr::Counters, clients: &mut BTreeMap<String, ClientDays>
                 value >= DNS_FLOORS.get(i).copied().unwrap_or(i64::MAX) && value > high.saturating_mul(DNS_FACTOR)
             });
             if over {
-                out.push(finding(RecordKind::DnsCounters, &[&r.id, &c.client], pb::DNS_OUTLIER_RULE, r.hour_start, &r.site_id, Some(&c.client), None));
+                out.push(finding(
+                    RecordKind::DnsCounters,
+                    &[&r.id, &c.client],
+                    pb::DNS_OUTLIER_RULE,
+                    r.hour_start,
+                    &r.site_id,
+                    Some(&c.client),
+                    None,
+                ));
             }
         }
         match entry.days.iter_mut().find(|(d, _)| *d == day) {
@@ -545,11 +599,13 @@ impl Learned {
     }
 
     fn load(path: &Path) -> std::result::Result<Self, &'static str> {
-        let bytes = match spud_store::fs::read_private_file_bounded(path, MAX_STATE_BYTES, spud_store::fs::ModeRule::OwnerOnly) {
-            Ok(b) => b,
-            Err(spud_store::StoreError::Missing) => return Ok(Self::fresh()),
-            Err(_) => return Err("record_feeds_state_unreadable"),
-        };
+        let bytes =
+            match spud_store::fs::read_private_file_bounded(path, MAX_STATE_BYTES, spud_store::fs::ModeRule::OwnerOnly)
+            {
+                Ok(b) => b,
+                Err(spud_store::StoreError::Missing) => return Ok(Self::fresh()),
+                Err(_) => return Err("record_feeds_state_unreadable"),
+            };
         let s: Learned = serde_json::from_slice(&bytes).map_err(|_| "record_feeds_state_invalid")?;
         let bounded = s.inventory.len() <= MAX_SERVERS
             && s.dns.len() <= MAX_DNS_CLIENTS
@@ -591,6 +647,7 @@ struct Input {
     path: PathBuf,
     stale_after_seconds: Option<u64>,
     new_path_at_end: bool,
+    promote_high_impact_to_cases: bool,
     follower: Option<Follower>,
     store: FollowStore,
     state: &'static str,
@@ -624,8 +681,13 @@ impl RecordFeeds {
                 path: input.path.clone(),
                 stale_after_seconds: input.stale_after_seconds,
                 new_path_at_end: at_end(input.new_path_start.as_deref())?,
+                promote_high_impact_to_cases: input.promote_high_impact_to_cases,
                 follower: None,
-                store: FollowStore::open(&state.join("follow.sqlite"), &format!("feed:{}", kind.input()), now.as_f64())?,
+                store: FollowStore::open(
+                    &state.join("follow.sqlite"),
+                    &format!("feed:{}", kind.input()),
+                    now.as_f64(),
+                )?,
                 state: "waiting_for_file",
                 error: None,
                 methods_not_known: BTreeMap::new(),
@@ -658,7 +720,13 @@ impl RecordFeeds {
         let file = self.state_dir.join(STATE_FILE);
         for input in &mut self.inputs {
             input.error = None;
-            let mut cx = Cx { learned: &mut self.learned, notes: &self.notes, recent: &mut self.recent, file: &file, saved: Ok(()) };
+            let mut cx = Cx {
+                learned: &mut self.learned,
+                notes: &self.notes,
+                recent: &mut self.recent,
+                file: &file,
+                saved: Ok(()),
+            };
             let polled = input.poll(manager, &mut cx, now);
             if let Err(code) = cx.saved {
                 self.learned_error = Some(code);
@@ -676,15 +744,16 @@ impl RecordFeeds {
             let counts = input.store.counters()?;
             let position = input.store.position()?;
             let meta = std::fs::metadata(&input.path).ok();
-            let behind = position
-                .as_ref()
-                .and_then(|p| meta.as_ref().filter(|m| m.dev() == p.dev && m.ino() == p.ino).map(|m| m.len().saturating_sub(p.offset)));
+            let behind = position.as_ref().and_then(|p| {
+                meta.as_ref().filter(|m| m.dev() == p.dev && m.ino() == p.ino).map(|m| m.len().saturating_sub(p.offset))
+            });
             let age = meta.as_ref().and(crate::feeds::file_age(&input.path, now));
             let stale = input.state == "following"
                 && behind == Some(0)
                 && input.stale_after_seconds.is_some_and(|limit| age.is_some_and(|a| a > limit as f64));
             let get = |k: &str| counts.get(k).copied().unwrap_or(0);
-            let rejected: BTreeMap<_, _> = counts.iter().filter_map(|(k, v)| k.strip_prefix("rejected_").map(|k| (k, *v))).collect();
+            let rejected: BTreeMap<_, _> =
+                counts.iter().filter_map(|(k, v)| k.strip_prefix("rejected_").map(|k| (k, *v))).collect();
             let mut entry = serde_json::json!({
                 "path": input.path, "state": if stale { "stale" } else { input.state },
                 "schema": input.kind.schema(), "offset": position.map(|p| p.offset).unwrap_or(0),
@@ -693,8 +762,15 @@ impl RecordFeeds {
                 "over_long_lines": get("oversize_lines"), "gaps": get("gaps"),
                 "findings": get("findings"), "findings_not_recorded": get("findings_not_recorded"),
                 "findings_capped": get("findings_capped"), "last_error": input.error,
-                "carries_out": "nothing",
+                "carries_out": if input.promote_high_impact_to_cases { "promotes_unannounced_high_impact_to_cases" } else { "nothing" },
             });
+            if input.promote_high_impact_to_cases
+                && let Some(fields) = entry.as_object_mut()
+            {
+                fields.insert("promote_high_impact_to_cases".into(), true.into());
+                fields.insert("promoted_cases".into(), get("promoted_cases").into());
+                fields.insert("promoted_cases_refused".into(), get("promoted_cases_refused").into());
+            }
             // F11: calls refused only because this build does not know their method (also counted
             // under `rejected.record_shape`), and which methods. Storage audit input only.
             if input.kind == RecordKind::TruenasMiddleware
@@ -787,13 +863,17 @@ impl Input {
                         && let Some(method) = method_not_known(line)
                     {
                         *counts.entry(METHOD_NOT_KNOWN.into()).or_default() += 1;
-                        if self.methods_not_known.contains_key(&method) || self.methods_not_known.len() < MAX_METHODS_NAMED {
+                        if self.methods_not_known.contains_key(&method)
+                            || self.methods_not_known.len() < MAX_METHODS_NAMED
+                        {
                             *self.methods_not_known.entry(method).or_default() += 1;
                         }
                     }
                 }
                 // Learning from it would end what is learned from every true record after it.
-                Ok(record) if dated_ahead(&record, at_now) => *counts.entry("rejected_dated_ahead".into()).or_default() += 1,
+                Ok(record) if dated_ahead(&record, at_now) => {
+                    *counts.entry("rejected_dated_ahead".into()).or_default() += 1
+                }
                 Ok(record) => {
                     *counts.entry("accepted".into()).or_default() += 1;
                     let mut found = match &record {
@@ -809,7 +889,8 @@ impl Input {
                         }
                     };
                     if found.len() > MAX_FINDINGS_PER_RECORD {
-                        *counts.entry("findings_capped".into()).or_default() += (found.len() - MAX_FINDINGS_PER_RECORD) as u64;
+                        *counts.entry("findings_capped".into()).or_default() +=
+                            (found.len() - MAX_FINDINGS_PER_RECORD) as u64;
                         found.truncate(MAX_FINDINGS_PER_RECORD);
                     }
                     findings.extend(found);
@@ -822,6 +903,15 @@ impl Input {
                 Err(_) => *counts.entry("findings_not_recorded".into()).or_default() += findings.len() as u64,
             }
             for f in &findings {
+                if self.promote_high_impact_to_cases
+                    && let Some(rec) = promoted_drift_record(f, self.kind.input())
+                {
+                    match crate::pipeline::admit_from(manager, INPUT_NAME, Some(self.kind.input()), rec, now) {
+                        Ok(ack) if ack.accepted > 0 => *counts.entry("promoted_cases".into()).or_default() += 1,
+                        Ok(_) => {}
+                        Err(_) => *counts.entry("promoted_cases_refused".into()).or_default() += 1,
+                    }
+                }
                 if cx.recent.len() >= MAX_RECENT {
                     cx.recent.pop_front();
                 }
@@ -851,3 +941,118 @@ impl Input {
 
 #[cfg(test)]
 mod tests;
+
+/// Build a canonical alert record for an **unannounced** high-impact gateway settings drift
+/// (`pb::GATEWAY_CHANGE_RULES`) or DNS counter outlier (`pb::DNS_OUTLIER_RULE`) when
+/// `promote_high_impact_to_cases = true`. Announced (`"covered"`) changes stay shadow-only.
+pub fn promoted_drift_record(finding: &Map, input_name: &str) -> Option<Value> {
+    if finding.get("announcement").and_then(Value::as_str).is_some_and(|a| a == "covered" || a == "announced") {
+        return None;
+    }
+    let rule = finding.get("signature_id").and_then(Value::as_str)?;
+    let (level, description) = if pb::GATEWAY_CHANGE_RULES.contains(&rule) {
+        (10i64, format!("Unannounced gateway security setting drift ({rule})"))
+    } else if rule == pb::DNS_OUTLIER_RULE {
+        (8i64, "DNS client query or tunnel-indicator volume spiked above its 14-day baseline".to_owned())
+    } else {
+        return None;
+    };
+    let event_id = finding.get("event_id").and_then(Value::as_str)?;
+    let observed_at = finding.get("observed_at").and_then(Value::as_i64).unwrap_or(0);
+    let machine = finding
+        .get("source_metadata")
+        .and_then(|m| m.get("agent_id_claim"))
+        .and_then(Value::as_str)
+        .unwrap_or("gateway");
+    let mut data = Map::new();
+    data.insert("record_feed".into(), Value::from(input_name));
+    data.insert("drift_rule".into(), Value::from(rule));
+    if let Some(src) = finding.get("src_ip").and_then(Value::as_str) {
+        data.insert("srcip".into(), Value::from(src));
+    }
+    let mut rec = Map::new();
+    rec.insert("id".into(), Value::from(event_id));
+    rec.insert("timestamp".into(), Value::from(observed_at.max(0)));
+    rec.insert("location".into(), Value::from(input_name));
+    rec.insert(
+        "agent".into(),
+        Value::Object(crate::object([("id", Value::from("000")), ("name", Value::from(machine))])),
+    );
+    rec.insert("decoder".into(), Value::Object(crate::object([("name", Value::from(INPUT_NAME))])));
+    rec.insert("data".into(), Value::Object(data));
+    rec.insert(
+        "rule".into(),
+        Value::Object(crate::object([
+            ("id", Value::from(rule)),
+            ("level", Value::from(level)),
+            ("description", Value::from(description)),
+            ("groups", Value::Array(vec![Value::from("network"), Value::from(input_name)])),
+        ])),
+    );
+    Some(Value::Object(rec))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+mod promotion_tests {
+    use super::*;
+
+    #[test]
+    fn promotes_unannounced_gateway_drift_and_dns_outlier_and_skips_announced() {
+        let unannounced = finding(
+            RecordKind::GatewaySettings,
+            &["gw-1", pb::GATEWAY_CHANGE_RULES[0]],
+            pb::GATEWAY_CHANGE_RULES[0],
+            1_700_000_100,
+            "site-gw",
+            None,
+            Some((Answer::No, "settings_not_announced")),
+        );
+        let promoted = promoted_drift_record(&unannounced, "gateway_settings").expect("promoted");
+        assert_eq!(promoted.get("rule").and_then(|r| r.get("level")).and_then(Value::as_i64), Some(10));
+
+        let announced = finding(
+            RecordKind::GatewaySettings,
+            &["gw-2", pb::GATEWAY_CHANGE_RULES[1]],
+            pb::GATEWAY_CHANGE_RULES[1],
+            1_700_000_100,
+            "site-gw",
+            None,
+            Some((Answer::Yes, "announced_settings")),
+        );
+        assert!(promoted_drift_record(&announced, "gateway_settings").is_none());
+
+        let dns = finding(
+            RecordKind::DnsCounters,
+            &["dns-1", "192.0.2.50"],
+            pb::DNS_OUTLIER_RULE,
+            1_700_000_200,
+            "site-dns",
+            Some("192.0.2.50"),
+            None,
+        );
+        let dns_rec = promoted_drift_record(&dns, "dns_counters").expect("dns promoted");
+        assert_eq!(dns_rec.get("data").and_then(|d| d.get("srcip")).and_then(Value::as_str), Some("192.0.2.50"));
+
+        // Real end-to-end manager admission for both gateway drift and DNS outlier + replay dedup.
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let state = dir.path().join("offline-manager-drift-promote");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut manager = crate::runtime::Manager::open(&state).unwrap();
+        let now = Timestamp::from_secs_f64(1_700_000_300.0).unwrap();
+
+        let gw_ack =
+            crate::pipeline::admit_from(&mut manager, INPUT_NAME, Some("gateway_settings"), promoted.clone(), now)
+                .expect("promoted gateway drift must admit");
+        assert_eq!(gw_ack.accepted, 1);
+        let gw_dup = crate::pipeline::admit_from(&mut manager, INPUT_NAME, Some("gateway_settings"), promoted, now)
+            .expect("duplicate gateway drift must dedup");
+        assert_eq!(gw_dup.accepted, 0);
+
+        let dns_ack = crate::pipeline::admit_from(&mut manager, INPUT_NAME, Some("dns_counters"), dns_rec, now)
+            .expect("promoted dns outlier must admit");
+        assert_eq!(dns_ack.accepted, 1);
+    }
+}

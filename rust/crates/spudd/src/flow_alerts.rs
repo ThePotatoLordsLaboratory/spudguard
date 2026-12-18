@@ -62,7 +62,7 @@ pub const MAX_AHEAD_SECONDS: f64 = 5.0;
 pub type TypeRow = (&'static str, &'static [&'static [&'static str]], &'static str, i64, &'static str);
 
 /// The collector's alert types, by severity, then level.
-pub const TYPES: [TypeRow; 11] = [
+pub const TYPES: [TypeRow; 14] = [
     ("vertical_scan", &[&["distinct_ports", "dst_network", "dstip"]], "high", 10, "Many ports of one host were tried"),
     ("horizontal_scan", &[&["distinct_hosts", "dstport"]], "high", 10, "One port was tried on many hosts"),
     (
@@ -81,9 +81,30 @@ pub const TYPES: [TypeRow; 11] = [
         10,
         "An untrusted network used a forbidden outbound port",
     ),
+    (
+        "c2_beaconing",
+        &[&["dstip", "dstport"]],
+        "high",
+        10,
+        "A host contacted an external address at suspiciously regular intervals",
+    ),
     ("new_admin_path", &[&["dst_network", "dstip", "dstport"]], "medium", 7, "A new path to an administrative service"),
     ("large_upload", &[&["bytes_last_hour"]], "medium", 7, "A large upload left the network within an hour"),
     ("suspicious_outbound_port", &[&["dstip", "dstport"]], "medium", 7, "Outbound traffic used a suspicious port"),
+    (
+        "doh_dot_bypass",
+        &[&["dstip", "dstport"]],
+        "medium",
+        7,
+        "A host sent encrypted DNS directly to a public resolver bypassing local DNS",
+    ),
+    (
+        "rogue_dns_bypass",
+        &[&["dstip", "dstport"]],
+        "medium",
+        7,
+        "A host sent plain DNS directly to an external server bypassing local DNS",
+    ),
     ("new_device", &[&["mac"]], "medium", 6, "A device not seen before appeared on the network"),
     (
         "admin_sweep",
@@ -105,8 +126,19 @@ pub const OPTIONAL: [(&str, &str); 1] = [("large_upload", "sampling_rate")];
 /// only when known. `dstip` and `dstport` are here for the types whose shape lacks them (the
 /// record completes the tuple). Each is kept in `source_occurrence`, and `srcport` and the
 /// transport also fill the event's `src_port` and `transport` (Wave 39D).
-pub const RECORD_OPTIONAL: [&str; 11] =
-    ["bytes", "direction", "dstip", "dstport", "in_if", "out_if", "packets", "proto", "proto_num", "srcport", "tcp_flags"];
+pub const RECORD_OPTIONAL: [&str; 11] = [
+    "bytes",
+    "direction",
+    "dstip",
+    "dstport",
+    "in_if",
+    "out_if",
+    "packets",
+    "proto",
+    "proto_num",
+    "srcport",
+    "tcp_flags",
+];
 
 /// The event's `transport` for an alert's `proto` (the record's protocol, lower case): the four
 /// the projected events name, `unknown` for any other or none.
@@ -280,18 +312,23 @@ pub fn validate_alert(value: &Value, now: f64) -> Result<()> {
             whole(alert.get(key), min, max, code)?;
         }
     }
-    if alert.contains_key("direction") && !matches!(alert.get("direction").and_then(Value::as_str), Some("ingress" | "egress")) {
+    if alert.contains_key("direction")
+        && !matches!(alert.get("direction").and_then(Value::as_str), Some("ingress" | "egress"))
+    {
         return Err(reject("flow_alert_direction"));
     }
     if alert.contains_key("proto") {
         let ok = alert.get("proto").and_then(Value::as_str).is_some_and(|p| {
-            (1..=24).contains(&p.len()) && p.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'+'))
+            (1..=24).contains(&p.len())
+                && p.bytes().all(|b| matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'+'))
         });
         if !ok {
             return Err(reject("flow_alert_proto"));
         }
     }
-    if alert.contains_key("list") && !matches!(alert.get("list").and_then(Value::as_str), Some("c2_ip" | "drop_network")) {
+    if alert.contains_key("list")
+        && !matches!(alert.get("list").and_then(Value::as_str), Some("c2_ip" | "drop_network"))
+    {
         return Err(reject("flow_alert_list"));
     }
     if alert.contains_key("mac") {
@@ -314,7 +351,11 @@ pub fn severity(alert: &Value) -> Option<&'static str> {
 fn build(alert: &Map, flow_site: Value) -> Result<Map> {
     let row = type_of(alert)?;
     let ip = |key: &str| alert.get(key).cloned().unwrap_or(Value::Null);
-    let port = alert.get("dstport").and_then(Value::as_u64).filter(|p| (1..=65_535).contains(p)).map_or(Value::Null, Value::from);
+    let port = alert
+        .get("dstport")
+        .and_then(Value::as_u64)
+        .filter(|p| (1..=65_535).contains(p))
+        .map_or(Value::Null, Value::from);
     let occurrence = Value::Object(alert.clone());
     let mut m = Map::new();
     for (key, value) in [
@@ -328,7 +369,14 @@ fn build(alert: &Map, flow_site: Value) -> Result<Map> {
         ("src_ip", ip("srcip")),
         // Wave 39D: the record's source port and transport (absent in older lines, which keep
         // their event and id unchanged).
-        ("src_port", alert.get("srcport").and_then(Value::as_u64).filter(|p| (1..=65_535).contains(p)).map_or(Value::Null, Value::from)),
+        (
+            "src_port",
+            alert
+                .get("srcport")
+                .and_then(Value::as_u64)
+                .filter(|p| (1..=65_535).contains(p))
+                .map_or(Value::Null, Value::from),
+        ),
         ("dst_ip", ip("dstip")),
         ("dst_port", port),
         ("transport", Value::from(transport_of(alert))),
@@ -375,7 +423,8 @@ pub fn project(line: &[u8], networks: &Networks, now: f64) -> Result<Map> {
     if line.len() > MAX_LINE_BYTES {
         return Err(reject("flow_alert_too_large"));
     }
-    let value = spud_proto::strict::parse(line, &spud_proto::strict::Limits::EVENT).map_err(|e| Error::new(e.code()))?;
+    let value =
+        spud_proto::strict::parse(line, &spud_proto::strict::Limits::EVENT).map_err(|e| Error::new(e.code()))?;
     validate_alert(&value, now)?;
     let alert = value.as_object().ok_or(reject("flow_alert_schema"))?;
     build(alert, flow_site(alert, networks))
@@ -400,7 +449,10 @@ fn flow_site_ok(value: Option<&Value>) -> bool {
 /// collector's shape, and every other member exactly what [`project`] makes of that alert.
 pub(crate) fn validate_event(event: &Map) -> std::result::Result<(), spud_proto::Rejected> {
     let bad = || spud_proto::Rejected::new("flow_event_integrity");
-    if event.len() != KEYS.len() || !KEYS.iter().all(|k| event.contains_key(*k)) || !flow_site_ok(event.get("flow_site")) {
+    if event.len() != KEYS.len()
+        || !KEYS.iter().all(|k| event.contains_key(*k))
+        || !flow_site_ok(event.get("flow_site"))
+    {
         return Err(bad());
     }
     let occurrence = event.get("source_occurrence").ok_or_else(bad)?;
@@ -491,7 +543,13 @@ mod tests {
         let mut seen = 0;
         for (kind, _, severity, level, words) in TYPES {
             // The table's severity follows the alert file's mapping of the level it names.
-            let expected = if level >= 10 { "high" } else if level >= 5 { "medium" } else { "low" };
+            let expected = if level >= 10 {
+                "high"
+            } else if level >= 5 {
+                "medium"
+            } else {
+                "low"
+            };
             assert_eq!(severity, expected, "{kind}");
             assert_eq!(type_words(kind), Some(words));
             for line in alerts(kind) {
@@ -499,7 +557,15 @@ mod tests {
                 assert_eq!(event.get("detector_severity").and_then(Value::as_str), Some(severity));
                 assert_eq!(event.get("signature_id").and_then(Value::as_str), Some(kind));
                 validate_event(&event).unwrap();
-                assert_eq!(queue_priority(&event).unwrap(), spud_core::queue::priority::priority(&event, spud_proto::types::Timestamp::from_secs_f64(now).unwrap()).unwrap().score);
+                assert_eq!(
+                    queue_priority(&event).unwrap(),
+                    spud_core::queue::priority::priority(
+                        &event,
+                        spud_proto::types::Timestamp::from_secs_f64(now).unwrap()
+                    )
+                    .unwrap()
+                    .score
+                );
                 // Anything else is refused at the queue: a raised severity, another site naming
                 // shape, a member more or less, an edited alert.
                 let mut raised = event.clone();
@@ -526,7 +592,8 @@ mod tests {
     fn the_sites_networks_name_the_addresses_and_without_them_nothing_is_named() {
         let line = alerts("untrusted_admin_attempt").remove(0);
         let line = String::from_utf8(line).unwrap().replace("2001:db8::7", "198.51.100.11");
-        let named = project(line.as_bytes(), &Networks::of(&spud_flow::site::testing::site()), 1_800_000_100.0).unwrap();
+        let named =
+            project(line.as_bytes(), &Networks::of(&spud_flow::site::testing::site()), 1_800_000_100.0).unwrap();
         let site = named.get("flow_site").unwrap();
         assert_eq!(site.get("configured"), Some(&Value::Bool(true)));
         assert_eq!(site.get("src_network").and_then(Value::as_str), Some("MAIN LAN"));
@@ -537,7 +604,9 @@ mod tests {
         assert_eq!((site.get("src_network"), site.get("dst_network")), (Some(&Value::Null), Some(&Value::Null)));
         assert_ne!(named.get("event_id"), plain.get("event_id"), "the naming is part of the event");
         // A port of zero (the collector writes it for traffic without ports) is no port.
-        let zero = String::from_utf8(alerts("threat_intel_contact").remove(0)).unwrap().replace("\"dstport\":445", "\"dstport\":0");
+        let zero = String::from_utf8(alerts("threat_intel_contact").remove(0))
+            .unwrap()
+            .replace("\"dstport\":445", "\"dstport\":0");
         let event = project(zero.as_bytes(), &Networks::default(), 1_800_000_100.0).unwrap();
         assert_eq!(event.get("dst_port"), Some(&Value::Null));
     }
@@ -562,8 +631,11 @@ mod tests {
             )
             .unwrap();
         }
-        let ids: Vec<String> =
-            crate::review_store::candidates(&conn, 1_800_000_200.0, 10).unwrap().into_iter().map(|c| c.case_id).collect();
+        let ids: Vec<String> = crate::review_store::candidates(&conn, 1_800_000_200.0, 10)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.case_id)
+            .collect();
         // Wave 39D: line 2 is asked about flow alerts too (both cases, same level and time: by id).
         assert_eq!(ids, vec!["evt-flow".to_owned(), "evt-other".to_owned()]);
     }

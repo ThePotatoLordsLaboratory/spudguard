@@ -640,6 +640,33 @@ impl QuarantineStore {
         update: &LeaseUpdate,
         now: i64,
     ) -> Result<QuarantineLease, String> {
+        self.update_lease_state_inner(lease_id, None, state, actor, update, now)
+    }
+
+    /// Atomically move a lease to `state` ONLY if its current state equals `expected`.
+    /// Prevents timeout cleanup from promoting an unconfirmed (`Quarantined`/`PendingReconciliation`)
+    /// lease that never actually entered `Repairing`.
+    pub fn update_lease_state_if(
+        &self,
+        lease_id: &str,
+        expected: LeaseState,
+        state: LeaseState,
+        actor: &str,
+        update: &LeaseUpdate,
+        now: i64,
+    ) -> Result<QuarantineLease, String> {
+        self.update_lease_state_inner(lease_id, Some(expected), state, actor, update, now)
+    }
+
+    fn update_lease_state_inner(
+        &self,
+        lease_id: &str,
+        expected: Option<LeaseState>,
+        state: LeaseState,
+        actor: &str,
+        update: &LeaseUpdate,
+        now: i64,
+    ) -> Result<QuarantineLease, String> {
         let mut db = self.lock();
         let tx = db.immediate().map_err(store_err)?;
         let current = tx
@@ -647,6 +674,9 @@ impl QuarantineStore {
             .optional()
             .map_err(sql_err)?
             .ok_or_else(|| "lease_unknown".to_owned())?;
+        if expected.is_some_and(|want| current.state != want) {
+            return Err("lease_state_mismatch".to_owned());
+        }
         if current.state.is_release() || current.state == LeaseState::DryRun && state != LeaseState::Released {
             return Err("lease_already_ended".to_owned());
         }

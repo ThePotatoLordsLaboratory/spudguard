@@ -98,9 +98,9 @@ pub struct Extras<'a> {
     pub blackbox: Option<Markup>,
     /// A single validated snapshot of the fleet plan, with optional admin controls.
     pub budgets: Option<super::resources::Budgets<'a>>,
-    /// The machines a quarantine lease still holds (Wave 36A): the machine's name as its sensor
-    /// gives it, and the lease's id, so its heading says so and links to the lease's card.
-    pub quarantined: Option<&'a [(String, String)]>,
+    /// The machines a quarantine lease still holds (Wave 36A / Wave 57): the machine's name, lease
+    /// id, and exact state badge `(label, tone)` from `views::quarantine::lease_state`.
+    pub quarantined: Option<&'a [(String, String, &'static str, Tone)]>,
 }
 
 /// How many sensors are in each state, for the charts of them: the same reading this page
@@ -686,14 +686,18 @@ impl Row<'_> {
         }
     }
 
-    /// The lease that still holds this machine, found by its name or its sensor's id.
-    fn lease<'l>(&self, extras: &Extras<'l>) -> Option<&'l str> {
+    /// The lease that still holds this machine, found by its name or its sensor's id, with its exact state badge.
+    fn lease<'l>(&self, extras: &Extras<'l>) -> Option<(&'l str, &'static str, Tone)> {
         let d = self.reading.device;
-        extras.quarantined?.iter().find(|(host, _)| d.name.as_deref() == Some(host.as_str()) || d.agent_id.as_deref() == Some(host.as_str())).map(|(_, lease)| lease.as_str())
+        extras
+            .quarantined?
+            .iter()
+            .find(|(host, _, _, _)| d.name.as_deref() == Some(host.as_str()) || d.agent_id.as_deref() == Some(host.as_str()))
+            .map(|(_, lease, label, tone)| (lease.as_str(), *label, *tone))
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn render(&self, limit: Option<u64>, judged: bool, site_known: bool, stored_known: bool, now: f64, budget: Option<Markup>, lease: Option<&str>) -> Markup {
+    fn render(&self, limit: Option<u64>, judged: bool, site_known: bool, stored_known: bool, now: f64, budget: Option<Markup>, lease: Option<(&str, &'static str, Tone)>) -> Markup {
         let d = self.reading.device;
         let (tone, words) = self.status.words();
         let name = d.name.as_deref().map(|n| safe_text(n, NAME_CHARS));
@@ -707,9 +711,10 @@ impl Row<'_> {
                 div.host-head title=[long_name(display_name)] {
                     h3 { (display_name) }
                     (badge(tone, words))
-                    // Wave 36A: a machine a quarantine still holds says so in its heading.
-                    @if let Some(lease) = lease.filter(|l| crate::bridges::is_action_id(l)) {
-                        a.host-quarantine href={ "/settings?tab=actions#lease-" (lease) } { (badge(Tone::Bad, "Quarantined")) span.host-quarantine-link { "View lease" } }
+                    // Wave 36A / Wave 57: show the exact lease state badge so unconfirmed isolation
+                    // is never mislabeled as confirmed "Quarantined".
+                    @if let Some((lease_id, lease_label, lease_tone)) = lease.filter(|(l, _, _)| crate::bridges::is_action_id(l)) {
+                        a.host-quarantine href={ "/settings?tab=actions#lease-" (lease_id) } { (badge(lease_tone, lease_label)) span.host-quarantine-link { "View lease" } }
                     }
                 }
                 @if protected == Some(true) { p { strong.protected { "Protected" } ": its cases never close without you." } }

@@ -96,6 +96,15 @@ allow_resource_tuning = false
 # # hardware (sk-) kinds.
 # admin_ssh_keys_file = "/etc/spudguard-shadow/admin/ssh-keys"
 #
+# # Pinned WebAuthn passkeys and FIDO2 hardware security keys (YubiKey USB/NFC, FaceID/TouchID).
+# # Mint a registration challenge and pin keys over SSH with:
+# #     spudd console-admin-init --config /etc/spudguard-shadow/console.toml --passkey-challenge
+# admin_passkeys_file = "/etc/spudguard-shadow/admin/passkeys.json"
+#
+# # Require a hardware security key or WebAuthn passkey unlock (not password or TOTP) before
+# # switching Quarantine to Live mode, editing the quarantine allowlist, or releasing a lease.
+# require_hardware_key_for_live_quarantine = true
+#
 # # The folder of the custom models' API keys: the console writes them, the manager reads them.
 # # The same as [console_changes] model_keys_dir in the manager's site file.
 # model_keys_dir = "/var/lib/spudguard-shadow/model-keys"
@@ -180,6 +189,10 @@ allow_resource_tuning = false
 # # not say when it was made, so the page cannot call it stale.
 # # Made by spudguard-custody-audit-refresh.timer.
 # case_custody_audit_input = "/var/lib/spudguard-shadow-reports/custody-audit.json"
+#
+# # /updates: installed version, latest signed release, signing key pin, and auto-update policy.
+# # Made by `spudctl update check` or opt-in `spudguard-update-check.timer`.
+# update_status_input = "/var/lib/spudguard-shadow-reports/update-status.json"
 #
 # # /readiness: whether an action may be put to the owner (`spudctl readiness-check`), and
 # # whether an incident is over (`spudctl recovery-check`). Either key turns the page on.

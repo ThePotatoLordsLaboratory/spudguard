@@ -42,7 +42,12 @@ fn privdir() -> tempfile::TempDir {
 }
 
 fn config(audit: Option<&Path>, gateway: Option<&Path>) -> crate::feeds::Config {
-    let input = |p: &Path| RecordInput { path: p.to_owned(), stale_after_seconds: None, new_path_start: None };
+    let input = |p: &Path| RecordInput {
+        path: p.to_owned(),
+        stale_after_seconds: None,
+        new_path_start: None,
+        promote_high_impact_to_cases: false,
+    };
     crate::feeds::Config {
         truenas_audit_context: audit.map(input),
         gateway_context: gateway.map(input),
@@ -111,7 +116,11 @@ fn records_are_checked_kept_newest_per_event_and_counted_once() {
     let mut health = serde_json::Map::new();
     ctx.health(at(T + 60), &mut health).unwrap();
     let a = &health["truenas_audit_context"];
-    assert_eq!((a["state"].as_str(), a["accepted"].as_u64(), a["repeated"].as_u64()), (Some("following"), Some(2), Some(1)), "{a}");
+    assert_eq!(
+        (a["state"].as_str(), a["accepted"].as_u64(), a["repeated"].as_u64()),
+        (Some("following"), Some(2), Some(1)),
+        "{a}"
+    );
     assert_eq!(a["rejected"], serde_json::json!({"record_id_mismatch": 1, "record_json_invalid": 1}), "{a}");
     assert_eq!(health["gateway_context"]["accepted"], 3);
     let store = ctx.store_health();
@@ -124,13 +133,27 @@ fn records_are_checked_kept_newest_per_event_and_counted_once() {
         ("Who", "account root (user id 0) ran /usr/sbin/example-task (its arguments are not kept), from 192.0.2.10, session 3. \
                  From the storage server's own audit row: data from the device.".to_owned())
     );
-    assert_eq!(lines_for(&conn, &event(2)).unwrap(), vec![("Who", "Not known: the server returned no such row.".to_owned())]);
+    assert_eq!(
+        lines_for(&conn, &event(2)).unwrap(),
+        vec![("Who", "Not known: the server returned no such row.".to_owned())]
+    );
     let reply = lines_for(&conn, &event(10)).unwrap();
-    assert!(reply[0].1.starts_with("Looks like a late reply between two of our own machines (its source port is a well-known service port)."), "{reply:?}");
-    assert_eq!(lines_for(&conn, &event(11)).unwrap()[0].1, "Not shaped like a late reply (its destination port is a service port).");
+    assert!(
+        reply[0].1.starts_with(
+            "Looks like a late reply between two of our own machines (its source port is a well-known service port)."
+        ),
+        "{reply:?}"
+    );
+    assert_eq!(
+        lines_for(&conn, &event(11)).unwrap()[0].1,
+        "Not shaped like a late reply (its destination port is a service port)."
+    );
     assert_eq!(
         lines_for(&conn, &event(12)).unwrap(),
-        vec![("Gateway title", "The gateway's own title for this class: Example Unnamed Event (device text).".to_owned())]
+        vec![(
+            "Gateway title",
+            "The gateway's own title for this class: Example Unnamed Event (device text).".to_owned()
+        )]
     );
     assert!(lines_for(&conn, &event(99)).unwrap().is_empty());
     let day = T.div_euclid(86_400);
@@ -140,7 +163,8 @@ fn records_are_checked_kept_newest_per_event_and_counted_once() {
     assert_eq!(counts["by_reason"], serde_json::json!({"destination_port_low": 1, "well_known_service_port": 1}));
     // A restart reads on from where it was: nothing twice.
     drop(ctx);
-    let mut again = EventContext::open(&config(Some(&audit), Some(&gateway)), dir.path(), at(T + 120)).unwrap().unwrap();
+    let mut again =
+        EventContext::open(&config(Some(&audit), Some(&gateway)), dir.path(), at(T + 120)).unwrap().unwrap();
     again.poll(at(T + 120));
     assert_eq!(day_counts(&conn, day).unwrap().unwrap()["blocks"], 2);
 }
@@ -150,7 +174,12 @@ fn the_store_keeps_at_most_its_bound_the_oldest_going_first() {
     let dir = privdir();
     let mut store = Store::open(dir.path(), T as f64).unwrap();
     let make = |n: u64| {
-        Checked::Gateway(ec::check_gateway_context(gateway_line(n, "203", Some("reply_like"), Some("site_service_port"), None).as_bytes()).unwrap())
+        Checked::Gateway(
+            ec::check_gateway_context(
+                gateway_line(n, "203", Some("reply_like"), Some("site_service_port"), None).as_bytes(),
+            )
+            .unwrap(),
+        )
     };
     let first: Vec<Checked> = (0..5).map(make).collect();
     store.keep(Kind::Gateway, &first, T as f64).unwrap();
@@ -182,7 +211,10 @@ fn a_steady_rhythm_is_said_simply_and_an_unsteady_one_not_at_all() {
     assert!(steady(&hourly[..4]).is_none());
     assert!(steady(&(0..10).map(|k| T - k * 30).collect::<Vec<_>>()).is_none());
     assert!(steady(&[T, T - 100, T - 1_000, T - 1_100, T - 5_000, T - 5_050]).is_none());
-    assert_eq!(rhythm_words(&Rhythm { every: 86_400, since: 10 * 86_400, events: 11 }), "the same event has come every day for the last 10 days (11 times)");
+    assert_eq!(
+        rhythm_words(&Rhythm { every: 86_400, since: 10 * 86_400, events: 11 }),
+        "the same event has come every day for the last 10 days (11 times)"
+    );
 }
 
 #[test]
@@ -190,15 +222,26 @@ fn the_rhythm_is_of_the_same_server_account_and_program() {
     let dir = privdir();
     let files = privdir();
     let audit = files.path().join("audit.jsonl");
-    let mut lines: Vec<String> = (0..12).map(|k| audit_line(100 + k, T - (11 - k as i64) * 3_600, "ok", Some("root"), Some("/usr/sbin/example-task"))).collect();
+    let mut lines: Vec<String> = (0..12)
+        .map(|k| audit_line(100 + k, T - (11 - k as i64) * 3_600, "ok", Some("root"), Some("/usr/sbin/example-task")))
+        .collect();
     // Another account at other times: not of the same kind.
-    lines.extend((0..12).map(|k| audit_line(200 + k, T - (11 - k as i64) * 1_000 - 17, "ok", Some("alice"), Some("/usr/sbin/example-task"))));
+    lines.extend((0..12).map(|k| {
+        audit_line(200 + k, T - (11 - k as i64) * 1_000 - 17, "ok", Some("alice"), Some("/usr/sbin/example-task"))
+    }));
     append(&audit, &lines);
     let mut ctx = EventContext::open(&config(Some(&audit), None), dir.path(), at(T)).unwrap().unwrap();
     ctx.poll(at(T));
     let conn = store_conn(dir.path());
     let shown = lines_for(&conn, &event(111)).unwrap();
-    assert_eq!(shown[1], ("Repeats", "The same event has come every 60 minutes for the last 11 hours (12 times). Shown only; it closes nothing.".to_owned()));
+    assert_eq!(
+        shown[1],
+        (
+            "Repeats",
+            "The same event has come every 60 minutes for the last 11 hours (12 times). Shown only; it closes nothing."
+                .to_owned()
+        )
+    );
     let words = brief_words(&conn, &event(111)).unwrap();
     assert_eq!(words[0], ("who", "account root (user id 0) ran /usr/sbin/example-task (its arguments are not kept), from 192.0.2.10, session 3".to_owned()));
     assert_eq!(words[1].0, "repeats");
@@ -210,7 +253,10 @@ fn the_rhythm_is_of_the_same_server_account_and_program() {
 fn an_account_that_does_not_look_like_one_is_never_shown() {
     let body = serde_json::json!({"state": "ok", "username": "hunter2 correct horse", "success": false, "address": "not an address"});
     let words = who_words(&body);
-    assert_eq!(words, "an account name that does not look like one (21 characters, not shown) (the call failed). From the storage server's own audit row: data from the device.");
+    assert_eq!(
+        words,
+        "an account name that does not look like one (21 characters, not shown) (the call failed). From the storage server's own audit row: data from the device."
+    );
     assert!(!words.contains("hunter2"));
     for state in ec::AUDIT_CONTEXT_STATES.iter().filter(|s| **s != "ok") {
         assert_ne!(state_words(state), state_words("unknown_state"), "{state}");

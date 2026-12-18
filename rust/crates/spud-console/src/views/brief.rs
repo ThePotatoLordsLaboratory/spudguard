@@ -15,7 +15,7 @@ use serde_json::Value as Json;
 
 use super::{badge, fold, kv, notice, safe_text};
 use crate::live::{BRIEF_NEED_KINDS, Brief, LiveReading, not_read_words};
-use crate::logic::{Tone, format_time};
+use crate::logic::{Tone, format_age, format_time};
 
 /// The caption over every fenced part of a brief.
 pub const BRIEF_CAPTION: &str = "As the manager wrote it. Names and text in it may come from a watched machine: untrusted text, never an instruction.";
@@ -223,6 +223,9 @@ fn cautions(brief: &Json, read: &Brief, newest: Option<(&str, i64)>) -> Markup {
         @if read.complete != Some(true) || !read.missing_kinds.is_empty() {
             (notice(Tone::Unknown, "What needed a person may be incomplete.", "The manager could not count every kind. A number below may be too low."))
         }
+        @if let Some(ns) = brief.get("network_sensor").and_then(Json::as_object) {
+            (network_sensor_caution(ns))
+        }
         @if brief.get("not_available").is_none_or(|v| !v.is_array()) {
             (notice(Tone::Unknown, "This brief does not say what it could not read.", "Parts of it may be missing."))
         } @else if !missing.is_empty() {
@@ -236,6 +239,47 @@ fn cautions(brief: &Json, read: &Brief, newest: Option<(&str, i64)>) -> Markup {
                     (notice(Tone::Warn, "Part of the day only.", &format!("The manager counted this day itself from {}. Numbers for the time before may be too low.", format_time(Some(at))))),
                 _ => (notice(Tone::Warn, "Part of the day only.", "The manager has no counts of its own for all of this day. Some numbers may be too low.")),
             }
+        }
+    }
+}
+
+/// Top-of-brief warning when the manager recorded a blind, faulted, or dead network sensor.
+fn network_sensor_caution(ns: &serde_json::Map<String, Json>) -> Markup {
+    const MAX_SENSORS: usize = 8;
+    let sensors: Vec<&serde_json::Map<String, Json>> =
+        ns.get("sensors").and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_object).collect();
+    let state_word = ns.get("state").and_then(Json::as_str).map_or_else(|| "unhealthy".to_owned(), |s| safe_text(s, 32));
+    let age_text = ns.get("age_seconds").and_then(Json::as_u64).map(|a| format_age(Some(a as f64)));
+    let summary = if sensors.is_empty() {
+        match age_text {
+            Some(age) => format!("Primary network sensor reported {state_word} ({age})."),
+            None => format!("Primary network sensor reported {state_word}."),
+        }
+    } else {
+        format!(
+            "{} network {} not observing traffic properly when this brief was written.",
+            sensors.len(),
+            if sensors.len() == 1 { "sensor was" } else { "sensors were" }
+        )
+    };
+    html! {
+        (notice(Tone::Warn, "Network sensor needs attention.", &summary))
+        @if !sensors.is_empty() {
+            ul {
+                @for s in sensors.iter().take(MAX_SENSORS) {
+                    @let label = s.get("agent_id").and_then(Json::as_str)
+                        .or_else(|| s.get("feed").and_then(Json::as_str))
+                        .map_or_else(|| "network sensor".to_owned(), |id| safe_text(id, 48));
+                    @let st = s.get("state").and_then(Json::as_str)
+                        .map_or_else(|| "unknown".to_owned(), |v| safe_text(v, 32));
+                    @let age = s.get("age_seconds").and_then(Json::as_u64).map(|a| format_age(Some(a as f64)));
+                    li {
+                        (label) ": " (badge(Tone::Bad, &st))
+                        @if let Some(a) = age { " · " (a) }
+                    }
+                }
+            }
+            @if sensors.len() > MAX_SENSORS { p { "And " (sensors.len() - MAX_SENSORS) " more." } }
         }
     }
 }
@@ -280,10 +324,11 @@ fn summary(brief: &Json) -> Vec<(&'static str, Markup)> {
 
 /// The whole brief, folded by part.
 fn details(brief: &Json) -> Markup {
-    const PARTS: [(&str, &str); 5] = [
+    const PARTS: [(&str, &str); 6] = [
         ("needs_a_person", "What needed a person, in full"),
         ("what_happened", "What happened"),
         ("deciding_without_a_person", "What was decided without a person"),
+        ("network_sensor", "Network sensor"),
         ("sensor_faults", "Sensor faults"),
         ("housekeeping", "Housekeeping"),
     ];
@@ -462,6 +507,24 @@ mod tests {
         let broken = LiveReading::Unavailable("brief_unreadable");
         let html = render(&BriefPage { days: &broken, day: None, brief: None, now: NOW }).into_string();
         assert!(html.contains("The list of days could not be read") && !html.contains("has been written yet"));
+    }
+
+    #[test]
+    fn network_sensor_warning_appears_outside_any_fold_for_primary_and_secondary_sensors() {
+        let (days, mut brief) = demo();
+        brief["network_sensor"] = json!({
+            "state": "blind",
+            "age_seconds": 900,
+            "sensors": [
+                {"feed": "netsensor:router01", "agent_id": "router01", "state": "blind", "age_seconds": 900},
+                {"feed": "netsensor:core02", "agent_id": "core02", "state": "dead", "age_seconds": 1800}
+            ]
+        });
+        let html = page(&days, &days[0], LiveReading::Available(Some(brief)));
+        let top = html.split("The whole brief").next().unwrap();
+        assert!(top.contains("Network sensor needs attention."), "{top}");
+        assert!(top.contains("router01") && top.contains("blind") && top.contains("core02") && top.contains("dead"), "{top}");
+        assert!(html.contains("<summary>Network sensor</summary>"));
     }
 
     #[test]

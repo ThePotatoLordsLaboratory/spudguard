@@ -180,7 +180,17 @@ impl RecordFacts {
         let persistence_change = match record.source.as_str() {
             "fim" => Fact::from_bool(matches!(
                 text("group"),
-                Some("account" | "cron" | "systemd" | "ssh" | "authorized_keys" | "sudoers" | "pam" | "loader" | "defender")
+                Some(
+                    "account"
+                        | "cron"
+                        | "systemd"
+                        | "ssh"
+                        | "authorized_keys"
+                        | "sudoers"
+                        | "pam"
+                        | "loader"
+                        | "defender"
+                )
             )),
             "journal" => Fact::from_bool(matches!(
                 data.and_then(|d| d.get("selector")).and_then(|s| s.get("message_class")).and_then(Value::as_str),
@@ -210,10 +220,8 @@ impl RecordFacts {
             }
             _ => Fact::NotSupplied,
         };
-        let message_cut = data
-            .and_then(|d| d.get("claimed_fields"))
-            .and_then(|c| c.get("MESSAGE"))
-            .and_then(|m| m.get("truncated"));
+        let message_cut =
+            data.and_then(|d| d.get("claimed_fields")).and_then(|c| c.get("MESSAGE")).and_then(|m| m.get("truncated"));
         Self {
             persistence_change,
             sensor_problem: Fact::from_bool(record.gap),
@@ -240,7 +248,8 @@ impl RecordFacts {
         let Ok(Value::Object(m)) = parsed else { return Self::NOT_SUPPLIED };
         let fact = |k: &str| m.get(k).and_then(Value::as_str).and_then(|s| Fact::parse(s).ok());
         let flag = |k: &str| m.get(k).and_then(Value::as_bool);
-        match (m.len(), fact("persistence_change"), fact("sensor_problem"), flag("message_too_long"), flag("announced")) {
+        match (m.len(), fact("persistence_change"), fact("sensor_problem"), flag("message_too_long"), flag("announced"))
+        {
             (4, Some(persistence_change), Some(sensor_problem), Some(message_too_long), Some(announced)) => {
                 let read = Self { persistence_change, sensor_problem, message_too_long, announced };
                 if read.to_text() == text { read } else { Self::NOT_SUPPLIED }
@@ -337,9 +346,11 @@ pub(crate) fn open(manager: &mut Manager, site: &SiteConfig, now: Timestamp) -> 
     tx.execute("INSERT OR IGNORE INTO manager_closing_counting(id,since) VALUES(1,?1)", [now.as_f64()])?;
     tx.execute_batch(crate::closing_caps::SCHEMA)?;
     crate::phone_review::open(&tx)?;
-    tx.execute_batch("CREATE TABLE IF NOT EXISTS closings.phone_shadow_events(
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS closings.phone_shadow_events(
         id TEXT PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL, opened REAL NOT NULL
-    ) WITHOUT ROWID")?;
+    ) WITHOUT ROWID",
+    )?;
     crate::closing_caps::mark_start(&tx, day_of(now))?;
     upgrade_case_facts(&tx)?;
     crate::playbook_shadow::open(&tx, now)?;
@@ -442,8 +453,11 @@ fn view(
     opened_at: Timestamp,
     now: Timestamp,
 ) -> Result<Option<RulesView>> {
-    let present: bool =
-        conn.query_row("SELECT count(*)>0 FROM sqlite_master WHERE type='table' AND name='manager_closing_days'", [], |r| r.get(0))?;
+    let present: bool = conn.query_row(
+        "SELECT count(*)>0 FROM sqlite_master WHERE type='table' AND name='manager_closing_days'",
+        [],
+        |r| r.get(0),
+    )?;
     if !present || !attached(conn, ledger::LEDGER_ALIAS)? {
         return Ok(None);
     }
@@ -457,7 +471,9 @@ fn view(
     };
     let decision = ac::decide(&facts, &shared.policy, &board, now);
     let (never_close, would_close) = match &decision {
-        Decision::Closes(outcome) | Decision::WouldClose(outcome) => (Vec::new(), Some(outcome.class().code().to_owned())),
+        Decision::Closes(outcome) | Decision::WouldClose(outcome) => {
+            (Vec::new(), Some(outcome.class().code().to_owned()))
+        }
         Decision::StaysOpen(open) => (
             open.never.iter().take(6).map(|hit| hit.kind.code().trim_start_matches("never_").to_owned()).collect(),
             None,
@@ -503,7 +519,6 @@ pub(crate) fn set_review_candidates(slot: &Slot, on: bool) {
         shared.review_candidates = on;
     }
 }
-
 
 /// Read the playbook step's state, when the closing step is on.
 pub(crate) fn with_playbooks<R>(slot: &Slot, read: impl FnOnce(&crate::playbook_shadow::Step) -> R) -> Option<R> {
@@ -679,20 +694,28 @@ fn brought_new_part(conn: &Connection, case_id: &str) -> Result<bool> {
 /// empty: their case shows the reviewer no text of its own (evidence version 2 says `not_kept`).
 /// An older build reads and writes the table by column name, so it ignores the column.
 pub(crate) fn upgrade_case_facts(conn: &Connection) -> Result<()> {
-    let present: bool =
-        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='record'", [], |r| r.get(0))?;
+    let present: bool = conn.query_row(
+        "SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='record'",
+        [],
+        |r| r.get(0),
+    )?;
     if !present {
         conn.execute_batch("ALTER TABLE manager_case_facts ADD COLUMN record INTEGER")?;
     }
     let shape: bool =
-        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='shape'", [], |r| r.get(0))?;
+        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='shape'", [], |r| {
+            r.get(0)
+        })?;
     if !shape {
         conn.execute_batch("ALTER TABLE manager_case_facts ADD COLUMN shape INTEGER")?;
     }
     // What the sensor record says for the playbooks ([`crate::playbook::Details`]); an older
     // build ignores the column, as it does `shape`.
-    let playbook: bool =
-        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='playbook'", [], |r| r.get(0))?;
+    let playbook: bool = conn.query_row(
+        "SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='playbook'",
+        [],
+        |r| r.get(0),
+    )?;
     if !playbook {
         conn.execute_batch("ALTER TABLE manager_case_facts ADD COLUMN playbook TEXT")?;
     }
@@ -702,7 +725,9 @@ pub(crate) fn upgrade_case_facts(conn: &Connection) -> Result<()> {
 /// The shape kept with an open case (`manager_case_facts.shape`), if any.
 fn kept_shape(conn: &Connection, case_id: &str) -> Result<Option<i64>> {
     let column: bool =
-        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='shape'", [], |r| r.get(0))?;
+        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='shape'", [], |r| {
+            r.get(0)
+        })?;
     if !column {
         return Ok(None);
     }
@@ -743,22 +768,25 @@ pub(crate) fn kept_with_case(conn: &Connection, case_id: &str) -> Result<Option<
     if !present {
         return Ok(None);
     }
-    let column: bool =
-        conn.query_row("SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='record'", [], |r| r.get(0))?;
+    let column: bool = conn.query_row(
+        "SELECT count(*)>0 FROM pragma_table_info('manager_case_facts') WHERE name='record'",
+        [],
+        |r| r.get(0),
+    )?;
     let sql = if column {
         "SELECT facts,record FROM manager_case_facts WHERE case_id=?1"
     } else {
         "SELECT facts,NULL FROM manager_case_facts WHERE case_id=?1"
     };
-    let row: Option<(String, Option<i64>)> = conn.query_row(sql, [case_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let row: Option<(String, Option<i64>)> =
+        conn.query_row(sql, [case_id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     Ok(row.map(|(facts, record)| (RecordFacts::from_text(&facts), record)))
 }
 
 /// Read and remove the record facts kept with a case. No row: not supplied.
 fn take_facts(conn: &Connection, case_id: &str) -> Result<RecordFacts> {
-    let text: Option<String> = conn
-        .query_row("SELECT facts FROM manager_case_facts WHERE case_id=?1", [case_id], |r| r.get(0))
-        .optional()?;
+    let text: Option<String> =
+        conn.query_row("SELECT facts FROM manager_case_facts WHERE case_id=?1", [case_id], |r| r.get(0)).optional()?;
     conn.execute("DELETE FROM manager_case_facts WHERE case_id=?1", [case_id])?;
     Ok(text.map_or(RecordFacts::NOT_SUPPLIED, |t| RecordFacts::from_text(&t)))
 }
@@ -842,9 +870,47 @@ pub(crate) fn coded_rule_groups(code: &str) -> Option<&'static [&'static str]> {
 
 /// The plain-words description of a rule of the built-in rule set, by its code. The finding for
 /// a line that could not be read gets fixed words that name no program.
-pub(crate) fn coded_rule_description(code: &str) -> Option<&'static str> {
+pub fn coded_rule_description(code: &str) -> Option<&'static str> {
     if code == spud_detect::UNREADABLE_LINE_CODE {
         return Some("A log line was too long to read.");
+    }
+    if let Some(text) = match code {
+        "netsensor_deprecated_tls" => Some("A connection used outdated encryption or a weak cipher."),
+        "netsensor_scan_burst" => Some("One host sent a sudden burst of unanswered network probes."),
+        "netsensor_dns_nxdomain_spike" => Some("One host triggered an unusual burst of failed DNS lookups."),
+        "netsensor_http_connect_tunnel" => Some("A host opened an HTTP proxy tunnel on the network."),
+        "arp_mac_flip" => Some("A local network address changed hardware device unexpectedly."),
+        "l2_arp_spoof" => Some("A local network address appears to belong to a different device."),
+        "l2_rogue_dhcp" => Some("An unexpected DHCP server answered on the local network."),
+        "l2_rogue_ra" => Some("An unexpected IPv6 router advertisement appeared on the local network."),
+        "gw-forward-change" => Some("An unannounced router port-forwarding change was detected."),
+        "gw-upnp-change" => Some("An unannounced router UPnP setting change was detected."),
+        "gw-wan-ipv6-change" => Some("An unannounced router WAN IPv6 change was detected."),
+        "gw-ips-mode-change" => Some("An unannounced router intrusion-prevention setting change was detected."),
+        "gw-remote-management-change" => Some("An unannounced router remote-management change was detected."),
+        "dns-client-outlier" => Some("One host sent far more DNS lookups than its 14-day baseline."),
+        "shell_download_exec" => Some("Local check: a command downloaded remote content straight into a shell."),
+        "shell_encoded_exec" => Some("Local check: a command decoded hidden text straight into a shell."),
+        "shell_secret_exfil" => Some("Local check: a command read a credential file and sent data over the network."),
+        "shell_reverse_shell" => Some("Local check: a command tried to open a remote reverse shell."),
+        "shell_persistence_write" => Some("Local check: a command modified a startup or login persistence file."),
+        "shell_destructive_wipe" => Some("Local check: a command tried to wipe files or overwrite a raw disk."),
+        "agent_secret_access" => Some("Local check: an AI agent tool accessed a sensitive key or credential file."),
+        "agent_secret_exfil_sequence" => {
+            Some("Local check: an AI agent session read a credential and then used the network.")
+        }
+        "agent_persistence_write" => {
+            Some("Local check: an AI agent tried to change a startup or login persistence file.")
+        }
+        "agent_destructive_command" => {
+            Some("Local check: an AI agent tried to run a destructive wipe or disk overwrite.")
+        }
+        "agent_download_exec" => Some("Local check: an AI agent downloaded remote content straight into a shell."),
+        "agent_reverse_shell" => Some("Local check: an AI agent tried to open a remote reverse shell."),
+        "agent_stager_sequence" => Some("Local check: an AI agent downloaded content and then ran a script."),
+        _ => None,
+    } {
+        return Some(text);
     }
     native_rule(code).map(|r| spud_detect::native_label(r).description)
 }
@@ -886,7 +952,8 @@ fn rule_facts(signature: &str, level: u8) -> std::result::Result<RuleFacts, &'st
     if !ac::facts::valid_rule_code(signature) {
         return Err("rule_code_invalid");
     }
-    RuleFacts::from_code(signature, level, coded_rule_groups(signature).unwrap_or(&[])).map_err(|_| "rule_facts_invalid")
+    RuleFacts::from_code(signature, level, coded_rule_groups(signature).unwrap_or(&[]))
+        .map_err(|_| "rule_facts_invalid")
 }
 
 /// Build the facts from what the manager really has, or say why it cannot decide.
@@ -902,7 +969,8 @@ fn facts(
         return Ok(Err("case_id_invalid"));
     };
     let Some(signature) = text(event, "signature_id") else { return Ok(Err("rule_id_not_numeric")) };
-    let Some(level) = event.get("detector_severity_raw").and_then(Value::as_i64).and_then(|l| u8::try_from(l).ok()) else {
+    let Some(level) = event.get("detector_severity_raw").and_then(Value::as_i64).and_then(|l| u8::try_from(l).ok())
+    else {
         return Ok(Err("rule_level_missing"));
     };
     let rule = match rule_facts(signature, level) {
@@ -1006,9 +1074,7 @@ fn day_value(conn: &Connection, day: i64, name: &str) -> Result<u64> {
 /// Cases decided today, counting the one about to be decided: those decided at their end and
 /// those decided from a deferred row.
 fn cases_today(conn: &Connection, today: i64) -> Result<u64> {
-    Ok(day_value(conn, today, "decided")?
-        .saturating_add(day_value(conn, today, "deferred_decided")?)
-        .saturating_add(1))
+    Ok(day_value(conn, today, "decided")?.saturating_add(day_value(conn, today, "deferred_decided")?).saturating_add(1))
 }
 
 /// The day-count name prefix of a never-list hold by its basis (`<prefix><reason code>`).
@@ -1038,7 +1104,8 @@ fn count_decision(conn: &Connection, today: i64, decision: &Decision) -> Result<
             }
             StayReason::NoClassMatched => {
                 bump(conn, today, "stays_open_no_class", 1)?;
-                if open.unmet.iter().any(|(c, u)| *c == ClosingClass::UnreviewedAfterADay && *u == Unmet::NotOldEnough) {
+                if open.unmet.iter().any(|(c, u)| *c == ClosingClass::UnreviewedAfterADay && *u == Unmet::NotOldEnough)
+                {
                     bump(conn, today, "unreviewed_not_old_enough", 1)?;
                 }
             }
@@ -1064,7 +1131,8 @@ struct End {
 /// Count how a case ended, in the closing transaction.
 fn note_ending(conn: &Connection, today: i64, event: &Map, end: End, decision: &Decision) -> Result<()> {
     let Some(ending) = crate::history::ending_of(decision) else { return Ok(()) };
-    let (Some((machine, rule)), Some(shape), Some(id)) = (asset_and_rule(event), end.shape, text(event, "event_id")) else {
+    let (Some((machine, rule)), Some(shape), Some(id)) = (asset_and_rule(event), end.shape, text(event, "event_id"))
+    else {
         return bump(conn, today, "ending_without_shape", 1);
     };
     crate::history::record(conn, id, &crate::history::Kind { machine, rule, shape }, &ending, end.would_be, today)?;
@@ -1074,16 +1142,31 @@ fn note_ending(conn: &Connection, today: i64, event: &Map, end: End, decision: &
 /// A case decided again (after its review, or when its deferred decision fell due): its one
 /// count moves to the new ending.
 fn note_ending_again(conn: &Connection, id: &str, today: i64, decision: &Decision) -> Result<()> {
-    let (Some(ending), Some((machine, rule, shape, would_be))) = (crate::history::ending_of(decision), crate::history::linked(conn, id)?)
+    let (Some(ending), Some((machine, rule, shape, would_be))) =
+        (crate::history::ending_of(decision), crate::history::linked(conn, id)?)
     else {
         return Ok(());
     };
-    crate::history::record(conn, id, &crate::history::Kind { machine: &machine, rule: &rule, shape }, &ending, would_be, today)?;
+    crate::history::record(
+        conn,
+        id,
+        &crate::history::Kind { machine: &machine, rule: &rule, shape },
+        &ending,
+        would_be,
+        today,
+    )?;
     Ok(())
 }
 
 /// Decide one case and record the answer. Inside the caller's savepoint.
-fn decide_one(conn: &Connection, shared: &mut Shared, event: &Map, cx: &Context<'_>, now: Timestamp, end: Option<End>) -> Result<()> {
+fn decide_one(
+    conn: &Connection,
+    shared: &mut Shared,
+    event: &Map,
+    cx: &Context<'_>,
+    now: Timestamp,
+    end: Option<End>,
+) -> Result<()> {
     let today = day_of(now);
     let board = board(conn, shared, today, cases_today(conn, today)?)?;
     let facts = match facts(conn, shared, &board, event, cx, now)? {
@@ -1131,7 +1214,14 @@ fn decide_one(conn: &Connection, shared: &mut Shared, event: &Map, cx: &Context<
         && let Some(asset) = facts.machine.asset_id()
     {
         // The daily caps, in trial: counted, never applied.
-        let over = crate::closing_caps::count_would_close(conn, &shared.caps, today, asset, facts.rule.id(), facts.rule.code())?;
+        let over = crate::closing_caps::count_would_close(
+            conn,
+            &shared.caps,
+            today,
+            asset,
+            facts.rule.id(),
+            facts.rule.code(),
+        )?;
         bump(conn, today, "cap_machine_over", u64::from(over.machine))?;
         bump(conn, today, "cap_pattern_over", u64::from(over.pattern))?;
         bump(conn, today, "cap_any_over", u64::from(over.machine || over.pattern))?;
@@ -1146,7 +1236,9 @@ fn decide_one(conn: &Connection, shared: &mut Shared, event: &Map, cx: &Context<
             deferred::Put::WasEvicted | deferred::Put::AlreadyDecided => bump(conn, today, "deferred_refused", 1)?,
         }
     }
-    if end.is_some_and(|e| e.would_be) && (matches!(decision, Decision::WouldClose(_)) || deferred::deferrable(&decision)) {
+    if end.is_some_and(|e| e.would_be)
+        && (matches!(decision, Decision::WouldClose(_)) || deferred::deferrable(&decision))
+    {
         keep_shadow_event(conn, event, cx.opened_at)?;
     }
     if shared.front_candidates
@@ -1188,7 +1280,9 @@ fn keep_shadow_event(conn: &Connection, event: &Map, opened_at: Timestamp) -> Re
          ON CONFLICT(id) DO UPDATE SET digest=excluded.digest WHERE digest=excluded.digest",
         params![id, body, digest.as_str(), opened_at.as_f64()],
     )?;
-    if kept != 1 { return Err(Error::new("shadow_sample_event_conflict")); }
+    if kept != 1 {
+        return Err(Error::new("shadow_sample_event_conflict"));
+    }
     Ok(())
 }
 
@@ -1242,7 +1336,13 @@ pub(crate) const RULES_COULD_CLOSE: &str = "rules_could_close";
 /// For a case decided with a model's answer: decide it once more on the same facts and the same
 /// board without the answer, and count it when that would close it too. Only counted: the
 /// decision made is the one with the answer, and nothing here writes a ledger row.
-fn count_rules_alone(conn: &Connection, shared: &Shared, board: &ClassBoard, facts: &CaseFacts, now: Timestamp) -> Result<()> {
+fn count_rules_alone(
+    conn: &Connection,
+    shared: &Shared,
+    board: &ClassBoard,
+    facts: &CaseFacts,
+    now: Timestamp,
+) -> Result<()> {
     if facts.verdicts.is_empty() {
         return Ok(());
     }
@@ -1293,7 +1393,11 @@ pub(crate) fn on_admission(slot: &Slot, conn: &Connection, event: &Map, now: Tim
 /// Keep the sensor facts and novelty in the queue transaction. A duplicate bypasses the hook,
 /// so any required write failure must roll back the case as well.
 pub(crate) fn on_sensor_admission(
-    slot: &Slot, conn: &Connection, event: &Map, prepared: &crate::agent_decide::PreparedAdmission, now: Timestamp,
+    slot: &Slot,
+    conn: &Connection,
+    event: &Map,
+    prepared: &crate::agent_decide::PreparedAdmission,
+    now: Timestamp,
 ) -> Result<()> {
     let mut guard = lock(slot)?;
     let Some(shared) = guard.as_mut() else { return Ok(()) };
@@ -1305,8 +1409,10 @@ pub(crate) fn on_sensor_admission(
         note_all_fired(conn, event, Some(&prepared.parts), now)?;
         if let Some(facts) = prepared.facts {
             keep_facts(conn, case_id, facts, prepared.named, now)?;
-            let changed = conn.execute("UPDATE manager_case_facts SET shape=?2,playbook=?3 WHERE case_id=?1",
-                params![case_id, prepared.shape, prepared.details])?;
+            let changed = conn.execute(
+                "UPDATE manager_case_facts SET shape=?2,playbook=?3 WHERE case_id=?1",
+                params![case_id, prepared.shape, prepared.details],
+            )?;
             if changed != 1 {
                 return Err(Error::new("closing_case_facts_missing"));
             }
@@ -1325,7 +1431,14 @@ pub(crate) fn on_sensor_admission(
 /// Decide a queue case that is being finished with `result`, in `conn`'s transaction, with the
 /// reviewer's verdicts if any. A case from agent records gets the record facts kept with it.
 /// The playbook step records its shadow outcome after the decision.
-fn decide_finishing(slot: &Slot, conn: &Connection, event: &Map, verdicts: &[ModelVerdict], result: &Map, now: Timestamp) {
+fn decide_finishing(
+    slot: &Slot,
+    conn: &Connection,
+    event: &Map,
+    verdicts: &[ModelVerdict],
+    result: &Map,
+    now: Timestamp,
+) {
     with_shared(slot, |shared| {
         if shared.paused {
             shared.stats.skipped_paused = shared.stats.skipped_paused.saturating_add(1);
@@ -1342,11 +1455,12 @@ fn decide_finishing(slot: &Slot, conn: &Connection, event: &Map, verdicts: &[Mod
             let id = text(event, "event_id").ok_or(Error::new("invalid_event"))?;
             // The record that names the case, for line 1 and advice only (read before the facts
             // are taken).
-            let named = if (shared.front_candidates || shared.advice_candidates) && crate::agent_decide::is_agent_case(event) {
-                kept_with_case(conn, id)?.and_then(|(_, named)| named)
-            } else {
-                None
-            };
+            let named =
+                if (shared.front_candidates || shared.advice_candidates) && crate::agent_decide::is_agent_case(event) {
+                    kept_with_case(conn, id)?.and_then(|(_, named)| named)
+                } else {
+                    None
+                };
             let (record, shape) = if crate::agent_decide::is_agent_case(event) {
                 let shape = kept_shape(conn, id)?;
                 let present = shared.playbooks.on() && kept_with_case(conn, id)?.is_some();
@@ -1367,12 +1481,22 @@ fn decide_finishing(slot: &Slot, conn: &Connection, event: &Map, verdicts: &[Mod
             }
             decide_one(conn, shared, event, &cx, now, Some(End { shape, would_be: false, named }))?;
             // The case has ended: what it brought is in the part rows; its own row goes.
-            conn.execute("DELETE FROM manager_case_novelty WHERE case_key=?1", [crate::baseline::digest64("case", id)])?;
+            conn.execute(
+                "DELETE FROM manager_case_novelty WHERE case_key=?1",
+                [crate::baseline::digest64("case", id)],
+            )?;
             Ok(())
         });
         // After the decision, whatever it was: the case is kept for advice as it ended.
         if let Some((opened, facts, named)) = advice {
-            let offer = crate::review_store::AdviceOffer { event, would_be: false, facts, named, record: None, opened: opened.as_f64() };
+            let offer = crate::review_store::AdviceOffer {
+                event,
+                would_be: false,
+                facts,
+                named,
+                record: None,
+                opened: opened.as_f64(),
+            };
             offer_advice(conn, shared, &offer, now);
         }
         let ending = crate::playbook_shadow::Ending {
@@ -1418,7 +1542,13 @@ pub(crate) fn finish(
 
 /// The reviewer's wait-budget expiry: up to `limit` cases waiting since `before` end as
 /// `incomplete` with `result`, each decided in the same transaction. Returns how many.
-pub(crate) fn expire_waiting(manager: &mut Manager, result: &Map, before: f64, limit: u32, now: Timestamp) -> Result<usize> {
+pub(crate) fn expire_waiting(
+    manager: &mut Manager,
+    result: &Map,
+    before: f64,
+    limit: u32,
+    now: Timestamp,
+) -> Result<usize> {
     let slot = manager.closing_slot().clone();
     let text = spud_proto::canonical::to_string(&Value::Object(result.clone()));
     let tx = manager.queue.0.db_mut().immediate()?;
@@ -1431,7 +1561,8 @@ pub(crate) fn expire_waiting(manager: &mut Manager, result: &Map, before: f64, l
         found.collect::<std::result::Result<_, _>>()?
     };
     for (id, body) in &rows {
-        if let Ok(Value::Object(event)) = spud_proto::strict::parse(body.as_bytes(), &spud_proto::strict::Limits::EVENT) {
+        if let Ok(Value::Object(event)) = spud_proto::strict::parse(body.as_bytes(), &spud_proto::strict::Limits::EVENT)
+        {
             decide_finishing(&slot, &tx, &event, &[], result, now);
         }
         tx.execute(
@@ -1523,7 +1654,14 @@ pub(crate) fn decide_would_be(manager: &mut Manager, collector: &str, items: Vec
                 guarded(&tx, shared, |conn, shared| {
                     note_all_fired(conn, &event, Some(&parts), now)?;
                     let cx = Context { opened_at: now, record: item.facts, verdicts: &[] };
-                    decide_one(conn, shared, &event, &cx, now, Some(End { shape: item.shape, would_be: true, named: item.named }))
+                    decide_one(
+                        conn,
+                        shared,
+                        &event,
+                        &cx,
+                        now,
+                        Some(End { shape: item.shape, would_be: true, named: item.named }),
+                    )
                 });
                 // The playbook step: a would-be case starts and is decided at once, so its start
                 // proposals first, then its outcome, each in a savepoint of its own.
@@ -1539,7 +1677,14 @@ pub(crate) fn decide_would_be(manager: &mut Manager, collector: &str, items: Vec
                 // undoes the decision above.
                 if shared_review_candidates(shared) {
                     guarded(&tx, shared, |conn, _| {
-                        crate::review_store::put_would_be(conn, &event, item.record_id, item.named, &item.facts.to_text(), now.as_f64())
+                        crate::review_store::put_would_be(
+                            conn,
+                            &event,
+                            item.record_id,
+                            item.named,
+                            &item.facts.to_text(),
+                            now.as_f64(),
+                        )
                     });
                 }
                 // Advice mode: kept for line 2 after its decision, which it never changes.
@@ -1822,7 +1967,8 @@ pub(crate) fn health(manager: &Manager, now: Timestamp) -> serde_json::Value {
             let fact = named(&format!("{}{}", basis_prefix(ac::Basis::Fact), kind.code()))?;
             let not_supplied = named(&format!("{}{}", basis_prefix(ac::Basis::NotSupplied), kind.code()))?;
             if fact > 0 || not_supplied > 0 {
-                by_basis.insert(kind.code().to_owned(), serde_json::json!({"fact": fact, "not_supplied": not_supplied}));
+                by_basis
+                    .insert(kind.code().to_owned(), serde_json::json!({"fact": fact, "not_supplied": not_supplied}));
             }
             adds_up &= fact.saturating_add(not_supplied) == n;
         }
@@ -1865,10 +2011,8 @@ pub(crate) fn health(manager: &Manager, now: Timestamp) -> serde_json::Value {
             map.insert("without_shape_today".into(), named("ending_without_shape")?.into());
             map.insert("evicted_today".into(), named("history_evicted")?.into());
         }
-        let (caps, names) = lock(&slot)
-            .ok()
-            .and_then(|g| g.as_ref().map(|s| (s.caps, s.names.clone())))
-            .unwrap_or_default();
+        let (caps, names) =
+            lock(&slot).ok().and_then(|g| g.as_ref().map(|s| (s.caps, s.names.clone()))).unwrap_or_default();
         let (machines_over, rules_over) = crate::closing_caps::over_on(conn, &caps, today)?;
         let listed = |list: Vec<(String, i64)>, key: &str| -> Vec<serde_json::Value> {
             list.into_iter().map(|(name, n)| serde_json::json!({key: name, "would_close": n})).collect()
@@ -2125,8 +2269,15 @@ mod tests {
     #[test]
     fn the_rule_assessment_is_read_only_when_switched_on() {
         let result = |verdict: &str| -> Map {
-            let text = format!(r#"{{"model_adapter":"configured_models","response_sha256":"{}","verdict":{verdict}}}"#, "ab".repeat(32));
-            spud_proto::strict::parse(text.as_bytes(), &spud_proto::strict::Limits::EVENT).unwrap().as_object().cloned().unwrap()
+            let text = format!(
+                r#"{{"model_adapter":"configured_models","response_sha256":"{}","verdict":{verdict}}}"#,
+                "ab".repeat(32)
+            );
+            spud_proto::strict::parse(text.as_bytes(), &spud_proto::strict::Limits::EVENT)
+                .unwrap()
+                .as_object()
+                .cloned()
+                .unwrap()
         };
         let base = r#""abstain":false,"confidence":"high","context_evidence":[],"disposition":"expected_activity","primary_evidence":["evt-1"]"#;
         let v1 = result(&format!("{{{base}}}"));
@@ -2181,8 +2332,12 @@ mod tests {
         e
     }
 
-    const KNOWN: RecordFacts =
-        RecordFacts { persistence_change: Fact::No, sensor_problem: Fact::No, message_too_long: false, announced: false };
+    const KNOWN: RecordFacts = RecordFacts {
+        persistence_change: Fact::No,
+        sensor_problem: Fact::No,
+        message_too_long: false,
+        announced: false,
+    };
 
     /// Fire `event` (first-seen), then decide it as opened at `opened`, in one transaction.
     fn decide_at(manager: &mut Manager, event: &Map, opened: i64, record: RecordFacts, now: i64) {
@@ -2199,7 +2354,8 @@ mod tests {
     }
 
     fn rows(manager: &Manager, event: &Map) -> Vec<ledger::LedgerRow> {
-        ledger::rows_for_case(manager.queue.0.db().conn(), ledger::Loc::Attached, text(event, "event_id").unwrap()).unwrap()
+        ledger::rows_for_case(manager.queue.0.db().conn(), ledger::Loc::Attached, text(event, "event_id").unwrap())
+            .unwrap()
     }
 
     fn holds(manager: &Manager, now: i64) -> serde_json::Value {
@@ -2326,7 +2482,11 @@ mod tests {
         assert_eq!(reasons.len(), h["never_holds_today_by_basis"].as_object().unwrap().len(), "{h}");
         for (code, n) in reasons {
             let split = &h["never_holds_today_by_basis"][code];
-            assert_eq!(split["fact"].as_u64().unwrap() + split["not_supplied"].as_u64().unwrap(), n.as_u64().unwrap(), "{code}");
+            assert_eq!(
+                split["fact"].as_u64().unwrap() + split["not_supplied"].as_u64().unwrap(),
+                n.as_u64().unwrap(),
+                "{code}"
+            );
         }
         // Two decisions were held today (three reasons between them); the earlier two were on another day.
         assert_eq!(h["held_today"], 2, "{h}");
@@ -2344,7 +2504,11 @@ mod tests {
         tx.commit().unwrap();
         assert_eq!(health(&manager, at(now))["held_counted"], "part");
         decide_at(&mut manager, &event(5, "5503", 5, "medium", "002"), T0, changed, now + 60);
-        assert_eq!(health(&manager, at(now + 60))["held_counted"], "part", "the older build's hold is still missing from the split");
+        assert_eq!(
+            health(&manager, at(now + 60))["held_counted"],
+            "part",
+            "the older build's hold is still missing from the split"
+        );
         // A later day this build counts alone: whole.
         decide_at(&mut manager, &event(6, "5503", 5, "medium", "002"), T0, changed, now + 2 * DAY);
         assert_eq!(health(&manager, at(now + 2 * DAY))["held_counted"], "whole");
@@ -2431,28 +2595,59 @@ mod tests {
         };
         let f = RecordFacts::from_record(&record("fim", r#"{"group":"sudoers"}"#, false, false));
         assert_eq!((f.persistence_change, f.sensor_problem, f.message_too_long), (Fact::Yes, Fact::No, false));
-        assert_eq!(RecordFacts::from_record(&record("fim", r#"{"group":"other"}"#, false, false)).persistence_change, Fact::No);
+        assert_eq!(
+            RecordFacts::from_record(&record("fim", r#"{"group":"other"}"#, false, false)).persistence_change,
+            Fact::No
+        );
         assert_eq!(RecordFacts::from_record(&record("journal", "{}", false, false)).persistence_change, Fact::No);
         assert_eq!(
-            RecordFacts::from_record(&record("journal", r#"{"selector":{"message_class":"account_added"}}"#, false, false))
+            RecordFacts::from_record(&record(
+                "journal",
+                r#"{"selector":{"message_class":"account_added"}}"#,
+                false,
+                false
+            ))
+            .persistence_change,
+            Fact::Yes
+        );
+        assert_eq!(
+            RecordFacts::from_record(&record("audit", r#"{"record_types":["SYSCALL"]}"#, false, false))
+                .persistence_change,
+            Fact::NotSupplied
+        );
+        assert_eq!(
+            RecordFacts::from_record(&record("audit", r#"{"record_types":["ADD_USER"]}"#, false, false))
                 .persistence_change,
             Fact::Yes
         );
-        assert_eq!(RecordFacts::from_record(&record("audit", r#"{"record_types":["SYSCALL"]}"#, false, false)).persistence_change, Fact::NotSupplied);
-        assert_eq!(RecordFacts::from_record(&record("audit", r#"{"record_types":["ADD_USER"]}"#, false, false)).persistence_change, Fact::Yes);
         assert_eq!(RecordFacts::from_record(&record("tail", "{}", false, true)).sensor_problem, Fact::Yes);
         assert!(RecordFacts::from_record(&record("tail", "{}", true, false)).message_too_long);
-        assert!(RecordFacts::from_record(&record("journal", r#"{"message_text_omitted":true}"#, false, false)).message_too_long);
         assert!(
-            RecordFacts::from_record(&record("journal", r#"{"claimed_fields":{"MESSAGE":{"truncated":true}}}"#, false, false))
+            RecordFacts::from_record(&record("journal", r#"{"message_text_omitted":true}"#, false, false))
                 .message_too_long
+        );
+        assert!(
+            RecordFacts::from_record(&record(
+                "journal",
+                r#"{"claimed_fields":{"MESSAGE":{"truncated":true}}}"#,
+                false,
+                false
+            ))
+            .message_too_long
         );
     }
 
     fn sure(n: u8) -> ModelVerdict {
         use spud_proto::types::verdict::{ConfidenceBand, Disposition};
-        ModelVerdict::new(&format!("{n:02x}").repeat(32), "model@1", Disposition::ExpectedActivity, ConfidenceBand::High, false, Fact::No)
-            .unwrap()
+        ModelVerdict::new(
+            &format!("{n:02x}").repeat(32),
+            "model@1",
+            Disposition::ExpectedActivity,
+            ConfidenceBand::High,
+            false,
+            Fact::No,
+        )
+        .unwrap()
     }
 
     /// Decide `event` with verdicts, as opened at `opened`, in one transaction.
@@ -2470,7 +2665,14 @@ mod tests {
     }
 
     /// Decide `event` as a case ending, with `verdicts`, offering it to line 1 when `front`.
-    fn decide_ending(manager: &mut Manager, event: &Map, opened: i64, verdicts: &[ModelVerdict], now: i64, front: bool) {
+    fn decide_ending(
+        manager: &mut Manager,
+        event: &Map,
+        opened: i64,
+        verdicts: &[ModelVerdict],
+        now: i64,
+        front: bool,
+    ) {
         let slot = manager.closing_slot().clone();
         set_front_candidates(&slot, front);
         let tx = manager.queue.0.db_mut().immediate().unwrap();
@@ -2578,7 +2780,10 @@ mod tests {
         assert_eq!(caps["closes_nothing"], true);
         assert_eq!(caps["over_today"], serde_json::json!({"machine": 1, "pattern": 2, "any": 2}), "{caps}");
         // Manager item 2c: the machine's id, and the site's name for it beside it.
-        assert_eq!(caps["machines_over_today"], serde_json::json!([{"machine": "002", "name": "host1", "would_close": 3}]));
+        assert_eq!(
+            caps["machines_over_today"],
+            serde_json::json!([{"machine": "002", "name": "host1", "would_close": 3}])
+        );
         assert_eq!(caps["rules_over_today"], serde_json::json!([{"rule": "5760", "would_close": 3}]));
         assert_eq!(h["classes"]["unreviewed_after_a_day"]["would_close_today"], 3);
         // The next day: the day before is drawn once, with the seed recorded; a later call draws
@@ -2598,12 +2803,18 @@ mod tests {
         assert_eq!(crate::closing_caps::draw_of(&tx, today - 3).unwrap().unwrap().note, "nothing_to_draw");
         let drawn = crate::closing_caps::draw_of(&tx, today - 1).unwrap().unwrap();
         assert_eq!((drawn.candidates, drawn.chosen, drawn.note.as_str()), (3, 3, "drawn"));
-        let seed_text: String = tx.query_row("SELECT seed FROM manager_closing_samples WHERE day=?1", [today - 1], |r| r.get(0)).unwrap();
+        let seed_text: String =
+            tx.query_row("SELECT seed FROM manager_closing_samples WHERE day=?1", [today - 1], |r| r.get(0)).unwrap();
         assert_eq!(seed_text, format!("{:016x}", 7));
-        let sampled: i64 = tx.query_row("SELECT count(*) FROM closings.auto_outcomes WHERE sampled_day=?1", [today - 1], |r| r.get(0)).unwrap();
+        let sampled: i64 = tx
+            .query_row("SELECT count(*) FROM closings.auto_outcomes WHERE sampled_day=?1", [today - 1], |r| r.get(0))
+            .unwrap();
         assert_eq!(sampled, 3);
         // A day with nothing to draw, and a day without a random source.
-        assert_eq!(crate::closing_caps::draw_due(&tx, &policy, today + 1, (now + 2 * DAY) as f64, &mut || None).unwrap(), 1);
+        assert_eq!(
+            crate::closing_caps::draw_due(&tx, &policy, today + 1, (now + 2 * DAY) as f64, &mut || None).unwrap(),
+            1
+        );
         assert_eq!(crate::closing_caps::draw_of(&tx, today).unwrap().unwrap().note, "nothing_to_draw");
         tx.commit().unwrap();
         assert_eq!(seeds, 1);
@@ -2653,7 +2864,10 @@ mod tests {
         let slot = manager_slot(&manager);
         let tx = manager.queue.0.db_mut().immediate().unwrap();
         decide_at_tx(&tx, &slot, &event(9, "5760", 5, "medium", "002"), T0, now + 3 * DAY);
-        assert_eq!(crate::closing_caps::draw_due(&tx, &policy, today + 3, (now + 4 * DAY) as f64, &mut || None).unwrap(), 2);
+        assert_eq!(
+            crate::closing_caps::draw_due(&tx, &policy, today + 3, (now + 4 * DAY) as f64, &mut || None).unwrap(),
+            2
+        );
         assert_eq!(crate::closing_caps::draw_of(&tx, today + 2).unwrap().unwrap().note, "not_drawn:no_random");
         tx.commit().unwrap();
         // The brief's counts and lines for the day of the would-closes.
@@ -2720,14 +2934,20 @@ mod tests {
         owner(&mut manager, 1, &id(4), "right", None);
         checks.apply(&mut manager, (now + DAY) as f64).unwrap();
         let read = |m: &Manager, s: &ChecksSection| {
-            progress(m.queue.0.db().conn(), s, &policy).unwrap().into_iter().find(|p| p.class == "unreviewed_after_a_day").unwrap()
+            progress(m.queue.0.db().conn(), s, &policy)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.class == "unreviewed_after_a_day")
+                .unwrap()
         };
         let p = read(&manager, &section);
         assert_eq!((p.confirmed_coordinator, p.confirmed_owner, p.not_counted_owner), (1, 0, 1), "{p:?}");
         assert_eq!((p.disputed, p.disagreed_coordinator, p.disagreed_owner), (1, 1, 0), "{p:?}");
         // The disagreement is on the ledger row, whatever the switches say.
         let review: Option<String> = manager
-            .queue.0.db()
+            .queue
+            .0
+            .db()
             .query_row("SELECT review FROM closings.auto_outcomes WHERE case_id=?1", [id(3)], |r| r.get(0))
             .unwrap();
         assert_eq!(review.as_deref(), Some("disagree"));
@@ -2740,7 +2960,8 @@ mod tests {
         // The brake: the week's draw sets aside the coordinator's two checks for the owner.
         let next_week = ((today + 1).div_euclid(7) + 1) * 7;
         checks.brake(&mut manager, next_week, (next_week * 86_400) as f64, &mut || Some(9)).unwrap();
-        let sampled: i64 = manager.queue.0.db().query_row("SELECT count(*) FROM manager_brake_sample", [], |r| r.get(0)).unwrap();
+        let sampled: i64 =
+            manager.queue.0.db().query_row("SELECT count(*) FROM manager_brake_sample", [], |r| r.get(0)).unwrap();
         assert_eq!(sampled, 2);
         // The owner disagrees with the coordinator's "right" about case 2: a brake on the class,
         // shown at once; the coordinator's agreement no longer counts.
@@ -2755,10 +2976,16 @@ mod tests {
         assert_eq!(brakes.len(), 1, "{h}");
         assert_eq!(h["leaves_trial_by_itself"], false);
         // Until the owner lifts it by its id.
-        let lifted = ChecksSection { coordinator_resumed: vec![brakes[0]["id"].as_str().unwrap().to_owned()], ..section.clone() };
+        let lifted = ChecksSection {
+            coordinator_resumed: vec![brakes[0]["id"].as_str().unwrap().to_owned()],
+            ..section.clone()
+        };
         assert!(!read(&manager, &lifted).coordinator_braked);
         // The stall checker says it at once.
-        assert!(crate::watch_health::describe("coordinator_brake", 1).starts_with("You disagreed with a check of the coordinator"));
+        assert!(
+            crate::watch_health::describe("coordinator_brake", 1)
+                .starts_with("You disagreed with a check of the coordinator")
+        );
     }
 
     /// Astra R1 of Wave 33, P1 #1: Line 3's advice (`line3:<model>`) is never a person's check,
@@ -2802,11 +3029,23 @@ mod tests {
             ).unwrap();
         };
         let reviews = |m: &Manager| -> Vec<Option<String>> {
-            m.queue.0.db().conn().prepare("SELECT review FROM closings.auto_outcomes ORDER BY seq").unwrap()
-                .query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+            m.queue
+                .0
+                .db()
+                .conn()
+                .prepare("SELECT review FROM closings.auto_outcomes ORDER BY seq")
+                .unwrap()
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
         };
         let read = |m: &Manager| {
-            progress(m.queue.0.db().conn(), &section, &policy).unwrap().into_iter().find(|p| p.class == "unreviewed_after_a_day").unwrap()
+            progress(m.queue.0.db().conn(), &section, &policy)
+                .unwrap()
+                .into_iter()
+                .find(|p| p.class == "unreviewed_after_a_day")
+                .unwrap()
         };
         let samples = |m: &Manager| crate::closing::health(m, at(now + 2 * DAY))["samples"].clone();
         let waiting_before = samples(&manager)["waiting_for_check"].clone();
@@ -2818,16 +3057,31 @@ mod tests {
         assert_eq!(reviews(&manager), reviews_before, "no ledger row marked");
         let p = read(&manager);
         assert_eq!((p.confirmed_owner, p.not_counted_owner, p.disagreed_owner, p.disputed), (0, 0, 0, 0), "{p:?}");
-        let effects: i64 = manager.queue.0.db().query_row("SELECT count(*) FROM manager_check_effects", [], |r| r.get(0)).unwrap();
+        let effects: i64 =
+            manager.queue.0.db().query_row("SELECT count(*) FROM manager_check_effects", [], |r| r.get(0)).unwrap();
         assert_eq!(effects, 0);
-        let cursor: i64 = manager.queue.0.db().query_row("SELECT seq FROM manager_check_cursor WHERE who='owner'", [], |r| r.get(0)).unwrap();
+        let cursor: i64 = manager
+            .queue
+            .0
+            .db()
+            .query_row("SELECT seq FROM manager_check_cursor WHERE who='owner'", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(cursor, 2, "the cursor moves past the advice");
-        assert_eq!(samples(&manager)["waiting_for_check"], waiting_before, "no sampled case taken off the list by advice");
+        assert_eq!(
+            samples(&manager)["waiting_for_check"],
+            waiting_before,
+            "no sampled case taken off the list by advice"
+        );
         // The person's checks after the advice count as before.
         by(&mut manager, "operator", 3, &id(3), "wrong", Some("needed_me"));
         by(&mut manager, "operator", 4, &id(4), "right", None);
         checks.apply(&mut manager, (now + DAY) as f64).unwrap();
-        let review: Option<String> = manager.queue.0.db().query_row("SELECT review FROM closings.auto_outcomes WHERE case_id=?1", [id(3)], |r| r.get(0)).unwrap();
+        let review: Option<String> = manager
+            .queue
+            .0
+            .db()
+            .query_row("SELECT review FROM closings.auto_outcomes WHERE case_id=?1", [id(3)], |r| r.get(0))
+            .unwrap();
         assert_eq!(review.as_deref(), Some("disagree"));
         let p = read(&manager);
         assert_eq!((p.confirmed_owner, p.disagreed_owner), (1, 1), "{p:?}");
@@ -2844,7 +3098,11 @@ mod tests {
         let next_week = ((today + 1).div_euclid(7) + 1) * 7;
         checks.brake(&mut manager, next_week, (next_week * 86_400) as f64, &mut || Some(9)).unwrap();
         let open = |m: &Manager| -> i64 {
-            m.queue.0.db().query_row("SELECT count(*) FROM manager_brake_sample WHERE owner_said IS NULL", [], |r| r.get(0)).unwrap()
+            m.queue
+                .0
+                .db()
+                .query_row("SELECT count(*) FROM manager_brake_sample WHERE owner_said IS NULL", [], |r| r.get(0))
+                .unwrap()
         };
         assert_eq!(open(&manager), 2);
         // Line 3 disagrees with the coordinator's check of case 2: no brake, nothing settled.
@@ -2877,7 +3135,7 @@ mod tests {
     #[test]
     #[allow(clippy::panic)]
     fn phone_review_deferred_shadow_sample_retains_the_original_event() {
-        use spud_console::live::{LiveReading, LiveSource, CaseStore};
+        use spud_console::live::{CaseStore, LiveReading, LiveSource};
         let dir = tempfile::tempdir().unwrap();
         let mut manager = manager(&dir, false);
         decide_at(&mut manager, &event(1, "5760", 5, "medium", "002"), T0, KNOWN, T0);
@@ -2888,9 +3146,17 @@ mod tests {
         {
             let tx = manager.queue.0.db_mut().immediate().unwrap();
             let mut guard = slot.lock().unwrap();
-            note_all_fired(&tx, &case, Some(&event_parts(&case)), at(T0+10)).unwrap();
-            let cx = Context { opened_at: at(T0+10), record: KNOWN, verdicts: &[] };
-            decide_one(&tx, guard.as_mut().unwrap(), &case, &cx, at(T0+10), Some(End { would_be: true, named: None, shape: None })).unwrap();
+            note_all_fired(&tx, &case, Some(&event_parts(&case)), at(T0 + 10)).unwrap();
+            let cx = Context { opened_at: at(T0 + 10), record: KNOWN, verdicts: &[] };
+            decide_one(
+                &tx,
+                guard.as_mut().unwrap(),
+                &case,
+                &cx,
+                at(T0 + 10),
+                Some(End { would_be: true, named: None, shape: None }),
+            )
+            .unwrap();
             tx.commit().unwrap();
         }
         let due = T0 + 10 + DAY + 1;
@@ -2901,38 +3167,82 @@ mod tests {
         assert!(view.fields.contains(&("Signature", "original evidence".to_owned())));
         assert_eq!(view.store, CaseStore::ShadowSample);
         assert!(manager.case_known(id).unwrap());
-        assert!(matches!(reader.case_rules(id), LiveReading::Available(r) if r.closing == spud_console::case_detail::Closing::WouldClose("unreviewed_after_a_day".into())));
+        assert!(
+            matches!(reader.case_rules(id), LiveReading::Available(r) if r.closing == spud_console::case_detail::Closing::WouldClose("unreviewed_after_a_day".into()))
+        );
         use spud_console::check_cards::{CardAccess, CardAnswer, CheckCards};
         let snapshot = serde_json::json!({"closing": health(&manager, at(due + DAY))});
-        let cards = CheckCards::read(&reader, Some(&snapshot), None, CardAccess::Session("test-session"), (due+DAY) as f64);
-        let CardAnswer::Forms { subject, request_id, .. } = &cards.sample_cards[0].answer else { panic!("no answer form") };
+        let cards =
+            CheckCards::read(&reader, Some(&snapshot), None, CardAccess::Session("test-session"), (due + DAY) as f64);
+        let CardAnswer::Forms { subject, request_id, .. } = &cards.sample_cards[0].answer else {
+            panic!("no answer form")
+        };
         assert_eq!(subject.case_id, id);
         assert!(spud_console::views::checks::render_cards(&cards).into_string().contains("original evidence"));
         let inbox = manager.state_dir().join("owner-answers.sqlite");
         let answer = spud_console::answers::NewAnswer {
-            case_id: subject.case_id.clone(), about: subject.about.clone(), shown_sha256: subject.shown_sha256.clone(),
-            answer: spud_console::answers::Answer::Right, note: None, request_id: request_id.clone(),
+            case_id: subject.case_id.clone(),
+            about: subject.about.clone(),
+            shown_sha256: subject.shown_sha256.clone(),
+            answer: spud_console::answers::Answer::Right,
+            note: None,
+            request_id: request_id.clone(),
         };
-        spud_console::answers::AnswerInbox::open(&inbox).unwrap().record(&answer, "operator", (due+DAY) as f64).unwrap();
-        let mut intake = crate::owner_checks::Intake::open(&mut manager, &crate::owner_checks::OwnerAnswersSection { inbox: Some(inbox) }).unwrap().unwrap();
-        intake.pass(&mut manager, (due+DAY+1) as f64);
-        assert_eq!(health(&manager, at(due+DAY+1))["samples"]["waiting_for_check"], 0);
-        let recorded: (bool, String) = manager.queue.0.db().query_row("SELECT case_exists,shown_sha256 FROM manager_owner_checks WHERE case_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        spud_console::answers::AnswerInbox::open(&inbox)
+            .unwrap()
+            .record(&answer, "operator", (due + DAY) as f64)
+            .unwrap();
+        let mut intake = crate::owner_checks::Intake::open(
+            &mut manager,
+            &crate::owner_checks::OwnerAnswersSection { inbox: Some(inbox) },
+        )
+        .unwrap()
+        .unwrap();
+        intake.pass(&mut manager, (due + DAY + 1) as f64);
+        assert_eq!(health(&manager, at(due + DAY + 1))["samples"]["waiting_for_check"], 0);
+        let recorded: (bool, String) = manager
+            .queue
+            .0
+            .db()
+            .query_row("SELECT case_exists,shown_sha256 FROM manager_owner_checks WHERE case_id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
         assert_eq!(recorded, (true, subject.shown_sha256.clone()));
         // The existing backup/verification/restore path must carry the extended ledger,
         // including the checked original event and its sample marker.
-        let _follow = crate::follow::FollowStore::open(&manager.state_dir().join("follow.sqlite"), "sample-test", T0 as f64).unwrap();
-        let backup = crate::live_backup::backup_live(manager.state_dir(), &dir.path().join("backup"), &crate::live_backup::BackupOptions::new(due+DAY+1)).unwrap();
+        let _follow =
+            crate::follow::FollowStore::open(&manager.state_dir().join("follow.sqlite"), "sample-test", T0 as f64)
+                .unwrap();
+        let backup = crate::live_backup::backup_live(
+            manager.state_dir(),
+            &dir.path().join("backup"),
+            &crate::live_backup::BackupOptions::new(due + DAY + 1),
+        )
+        .unwrap();
         crate::live_backup::verify_snapshot(&backup.snapshot, true).unwrap();
         let restored = dir.path().join("shadow-manager-restored");
         crate::live_backup::restore_snapshot(&backup.snapshot, &restored).unwrap();
         let restored = crate::live_console::LiveReader::open(&restored, Default::default()).unwrap();
         assert_eq!(restored.case(id), LiveReading::Available(Some(view)));
-        manager.queue.0.db().execute("UPDATE closings.phone_shadow_events SET body=replace(body,'original','replaced') WHERE id=?1", [id]).unwrap();
+        manager
+            .queue
+            .0
+            .db()
+            .execute(
+                "UPDATE closings.phone_shadow_events SET body=replace(body,'original','replaced') WHERE id=?1",
+                [id],
+            )
+            .unwrap();
         assert!(matches!(reader.case(id), LiveReading::Unavailable("sample_event_integrity")));
         let expires = due + (ledger::SAMPLE_CHECK_KEEP_DAYS + 2) * DAY;
         upkeep(&mut manager, at(expires)).unwrap();
-        let remaining: i64 = manager.queue.0.db().query_row("SELECT count(*) FROM closings.phone_shadow_events WHERE id=?1", [id], |r| r.get(0)).unwrap();
+        let remaining: i64 = manager
+            .queue
+            .0
+            .db()
+            .query_row("SELECT count(*) FROM closings.phone_shadow_events WHERE id=?1", [id], |r| r.get(0))
+            .unwrap();
         assert_eq!(remaining, 0, "a sampled event past the ledger review window is released");
     }
 
@@ -3001,7 +3311,14 @@ mod tests {
         for facts in all {
             assert_eq!(RecordFacts::from_text(&facts.to_text()), facts);
         }
-        for bad in ["", "{}", "[]", r#"{"announced":false}"#, &KNOWN.to_text().replace("false", "0"), &format!("{} ", KNOWN.to_text())] {
+        for bad in [
+            "",
+            "{}",
+            "[]",
+            r#"{"announced":false}"#,
+            &KNOWN.to_text().replace("false", "0"),
+            &format!("{} ", KNOWN.to_text()),
+        ] {
             assert_eq!(RecordFacts::from_text(bad), RecordFacts::NOT_SUPPLIED, "{bad}");
         }
         let dir = tempfile::tempdir().unwrap();
@@ -3034,7 +3351,15 @@ mod tests {
 
     /// A reviewer's result over evidence version 2 (as `runtime::ReviewRequest::ask` and the
     /// reviewer's collect make it): the verdict, and the case's own ids in its provenance.
-    fn v2_result(disposition: &str, confidence: &str, abstain: bool, primary: &[&str], context: &[&str], own: &[&str], n: u32) -> Map {
+    fn v2_result(
+        disposition: &str,
+        confidence: &str,
+        abstain: bool,
+        primary: &[&str],
+        context: &[&str],
+        own: &[&str],
+        n: u32,
+    ) -> Map {
         let text = serde_json::json!({
             "model_adapter": "configured_models",
             "response_sha256": format!("{n:064x}"),
@@ -3043,7 +3368,11 @@ mod tests {
                 "disposition": disposition, "primary_evidence": primary, "proposed_action": "none", "rule_assessment": "consistent"},
         })
         .to_string();
-        spud_proto::strict::parse(text.as_bytes(), &spud_proto::strict::Limits::EVENT).unwrap().as_object().cloned().unwrap()
+        spud_proto::strict::parse(text.as_bytes(), &spud_proto::strict::Limits::EVENT)
+            .unwrap()
+            .as_object()
+            .cloned()
+            .unwrap()
     }
 
     #[test]
@@ -3052,10 +3381,19 @@ mod tests {
         // The seed alone, as before.
         assert_eq!(fact(&v2_result("expected_activity", "high", false, &["evt-1"], &[], &["evt-1"], 1)), Fact::No);
         // The case's own members (once case_members is shown) count as the case.
-        assert_eq!(fact(&v2_result("expected_activity", "high", false, &["evt-1", "E2"], &[], &["evt-1", "E2"], 2)), Fact::No);
+        assert_eq!(
+            fact(&v2_result("expected_activity", "high", false, &["evt-1", "E2"], &[], &["evt-1", "E2"], 2)),
+            Fact::No
+        );
         // A context item is not the case: "disagreed with the rule", which holds it open.
-        assert_eq!(fact(&v2_result("expected_activity", "high", false, &["evt-1"], &["E3"], &["evt-1", "E2"], 3)), Fact::Yes);
-        assert_eq!(fact(&v2_result("expected_activity", "high", false, &["evt-1", "E2"], &[], &["evt-1"], 4)), Fact::Yes);
+        assert_eq!(
+            fact(&v2_result("expected_activity", "high", false, &["evt-1"], &["E3"], &["evt-1", "E2"], 3)),
+            Fact::Yes
+        );
+        assert_eq!(
+            fact(&v2_result("expected_activity", "high", false, &["evt-1", "E2"], &[], &["evt-1"], 4)),
+            Fact::Yes
+        );
         // Without own ids (an evidence version 1 review) any other id is "yes", as before.
         assert_eq!(fact(&v2_result("expected_activity", "high", false, &["evt-1", "E2"], &[], &[], 5)), Fact::Yes);
     }
@@ -3081,7 +3419,14 @@ mod tests {
     }
 
     /// Decide `event` with `record` facts and verdicts, as opened at `opened`.
-    fn decide_full(manager: &mut Manager, event: &Map, opened: i64, record: RecordFacts, verdicts: &[ModelVerdict], now: i64) {
+    fn decide_full(
+        manager: &mut Manager,
+        event: &Map,
+        opened: i64,
+        record: RecordFacts,
+        verdicts: &[ModelVerdict],
+        now: i64,
+    ) {
         let slot = manager.closing_slot().clone();
         let tx = manager.queue.0.db_mut().immediate().unwrap();
         {
@@ -3109,9 +3454,13 @@ mod tests {
         let now = T0 + 2 * DAY;
         let mut k = 1000u32;
         // Every rule seen once before, so only the fact under test keeps each case open.
-        for (rule, level, severity, asset) in
-            [("5760", 5, "medium", "002"), ("5760", 10, "high", "002"), ("5760", 5, "medium", "003"), ("40101", 12, "high", "002"), ("100743", 7, "medium", "002")]
-        {
+        for (rule, level, severity, asset) in [
+            ("5760", 5, "medium", "002"),
+            ("5760", 10, "high", "002"),
+            ("5760", 5, "medium", "003"),
+            ("40101", 12, "high", "002"),
+            ("100743", 7, "medium", "002"),
+        ] {
             k += 1;
             decide_full(&mut manager, &numbered(k, rule, level, severity, asset), T0, KNOWN, &[], T0);
         }
@@ -3146,14 +3495,22 @@ mod tests {
                 let primary: Vec<String> =
                     std::iter::once(id.clone()).chain((0..rng.next() % 3).map(|_| swap(rng.pick(&ids)))).collect();
                 let context: Vec<String> = (0..rng.next() % 3).map(|_| swap(rng.pick(&ids))).collect();
-                let own: Vec<String> = if rng.next().is_multiple_of(2) { vec![id.clone()] } else { vec![id.clone(), "E2".to_owned()] };
+                let own: Vec<String> =
+                    if rng.next().is_multiple_of(2) { vec![id.clone()] } else { vec![id.clone(), "E2".to_owned()] };
                 let (primary, context, own): (Vec<&str>, Vec<&str>, Vec<&str>) = (
                     primary.iter().map(String::as_str).collect(),
                     context.iter().map(String::as_str).collect(),
                     own.iter().map(String::as_str).collect(),
                 );
-                let result =
-                    v2_result(rng.pick(&dispositions), rng.pick(&bands), rng.next().is_multiple_of(4), &primary, &context, &own, k);
+                let result = v2_result(
+                    rng.pick(&dispositions),
+                    rng.pick(&bands),
+                    rng.next().is_multiple_of(4),
+                    &primary,
+                    &context,
+                    &own,
+                    k,
+                );
                 let Some(verdict) = verdict_from_result_read(&result, &id, false) else { continue };
                 let target = if on_protected { &mut protected } else { &mut manager };
                 decide_full(target, &case, T0, record, &[verdict], now);
@@ -3168,7 +3525,12 @@ mod tests {
         decide_full(&mut control, &numbered(1, "5501", 3, "low", "002"), T0, KNOWN, &[], T0);
         let free = numbered(2, "5501", 3, "low", "002");
         let id = text(&free, "event_id").unwrap().to_owned();
-        let sure = verdict_from_result_read(&v2_result("expected_activity", "high", false, &[&id], &[], &[&id], 2), &id, false).unwrap();
+        let sure = verdict_from_result_read(
+            &v2_result("expected_activity", "high", false, &[&id], &[], &[&id], 2),
+            &id,
+            false,
+        )
+        .unwrap();
         assert_eq!(sure.disagrees_with_rule, Fact::No);
         decide_full(&mut control, &free, T0, KNOWN, &[sure], T0 + 5);
         let found = rows(&control, &free);
@@ -3186,11 +3548,17 @@ mod tests {
         assert_eq!((r.id(), r.code()), (0, Some("sg-account-change-v1")));
         assert_eq!(rule_facts("5760", 5).unwrap().code(), None);
         assert_eq!(rule_facts("Bad Code", 5).unwrap_err(), "rule_code_invalid");
-        assert!(policy().unwrap() != Policy::for_site(&SiteSettings { go_live_min_would_close: Some(500), ..Default::default() }).unwrap());
+        assert!(
+            policy().unwrap()
+                != Policy::for_site(&SiteSettings { go_live_min_would_close: Some(500), ..Default::default() })
+                    .unwrap()
+        );
     }
 
     fn rules_could_close(manager: &Manager, now: i64) -> u64 {
-        let counts = crate::review_store::day_counts(manager.queue.0.db().conn(), crate::review_store::day_of(now as f64)).unwrap();
+        let counts =
+            crate::review_store::day_counts(manager.queue.0.db().conn(), crate::review_store::day_of(now as f64))
+                .unwrap();
         counts.get(RULES_COULD_CLOSE).copied().unwrap_or(0)
     }
 

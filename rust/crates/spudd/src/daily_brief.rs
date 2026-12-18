@@ -260,12 +260,14 @@ fn sensor_faults(health: Option<&Json>, site: &SiteView, now: f64, day: i64) -> 
         if !latched || leftover {
             continue;
         }
-        let machine = device["agent_id"].as_str().and_then(|id| site.name(id)).unwrap_or("a machine the site does not name");
+        let machine =
+            device["agent_id"].as_str().and_then(|id| site.name(id)).unwrap_or("a machine the site does not name");
         // Every latched condition explained by an announced restart: listed apart, not a fault.
         // A health record of an older build has no `fault_restart`: a fault, as before.
         let restart = &h["fault_restart"];
         let explained = restart["explained"].as_u64().filter(|n| (1..=256).contains(n));
-        let announced_at = restart["announced_at"].as_f64().filter(|t| t.is_finite() && (0.0..=253_402_300_799.0).contains(t));
+        let announced_at =
+            restart["announced_at"].as_f64().filter(|t| t.is_finite() && (0.0..=253_402_300_799.0).contains(t));
         if let (Some(explained), Some(0), Some(at)) = (explained, restart["not_explained"].as_u64(), announced_at) {
             restarted_count += 1;
             if restarted.len() < MAX_FAULT_LINES {
@@ -278,12 +280,13 @@ fn sensor_faults(health: Option<&Json>, site: &SiteView, now: f64, day: i64) -> 
             continue;
         }
         let newest = detail["newest"].as_array().filter(|row| row.len() == 5);
-        let code = newest.and_then(|row| row[0].as_str()).map(|c| {
-            crate::agent_watch::LATCH_CODES.iter().copied().find(|k| *k == c).unwrap_or("other")
-        });
+        let code = newest
+            .and_then(|row| row[0].as_str())
+            .map(|c| crate::agent_watch::LATCH_CODES.iter().copied().find(|k| *k == c).unwrap_or("other"));
         let first_ms = newest.and_then(|row| row[1].as_i64()).filter(|ms| (0..=253_402_300_799_999).contains(ms));
         let seen = newest.and_then(|row| row[3].as_u64()).filter(|n| *n <= i64::MAX as u64);
-        let manager_since = h["fault_latched_seconds"].as_u64().filter(|s| *s <= 100 * 365 * 86_400).map(|s| (now - s as f64).max(0.0));
+        let manager_since =
+            h["fault_latched_seconds"].as_u64().filter(|s| *s <= 100 * 365 * 86_400).map(|s| (now - s as f64).max(0.0));
         let (since, since_from) = match (first_ms, manager_since) {
             (Some(ms), _) => (Some(ms as f64 / 1000.0), Some("sensor")),
             (None, Some(at)) => (Some(at), Some("manager")),
@@ -386,9 +389,10 @@ fn gap_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> Result
     let mut totals: BTreeMap<String, u64> = BTreeMap::new();
     let mut unnamed = 0u64;
     {
-        let mut statement =
-            conn.prepare(&format!("SELECT device,count(*) FROM agent_records WHERE {window} GROUP BY device LIMIT 8192"))?;
-        let rows = statement.query_map(params![lo, hi, from, to], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut statement = conn
+            .prepare(&format!("SELECT device,count(*) FROM agent_records WHERE {window} GROUP BY device LIMIT 8192"))?;
+        let rows =
+            statement.query_map(params![lo, hi, from, to], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
         for row in rows {
             let (device, n) = row?;
             match sensor(&device) {
@@ -416,7 +420,11 @@ fn gap_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> Result
 
 /// The gap section from per-sensor totals and reason counts (the site's names as keys) and the
 /// count of records from machines the site does not name.
-fn gaps_json(totals: BTreeMap<String, u64>, mut reasons: BTreeMap<String, BTreeMap<&'static str, u64>>, unnamed: u64) -> Json {
+fn gaps_json(
+    totals: BTreeMap<String, u64>,
+    mut reasons: BTreeMap<String, BTreeMap<&'static str, u64>>,
+    unnamed: u64,
+) -> Json {
     let mut sensors: Vec<SensorGaps> = totals
         .into_iter()
         .map(|(name, total)| {
@@ -474,8 +482,12 @@ pub struct SiteView {
 impl SiteView {
     pub fn of(site: &SiteConfig) -> Self {
         use crate::agent_watch::{MAX_NAME_CHARS, display_name};
-        let mut view =
-            SiteView { actions: site.actions().clone(), caps: *site.closing(), checks: site.checks().clone(), ..Default::default() };
+        let mut view = SiteView {
+            actions: site.actions().clone(),
+            caps: *site.closing(),
+            checks: site.checks().clone(),
+            ..Default::default()
+        };
         if let Some(agents) = &site.feeds().agents {
             for (device, named) in &agents.devices {
                 view.names.insert(named.agent_id.clone(), display_name(&named.name, MAX_NAME_CHARS));
@@ -722,7 +734,9 @@ pub(crate) fn rule_name(rule: &str) -> String {
 /// plain words (`why`, [`crate::agent_native::raised_why`]). One read per listed item, at most
 /// twice [`crate::day_counts::MAX_LISTED_PER_LEVEL`]. A store without the columns says nothing.
 fn add_why(conn: &Connection, listed: &mut [Json]) -> Result<()> {
-    if listed.is_empty() || conn.prepare("SELECT named_by,native_code,native_level FROM agent_decisions LIMIT 0").is_err() {
+    if listed.is_empty()
+        || conn.prepare("SELECT named_by,native_code,native_level FROM agent_decisions LIMIT 0").is_err()
+    {
         return Ok(());
     }
     let records = table_exists(conn, "agent_records")?;
@@ -736,8 +750,9 @@ fn add_why(conn: &Connection, listed: &mut [Json]) -> Result<()> {
     type Row = (Option<String>, Option<i64>, Option<String>, Option<i64>, Option<Vec<u8>>);
     for item in listed.iter_mut() {
         let Some(record) = item["record"].as_i64() else { continue };
-        let row: Option<Row> =
-            statement.query_row([record], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).optional()?;
+        let row: Option<Row> = statement
+            .query_row([record], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+            .optional()?;
         let Some((Some(by), Some(rule), Some(code), Some(native), bytes)) = row else { continue };
         if by != "typed" || native <= rule {
             continue;
@@ -760,7 +775,10 @@ fn add_packages(conn: &Connection, listed: &mut [Json]) -> Result<()> {
     }
     for item in listed.iter_mut() {
         let Some(record) = item["record"].as_i64() else { continue };
-        if let Some(clause) = crate::package_context::read(conn, record)?.as_ref().and_then(crate::package_context::PackageContext::brief_clause) {
+        if let Some(clause) = crate::package_context::read(conn, record)?
+            .as_ref()
+            .and_then(crate::package_context::PackageContext::brief_clause)
+        {
             item["package"] = json!(clause);
         }
     }
@@ -819,7 +837,8 @@ struct Machines(BTreeMap<String, (u64, u64)>);
 
 impl Machines {
     fn add(&mut self, machine: &str, count: u64, critical: u64) {
-        let key = if self.0.contains_key(machine) || self.0.len() < MAX_MACHINE_ROWS { machine } else { UNNAMED_MACHINE };
+        let key =
+            if self.0.contains_key(machine) || self.0.len() < MAX_MACHINE_ROWS { machine } else { UNNAMED_MACHINE };
         let entry = self.0.entry(key.to_owned()).or_default();
         entry.0 = entry.0.saturating_add(count);
         entry.1 = entry.1.saturating_add(critical.min(count));
@@ -852,7 +871,9 @@ impl Machines {
     }
 
     fn to_json(&self) -> Json {
-        Json::Array(self.ordered().into_iter().map(|(m, n, c)| json!({"machine": m, "count": n, "critical": c})).collect())
+        Json::Array(
+            self.ordered().into_iter().map(|(m, n, c)| json!({"machine": m, "count": n, "critical": c})).collect(),
+        )
     }
 
     fn from_json(value: &Json) -> Option<Machines> {
@@ -934,7 +955,8 @@ fn evidence_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> R
     {
         let mut statement =
             conn.prepare(&format!("SELECT outcome,count(*) FROM agent_decisions WHERE {window} GROUP BY outcome"))?;
-        let rows = statement.query_map(params![lo, hi, from, to], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        let rows =
+            statement.query_map(params![lo, hi, from, to], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
         for row in rows {
             let (outcome, n) = row?;
             let n = to_u64(n);
@@ -976,10 +998,11 @@ fn evidence_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> R
     // expected: they are counted in "what happened", not here.
     let expected = expected_changes(conn)?;
     let high_where = format!("{window} AND outcome IN ('would_be_case','case') AND {level}>=?5{expected}");
-    let high: i64 =
-        conn.query_row(&format!("SELECT count(*) FROM agent_decisions WHERE {high_where}"), params![lo, hi, from, to, HIGH_LEVEL], |r| {
-            r.get(0)
-        })?;
+    let high: i64 = conn.query_row(
+        &format!("SELECT count(*) FROM agent_decisions WHERE {high_where}"),
+        params![lo, hi, from, to, HIGH_LEVEL],
+        |r| r.get(0),
+    )?;
     let mut listed = Vec::new();
     {
         let mut statement = conn.prepare(&format!(
@@ -987,16 +1010,19 @@ fn evidence_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> R
              ORDER BY {level} DESC,decided,record LIMIT ?6"
         ))?;
         // Read past the list's length: a high case done as announced is taken off it later.
-        let rows = statement.query_map(params![lo, hi, from, to, HIGH_LEVEL, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, f64>(1)?,
-                r.get::<_, Option<String>>(2)?,
-                r.get::<_, i64>(3)?,
-                r.get::<_, String>(4)?,
-                r.get::<_, i64>(5)?,
-            ))
-        })?;
+        let rows = statement.query_map(
+            params![lo, hi, from, to, HIGH_LEVEL, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, f64>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            },
+        )?;
         for row in rows {
             let (device, decided, rule, level, outcome, record) = row?;
             let rule = rule_key(rule);
@@ -1038,7 +1064,11 @@ fn evidence_section(conn: &Connection, site: &SiteView, from: f64, to: f64) -> R
     add_packages(conn, &mut listed)?;
     let high = json!({"count": high, "listed": listed, "by_machine": by_machine.to_json()});
     let day = from.div_euclid(86_400.0) as i64;
-    put(&mut out, "decisions", decisions_json(conn, day, total, by_outcome, would_be, top, high, to_u64(unreadable), partial)?);
+    put(
+        &mut out,
+        "decisions",
+        decisions_json(conn, day, total, by_outcome, would_be, top, high, to_u64(unreadable), partial)?,
+    );
     Ok(out)
 }
 
@@ -1155,27 +1185,42 @@ fn evidence_counted(conn: &Connection, site: &SiteView, day: i64) -> Result<Coun
         })
         .collect();
     // Read past the list's length: a high case done as announced is taken off it later.
-    let mut listed: Vec<Json> = crate::day_counts::high_rows_keyed(conn, day, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL as usize)?
-        .into_iter()
-        .map(|(record, (device, decided, rule, level, outcome))| {
-            let rule = rule_key(rule);
-            json!({
-                "input": "agent_records",
-                "rule": rule,
-                "name": rule.as_deref().map_or_else(|| "A rule this build cannot name.".to_owned(), rule_name),
-                "level": level_words(level),
-                "machine": site.devices.get(&device).and_then(|id| site.name(id)),
-                "at": clock(decided),
-                "outcome": if outcome == "case" { "case" } else { "would_be_case" },
-                "record": record,
+    let mut listed: Vec<Json> =
+        crate::day_counts::high_rows_keyed(conn, day, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL as usize)?
+            .into_iter()
+            .map(|(record, (device, decided, rule, level, outcome))| {
+                let rule = rule_key(rule);
+                json!({
+                    "input": "agent_records",
+                    "rule": rule,
+                    "name": rule.as_deref().map_or_else(|| "A rule this build cannot name.".to_owned(), rule_name),
+                    "level": level_words(level),
+                    "machine": site.devices.get(&device).and_then(|id| site.name(id)),
+                    "at": clock(decided),
+                    "outcome": if outcome == "case" { "case" } else { "would_be_case" },
+                    "record": record,
+                })
             })
-        })
-        .collect();
+            .collect();
     add_why(conn, &mut listed)?;
     add_packages(conn, &mut listed)?;
-    put(&mut out, "decisions", decisions_json(conn, day, total, by_outcome, would_be, top, json!({
-        "count": high, "listed": listed, "by_machine": by_machine.to_json()
-    }), unreadable, false)?);
+    put(
+        &mut out,
+        "decisions",
+        decisions_json(
+            conn,
+            day,
+            total,
+            by_outcome,
+            would_be,
+            top,
+            json!({
+                "count": high, "listed": listed, "by_machine": by_machine.to_json()
+            }),
+            unreadable,
+            false,
+        )?,
+    );
     Ok(Counted { records, decisions, evidence: Some(out), gaps: Some(gaps) })
 }
 
@@ -1249,12 +1294,17 @@ fn expected_changes(conn: &Connection) -> Result<String> {
 fn evidence_days(conn: &Connection, day: i64) -> Result<Json> {
     let mut routine: BTreeMap<String, u64> = BTreeMap::new();
     if table_exists(conn, "agent_binding_days")? {
-        let mut statement =
-            conn.prepare("SELECT kind,sum(count) FROM agent_binding_days WHERE day=?1 GROUP BY kind ORDER BY kind LIMIT 32")?;
+        let mut statement = conn.prepare(
+            "SELECT kind,sum(count) FROM agent_binding_days WHERE day=?1 GROUP BY kind ORDER BY kind LIMIT 32",
+        )?;
         let rows = statement.query_map([day], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
         for row in rows {
             let (kind, n) = row?;
-            let kind = if kind.len() <= 24 && kind.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') { kind } else { "other".into() };
+            let kind = if kind.len() <= 24 && kind.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+                kind
+            } else {
+                "other".into()
+            };
             *routine.entry(kind).or_default() += to_u64(n);
         }
     }
@@ -1337,14 +1387,18 @@ pub(crate) fn mark_class(marker: &str, reason: Option<&str>, status: Option<&str
         MarkClass::Announced
     } else if completed {
         MarkClass::Completed
-    } else if let Some(status) = NOT_COMPARABLE_STATUSES.into_iter().find(|s| reason == Some("no_content_hash") && status == Some(*s)) {
+    } else if let Some(status) =
+        NOT_COMPARABLE_STATUSES.into_iter().find(|s| reason == Some("no_content_hash") && status == Some(*s))
+    {
         // The sensor sends no content hash for that file on purpose (a folder it reports without
         // content, a directory): nothing to compare, not a mismatch (review 2026-11-27, C2). A file
         // it could not read or hash although its folder is hashed (`unreadable`, `unstable`,
         // `oversize`) is not explained: nothing shows it matched (2026-11-28 review, finding 3).
         MarkClass::NotCompared(status)
     } else {
-        MarkClass::Mismatch(crate::announce::MISMATCH_CODES.iter().find(|c| reason == Some(**c)).copied().unwrap_or("not_recorded"))
+        MarkClass::Mismatch(
+            crate::announce::MISMATCH_CODES.iter().find(|c| reason == Some(**c)).copied().unwrap_or("not_recorded"),
+        )
     }
 }
 
@@ -1372,7 +1426,8 @@ pub(crate) fn announcement_day(conn: &Connection, day: i64) -> Result<Announceme
         return Ok(out);
     }
     let (reason, status, done) = mark_columns(conn);
-    let sql = format!("SELECT marker,{reason},{status},{done},count(*) FROM agent_announced WHERE day=?1 GROUP BY 1,2,3,4");
+    let sql =
+        format!("SELECT marker,{reason},{status},{done},count(*) FROM agent_announced WHERE day=?1 GROUP BY 1,2,3,4");
     let mut statement = conn.prepare(&sql)?;
     let rows = statement.query_map([day], |r| {
         Ok((
@@ -1429,11 +1484,8 @@ pub(crate) fn unresolved_marks(conn: &Connection, day: i64, max: usize) -> Resul
     }
     let (reason, status, done) = mark_columns(conn);
     let removals = table_exists(conn, "agent_announced_removals")?;
-    let (removal_join, removal_sha) = if removals {
-        ("LEFT JOIN agent_announced_removals r ON r.record=a.record", "r.sha256")
-    } else {
-        ("", "NULL")
-    };
+    let (removal_join, removal_sha) =
+        if removals { ("LEFT JOIN agent_announced_removals r ON r.record=a.record", "r.sha256") } else { ("", "NULL") };
     let column = |c: &str| if c == "NULL" { "NULL".to_owned() } else { format!("a.{c}") };
     let done = done.replace("record IN", "a.record IN").replace("(marker=", "(a.marker=");
     let sql = format!(
@@ -1453,7 +1505,8 @@ pub(crate) fn unresolved_marks(conn: &Connection, day: i64, max: usize) -> Resul
     };
     let mut out = Vec::new();
     for (record, device, decided, observed_ms, reason, status, done, removed_sha) in rows {
-        let MarkClass::Mismatch(code) = mark_class("announcement_mismatch", reason.as_deref(), status.as_deref(), done) else {
+        let MarkClass::Mismatch(code) = mark_class("announcement_mismatch", reason.as_deref(), status.as_deref(), done)
+        else {
             continue;
         };
         if code == "removed"
@@ -1492,7 +1545,8 @@ fn temporary_removals(conn: &Connection, day: i64) -> Result<u64> {
              JOIN agent_decisions d ON d.record=a.record WHERE a.day=?1 AND a.marker='announcement_mismatch' AND a.mismatch='removed' \
              AND r.sha256 IS NOT NULL{not_completed} ORDER BY r.record LIMIT ?2",
         ))?;
-        let rows = s.query_map(params![day, MAX_TEMPORARY_READ], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        let rows =
+            s.query_map(params![day, MAX_TEMPORARY_READ], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         rows.collect::<std::result::Result<_, _>>()?
     };
     let mut found = 0u64;
@@ -1514,13 +1568,24 @@ fn is_temporary(conn: &Connection, record: i64, device: &str, observed_ms: i64, 
          WHERE a.marker='announced' AND d.device=?1 AND d.observed_ms BETWEEN ?2 AND ?3 AND a.record<>?4 ORDER BY a.record LIMIT ?5",
     )?;
     let rows = s.query_map(
-        params![device, observed_ms.saturating_sub(window), observed_ms.saturating_add(window), record, MAX_TEMPORARY_READ],
+        params![
+            device,
+            observed_ms.saturating_sub(window),
+            observed_ms.saturating_add(window),
+            record,
+            MAX_TEMPORARY_READ
+        ],
         |r| r.get::<_, Vec<u8>>(0),
     )?;
     for bytes in rows {
         let bytes = bytes?;
         let Ok(stored) = crate::agent_feed::decode_record(&bytes) else { continue };
-        let new = stored.body.get("data").and_then(|d| d.get("new")).and_then(|n| n.get("sha256")).and_then(spud_proto::Value::as_str);
+        let new = stored
+            .body
+            .get("data")
+            .and_then(|d| d.get("new"))
+            .and_then(|n| n.get("sha256"))
+            .and_then(spud_proto::Value::as_str);
         if new == Some(sha256) {
             return Ok(true);
         }
@@ -1568,11 +1633,16 @@ fn done_as_announced(conn: &Connection, day: i64) -> Result<Vec<DoneAsAnnounced>
     let mut out = Vec::new();
     for (record, device, level, observed_ms, mismatch, status) in rows {
         // As the day's marks are counted ([`mark_class`]): only what carries no content on purpose.
-        let why = if matches!(mark_class("announcement_mismatch", mismatch.as_deref(), status.as_deref(), false), MarkClass::NotCompared(_)) {
+        let why = if matches!(
+            mark_class("announcement_mismatch", mismatch.as_deref(), status.as_deref(), false),
+            MarkClass::NotCompared(_)
+        ) {
             Some("not_compared")
         } else if mismatch.as_deref() == Some("removed") {
             let old: Option<String> = if table_exists(conn, "agent_announced_removals")? {
-                conn.query_row("SELECT sha256 FROM agent_announced_removals WHERE record=?1", [record], |r| r.get(0)).optional()?.flatten()
+                conn.query_row("SELECT sha256 FROM agent_announced_removals WHERE record=?1", [record], |r| r.get(0))
+                    .optional()?
+                    .flatten()
             } else {
                 None
             };
@@ -1610,15 +1680,16 @@ fn watch_holes_section(health: Option<&Json>) -> Option<Json> {
     let sensors = holes["sensors"].as_u64().filter(|n| *n > 0)?;
     let mut by: BTreeMap<&'static str, u64> = BTreeMap::new();
     for (reason, n) in holes["folders_by_reason"].as_object().into_iter().flatten() {
-        let Some((code, _)) = crate::agent_watch::HOLE_REASONS.iter().find(|(c, _)| *c == reason.as_str()) else { continue };
+        let Some((code, _)) = crate::agent_watch::HOLE_REASONS.iter().find(|(c, _)| *c == reason.as_str()) else {
+            continue;
+        };
         if crate::agent_watch::hole_is_lack(code)
             && let Some(n) = n.as_u64().filter(|n| *n > 0)
         {
             by.insert(code, n);
         }
     }
-    let mut out =
-        json!({"sensors": sensors, "folders_by_reason": by, "root_readers_not_working": holes["root_readers_not_working"]});
+    let mut out = json!({"sensors": sensors, "folders_by_reason": by, "root_readers_not_working": holes["root_readers_not_working"]});
     if let Some(named) = named_holes(health?) {
         for (key, value) in named {
             put(&mut out, key, value);
@@ -1639,7 +1710,10 @@ fn methods_not_known_section(health: Option<&Json>) -> Option<Json> {
         .into_iter()
         .flatten()
         .map(|(k, _)| k.as_str())
-        .filter(|m| (1..=128).contains(&m.len()) && m.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.'))
+        .filter(|m| {
+            (1..=128).contains(&m.len())
+                && m.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.')
+        })
         .take(8)
         .collect();
     Some(json!({"count": count, "methods": methods}))
@@ -1660,7 +1734,9 @@ fn named_holes(health: &Json) -> Option<Vec<(&'static str, Json)>> {
     use crate::agent_watch::{HOLE_REASONS, MAX_NAME_CHARS, display_name, root_words};
     let holes = &health["agent_devices"]["watch_holes"];
     let sensors = holes["sensors_naming"].as_u64().filter(|n| *n > 0)?;
-    let id = |root: &str| -> String { root.chars().take(24).filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect() };
+    let id = |root: &str| -> String {
+        root.chars().take(24).filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect()
+    };
     let groups: Vec<Json> = holes["groups"]
         .as_array()
         .into_iter()
@@ -1688,7 +1764,10 @@ fn named_holes(health: &Json) -> Option<Vec<(&'static str, Json)>> {
             .take(crate::agent_watch::MAX_HOLES_SHOWN)
             .filter_map(|row| {
                 let root = row[0].as_str()?;
-                let reason = row[1].as_str().and_then(|r| HOLE_REASONS.iter().find(|(c, _)| *c == r)).map_or("another reason", |(_, w)| *w);
+                let reason = row[1]
+                    .as_str()
+                    .and_then(|r| HOLE_REASONS.iter().find(|(c, _)| *c == r))
+                    .map_or("another reason", |(_, w)| *w);
                 Some(json!({"root": id(root), "place": root_words(root), "reason": reason}))
             })
             .collect();
@@ -1782,7 +1861,10 @@ fn alert_cases_in(conn: &Connection, schema: &str, site: &SiteView, from: f64, t
         input = field("$.manager_input"),
         agent = crate::agent_decide::INPUT_NAME,
     );
-    let n: i64 = conn.query_row(&format!("SELECT count(*) FROM {schema}.events WHERE {filter}"), params![from, to], |r| r.get(0))?;
+    let n: i64 =
+        conn.query_row(&format!("SELECT count(*) FROM {schema}.events WHERE {filter}"), params![from, to], |r| {
+            r.get(0)
+        })?;
     // Every one by machine (the agent the alert names), not only those listed.
     let mut machines = Machines::default();
     {
@@ -1839,7 +1921,11 @@ fn with_event_id(item: &mut Json, format: Option<&str>, id: &str) {
     let shaped = id.len() <= 80 && id.starts_with("evt-") && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     if native && shaped {
         put(item, "event_id", json!(id));
-        put(item, "source", json!(if format == Some(crate::review_native::STORAGE_FORMAT) { "storage" } else { "gateway" }));
+        put(
+            item,
+            "source",
+            json!(if format == Some(crate::review_native::STORAGE_FORMAT) { "storage" } else { "gateway" }),
+        );
     }
 }
 
@@ -1870,19 +1956,29 @@ fn context_words(case: &Json) -> String {
 }
 
 /// One high or critical case of the other inputs as the brief lists it.
-fn alert_item(created: f64, severity: Option<&str>, sid: Option<String>, agent: Option<String>, format: Option<&str>, site: &SiteView) -> Json {
+fn alert_item(
+    created: f64,
+    severity: Option<&str>,
+    sid: Option<String>,
+    agent: Option<String>,
+    format: Option<&str>,
+    site: &SiteView,
+) -> Json {
     {
-        // Only a rule number of the alert file is looked up; anything else is not shown.
-        let rule = sid.clone().filter(|s| !s.is_empty() && s.len() <= 10 && s.bytes().all(|b| b.is_ascii_digit()));
+        // A rule number or one of our built-in rule codes is looked up; anything else is not shown.
+        let digits = sid.clone().filter(|s| !s.is_empty() && s.len() <= 10 && s.bytes().all(|b| b.is_ascii_digit()));
+        let coded_desc = sid.as_deref().and_then(crate::closing::coded_rule_description);
+        let rule = rule_key(sid.clone());
         let named = format == Some("wazuh-alert");
         // A flow alert's signature is its type: named by our fixed words, never passed through.
         let flow = format == Some(crate::flow_alerts::FORMAT);
         let flow_words = sid.as_deref().filter(|_| flow).and_then(crate::flow_alerts::type_words);
-        let name = match (&rule, named, flow_words) {
-            (_, _, Some(words)) => format!("Flow alert: {words}."),
-            (Some(id), true, None) => rule_name(id),
-            (Some(id), false, None) => format!("Signature {id} of another input."),
-            (None, _, None) => "A rule this build cannot name.".to_owned(),
+        let name = match (&digits, named, flow_words, coded_desc) {
+            (_, _, Some(words), _) => format!("Flow alert: {words}."),
+            (Some(id), true, None, _) => rule_name(id),
+            (None, _, None, Some(desc)) => desc.to_owned(),
+            (Some(id), false, None, _) => format!("Signature {id} of another input."),
+            (None, _, None, None) => "A rule this build cannot name.".to_owned(),
         };
         let agent = agent.filter(|a| (3..=8).contains(&a.len()) && a.bytes().all(|b| b.is_ascii_digit()));
         let machine = agent.as_deref().and_then(|a| site.name(a)).map(str::to_owned);
@@ -1906,15 +2002,16 @@ fn alert_cases_counted(conn: &Connection, site: &SiteView, day: i64) -> Result<s
         n = n.saturating_add(high);
         machines.add(name, high, critical);
     }
-    let listed = crate::day_counts::case_high_rows_with_id(conn, day, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL as usize)?
-        .into_iter()
-        .map(|((created, severity, sid, machine, format), id)| {
-            let agent = (!machine.is_empty()).then_some(machine);
-            let mut item = alert_item(created, Some(&severity), sid, agent, format.as_deref(), site);
-            with_event_id(&mut item, format.as_deref(), &id);
-            (created, item)
-        })
-        .collect();
+    let listed =
+        crate::day_counts::case_high_rows_with_id(conn, day, 2 * crate::day_counts::MAX_LISTED_PER_LEVEL as usize)?
+            .into_iter()
+            .map(|((created, severity, sid, machine, format), id)| {
+                let agent = (!machine.is_empty()).then_some(machine);
+                let mut item = alert_item(created, Some(&severity), sid, agent, format.as_deref(), site);
+                with_event_id(&mut item, format.as_deref(), &id);
+                (created, item)
+            })
+            .collect();
     Ok(Ok((n, listed, machines)))
 }
 
@@ -1929,7 +2026,8 @@ pub fn build(
     checker: Option<&BTreeMap<String, u64>>,
 ) -> Json {
     let mut brief = build_one(state, site, day, now, log, checker);
-    let previous = read_brief(state, day - 1).ok().flatten().unwrap_or_else(|| build_one(state, site, day - 1, now, log, None));
+    let previous =
+        read_brief(state, day - 1).ok().flatten().unwrap_or_else(|| build_one(state, site, day - 1, now, log, None));
     let compared = compare(&brief, &previous);
     put(&mut brief, "compared_with_day_before", compared);
     brief
@@ -1975,8 +2073,9 @@ pub const MAX_NOT_WATCHED: usize = 16;
 /// it, so a brief of a site without it is exactly as before.
 fn watching_section(entry: Option<&brief_days::Day>, health: Option<&Json>, day: i64, today: i64) -> Option<Json> {
     let limit = crate::freshness::NOT_WATCHED_SECONDS;
-    let mut not_watched: Vec<(&String, u64)> =
-        entry.map(|e| e.unwatched.iter().filter(|(_, s)| **s > limit).map(|(k, s)| (k, *s)).collect()).unwrap_or_default();
+    let mut not_watched: Vec<(&String, u64)> = entry
+        .map(|e| e.unwatched.iter().filter(|(_, s)| **s > limit).map(|(k, s)| (k, *s)).collect())
+        .unwrap_or_default();
     not_watched.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     let more = not_watched.len().saturating_sub(MAX_NOT_WATCHED);
     let listed: Vec<Json> = not_watched
@@ -1997,7 +2096,9 @@ fn watching_section(entry: Option<&brief_days::Day>, health: Option<&Json>, day:
         f.and_then(|f| f[key].as_object())
             .map(|m| {
                 m.iter()
-                    .filter(|(n, v)| crate::freshness::name_ok(n) && v["state"].as_str().is_some_and(|s| states.contains(&s)))
+                    .filter(|(n, v)| {
+                        crate::freshness::name_ok(n) && v["state"].as_str().is_some_and(|s| states.contains(&s))
+                    })
                     .take(crate::freshness::MAX_STATUS)
                     .map(|(n, v)| json!({"name": n, "state": v["state"]}))
                     .collect()
@@ -2052,18 +2153,24 @@ fn review_section(history: &ReviewHistory, reviewer_now: Option<&Json>, closing:
                                                           "contract_unsupported": 0}}),
         ReviewHistory::Kept(kept) => kept.clone(),
         // Not known: neither 0 nor off.
-        ReviewHistory::Unreadable => json!({"calls": null, "verdicts_by_disposition": null, "by_outcome": null, "history": "not_available"}),
+        ReviewHistory::Unreadable => {
+            json!({"calls": null, "verdicts_by_disposition": null, "by_outcome": null, "history": "not_available"})
+        }
     };
     put(&mut review, "would_close_by_model", closing["classes"]["model_expected"]["would_close_day"].clone());
-    put(&mut review, "reviewer_now", json!({
-        "state": reviewer_now.map(|r| r["state"].clone()),
-        "fault": reviewer_now.map(|r| r["fault"].clone()),
-        "permit": reviewer_now.map(|r| r["permit"]["state"].clone()),
-        "standing_back_until": reviewer_now.map(|r| r["standing_back_until"].clone()),
-        "verdict_version_asked": reviewer_now.map(|r| r["verdict_version"]["asked"].clone()),
-        "verdict_version_now": reviewer_now.map(|r| r["verdict_version"]["now"].clone()),
-        "call_seconds": reviewer_now.map(|r| r["call_seconds"].clone()),
-    }));
+    put(
+        &mut review,
+        "reviewer_now",
+        json!({
+            "state": reviewer_now.map(|r| r["state"].clone()),
+            "fault": reviewer_now.map(|r| r["fault"].clone()),
+            "permit": reviewer_now.map(|r| r["permit"]["state"].clone()),
+            "standing_back_until": reviewer_now.map(|r| r["standing_back_until"].clone()),
+            "verdict_version_asked": reviewer_now.map(|r| r["verdict_version"]["asked"].clone()),
+            "verdict_version_now": reviewer_now.map(|r| r["verdict_version"]["now"].clone()),
+            "call_seconds": reviewer_now.map(|r| r["call_seconds"].clone()),
+        }),
+    );
     // Advice mode (`[review] mode = "advice"`) now: only then, so any other brief is as before.
     // It says what the reviewer does now; the day's own counts say what that day asked.
     if reviewer_now.and_then(|r| r["mode"].as_str()) == Some("advice") {
@@ -2123,9 +2230,11 @@ fn build_one(
     };
     let evidence_days = match reads.evidence(|c| evidence_days(c, day)) {
         Ok(Some(v)) => v,
-        Ok(None) => json!({"routine_by_kind": {}, "announced": 0, "completed_removals": 0, "temporary_removals": 0, "not_compared": 0,
+        Ok(None) => {
+            json!({"routine_by_kind": {}, "announced": 0, "completed_removals": 0, "temporary_removals": 0, "not_compared": 0,
                            "not_compared_by_status": {}, "mismatches": 0, "mismatch_by_reason": {},
-                           "ageing": {"records_sealed": 0, "parts": 0, "parts_expired": 0}}),
+                           "ageing": {"records_sealed": 0, "parts": 0, "parts_expired": 0}})
+        }
         Err(_) => {
             reads.missing.push("agent_day_counts");
             Json::Null
@@ -2135,7 +2244,8 @@ fn build_one(
     let ledgers = reads.queue(|conn, closings, actions| {
         let closing = if closings { crate::closing::brief_section(conn, day, today)? } else { json!({"mode": "off"}) };
         let ts = spud_proto::types::Timestamp::from_secs_f64(now).map_err(|e| Error::new(e.code()))?;
-        let actions = if actions { crate::actions::brief_section(conn, &site.actions, day, ts)? } else { json!({"mode": "off"}) };
+        let actions =
+            if actions { crate::actions::brief_section(conn, &site.actions, day, ts)? } else { json!({"mode": "off"}) };
         let reviews = crate::review_store::brief_counts(conn, day)?;
         Ok((closing, actions, reviews))
     });
@@ -2203,9 +2313,13 @@ fn build_one(
             (None, Vec::new(), None)
         }
     };
-    let health = spud_store::fs::read_private_file_bounded(&state.join(HEALTH), 1024 * 1024, spud_store::fs::ModeRule::OwnerOnly)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Json>(&b).ok());
+    let health = spud_store::fs::read_private_file_bounded(
+        &state.join(HEALTH),
+        1024 * 1024,
+        spud_store::fs::ModeRule::OwnerOnly,
+    )
+    .ok()
+    .and_then(|b| serde_json::from_slice::<Json>(&b).ok());
 
     // --- High cases done as announced (review 2026-11-27, C7): taken off the high count and its
     // list, shown on a line of their own. Nothing about the case changes.
@@ -2264,8 +2378,7 @@ fn build_one(
     });
     // Counted whole, cases sealed since are in the count: it is exact.
     let alert_partial = sealed_since && cover_cases != Some(Cover::Whole);
-    let mut high_cases =
-        json!({"count": high_count, "partial": alert_partial || evidence["decisions"]["partial"] == true, "listed": listed});
+    let mut high_cases = json!({"count": high_count, "partial": alert_partial || evidence["decisions"]["partial"] == true, "listed": listed});
     if let (Some(machines), Some(object)) = (machines, high_cases.as_object_mut()) {
         let (shown, more, more_cases) = machines.listed(MAX_MACHINES);
         object.insert("machines".into(), shown);
@@ -2293,8 +2406,11 @@ fn build_one(
                 .chain(e.never_delivered.iter().filter(|d| !e.silent.contains(*d)))
                 .filter(|d| !is_held(d) && again(d))
                 .collect();
-            let silent: Vec<&String> =
-                silent_ids.iter().copied().chain(never_ids.iter().copied().filter(|d| !e.silent.contains(*d))).collect();
+            let silent: Vec<&String> = silent_ids
+                .iter()
+                .copied()
+                .chain(never_ids.iter().copied().filter(|d| !e.silent.contains(*d)))
+                .collect();
             needs.push((
                 "silent_devices",
                 json!({"count": silent.len(), "silent": names(silent_ids), "never_delivered": names(never_ids),
@@ -2327,7 +2443,8 @@ fn build_one(
             for (name, mark) in marks {
                 let Some(f) = fill_of(e, name).filter(|f| *f as f64 >= mark * 1000.0) else { continue };
                 // The fill of the earliest of the three days before that the log has.
-                let before = log.and_then(|l| l.days.range(day - STORE_TREND_DAYS..day).find_map(|(_, d)| fill_of(d, name)));
+                let before =
+                    log.and_then(|l| l.days.range(day - STORE_TREND_DAYS..day).find_map(|(_, d)| fill_of(d, name)));
                 let state = match before {
                     _ if f >= STORE_NEAR_LIMIT_PERMILLE => "near_limit",
                     Some(b) if f >= b.saturating_add(STORE_RISE_PERMILLE) => "rising",
@@ -2341,7 +2458,10 @@ fn build_one(
                     stores.insert(name.to_owned(), json!(f as f64 / 10.0));
                 }
             }
-            needs.push(("stores_filling", json!({"count": stores.len(), "percent": stores, "steady_percent": steady, "trend": trend})));
+            needs.push((
+                "stores_filling",
+                json!({"count": stores.len(), "percent": stores, "steady_percent": steady, "trend": trend}),
+            ));
             let mut steps = serde_json::Map::new();
             if e.ageing_failing_looks >= 2 {
                 steps.insert("ageing".into(), json!(e.ageing_failing_looks));
@@ -2596,7 +2716,8 @@ fn build_one(
     };
 
     // --- Housekeeping.
-    let current_archive = health.as_ref().and_then(|h| h["feeds"]["agents"]["store"]["ageing"]["archive_fill"].as_f64());
+    let current_archive =
+        health.as_ref().and_then(|h| h["feeds"]["agents"]["store"]["ageing"]["archive_fill"].as_f64());
     let long_term = health.as_ref().and_then(|h| {
         let parts = h["cold"]["sealed_parts"].as_f64()?;
         let limit = h["cold"]["part_limit"].as_f64().filter(|l| *l > 0.0)?;
@@ -2606,8 +2727,9 @@ fn build_one(
         Some(e) => {
             let mut builds: Vec<String> = Vec::new();
             let mut upgrades = 0u64;
-            let mut last: Option<String> = log
-                .and_then(|l| l.days.range(..day).rev().find_map(|(_, d)| d.starts.iter().rev().find_map(|s| s.build.clone())));
+            let mut last: Option<String> = log.and_then(|l| {
+                l.days.range(..day).rev().find_map(|(_, d)| d.starts.iter().rev().find_map(|s| s.build.clone()))
+            });
             for start in &e.starts {
                 if let Some(build) = &start.build {
                     if last.as_ref().is_some_and(|b| b != build) {
@@ -2686,12 +2808,16 @@ fn build_one(
         _ => None,
     });
     let counted_from = from_times.fold(None, |a: Option<f64>, t| Some(a.map_or(t, |a| a.max(t))));
-    put(&mut brief, "day_counts", json!({
-        "records": cover_records.map(Cover::code),
-        "decisions": cover_decisions.map(Cover::code),
-        "cases": cover_cases.map(Cover::code),
-        "counted_from": counted_from,
-    }));
+    put(
+        &mut brief,
+        "day_counts",
+        json!({
+            "records": cover_records.map(Cover::code),
+            "decisions": cover_decisions.map(Cover::code),
+            "cases": cover_cases.map(Cover::code),
+            "counted_from": counted_from,
+        }),
+    );
     if let Some(mut answers) = owner_answers {
         // Whether the owner's checks count (`[checks] count_owner`), as the site says now.
         answers["counted"] = json!(site.checks.count_owner);
@@ -2704,7 +2830,11 @@ fn build_one(
         // Each machine past a cap by the site's name for it.
         if let Some(list) = caps["machines_over"].as_array_mut() {
             for m in list.iter_mut() {
-                let name = m["machine"].as_str().and_then(|id| site.name(id)).unwrap_or("a machine the site does not name").to_owned();
+                let name = m["machine"]
+                    .as_str()
+                    .and_then(|id| site.name(id))
+                    .unwrap_or("a machine the site does not name")
+                    .to_owned();
                 m["name"] = json!(name);
             }
         }
@@ -2757,7 +2887,8 @@ fn journal_readers_section(health: Option<&Json>, site: &SiteView) -> Option<Jso
             .filter(|status| crate::agent_watch::status_words(status).is_some())
             .collect();
         let Some(status) = statuses.first() else { continue };
-        let machine = device["agent_id"].as_str().and_then(|id| site.name(id)).unwrap_or("a machine the site does not name");
+        let machine =
+            device["agent_id"].as_str().and_then(|id| site.name(id)).unwrap_or("a machine the site does not name");
         listed.push(json!({"machine": machine, "status": status, "faults": h["journal_native_faults"].as_u64()}));
         if listed.len() >= MAX_FAULT_LINES {
             break;
@@ -2766,13 +2897,40 @@ fn journal_readers_section(health: Option<&Json>, site: &SiteView) -> Option<Jso
     (!listed.is_empty()).then(|| json!({"listed": listed}))
 }
 
-/// The network sensor when it needs a person: from the current health record,
-/// `feeds.netsensor.sensor_status` when its state is `blind`, `faulted` or `dead`, with the
-/// record's age. `None` otherwise (running, quiet, degraded, no status record, no such input).
+/// Network sensor(s) when any needs a person: from the current health record,
+/// `feeds.netsensor.sensor_status` and any secondary `feeds["netsensor:<id>"].sensor_status`
+/// when its state is `blind`, `faulted` or `dead`, with the record's age. `None` otherwise.
 fn network_sensor_section(health: Option<&Json>) -> Option<Json> {
-    let status = &health?["feeds"]["netsensor"]["sensor_status"];
-    let state = status["state"].as_str().filter(|s| crate::net_context::BAD_SENSOR_STATES.contains(s))?;
-    Some(json!({"state": state, "age_seconds": status["age_seconds"].as_u64()}))
+    let feeds = health?.get("feeds")?.as_object()?;
+    let mut bad: Vec<(&str, Option<&str>, &str, Option<u64>)> = Vec::new();
+    // Primary first so legacy single-sensor output stays identical when only primary is bad.
+    if let Some(v) = feeds.get("netsensor") {
+        let status = &v["sensor_status"];
+        if let Some(state) = status["state"].as_str().filter(|s| crate::net_context::BAD_SENSOR_STATES.contains(s)) {
+            bad.push(("netsensor", v["agent_id"].as_str(), state, status["age_seconds"].as_u64()));
+        }
+    }
+    let mut extra: Vec<(&String, &Json)> = feeds.iter().filter(|(k, _)| k.starts_with("netsensor:")).collect();
+    extra.sort_by(|a, b| a.0.cmp(b.0));
+    for (k, v) in extra.into_iter().take(16) {
+        let status = &v["sensor_status"];
+        let Some(state) = status["state"].as_str().filter(|s| crate::net_context::BAD_SENSOR_STATES.contains(s)) else {
+            continue;
+        };
+        let agent_id = v["agent_id"].as_str().or_else(|| k.strip_prefix("netsensor:"));
+        bad.push((k.as_str(), agent_id, state, status["age_seconds"].as_u64()));
+    }
+    let &(first_key, _, first_state, first_age) = bad.first()?;
+    if bad.len() == 1 && first_key == "netsensor" {
+        return Some(json!({"state": first_state, "age_seconds": first_age}));
+    }
+    let sensors: Vec<Json> = bad
+        .iter()
+        .map(|(feed, agent_id, state, age)| {
+            json!({"feed": feed, "agent_id": agent_id, "state": state, "age_seconds": age})
+        })
+        .collect();
+    Some(json!({"state": first_state, "age_seconds": first_age, "sensors": sensors}))
 }
 
 /// Rules shown in the brief as losing history keys, at most.
@@ -2797,8 +2955,11 @@ fn rules_losing_keys_section(health: Option<&Json>) -> Option<Json> {
     if ids.is_empty() {
         return None;
     }
-    let rules: Vec<Json> =
-        ids.iter().take(MAX_RULES_LOSING_KEYS).map(|id| json!({"rule": id, "name": rule_name(&id.to_string())})).collect();
+    let rules: Vec<Json> = ids
+        .iter()
+        .take(MAX_RULES_LOSING_KEYS)
+        .map(|id| json!({"rule": id, "name": rule_name(&id.to_string())}))
+        .collect();
     Some(json!({"count": ids.len(), "rules": rules}))
 }
 
@@ -2835,7 +2996,9 @@ fn held_section(entry: Option<&brief_days::Day>, site: &SiteView) -> Option<Json
         for (id, reason) in &e.held {
             // Held that day but not in the site file now, and delivering that day: the mark is
             // gone already, so nothing is left to say about it (review 2026-11-27, C8).
-            if crate::agent_decide::held_reason_ok(reason) && (site.held.contains_key(id) || !e.held_delivered.contains(id)) {
+            if crate::agent_decide::held_reason_ok(reason)
+                && (site.held.contains_key(id) || !e.held_delivered.contains(id))
+            {
                 held.insert(id.as_str(), reason.as_str());
             }
         }
@@ -2940,7 +3103,11 @@ fn review_lines(review: &Json, lines: &mut Vec<String>) {
                 counts_line(&review["verdicts_by_disposition"], code_words),
             ));
         } else {
-            let asked = if advice > 0 { format!("{} asked, {} as advice with no power", n(&review["calls"]), group(advice)) } else { format!("{} asked", n(&review["calls"])) };
+            let asked = if advice > 0 {
+                format!("{} asked, {} as advice with no power", n(&review["calls"]), group(advice))
+            } else {
+                format!("{} asked", n(&review["calls"]))
+            };
             lines.push(format!(
                 "- Model reviews: {asked} ({}); {outcomes}. Would close by a model's verdict: {}.{}",
                 counts_line(&review["verdicts_by_disposition"], code_words),
@@ -2980,7 +3147,8 @@ fn review_lines(review: &Json, lines: &mut Vec<String>) {
     // Cases not asked because their evidence was refused or too large: no call, no place in
     // the budget, and not counted above as model failures.
     let not_asked = &review["not_asked"];
-    let refused: u64 = not_asked["evidence_refused"].as_object().map_or(0, |m| m.values().filter_map(serde_json::Value::as_u64).sum());
+    let refused: u64 =
+        not_asked["evidence_refused"].as_object().map_or(0, |m| m.values().filter_map(serde_json::Value::as_u64).sum());
     let over = not_asked["evidence_over_budget"].as_u64().unwrap_or(0);
     if refused + over > 0 {
         lines.push(format!(
@@ -3114,7 +3282,8 @@ fn playbook_line(map: &Json) -> String {
 
 /// A code of ours shown as words: underscores to spaces. Anything that is not a code is "other".
 fn code_words(code: &str) -> String {
-    if code.len() <= 48 && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.') {
+    if code.len() <= 48 && code.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.')
+    {
         code.replace(['_', '.'], " ")
     } else {
         "other".to_owned()
@@ -3195,7 +3364,9 @@ pub fn render_text(brief: &Json) -> String {
                     .as_object()
                     .into_iter()
                     .flatten()
-                    .map(|(k, v)| format!("{} {}%", code_words(k), v.as_f64().map_or("?".to_owned(), |f| format!("{f:.0}"))))
+                    .map(|(k, v)| {
+                        format!("{} {}%", code_words(k), v.as_f64().map_or("?".to_owned(), |f| format!("{f:.0}")))
+                    })
                     .collect::<Vec<_>>()
                     .join(", "),
                 "steps_failing" => counts_line(&item["by_step"], code_words),
@@ -3245,7 +3416,8 @@ pub fn render_text(brief: &Json) -> String {
     }
 
     // Sensors silent for part of a past day that deliver again (C8): one line, not a thing to do.
-    let again: Vec<&str> = needs["silent_devices"]["delivering_again"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
+    let again: Vec<&str> =
+        needs["silent_devices"]["delivering_again"].as_array().into_iter().flatten().filter_map(Json::as_str).collect();
     if !again.is_empty() {
         use crate::agent_watch::{MAX_NAME_CHARS, display_name};
         let shown: Vec<String> = again.iter().take(MAX_LISTED).map(|n| display_name(n, MAX_NAME_CHARS)).collect();
@@ -3269,7 +3441,8 @@ pub fn render_text(brief: &Json) -> String {
                 Some(format!("{} {words}", n.as_u64()?))
             })
             .collect();
-        let folders: u64 = holes["folders_by_reason"].as_object().into_iter().flatten().filter_map(|(_, n)| n.as_u64()).sum();
+        let folders: u64 =
+            holes["folders_by_reason"].as_object().into_iter().flatten().filter_map(|(_, n)| n.as_u64()).sum();
         let mut line = format!(
             "- Coverage: {} cannot watch {} folder(s) they are set to watch ({}). This lasts until it is fixed.",
             if sensors == 1 { "1 sensor".to_owned() } else { format!("{sensors} sensors") },
@@ -3303,7 +3476,8 @@ pub fn render_text(brief: &Json) -> String {
             .filter_map(|g| g["sensors"].as_u64())
             .sum();
         if rest > 0 {
-            lines.push(format!("  - {rest} more sensor(s) lack other places; each sensor is listed in the full brief."));
+            lines
+                .push(format!("  - {rest} more sensor(s) lack other places; each sensor is listed in the full brief."));
         }
     }
 
@@ -3371,7 +3545,9 @@ pub fn render_text(brief: &Json) -> String {
         lines.push(String::new());
         lines.push(format!("Sensors held back on purpose: {} ({}).", group(total), shown.join(", ")));
         for machine in again {
-            lines.push(format!("- {machine} is marked held but delivered records that day: it is no longer held in fact."));
+            lines.push(format!(
+                "- {machine} is marked held but delivered records that day: it is no longer held in fact."
+            ));
         }
     }
 
@@ -3426,17 +3602,29 @@ pub fn render_text(brief: &Json) -> String {
         lines.push(line);
     }
 
-    // The network sensor when it needs a person: fixed words. Absent otherwise.
+    // The network sensor(s) when any needs a person: fixed words. Absent otherwise.
     let sensor = &brief["network_sensor"];
-    if let Some(state) = sensor["state"].as_str() {
-        let words = match state {
-            "blind" => "is blind: its interface's link is down, so it sees nothing".to_owned(),
-            "faulted" => "stopped on a fault".to_owned(),
-            _ => match sensor["age_seconds"].as_u64() {
-                Some(age) => format!("has not written its status for {} minutes: it is gone or stuck", age.div_ceil(60)),
-                None => "has not written its status: it is gone or stuck".to_owned(),
-            },
-        };
+    let sensor_words = |state: &str, age: Option<u64>| match state {
+        "blind" => "is blind: its interface's link is down, so it sees nothing".to_owned(),
+        "faulted" => "stopped on a fault".to_owned(),
+        _ => match age {
+            Some(age) => format!("has not written its status for {} minutes: it is gone or stuck", age.div_ceil(60)),
+            None => "has not written its status: it is gone or stuck".to_owned(),
+        },
+    };
+    if let Some(list) = sensor["sensors"].as_array().filter(|l| !l.is_empty()) {
+        lines.push(String::new());
+        for item in list {
+            let Some(state) = item["state"].as_str() else { continue };
+            let words = sensor_words(state, item["age_seconds"].as_u64());
+            let label = match item["agent_id"].as_str() {
+                Some(id) if item["feed"].as_str() != Some("netsensor") => format!("Network sensor ({id})"),
+                _ => "The network sensor".to_owned(),
+            };
+            lines.push(format!("- {label} {words}."));
+        }
+    } else if let Some(state) = sensor["state"].as_str() {
+        let words = sensor_words(state, sensor["age_seconds"].as_u64());
         lines.push(String::new());
         lines.push(format!("- The network sensor {words}."));
     }
@@ -3517,7 +3705,10 @@ pub fn render_text(brief: &Json) -> String {
             .filter_map(|w| Some(format!("{} ({} min)", w["words"].as_str()?, group(w["minutes"].as_u64()?))))
             .collect();
         if !listed.is_empty() {
-            let more = watching["not_watched_more"].as_u64().filter(|n| *n > 0).map_or(String::new(), |n| format!(", and {n} more"));
+            let more = watching["not_watched_more"]
+                .as_u64()
+                .filter(|n| *n > 0)
+                .map_or(String::new(), |n| format!(", and {n} more"));
             lines.push(format!("- Not watched for over an hour: {}{more}.", listed.join(", ")));
         }
         if let Some(m) = watching["manager_not_running_minutes"].as_u64() {
@@ -3526,15 +3717,22 @@ pub fn render_text(brief: &Json) -> String {
         for d in watching["dates_now"].as_array().into_iter().flatten() {
             let (Some(name), Some(days)) = (d["name"].as_str(), d["days_left"].as_i64()) else { continue };
             let kind = d["kind"].as_str().filter(|k| crate::freshness::KINDS.contains(k)).unwrap_or("item");
-            let name = if name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b)) { name } else { "?" };
+            let name = if name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"-_.".contains(&b)) {
+                name
+            } else {
+                "?"
+            };
             lines.push(if days < 0 {
                 format!("- The {kind} {name} has run out.")
             } else {
                 format!("- The {kind} {name} runs out in {days} day(s).")
             });
         }
-        for (key, words) in [("jobs_overdue_now", "Jobs with no recent run"), ("status_files_old_now", "Status files out of date")] {
-            let names: Vec<&str> = watching[key].as_array().into_iter().flatten().filter_map(|j| j["name"].as_str()).collect();
+        for (key, words) in
+            [("jobs_overdue_now", "Jobs with no recent run"), ("status_files_old_now", "Status files out of date")]
+        {
+            let names: Vec<&str> =
+                watching[key].as_array().into_iter().flatten().filter_map(|j| j["name"].as_str()).collect();
             if !names.is_empty() {
                 lines.push(format!("- {words}: {}.", names.join(", ")));
             }
@@ -3585,7 +3783,10 @@ pub fn render_text(brief: &Json) -> String {
     if let Some(total) = gaps["total"].as_u64().filter(|n| *n > 0) {
         use crate::agent_watch::{MAX_NAME_CHARS, display_name};
         let at_least = if gaps["partial"] == true { " (at least)" } else { "" };
-        lines.push(format!("- Gaps reported by sensors (what a sensor knows it did not see): {}{at_least}.", group(total)));
+        lines.push(format!(
+            "- Gaps reported by sensors (what a sensor knows it did not see): {}{at_least}.",
+            group(total)
+        ));
         let count = |v: &Json| group(v.as_u64().unwrap_or(0));
         for sensor in gaps["sensors"].as_array().into_iter().flatten().take(MAX_GAP_SENSORS) {
             let machine = display_name(sensor["machine"].as_str().unwrap_or("?"), MAX_NAME_CHARS);
@@ -3635,11 +3836,7 @@ pub fn render_text(brief: &Json) -> String {
                 // Only our kind names and numbers.
                 let by: Vec<String> = cases["by_kind"]
                     .as_object()
-                    .map(|m| {
-                        m.iter()
-                            .map(|(k, v)| format!("{k} {} in {}", n(&v["records"]), n(&v["cases"])))
-                            .collect()
-                    })
+                    .map(|m| m.iter().map(|(k, v)| format!("{k} {} in {}", n(&v["records"]), n(&v["cases"]))).collect())
                     .unwrap_or_default();
                 line.push_str(&format!(" (records folded by kind: {})", by.join(", ")));
             }
@@ -3870,7 +4067,9 @@ pub fn render_text(brief: &Json) -> String {
     }
     lines.push(match deciding["nothing_closed_or_done_for_real"].as_bool() {
         Some(true) => "- Nothing was closed or done for real: everything is in shadow.".to_owned(),
-        Some(false) => "- WARNING: the action ledger records something done for real. Stop and ask for help.".to_owned(),
+        Some(false) => {
+            "- WARNING: the action ledger records something done for real. Stop and ask for help.".to_owned()
+        }
         None => "- Whether anything was done for real: not available.".to_owned(),
     });
 
@@ -3894,7 +4093,8 @@ pub fn render_text(brief: &Json) -> String {
         .take(crate::freshness::MAX_JOBS)
         .filter_map(|j| {
             let name = j["name"].as_str().filter(|n| crate::freshness::name_ok(n))?;
-            let since = j["since_seconds"].as_f64().filter(|s| s.is_finite() && *s >= 0.0).map(crate::freshness::span_words);
+            let since =
+                j["since_seconds"].as_f64().filter(|s| s.is_finite() && *s >= 0.0).map(crate::freshness::span_words);
             Some(match (j["state"].as_str()?, since) {
                 ("ran", Some(ago)) => format!("{name} ran within its period ({ago} ago)"),
                 ("ran", None) => format!("{name} ran within its period"),
@@ -3929,7 +4129,8 @@ pub fn render_text(brief: &Json) -> String {
         n(&house["upgrades"]),
         if builds.is_empty() { "not known".to_owned() } else { builds.join(", ") }
     ));
-    let minutes = |v: &Json| v.as_u64().map_or("not available".to_owned(), |s| format!("{} min", group(s.div_ceil(60))));
+    let minutes =
+        |v: &Json| v.as_u64().map_or("not available".to_owned(), |s| format!("{} min", group(s.div_ceil(60))));
     lines.push(format!(
         "- Watched running: {}. Stood back for host pressure: {}. Times reading paused for room: {}.",
         minutes(&house["watched_seconds"]),
@@ -3946,7 +4147,9 @@ pub fn render_text(brief: &Json) -> String {
     }
     // Free space under the warning mark on a watched file system that day.
     for (place, words) in [("state", "the manager's state"), ("backups", "the backups")] {
-        if let Some(free) = house["disk_free_min_percent"][place].as_f64().filter(|f| *f < crate::host_watch::WARN_FREE_PERCENT) {
+        if let Some(free) =
+            house["disk_free_min_percent"][place].as_f64().filter(|f| *f < crate::host_watch::WARN_FREE_PERCENT)
+        {
             lines.push(format!(
                 "- Disk space: the file system of {words} went down to {free:.1}% free (warning under {:.0}%, a message under {:.0}%).",
                 crate::host_watch::WARN_FREE_PERCENT,
@@ -4043,13 +4246,27 @@ pub fn write_day(state: &Path, site: &SiteView, day: i64, now: f64, log: Option<
 }
 
 /// [`write_day`], recording the running build (`written_by`) when it is known.
-pub fn write_day_by(state: &Path, site: &SiteView, day: i64, now: f64, log: Option<&DayLog>, by: Option<&str>) -> Result<()> {
+pub fn write_day_by(
+    state: &Path,
+    site: &SiteView,
+    day: i64,
+    now: f64,
+    log: Option<&DayLog>,
+    by: Option<&str>,
+) -> Result<()> {
     let (_, text, json) = candidate(state, site, day, now, log, by)?;
     store_day(state, day, &text, &json)
 }
 
 /// The brief of `day` as it would be written now: the brief, its text form and its JSON bytes.
-fn candidate(state: &Path, site: &SiteView, day: i64, now: f64, log: Option<&DayLog>, by: Option<&str>) -> Result<(Json, String, Vec<u8>)> {
+fn candidate(
+    state: &Path,
+    site: &SiteView,
+    day: i64,
+    now: f64,
+    log: Option<&DayLog>,
+    by: Option<&str>,
+) -> Result<(Json, String, Vec<u8>)> {
     let mut brief = build(state, site, day, now, log, None);
     if let Some(build) = by.filter(|b| build_name_ok(b)) {
         put(&mut brief, "written_by", json!(build));
@@ -4199,7 +4416,9 @@ fn partial_parts(brief: &Json) -> BTreeMap<String, Json> {
                 out.insert(path.to_owned(), value.clone());
             }
             Json::Object(map) => map.iter().for_each(|(k, v)| walk(v, &format!("{path}/{k}"), depth + 1, out)),
-            Json::Array(items) => items.iter().enumerate().for_each(|(i, v)| walk(v, &format!("{path}/{i}"), depth + 1, out)),
+            Json::Array(items) => {
+                items.iter().enumerate().for_each(|(i, v)| walk(v, &format!("{path}/{i}"), depth + 1, out))
+            }
             _ => {}
         }
     }
@@ -4281,7 +4500,8 @@ fn load_tries(state: &Path) -> std::result::Result<Option<(i64, u32, f64)>, &'st
 }
 
 fn save_tries(state: &Path, day: i64, tries: u32, after: f64) -> Result<()> {
-    let bytes = serde_json::to_vec(&json!({"day": day, "tries": tries, "after": after})).map_err(|_| Error::new("brief_encoding"))?;
+    let bytes = serde_json::to_vec(&json!({"day": day, "tries": tries, "after": after}))
+        .map_err(|_| Error::new("brief_encoding"))?;
     write_private(&state.join(IMPROVE_FILE), &bytes)
 }
 
@@ -4385,7 +4605,15 @@ fn brief_writer(brief: &Json) -> Option<String> {
 /// (better or as good, or the stored brief missing or unreadable) keep a copy of the day's files
 /// beside them under [`earlier_name`], then write the day again over them (each file replaced
 /// atomically, so a reader never finds the day missing).
-fn rewrite_day(state: &Path, site: &SiteView, day: i64, now: f64, log: Option<&DayLog>, earlier: Option<&str>, by: &str) -> Result<Wrote> {
+fn rewrite_day(
+    state: &Path,
+    site: &SiteView,
+    day: i64,
+    now: f64,
+    log: Option<&DayLog>,
+    earlier: Option<&str>,
+    by: &str,
+) -> Result<Wrote> {
     let dir = state.join(BRIEFS_DIR);
     let (brief, text, json) = candidate(state, site, day, now, log, Some(by))?;
     if let Ok(Some(stored)) = read_brief(state, day)
@@ -4844,7 +5072,8 @@ mod one_read_tests {
         for (file, id) in [(QUEUE, "evt-hot"), (ARCHIVE, "evt-archived")] {
             let path = dir.path().join(file);
             let conn = Connection::open(&path).unwrap();
-            conn.execute_batch("CREATE TABLE events(id TEXT PRIMARY KEY, created REAL NOT NULL, body TEXT NOT NULL);").unwrap();
+            conn.execute_batch("CREATE TABLE events(id TEXT PRIMARY KEY, created REAL NOT NULL, body TEXT NOT NULL);")
+                .unwrap();
             conn.execute(
                 "INSERT INTO events VALUES(?1,100.0,'{\"detector_severity\":\"high\",\"source_metadata\":{\"agent_id_claim\":\"002\"}}')",
                 [id],
@@ -4875,7 +5104,8 @@ mod announced_tests {
 
     fn file_change(observed_ms: i64, new_sha256: Option<&str>) -> Vec<u8> {
         let data: spud_proto::Value = spud_proto::strict::parse(
-            format!(r#"{{"new":{{"sha256":{}}}}}"#, new_sha256.map_or("null".to_owned(), |h| format!("\"{h}\""))).as_bytes(),
+            format!(r#"{{"new":{{"sha256":{}}}}}"#, new_sha256.map_or("null".to_owned(), |h| format!("\"{h}\"")))
+                .as_bytes(),
             &spud_proto::strict::Limits::EVENT,
         )
         .unwrap();
@@ -4908,9 +5138,23 @@ mod announced_tests {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn row(conn: &Connection, record: i64, device: &str, observed_ms: i64, bytes: &[u8], marker: &str, mismatch: Option<&str>, status: Option<&str>) {
-        conn.execute("INSERT INTO agent_records(id,device,record) VALUES(?1,?2,?3)", params![record, device, bytes]).unwrap();
-        conn.execute("INSERT INTO agent_decisions(record,device,observed_ms) VALUES(?1,?2,?3)", params![record, device, observed_ms]).unwrap();
+    fn row(
+        conn: &Connection,
+        record: i64,
+        device: &str,
+        observed_ms: i64,
+        bytes: &[u8],
+        marker: &str,
+        mismatch: Option<&str>,
+        status: Option<&str>,
+    ) {
+        conn.execute("INSERT INTO agent_records(id,device,record) VALUES(?1,?2,?3)", params![record, device, bytes])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO agent_decisions(record,device,observed_ms) VALUES(?1,?2,?3)",
+            params![record, device, observed_ms],
+        )
+        .unwrap();
         conn.execute(
             "INSERT INTO agent_announced(record,marker,reason,day,mismatch,hash_status) VALUES(?1,?2,'upgrade',?3,?4,?5)",
             params![record, marker, DAY, mismatch, status],
@@ -4927,21 +5171,84 @@ mod announced_tests {
     fn announced_changes_that_cannot_be_compared_and_temporary_files_are_not_mismatches() {
         let conn = store();
         let t = DAY * 86_400_000;
-        for (n, status) in [(1, Some("metadata_only")), (2, Some("metadata_only")), (3, Some("oversize")), (4, Some("link")), (5, None)] {
-            row(&conn, n, "dev-a", t + n, &file_change(t + n, None), "announcement_mismatch", Some("no_content_hash"), status);
+        for (n, status) in [
+            (1, Some("metadata_only")),
+            (2, Some("metadata_only")),
+            (3, Some("oversize")),
+            (4, Some("link")),
+            (5, None),
+        ] {
+            row(
+                &conn,
+                n,
+                "dev-a",
+                t + n,
+                &file_change(t + n, None),
+                "announcement_mismatch",
+                Some("no_content_hash"),
+                status,
+            );
         }
-        row(&conn, 6, "dev-a", t + 6, &file_change(t + 6, Some("22")), "announcement_mismatch", Some("other_content"), None);
+        row(
+            &conn,
+            6,
+            "dev-a",
+            t + 6,
+            &file_change(t + 6, Some("22")),
+            "announcement_mismatch",
+            Some("other_content"),
+            None,
+        );
         // The installer: the temporary file announced by its hash, then renamed over the real path,
         // which matched; the sensor reports the temporary file's removal.
         row(&conn, 10, "dev-b", t + 10_000, &file_change(t + 10_000, Some(H)), "announced", None, None);
-        row(&conn, 11, "dev-b", t + 11_000, &file_change(t + 11_000, None), "announcement_mismatch", Some("removed"), None);
-        conn.execute("INSERT INTO agent_announced_removals VALUES(11,'003','/etc/app/x.conf.tmp',?1,?2,?3)", params![t + 11_000, H, DAY]).unwrap();
+        row(
+            &conn,
+            11,
+            "dev-b",
+            t + 11_000,
+            &file_change(t + 11_000, None),
+            "announcement_mismatch",
+            Some("removed"),
+            None,
+        );
+        conn.execute(
+            "INSERT INTO agent_announced_removals VALUES(11,'003','/etc/app/x.conf.tmp',?1,?2,?3)",
+            params![t + 11_000, H, DAY],
+        )
+        .unwrap();
         row(&conn, 12, "dev-b", t + 12_000, &file_change(t + 12_000, Some(H)), "announced", None, None);
         // A removal of other content, and one on another sensor: still mismatches.
-        row(&conn, 20, "dev-b", t + 20_000, &file_change(t + 20_000, None), "announcement_mismatch", Some("removed"), None);
-        conn.execute("INSERT INTO agent_announced_removals VALUES(20,'003','/etc/app/y.conf',?1,?2,?3)", params![t + 20_000, "33".repeat(32), DAY]).unwrap();
-        row(&conn, 21, "dev-c", t + 21_000, &file_change(t + 21_000, None), "announcement_mismatch", Some("removed"), None);
-        conn.execute("INSERT INTO agent_announced_removals VALUES(21,'004','/etc/app/x.conf.tmp',?1,?2,?3)", params![t + 21_000, H, DAY]).unwrap();
+        row(
+            &conn,
+            20,
+            "dev-b",
+            t + 20_000,
+            &file_change(t + 20_000, None),
+            "announcement_mismatch",
+            Some("removed"),
+            None,
+        );
+        conn.execute(
+            "INSERT INTO agent_announced_removals VALUES(20,'003','/etc/app/y.conf',?1,?2,?3)",
+            params![t + 20_000, "33".repeat(32), DAY],
+        )
+        .unwrap();
+        row(
+            &conn,
+            21,
+            "dev-c",
+            t + 21_000,
+            &file_change(t + 21_000, None),
+            "announcement_mismatch",
+            Some("removed"),
+            None,
+        );
+        conn.execute(
+            "INSERT INTO agent_announced_removals VALUES(21,'004','/etc/app/x.conf.tmp',?1,?2,?3)",
+            params![t + 21_000, H, DAY],
+        )
+        .unwrap();
         let days = evidence_days(&conn, DAY).unwrap();
         // Since the 2026-11-28 review (finding 3): only what carries no content on purpose cannot be
         // compared; a file too large to hash (`oversize`) is not explained and counts as a mismatch.
@@ -4949,14 +5256,28 @@ mod announced_tests {
         assert_eq!(days["not_compared_by_status"], json!({"metadata_only": 2}));
         assert_eq!(days["temporary_removals"], 1);
         assert_eq!(days["announced"], 2);
-        assert_eq!(days["mismatch_by_reason"], json!({"no_content_hash": 3, "other_content": 1, "removed": 2}), "{days}");
+        assert_eq!(
+            days["mismatch_by_reason"],
+            json!({"no_content_hash": 3, "other_content": 1, "removed": 2}),
+            "{days}"
+        );
         assert_eq!(days["mismatches"], 6);
         // The health record's list classifies each mark as the count does: the same five, newest
         // first, the temporary file left out.
         conn.execute_batch("ALTER TABLE agent_decisions ADD COLUMN decided REAL NOT NULL DEFAULT 0").unwrap();
         let listed = unresolved_marks(&conn, DAY, 100).unwrap();
         let codes: Vec<(i64, &str)> = listed.iter().map(|m| (m.record, m.code)).collect();
-        assert_eq!(codes, vec![(21, "removed"), (20, "removed"), (6, "other_content"), (5, "no_content_hash"), (4, "no_content_hash"), (3, "no_content_hash")]);
+        assert_eq!(
+            codes,
+            vec![
+                (21, "removed"),
+                (20, "removed"),
+                (6, "other_content"),
+                (5, "no_content_hash"),
+                (4, "no_content_hash"),
+                (3, "no_content_hash")
+            ]
+        );
         assert_eq!(listed.len() as u64, announcement_day(&conn, DAY).unwrap().unresolved());
         assert_eq!(unresolved_marks(&conn, DAY, 2).unwrap().len(), 2, "bounded");
     }
@@ -4971,15 +5292,45 @@ mod announced_tests {
         let t = DAY * 86_400_000;
         row(&conn, 10, "dev-b", t + 10_000, &file_change(t + 10_000, Some(H)), "announced", None, None);
         // Removed, with the announced content, and completed by record 12.
-        row(&conn, 11, "dev-b", t + 11_000, &file_change(t + 11_000, None), "announcement_mismatch", Some("removed"), None);
-        conn.execute("INSERT INTO agent_announced_removals VALUES(11,'003','/etc/app/x.conf',?1,?2,?3)", params![t + 11_000, H, DAY]).unwrap();
+        row(
+            &conn,
+            11,
+            "dev-b",
+            t + 11_000,
+            &file_change(t + 11_000, None),
+            "announcement_mismatch",
+            Some("removed"),
+            None,
+        );
+        conn.execute(
+            "INSERT INTO agent_announced_removals VALUES(11,'003','/etc/app/x.conf',?1,?2,?3)",
+            params![t + 11_000, H, DAY],
+        )
+        .unwrap();
         row(&conn, 12, "dev-b", t + 12_000, &file_change(t + 12_000, Some(H)), "announced", None, None);
         conn.execute("UPDATE agent_announced SET completes=11 WHERE record=12", []).unwrap();
         // A removal of other content nothing explains.
-        row(&conn, 20, "dev-b", t + 20_000, &file_change(t + 20_000, None), "announcement_mismatch", Some("removed"), None);
-        conn.execute("INSERT INTO agent_announced_removals VALUES(20,'003','/etc/app/y.conf',?1,?2,?3)", params![t + 20_000, "33".repeat(32), DAY]).unwrap();
+        row(
+            &conn,
+            20,
+            "dev-b",
+            t + 20_000,
+            &file_change(t + 20_000, None),
+            "announcement_mismatch",
+            Some("removed"),
+            None,
+        );
+        conn.execute(
+            "INSERT INTO agent_announced_removals VALUES(20,'003','/etc/app/y.conf',?1,?2,?3)",
+            params![t + 20_000, "33".repeat(32), DAY],
+        )
+        .unwrap();
         let days = evidence_days(&conn, DAY).unwrap();
-        assert_eq!((days["completed_removals"].as_u64(), days["temporary_removals"].as_u64()), (Some(1), Some(0)), "{days}");
+        assert_eq!(
+            (days["completed_removals"].as_u64(), days["temporary_removals"].as_u64()),
+            (Some(1), Some(0)),
+            "{days}"
+        );
         assert_eq!(days["mismatch_by_reason"], json!({"removed": 1}), "{days}");
         let listed = unresolved_marks(&conn, DAY, 100).unwrap();
         assert_eq!(listed.iter().map(|m| m.record).collect::<Vec<_>>(), vec![20]);
@@ -5038,7 +5389,8 @@ mod rewrite_tests {
         // A count partial in both may not be smaller in the candidate, even when it closes another
         // gap (records sealed between the two writings: 100, then 50).
         let mut stored = complete.clone();
-        stored["what_happened"] = json!({"agents": {"records": {"count": 100, "partial": true, "by_source": {"tail": 100}}}});
+        stored["what_happened"] =
+            json!({"agents": {"records": {"count": 100, "partial": true, "by_source": {"tail": 100}}}});
         stored["not_available"] = json!(["sensor_gaps"]);
         let mut fewer = stored.clone();
         fewer["what_happened"]["agents"]["records"] = json!({"count": 50, "partial": true, "by_source": {"tail": 50}});
@@ -5134,7 +5486,10 @@ mod rewrite_tests {
         worse["not_available"].as_array_mut().unwrap().push(json!("another_store"));
         worse["written_by"] = json!("0123456789abcdef");
         write_private(&brief_path(&state, day, "json"), &serde_json::to_vec_pretty(&worse).unwrap()).unwrap();
-        assert_eq!(rewrite_day(&state, &site, day, now, None, Some("0123456789abcdef"), "abcdef12").unwrap(), Wrote::Written);
+        assert_eq!(
+            rewrite_day(&state, &site, day, now, None, Some("0123456789abcdef"), "abcdef12").unwrap(),
+            Wrote::Written
+        );
         assert_eq!(read_brief(&state, day).unwrap().unwrap()["written_by"], "abcdef12");
         // Unreadable: written as before.
         write_private(&brief_path(&state, day, "json"), b"not json").unwrap();
@@ -5189,7 +5544,11 @@ mod rewrite_tests {
         assert_eq!(again.improve_slot(now + 4.0 * IMPROVE_GAP_SECONDS), None, "the bound is per day, not per start");
         assert_eq!(std::fs::read_dir(state.join(BRIEFS_DIR)).unwrap().count(), files, "nothing put aside");
         let h = writer.health();
-        assert_eq!((h["improve"]["tries_today"].as_u64(), h["improve"]["improved_since_start"].as_u64()), (Some(6), Some(1)), "{h}");
+        assert_eq!(
+            (h["improve"]["tries_today"].as_u64(), h["improve"]["improved_since_start"].as_u64()),
+            (Some(6), Some(1)),
+            "{h}"
+        );
         assert_eq!(h["improve"]["last_improved_day"], date(day));
         // A new day: yesterday's brief is complete, so no try is made.
         let next = day + 1;
@@ -5231,7 +5590,11 @@ mod rewrite_tests {
             writer.finish(1.0);
         }
         let h = writer.health();
-        assert_eq!((h["improve"]["partial_refusals"].as_u64(), h["rejected_rewrites"].as_u64()), (Some(2), Some(2)), "{h}");
+        assert_eq!(
+            (h["improve"]["partial_refusals"].as_u64(), h["rejected_rewrites"].as_u64()),
+            (Some(2), Some(2)),
+            "{h}"
+        );
     }
 
     /// Second fix round, point 3: an announced folder (`dir`) is said to have no content to
@@ -5248,7 +5611,9 @@ mod rewrite_tests {
         }
         assert_eq!(
             found.as_deref(),
-            Some("- 3 announced changes could not be compared: 2 because the sensor sends no content for that folder, 1 because a folder has no content to compare.")
+            Some(
+                "- 3 announced changes could not be compared: 2 because the sensor sends no content for that folder, 1 because a folder has no content to compare."
+            )
         );
     }
 
@@ -5268,7 +5633,11 @@ mod rewrite_tests {
         assert!(writer.improve_slot(now).is_some(), "started again");
         assert!(state.join(format!("{IMPROVE_FILE}.bad-{}", date(day + 1))).exists());
         let h = writer.health();
-        assert_eq!((h["improve"]["state_reset"].as_u64(), h["improve"]["state_error"].as_str()), (Some(1), Some("brief_improve_state_invalid")), "{h}");
+        assert_eq!(
+            (h["improve"]["state_reset"].as_u64(), h["improve"]["state_error"].as_str()),
+            (Some(1), Some("brief_improve_state_invalid")),
+            "{h}"
+        );
         assert!(load_tries(&state).unwrap().is_some(), "a fresh file");
     }
 }
@@ -5294,7 +5663,8 @@ mod review_history_tests {
     }
 
     fn reviewer(state: &str, mode: Option<&str>) -> Json {
-        let mut r = json!({"state": state, "fault": if state == "fault" { json!("model_unreachable") } else { Json::Null }});
+        let mut r =
+            json!({"state": state, "fault": if state == "fault" { json!("model_unreachable") } else { Json::Null }});
         if let Some(m) = mode {
             r["mode"] = json!(m);
         }
@@ -5312,19 +5682,31 @@ mod review_history_tests {
     #[test]
     fn unreadable_absent_and_empty_review_history_are_told_apart() {
         let closing = json!({"classes": {"model_expected": {"would_close_day": 0}}});
-        let currents: [Option<Json>; 4] = [None, Some(reviewer("off", None)), Some(reviewer("active", None)), Some(reviewer("fault", None))];
+        let currents: [Option<Json>; 4] =
+            [None, Some(reviewer("off", None)), Some(reviewer("active", None)), Some(reviewer("fault", None))];
         for now in &currents {
             let state = now.as_ref().map(|r| r["state"].clone());
             let active = now.as_ref().is_some_and(|r| r["state"] != "off");
             // Unreadable: null, not available, with the reviewer now as it is.
             let failed = review_section(&ReviewHistory::Unreadable, now.as_ref(), &Json::Null);
             assert!(failed.get("mode").is_none(), "{state:?}: never off: {failed}");
-            assert_eq!((&failed["calls"], failed["history"].as_str()), (&Json::Null, Some("not_available")), "{state:?}");
+            assert_eq!(
+                (&failed["calls"], failed["history"].as_str()),
+                (&Json::Null, Some("not_available")),
+                "{state:?}"
+            );
             assert_eq!(failed["reviewer_now"]["state"], state.clone().unwrap_or(Json::Null), "{state:?}");
             let words = text(&failed);
-            assert!(words.contains("- Model reviews: not available (that day's review counts could not be read)."), "{state:?}: {words}");
+            assert!(
+                words.contains("- Model reviews: not available (that day's review counts could not be read)."),
+                "{state:?}: {words}"
+            );
             assert!(!words.contains("0 asked") && !words.contains(" off"), "{state:?}: {words}");
-            assert_eq!(words.contains("The model reviewer cannot work now: model unreachable"), now.as_ref().is_some_and(|r| r["state"] == "fault"), "{state:?}: {words}");
+            assert_eq!(
+                words.contains("The model reviewer cannot work now: model unreachable"),
+                now.as_ref().is_some_and(|r| r["state"] == "fault"),
+                "{state:?}: {words}"
+            );
             // Absent (no reviewer ever kept counts here): off unless one works now, then 0 asked.
             let absent = review_section(&ReviewHistory::NeverKept, now.as_ref(), &closing);
             if active {
@@ -5336,8 +5718,17 @@ mod review_history_tests {
             }
             // Read, and empty: 0 asked, whatever the reviewer does now.
             let empty = review_section(&ReviewHistory::Kept(kept(0, None)), now.as_ref(), &closing);
-            assert_eq!((empty["calls"].as_u64(), empty.get("history"), empty.get("mode")), (Some(0), None, None), "{state:?}");
-            assert!(text(&empty).contains("- Model reviews: 0 asked (none); 0 invalid answers, 0 timed out, 0 could not reach the model."), "{state:?}");
+            assert_eq!(
+                (empty["calls"].as_u64(), empty.get("history"), empty.get("mode")),
+                (Some(0), None, None),
+                "{state:?}"
+            );
+            assert!(
+                text(&empty).contains(
+                    "- Model reviews: 0 asked (none); 0 invalid answers, 0 timed out, 0 could not reach the model."
+                ),
+                "{state:?}"
+            );
         }
     }
 
@@ -5352,8 +5743,18 @@ mod review_history_tests {
             let said_now = mode == Some("advice");
             // Mixed: 3 calls, 1 as advice.
             let mixed = text(&review_section(&ReviewHistory::Kept(kept(3, Some(1))), Some(&now), &closing));
-            assert!(mixed.contains("- Model reviews: 3 asked, 1 as advice with no power (expected activity 3); 0 invalid answers"), "{mode:?}: {mixed}");
-            assert!(mixed.contains("Would close by a model's verdict: 1. What was asked as advice reaches neither closing nor actions."), "{mode:?}: {mixed}");
+            assert!(
+                mixed.contains(
+                    "- Model reviews: 3 asked, 1 as advice with no power (expected activity 3); 0 invalid answers"
+                ),
+                "{mode:?}: {mixed}"
+            );
+            assert!(
+                mixed.contains(
+                    "Would close by a model's verdict: 1. What was asked as advice reaches neither closing nor actions."
+                ),
+                "{mode:?}: {mixed}"
+            );
             assert!(!mixed.contains("(advice, no power)"), "{mode:?}: {mixed}");
             // All advice.
             let all = text(&review_section(&ReviewHistory::Kept(kept(2, Some(2))), Some(&now), &closing));
@@ -5362,11 +5763,26 @@ mod review_history_tests {
             for advice in [Some(0), None] {
                 let none = text(&review_section(&ReviewHistory::Kept(kept(3, advice)), Some(&now), &closing));
                 assert!(none.contains("- Model reviews: 3 asked (expected activity 3); 0 invalid answers, 0 timed out, 0 could not reach the model. Would close by a model's verdict: 1."), "{mode:?} {advice:?}: {none}");
-                assert!(!none.contains("advice with no power") && !none.contains("(advice, no power)"), "{mode:?} {advice:?}: {none}");
-                assert_eq!(none.contains("- Now (when this brief was written): the model reviewer asks as advice, with no power."), said_now, "{mode:?}");
+                assert!(
+                    !none.contains("advice with no power") && !none.contains("(advice, no power)"),
+                    "{mode:?} {advice:?}: {none}"
+                );
+                assert_eq!(
+                    none.contains(
+                        "- Now (when this brief was written): the model reviewer asks as advice, with no power."
+                    ),
+                    said_now,
+                    "{mode:?}"
+                );
             }
             for words in [&mixed, &all] {
-                assert_eq!(words.contains("- Now (when this brief was written): the model reviewer asks as advice, with no power."), said_now, "{mode:?}: {words}");
+                assert_eq!(
+                    words.contains(
+                        "- Now (when this brief was written): the model reviewer asks as advice, with no power."
+                    ),
+                    said_now,
+                    "{mode:?}: {words}"
+                );
             }
         }
     }
@@ -5381,7 +5797,11 @@ mod review_history_tests {
         day1["rule_assessments"] = json!({"consistent": 0, "inconsistent": 0, "not_assessed": 0});
         day1["proposed_actions"] = json!({});
         let words1 = text(&day1);
-        assert!(words1.contains("- Asked in verdict version 2: 1. The model called the rule inconsistent in 0 of 0 answers"), "{words1}");
+        assert!(
+            words1
+                .contains("- Asked in verdict version 2: 1. The model called the rule inconsistent in 0 of 0 answers"),
+            "{words1}"
+        );
         // Day 2: the answer came at 00:00:05Z; nothing new asked.
         let mut day2 = kept(0, None);
         day2["asked_in_version"] = json!({"1": 0, "2": 0});

@@ -26,8 +26,8 @@
 use crate::{
     Error, Result,
     follow::Start,
-    live::{Live, LiveOptions, DEFAULT_HEADROOM_EVENTS, DEFAULT_SEAL_BATCH_RECORDS},
-    live_backup::{backup_for_rehearsal, restore_snapshot, verify_snapshot, BackupOptions, Counts, RehearsalCopy},
+    live::{DEFAULT_HEADROOM_EVENTS, DEFAULT_SEAL_BATCH_RECORDS, Live, LiveOptions},
+    live_backup::{BackupOptions, Counts, RehearsalCopy, backup_for_rehearsal, restore_snapshot, verify_snapshot},
     site::SiteConfig,
 };
 use serde::Serialize;
@@ -156,6 +156,11 @@ pub struct RehearseReport {
     /// On failure, the code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<&'static str>,
+    /// On failure of a wrapped rehearsal step (`rehearse_verify_failed`,
+    /// `rehearse_restore_failed`, `rehearse_source`, `rehearse_poll_failed`,
+    /// `rehearse_upkeep_failed`, `rehearse_close_failed`), the underlying stable error code.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<&'static str>,
     /// On failure, the name (only the name) of the file it was copying when it gave up, when a
     /// file made it give up.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -205,6 +210,7 @@ impl RehearseReport {
             status: "failed",
             reason: Some(code),
             code: Some(code),
+            cause: None,
             file,
             attempts: 0,
             failed_attempts: Vec::new(),
@@ -259,11 +265,7 @@ fn health_counts(health: &serde_json::Value) -> Result<CountsOut> {
         .and_then(|v| v.as_object())
         .map(|m| m.values().filter_map(|v| v.as_u64()).fold(0u64, |a, b| a.saturating_add(b)))
         .unwrap_or(0);
-    let archived = health
-        .get("cold")
-        .and_then(|c| c.get("waiting_records"))
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0);
+    let archived = health.get("cold").and_then(|c| c.get("waiting_records")).and_then(|v| v.as_u64()).unwrap_or(0);
     let sealed = health.get("cold").and_then(|c| c.get("sealed_records")).and_then(|v| v.as_u64()).unwrap_or(0);
     Ok(CountsOut { hot_cases: hot, archived_waiting: archived, sealed_cases: sealed })
 }
@@ -282,13 +284,7 @@ fn clear_scratch(scratch: &Path) {
 }
 
 /// Back up live state into `scratch`, restore a copy and run a few polls with this build.
-pub fn rehearse_upgrade(
-    state: &Path,
-    site: &SiteConfig,
-    scratch: &Path,
-    polls: u32,
-    now: i64,
-) -> RehearseReport {
+pub fn rehearse_upgrade(state: &Path, site: &SiteConfig, scratch: &Path, polls: u32, now: i64) -> RehearseReport {
     rehearse_upgrade_with(state, site, scratch, polls, &BackupOptions::new(now))
 }
 
@@ -318,6 +314,7 @@ pub fn rehearse_upgrade_with_threshold(
     let now = options.now;
     let build = format!("spudd {}", env!("CARGO_PKG_VERSION"));
     let attempts = std::cell::Cell::new(0u32);
+    let cause: std::cell::Cell<Option<&'static str>> = std::cell::Cell::new(None);
     let file: std::cell::RefCell<Option<String>> = std::cell::RefCell::new(None);
     let failed: std::cell::RefCell<Vec<FailedAttempt>> = std::cell::RefCell::new(Vec::new());
     // How the copy that passed was taken; empty until one passes.
@@ -329,6 +326,7 @@ pub fn rehearse_upgrade_with_threshold(
         status: "failed",
         reason: Some(reason),
         code: Some(reason),
+        cause: cause.get(),
         file: file.borrow().clone(),
         attempts: attempts.get(),
         failed_attempts: failed.borrow().clone(),
@@ -348,7 +346,8 @@ pub fn rehearse_upgrade_with_threshold(
     };
     // Nothing in the scratch directory is ours until it has passed its checks. A refusal
     // leaves the directory exactly as it was: it may be a path given by mistake.
-    let refuse = |reason: &'static str| report(reason, CountsOut { hot_cases: 0, archived_waiting: 0, sealed_cases: 0 }, 0);
+    let refuse =
+        |reason: &'static str| report(reason, CountsOut { hot_cases: 0, archived_waiting: 0, sealed_cases: 0 }, 0);
     let collector = site.collector_id();
     if collector.is_empty() {
         return refuse("collector_required");
@@ -397,7 +396,10 @@ pub fn rehearse_upgrade_with_threshold(
     // Every store copied whole, with its size and the time its copy took.
     for (name, path) in crate::live_backup::store_paths(state) {
         // A member of the consistent read: its copy before the hold and in it.
-        let held = backup.hold_parts.get(name).map(|ms| ms.saturating_add(backup.pre_copy_parts.get(name).copied().unwrap_or(0)));
+        let held = backup
+            .hold_parts
+            .get(name)
+            .map(|ms| ms.saturating_add(backup.pre_copy_parts.get(name).copied().unwrap_or(0)));
         let ms = single_ms.get(name).copied().or(held);
         if let Some(ms) = ms {
             let bytes = crate::live_backup::store_bytes(&path);
@@ -412,11 +414,13 @@ pub fn rehearse_upgrade_with_threshold(
         hold_parts: backup.hold_parts.clone(),
         after_hold_ms: backup.after_hold_ms,
     };
-    if verify_snapshot(&backup.snapshot, false).is_err() {
+    if let Err(e) = verify_snapshot(&backup.snapshot, false) {
+        cause.set(Some(e.code()));
         return fail("rehearse_verify_failed", expected, hold_ms);
     }
     let rehearsal_state = scratch.join(REHEARSAL_DIR);
-    if restore_snapshot(&backup.snapshot, &rehearsal_state).is_err() {
+    if let Err(e) = restore_snapshot(&backup.snapshot, &rehearsal_state) {
+        cause.set(Some(e.code()));
         return fail("rehearse_restore_failed", expected, hold_ms);
     }
     // A store not copied whole: the empty copy of its layout takes its place.
@@ -427,7 +431,8 @@ pub fn rehearse_upgrade_with_threshold(
         }
     }
     let source = scratch.join(EMPTY_SOURCE);
-    if spud_store::fs::create_private_file_excl(&source).is_err() {
+    if let Err(e) = spud_store::fs::create_private_file_excl(&source) {
+        cause.set(Some(e.code()));
         return fail("rehearse_source", expected, hold_ms);
     }
     let full_site = site;
@@ -453,19 +458,22 @@ pub fn rehearse_upgrade_with_threshold(
     };
     for step in 0..polls {
         let at = Timestamp::from_secs(now + i64::from(step)).unwrap_or(timestamp);
-        if live.poll(at).is_err() {
+        if let Err(e) = live.poll(at) {
+            cause.set(Some(e.code()));
             return fail("rehearse_poll_failed", expected, hold_ms);
         }
     }
     let upkeep_at = Timestamp::from_secs(now + i64::from(polls)).unwrap_or(timestamp);
-    if live.upkeep(upkeep_at).is_err() {
+    if let Err(e) = live.upkeep(upkeep_at) {
+        cause.set(Some(e.code()));
         return fail("rehearse_upkeep_failed", expected, hold_ms);
     }
     let health = match live.health(upkeep_at) {
         Ok(h) => h,
         Err(e) => return fail(e.code(), expected, hold_ms),
     };
-    if live.close(upkeep_at).is_err() {
+    if let Err(e) = live.close(upkeep_at) {
+        cause.set(Some(e.code()));
         return fail("rehearse_close_failed", expected, hold_ms);
     }
     // Every store the new build opens beside the queue when it runs with the site's inputs,
@@ -499,6 +507,7 @@ pub fn rehearse_upgrade_with_threshold(
         status: "ok",
         reason: None,
         code: None,
+        cause: None,
         file: None,
         attempts: attempts.get(),
         failed_attempts: failed.into_inner(),
@@ -525,7 +534,11 @@ pub fn rehearse_upgrade_with_threshold(
 /// not have is made by the opener, as on a first start. Returns the stores opened; the first
 /// refusal is returned with the store's name and its code (`rehearse_store_refused` when the code
 /// says nothing more).
-fn open_input_stores(state: &Path, site: &SiteConfig, now: i64) -> std::result::Result<Vec<String>, (&'static str, &'static str)> {
+fn open_input_stores(
+    state: &Path,
+    site: &SiteConfig,
+    now: i64,
+) -> std::result::Result<Vec<String>, (&'static str, &'static str)> {
     let mut opened = Vec::new();
     let Some(agents) = site.feeds().agents.as_ref() else { return Ok(opened) };
     let at = now as f64;
@@ -538,7 +551,8 @@ fn open_input_stores(state: &Path, site: &SiteConfig, now: i64) -> std::result::
         crate::actions::open_ledger_as_this_build(&state.join(actions), ts).map_err(|e| (actions, e.code()))?;
         opened.push(actions.to_owned());
         let detect = crate::agent_decide::DETECT_DB;
-        crate::agent_decide::open_detect_as_this_build(state, site, u64::try_from(now).unwrap_or(0)).map_err(|e| (detect, e.code()))?;
+        crate::agent_decide::open_detect_as_this_build(state, site, u64::try_from(now).unwrap_or(0))
+            .map_err(|e| (detect, e.code()))?;
         opened.push(detect.to_owned());
     }
     Ok(opened)
@@ -688,7 +702,8 @@ fn layout_in(conn: &Connection) -> Result<Layout> {
         };
         if is_layout_table(name) && !names.is_empty() {
             let list = names.iter().map(|c| quoted(c)).collect::<Vec<_>>().join(",");
-            let mut statement = conn.prepare(&format!("SELECT {list} FROM {} ORDER BY rowid LIMIT ?1", quoted(name)))?;
+            let mut statement =
+                conn.prepare(&format!("SELECT {list} FROM {} ORDER BY rowid LIMIT ?1", quoted(name)))?;
             let mut rows = statement.query([i64::try_from(LAYOUT_TABLE_ROWS + 1).unwrap_or(i64::MAX)])?;
             let mut kept: Vec<Row> = Vec::new();
             while let Some(row) = rows.next()? {
@@ -714,7 +729,14 @@ fn layout_in(conn: &Connection) -> Result<Layout> {
 
 /// Copy at most `max_rows` rows of `table` from `live` into `out`, stopping before the values
 /// copied pass `budget` bytes. Returns the rows and bytes copied.
-fn copy_sample(live: &Connection, out: &Connection, table: &str, columns: &[String], max_rows: u64, budget: u64) -> Result<(u64, u64)> {
+fn copy_sample(
+    live: &Connection,
+    out: &Connection,
+    table: &str,
+    columns: &[String],
+    max_rows: u64,
+    budget: u64,
+) -> Result<(u64, u64)> {
     if columns.is_empty() || budget == 0 {
         return Ok((0, 0));
     }
@@ -743,7 +765,8 @@ fn copy_sample(live: &Connection, out: &Connection, table: &str, columns: &[Stri
 /// are copied from it too, in one read transaction ([`SAMPLE_MAX_BYTES`] in all). Returns the
 /// rows and bytes sampled.
 fn build_copy(layout: &Layout, to: &Path, sample: Option<&Path>) -> Result<(u64, u64)> {
-    let mut out = open_rw(&DbPath::new(to)?, &OpenOptions { create: Create::IfMissing, ..OpenOptions::python_shared() })?;
+    let mut out =
+        open_rw(&DbPath::new(to)?, &OpenOptions { create: Create::IfMissing, ..OpenOptions::python_shared() })?;
     out.pragma_update(None, "page_size", layout.page_size)?;
     out.pragma_update(None, "auto_vacuum", layout.auto_vacuum)?;
     let live = match sample {
@@ -778,7 +801,8 @@ fn build_copy(layout: &Layout, to: &Path, sample: Option<&Path>) -> Result<(u64,
                     continue;
                 }
                 let columns = layout.columns.get(name).map(Vec::as_slice).unwrap_or_default();
-                let (r, b) = copy_sample(live, &tx, name, columns, SAMPLE_ROWS, SAMPLE_MAX_BYTES.saturating_sub(bytes))?;
+                let (r, b) =
+                    copy_sample(live, &tx, name, columns, SAMPLE_ROWS, SAMPLE_MAX_BYTES.saturating_sub(bytes))?;
                 rows += r;
                 bytes = bytes.saturating_add(b);
             }

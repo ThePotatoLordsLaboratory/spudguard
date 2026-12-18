@@ -78,7 +78,9 @@ pub mod traffic;
 mod network;
 mod network_process;
 pub use network_process::network_reader_entry;
+pub mod update_status;
 pub mod validate;
 pub mod views;
+pub mod webauthn;
 
 pub const CRATE: &str = env!("CARGO_PKG_NAME");

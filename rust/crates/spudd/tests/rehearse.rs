@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 use spud_proto::types::Timestamp;
 use spudd::{
-    live::{Live, LiveOptions, DEFAULT_HEADROOM_EVENTS},
+    live::{DEFAULT_HEADROOM_EVENTS, Live, LiveOptions},
     live_backup::backup_live,
     rehearse::rehearse_upgrade,
 };
@@ -85,10 +85,7 @@ fn evidence_bytes(root: &Path) -> BTreeMap<String, Vec<u8>> {
     tree_bytes(root)
         .into_iter()
         .filter(|(name, _)| {
-            name != "health.json"
-                && !name.ends_with("-wal")
-                && !name.ends_with("-shm")
-                && !name.ends_with("-journal")
+            name != "health.json" && !name.ends_with("-wal") && !name.ends_with("-shm") && !name.ends_with("-journal")
         })
         .collect()
 }
@@ -115,6 +112,8 @@ fn rehearsal_succeeds_and_leaves_live_state_and_scratch_unchanged() {
     fs::set_permissions(&site_path, fs::Permissions::from_mode(0o600)).unwrap();
     let report = rehearse_upgrade(&state, &SITE, &scratch, 3, T0);
     assert_eq!(report.status, "ok", "{report:?}");
+    assert_eq!(report.cause, None);
+    assert!(!serde_json::to_string(&report).unwrap().contains("\"cause\""));
     assert_eq!(evidence_bytes(&state), before);
     assert!(fs::read_dir(&scratch).unwrap().next().is_none());
     // The check prints the limit for one model call it read from the site file (30: absent).
@@ -219,5 +218,6 @@ fn manager_keeps_admitting_while_rehearsal_runs() {
     });
     assert_eq!(rehearsal.status, "ok");
     live.close(at(20)).unwrap();
-    let _ = backup_live(&state, &dir.path().join("sanity-backup"), &spudd::live_backup::BackupOptions::new(T0)).unwrap();
+    let _ =
+        backup_live(&state, &dir.path().join("sanity-backup"), &spudd::live_backup::BackupOptions::new(T0)).unwrap();
 }

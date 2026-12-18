@@ -29,12 +29,12 @@
 //!   so the service manager can start it afresh.
 //! - **It reports on itself.** Lag, gaps, refusals and pauses are written to `health.json`
 //!   on every upkeep, so a stall is visible instead of silent.
-/// Quiet hours on the notification path.
-#[path = "live_quiet.rs"]
-pub mod quiet;
 /// The quarantine engine's upkeep: leases end on time, suspicious cases meet the playbooks.
 #[path = "live_quarantine.rs"]
 pub(crate) mod quarantine_upkeep;
+/// Quiet hours on the notification path.
+#[path = "live_quiet.rs"]
+pub mod quiet;
 
 use crate::{
     Error, Result,
@@ -241,7 +241,11 @@ struct AuditCases {
 
 impl AuditCases {
     fn health(&self) -> Option<serde_json::Value> {
-        let quiet = self.waiting.is_empty() && self.admitted == 0 && self.refused == 0 && self.dropped == 0 && self.error.is_none();
+        let quiet = self.waiting.is_empty()
+            && self.admitted == 0
+            && self.refused == 0
+            && self.dropped == 0
+            && self.error.is_none();
         (!quiet).then(|| {
             serde_json::json!({
                 "admitted": self.admitted, "waiting": self.waiting.len(), "refused": self.refused,
@@ -327,7 +331,11 @@ pub fn shorten_health(health: &mut serde_json::Value, limit: usize) {
     let mut devices = std::collections::BTreeSet::new();
     let mut device_steps = false;
     // The markers as the record would be returned after this step, then the record measured.
-    let measure = |health: &mut serde_json::Value, looks_cut: bool, devices: &std::collections::BTreeSet<usize>, members: u64, device_steps: bool| {
+    let measure = |health: &mut serde_json::Value,
+                   looks_cut: bool,
+                   devices: &std::collections::BTreeSet<usize>,
+                   members: u64,
+                   device_steps: bool| {
         if device_steps && let Some(d) = health.get_mut("agent_devices").and_then(serde_json::Value::as_object_mut) {
             d.insert("shortened_devices".into(), devices.len().into());
         }
@@ -342,7 +350,9 @@ pub fn shorten_health(health: &mut serde_json::Value, limit: usize) {
     // Step one: the looks beside the rows.
     if let Some(agent_cases) = health.get_mut("agent_cases").and_then(serde_json::Value::as_object_mut) {
         for (part, member) in [("high_today", "group_looks"), ("announcements", "unresolved_looks")] {
-            if let Some(gone) = agent_cases.get_mut(part).and_then(serde_json::Value::as_object_mut).and_then(|p| p.remove(member)) {
+            if let Some(gone) =
+                agent_cases.get_mut(part).and_then(serde_json::Value::as_object_mut).and_then(|p| p.remove(member))
+            {
                 looks_cut |= !gone.is_null();
             }
         }
@@ -357,10 +367,18 @@ pub fn shorten_health(health: &mut serde_json::Value, limit: usize) {
     if after <= limit {
         return;
     }
-    let named_len = health.get("agent_devices").and_then(|d| d.get("named")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+    let named_len = health
+        .get("agent_devices")
+        .and_then(|d| d.get("named"))
+        .and_then(serde_json::Value::as_array)
+        .map_or(0, Vec::len);
     for member in SHORTENED_MEMBERS {
         for index in (0..named_len).rev() {
-            let Some(entry) = health.get_mut("agent_devices").and_then(|d| d.get_mut("named")).and_then(|n| n.get_mut(index)) else { continue };
+            let Some(entry) =
+                health.get_mut("agent_devices").and_then(|d| d.get_mut("named")).and_then(|n| n.get_mut(index))
+            else {
+                continue;
+            };
             let Some(detail) = entry.get_mut("health").and_then(serde_json::Value::as_object_mut) else { continue };
             if detail.remove(member).is_none() {
                 continue;
@@ -499,7 +517,10 @@ pub(crate) fn refusal(code: &str) -> Refusal {
         _ if is_capacity(code) => Refusal::Full,
         "database_busy" | "store_disk_full" | "store_capacity" | "store_budget" | "io_error" | "manager_io_failure"
         | "sealed_index_store" | "file_not_found" => Refusal::Wait,
-        "queue_evidence_integrity" | "archived_evidence_integrity" | "normalized_event_integrity" | "invalid_event"
+        "queue_evidence_integrity"
+        | "archived_evidence_integrity"
+        | "normalized_event_integrity"
+        | "invalid_event"
         | "fixture_replay_budget" => Refusal::Record,
         _ => Refusal::Unclear,
     }
@@ -572,8 +593,18 @@ impl<'a> Live<'a> {
         // checked before anything else, and the start refused with a fixed code when one cannot
         // be used. Without the sections: nothing.
         use crate::model_checks::{Checks, Line, load};
-        let second_checks = load(site.review().canary.as_ref(), Line::Second, site.review().permit(), site.review().instruction_version())?;
-        let front_checks = load(site.review().front.as_ref().and_then(|f| f.canary.as_ref()), Line::Front, site.review().permit(), Default::default())?;
+        let second_checks = load(
+            site.review().canary.as_ref(),
+            Line::Second,
+            site.review().permit(),
+            site.review().instruction_version(),
+        )?;
+        let front_checks = load(
+            site.review().front.as_ref().and_then(|f| f.canary.as_ref()),
+            Line::Front,
+            site.review().permit(),
+            Default::default(),
+        )?;
         let pressure = match &options.pressure {
             Some(settings) if settings.limits.any_set() => Some(crate::pressure::Monitor::configured(settings)?),
             Some(_) => None,
@@ -611,12 +642,12 @@ impl<'a> Live<'a> {
         }
         let publisher = match &options.publication {
             crate::publication::Publication::RecordOnly => None,
-            crate::publication::Publication::Publish(config) => Some(spud_notify::outbox::Notifier::new(
-                crate::publication::ShadowTransport::new(
+            crate::publication::Publication::Publish(config) => {
+                Some(spud_notify::outbox::Notifier::new(crate::publication::ShadowTransport::new(
                     Box::new(crate::publication::HttpTransport::new(config.clone())?),
                     site.publication_role(),
-                ),
-            )),
+                )))
+            }
         };
         // After the closing step is open: an active reviewer keeps would-be cases through it.
         let mut reviewer = crate::live_review::Reviewer::open(site, options.review.as_ref(), &mut manager);
@@ -821,7 +852,11 @@ impl<'a> Live<'a> {
     /// Open a line again with another model. The line before it has no call running; its cases
     /// and its counts go on, and nothing it was still to decide is decided by the new one's
     /// model unless that one is qualified too.
-    fn put_model(&mut self, slot: spud_console::model_control::Slot, selection: &spud_console::model_control::Selection) -> Result<()> {
+    fn put_model(
+        &mut self,
+        slot: spud_console::model_control::Slot,
+        selection: &spud_console::model_control::Selection,
+    ) -> Result<()> {
         use spud_console::model_control::Slot;
         let choice = crate::console_changes::model_control::Choice {
             selection,
@@ -863,8 +898,18 @@ impl<'a> Live<'a> {
         self.settings.set(self.settings_now());
         if let Some(changes) = &self.changes {
             self.places.refresh(self.site, self.options.review.as_ref(), &self.manager, now);
-            let lines = crate::console_changes::model_control::Lines { reviewer: &self.reviewer, front: self.front.as_ref(), action: self.action.as_ref() };
-            let control = crate::console_changes::model_control::snapshot(self.site, changes, &self.manager, &self.places, &lines);
+            let lines = crate::console_changes::model_control::Lines {
+                reviewer: &self.reviewer,
+                front: self.front.as_ref(),
+                action: self.action.as_ref(),
+            };
+            let control = crate::console_changes::model_control::snapshot(
+                self.site,
+                changes,
+                &self.manager,
+                &self.places,
+                &lines,
+            );
             self.settings.set_model_control(&control);
         }
     }
@@ -917,7 +962,8 @@ impl<'a> Live<'a> {
         let hot = u64::try_from(states.values().sum::<i64>()).unwrap_or(u64::MAX);
         let headroom = u64::from(self.options.headroom_events);
         let any = u64::from(LIVE_MAX_EVENTS).saturating_sub(hot).saturating_sub(headroom);
-        let ordinary = u64::from(self.manager.queue.0.ordinary_capacity_events()).saturating_sub(hot).saturating_sub(headroom);
+        let ordinary =
+            u64::from(self.manager.queue.0.ordinary_capacity_events()).saturating_sub(hot).saturating_sub(headroom);
         Ok((any, ordinary.min(any)))
     }
 
@@ -962,9 +1008,14 @@ impl<'a> Live<'a> {
                 return Ok(PollReport { paused: true, ..Default::default() });
             }
         }
-        self.feeds.poll(&mut self.manager, now, self.options.headroom_events);
+        let capture_flow = self.decider.as_ref().is_some_and(|d| d.chains_enabled());
+        let flow_events =
+            self.feeds.poll_with_flow_capture(&mut self.manager, now, self.options.headroom_events, capture_flow);
         // Deciding comes after transport stored what it could, and is bounded per poll.
         if let Some(decider) = &mut self.decider {
+            if !flow_events.is_empty() {
+                decider.observe_flow_events(&mut self.manager, &flow_events, now);
+            }
             decider.poll(&mut self.manager, now, self.options.headroom_events);
         }
         self.admit_findings(now);
@@ -1046,10 +1097,14 @@ impl<'a> Live<'a> {
                 // No room for it: it waits, decided, with the rest of its batch.
                 self.held = Some(Held { batch, next: index, record, report, since });
                 self.waiting.note(now.as_f64(), rank);
-                return self.pause(PollReport { paused: true, ..Default::default() }, "queue_capacity_no_events_accepted");
+                return self
+                    .pause(PollReport { paused: true, ..Default::default() }, "queue_capacity_no_events_accepted");
             }
             let code = match pipeline::admit(&mut self.manager, self.collector, record.clone(), now) {
                 Ok(ack) if ack.accepted > 0 => {
+                    if let Some(intel) = &self.intel {
+                        let _ = intel.note_live_record_matches(&record, now.as_f64() as i64);
+                    }
                     report.admitted += 1;
                     if urgent && room == 0 {
                         self.waiting.reserve_admitted = self.waiting.reserve_admitted.saturating_add(1);
@@ -1185,8 +1240,14 @@ impl<'a> Live<'a> {
             ("unclassified", u64::from(r.unclassified)),
             ("admission_errors", u64::from(r.admission_errors)),
         ];
-        let saved =
-            self.store.commit_with(&unsaved.position, &unsaved.gaps, unsaved.lines, unsaved.oversize, &counts, now.as_f64());
+        let saved = self.store.commit_with(
+            &unsaved.position,
+            &unsaved.gaps,
+            unsaved.lines,
+            unsaved.oversize,
+            &counts,
+            now.as_f64(),
+        );
         if let Err(error) = saved {
             self.store_waits = self.store_waits.saturating_add(1);
             self.last_error = Some(error.code());
@@ -1239,7 +1300,8 @@ impl<'a> Live<'a> {
         let action_running = self.action.as_ref().is_some_and(crate::live_action::ActionLine::call_running);
         // Line 1 is on and neither in fault nor standing back (advice mode behind line 1 reads it).
         let front_answering = self.front.as_ref().is_some_and(|f| f.answering(now.as_f64()));
-        let review = self.reviewer.pass(&mut self.manager, now, pressure_paused, front_running, front_answering, action_running);
+        let review =
+            self.reviewer.pass(&mut self.manager, now, pressure_paused, front_running, front_answering, action_running);
         let (finished, mut review_error) = match review {
             Ok(finished) => (finished, None),
             Err(error) => (0, Some(error.code())),
@@ -1518,7 +1580,8 @@ impl<'a> Live<'a> {
             let agents = self.decider.as_ref().map(|d| ("agents", d.waiting(now.as_f64())));
             for (name, entry) in self.feeds.waiting(now.as_f64()).into_iter().chain(agents) {
                 let waited = entry.get("waiting").and_then(serde_json::Value::as_bool) == Some(true);
-                let ahead = entry.get("urgent_ahead_admitted").and_then(serde_json::Value::as_u64).is_some_and(|n| n > 0);
+                let ahead =
+                    entry.get("urgent_ahead_admitted").and_then(serde_json::Value::as_u64).is_some_and(|n| n > 0);
                 if waited || ahead {
                     waiting.insert(name.into(), entry);
                 }
@@ -1672,7 +1735,10 @@ impl<'a> Live<'a> {
         if let Some(changes) = &mut self.changes {
             changes.set_publishing(self.site, true);
         }
-        self.publisher = Some(spud_notify::outbox::Notifier::new(crate::publication::ShadowTransport::new(transport, self.publication_role())));
+        self.publisher = Some(spud_notify::outbox::Notifier::new(crate::publication::ShadowTransport::new(
+            transport,
+            self.publication_role(),
+        )));
         self.apply_modes();
         self
     }
@@ -1699,14 +1765,20 @@ impl<'a> Live<'a> {
     /// Put the scenario playbooks in shadow (`[ai_layers] enable_scenario_playbooks_shadow`) to
     /// these models. For tests and embedding: an answer is waited for, and the manager gives none.
     #[doc(hidden)]
-    pub fn with_playbook_models(mut self, models: Box<dyn crate::opt_in_playbooks::PlaybookModels + Send>) -> Result<Self> {
+    pub fn with_playbook_models(
+        mut self,
+        models: Box<dyn crate::opt_in_playbooks::PlaybookModels + Send>,
+    ) -> Result<Self> {
         if self.reviewer.set_playbook_models(models) { Ok(self) } else { Err(Error::new("scenario_playbooks_not_set")) }
     }
 
     /// Give line 1 (`[review.front]` of the site file) this transport in place of the SSH gate,
     /// as the shipped `screen` profile, with the site's settings. For tests and embedding: the
     /// transport must keep the profile's time limit itself.
-    pub fn with_front_transport(mut self, transport: Box<dyn spud_ai::inference::transport::InferenceTransport + Send>) -> Result<Self> {
+    pub fn with_front_transport(
+        mut self,
+        transport: Box<dyn spud_ai::inference::transport::InferenceTransport + Send>,
+    ) -> Result<Self> {
         let checks = self.front.as_mut().and_then(crate::live_front::FrontLine::take_checks);
         let mut front = crate::live_front::FrontLine::injected(self.site, &mut self.manager, transport)?;
         if let Some(checks) = checks {
@@ -1764,7 +1836,8 @@ impl<'a> Live<'a> {
         transport: Box<dyn spud_ai::inference::transport::InferenceTransport + Send>,
         spacing_seconds: u32,
     ) -> Result<Self> {
-        self.action = Some(crate::live_action::ActionLine::injected(self.site, &mut self.manager, transport, spacing_seconds)?);
+        self.action =
+            Some(crate::live_action::ActionLine::injected(self.site, &mut self.manager, transport, spacing_seconds)?);
         Ok(self)
     }
 
@@ -1806,7 +1879,9 @@ impl<'a> Live<'a> {
     /// that opens the state binds nothing. False without those settings; a fault (the folder, the
     /// path) binds nothing and shows in health.
     pub fn start_door_transport(&mut self) -> bool {
-        self.action.as_mut().is_some_and(|a| a.start_door_transport(crate::live_action::door_socket::TestTransport::default()))
+        self.action
+            .as_mut()
+            .is_some_and(|a| a.start_door_transport(crate::live_action::door_socket::TestTransport::default()))
     }
 
     /// [`Live::start_door_transport`] for tests: the manager's user id as the peer check sees it

@@ -213,7 +213,7 @@ impl Lab {
         let time = Arc::new(AtomicU64::new(NOW));
         let live = Arc::new(DeskLive(DemoLive::new(NOW as f64, DemoState::Waiting), Mutex::new(None), AtomicU64::new(0)));
         let (store, changes, keys, packs) = (at("operator.sqlite"), at("console-changes.sqlite"), at("model-keys"), at("packs"));
-        let settings = AdminSettings { key_file: Some(at("admin/admin.key")), totp_file: None, ssh_keys_file: None, model_keys_dir: Some(keys.clone()) };
+        let settings = AdminSettings { key_file: Some(at("admin/admin.key")), model_keys_dir: Some(keys.clone()), ..AdminSettings::default() };
         let tester: crate::admin::ModelTester = Arc::new(|_| crate::admin::ModelTestResult { ok: true, latency_ms: 1, served_model: None, error_code: None });
         crate::admin::keep_test_key(settings.key_file.as_deref().unwrap(), KEY).unwrap();
         let asked = Arc::new(Asked::default());
@@ -270,7 +270,7 @@ impl Lab {
         };
         let si = crate::phone::SignInSettings { operator_store: self.store.clone(), answer_inbox: None, public_host: None, change_inbox: Some(self.changes.clone()) };
         let views = Views { live: Some(self.live.clone()), bridges, ..Views::unwired() };
-        let settings = AdminSettings { key_file: Some(self.dir.path().join("admin/admin.key")), totp_file: None, ssh_keys_file: None, model_keys_dir: Some(self.keys.clone()) };
+        let settings = AdminSettings { key_file: Some(self.dir.path().join("admin/admin.key")), model_keys_dir: Some(self.keys.clone()), ..AdminSettings::default() };
         let tester: crate::admin::ModelTester = Arc::new(|_| crate::admin::ModelTestResult { ok: true, latency_ms: 1, served_model: None, error_code: None });
         router_with_admin(api, token(), HOST.parse().unwrap(), CasePageMode::LiveShadow, views, Some(si), Some(AdminDesk { settings, tester: Some(tester) })).unwrap()
     }

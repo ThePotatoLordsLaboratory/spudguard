@@ -4,7 +4,10 @@ use super::super::*;
 use crate::admin::{AdminDesk, AdminSettings, ModelTest, ModelTestResult, key_sha256};
 use crate::changes::{BIG_MODEL, ChainedChange, FRONT_MODEL, LINE1_GUARD, MODELS_PAUSED, PLAYBOOKS, SECOND_MODEL};
 use crate::fixtures::{DemoLive, DemoState};
-use crate::live::{LiveCase, LiveCasePage, LiveCaseQuery, LiveNotificationQuery, LiveNotifications, LiveReading, LiveSource, LiveSourceReport};
+use crate::live::{
+    LiveCase, LiveCasePage, LiveCaseQuery, LiveNotificationQuery, LiveNotifications, LiveReading, LiveSource,
+    LiveSourceReport,
+};
 use crate::model_control::{CustomModel, ModelControl, Selection, Slot};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -109,19 +112,29 @@ impl Lab {
         let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
         let at = |name: &str| dir.path().join(name);
         let time = Arc::new(AtomicU64::new(NOW));
-        let live = Arc::new(AdminLive { demo: DemoLive::new(NOW as f64, DemoState::Waiting), control: Mutex::new(control()), over: Mutex::new(serde_json::json!({})) });
+        let live = Arc::new(AdminLive {
+            demo: DemoLive::new(NOW as f64, DemoState::Waiting),
+            control: Mutex::new(control()),
+            over: Mutex::new(serde_json::json!({})),
+        });
         let (store, changes, keys) = (at("operator.sqlite"), at("console-changes.sqlite"), at("model-keys"));
         let settings = AdminSettings {
             key_file: Some(at("admin/admin.key")),
             totp_file: None,
             ssh_keys_file: Some(at("admin/ssh-keys")),
             model_keys_dir: Some(keys.clone()),
+            ..AdminSettings::default()
         };
         crate::admin::keep_test_key(settings.key_file.as_deref().unwrap(), KEY).unwrap();
         let listed = ssh_key().public_key().to_openssh().unwrap();
         spud_store::fs::write_private_file_atomic(&at("admin/ssh-keys"), listed.as_bytes()).unwrap();
         let tried = Arc::new(Mutex::new(Vec::new()));
-        let answer = Arc::new(Mutex::new(ModelTestResult { ok: true, latency_ms: 412, served_model: Some("served-model".into()), error_code: None }));
+        let answer = Arc::new(Mutex::new(ModelTestResult {
+            ok: true,
+            latency_ms: 412,
+            served_model: Some("served-model".into()),
+            error_code: None,
+        }));
         let gate: Arc<Mutex<Option<std::sync::mpsc::Receiver<()>>>> = Arc::default();
         let (t, a, g) = (tried.clone(), answer.clone(), gate.clone());
         let tester: crate::admin::ModelTester = Arc::new(move |m: &ModelTest| {
@@ -147,7 +160,8 @@ impl Lab {
                 change_inbox: Some(changes.clone()),
             };
             let views = Views { live: Some(live.clone()), ..Views::unwired() };
-            router_with_admin(api, token(), HOST.parse().unwrap(), CasePageMode::LiveShadow, views, Some(si), admin).unwrap()
+            router_with_admin(api, token(), HOST.parse().unwrap(), CasePageMode::LiveShadow, views, Some(si), admin)
+                .unwrap()
         };
         let (app, reads) = offline_case_page_fixtures::READ_JOBS.sync_scope(Default::default(), || {
             let app = router(Some(AdminDesk { settings, tester: Some(tester) }));
@@ -176,7 +190,14 @@ impl Lab {
     }
 
     async fn post(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
-        self.send_to(&self.app, "POST", uri, &[("origin", ORIGIN), ("content-type", FORM), ("cookie", cookie)], &form(fields)).await
+        self.send_to(
+            &self.app,
+            "POST",
+            uri,
+            &[("origin", ORIGIN), ("content-type", FORM), ("cookie", cookie)],
+            &form(fields),
+        )
+        .await
     }
 
     /// A cookie and its CSRF token.
@@ -184,7 +205,13 @@ impl Lab {
         let t = self.time.clone();
         let ticket = crate::phone::mint_ticket(&self.store, Arc::new(move || t.load(Ordering::SeqCst) as f64)).unwrap();
         let r = self
-            .send_to(&self.app, "POST", "/sign-in", &[("origin", ORIGIN), ("content-type", FORM)], &form(&[("ticket", ticket.as_str()), ("back", "/")]))
+            .send_to(
+                &self.app,
+                "POST",
+                "/sign-in",
+                &[("origin", ORIGIN), ("content-type", FORM)],
+                &form(&[("ticket", ticket.as_str()), ("back", "/")]),
+            )
             .await;
         assert_eq!(r.status, 303, "{}", r.body);
         let cookie = r.headers.get("set-cookie").unwrap().to_str().unwrap().split(';').next().unwrap().to_owned();
@@ -209,7 +236,8 @@ impl Lab {
     }
 
     async fn models(&self, what: &str, cookie: &str, csrf: &str, slot: &str, n: u32, more: &[(&str, &str)]) -> Reply {
-        let now = Slot::from_id(slot).and_then(|s| self.live.control.lock().unwrap().slot(s).map(|s| s.selection.clone()));
+        let now =
+            Slot::from_id(slot).and_then(|s| self.live.control.lock().unwrap().slot(s).map(|s| s.selection.clone()));
         let old = Selection::tag(&now.unwrap_or_default());
         let id = format!("{RID}{n}");
         let mut fields = vec![("csrf", csrf), ("request_id", id.as_str()), ("slot", slot), ("old", old.as_str())];
@@ -255,8 +283,11 @@ impl Lab {
 
     /// How many lines of a kind the audit has.
     fn audit(&self, kind: &str) -> i64 {
-        let db = spud_store::open_ro(&spud_store::DbPath::new(&self.store).unwrap(), &spud_store::OpenOptions::read_only()).unwrap();
-        db.query_row("SELECT count(*) FROM audit WHERE instr(body,?)>0", [format!("\"kind\":\"{kind}\"")], |r| r.get(0)).unwrap()
+        let db =
+            spud_store::open_ro(&spud_store::DbPath::new(&self.store).unwrap(), &spud_store::OpenOptions::read_only())
+                .unwrap();
+        db.query_row("SELECT count(*) FROM audit WHERE instr(body,?)>0", [format!("\"kind\":\"{kind}\"")], |r| r.get(0))
+            .unwrap()
     }
 
     /// Every request in the change inbox, its chain whole.
@@ -264,7 +295,11 @@ impl Lab {
         if !self.changes.exists() {
             return vec![];
         }
-        let db = spud_store::open_ro(&spud_store::DbPath::new(&self.changes).unwrap(), &spud_store::OpenOptions::read_only()).unwrap();
+        let db = spud_store::open_ro(
+            &spud_store::DbPath::new(&self.changes).unwrap(),
+            &spud_store::OpenOptions::read_only(),
+        )
+        .unwrap();
         let all = crate::changes::read_after(&db, 0, &spud_proto::digest::Sha256Hex::zero(), 100).unwrap();
         assert_eq!(all.broken_at, None);
         all.changes
@@ -324,10 +359,26 @@ async fn without_admin_settings_every_page_is_as_it_was() {
         }
     }
     for path in crate::phone::ADMIN_POST_PATHS {
-        let r = lab.send_to(&lab.plain, "POST", path, &[("origin", ORIGIN), ("content-type", FORM), ("cookie", &cookie)], &form(&[("csrf", &csrf)])).await;
+        let r = lab
+            .send_to(
+                &lab.plain,
+                "POST",
+                path,
+                &[("origin", ORIGIN), ("content-type", FORM), ("cookie", &cookie)],
+                &form(&[("csrf", &csrf)]),
+            )
+            .await;
         assert_eq!((r.status, r.body.as_str()), (403, "csrf_required"), "{path}");
     }
-    let r = lab.send_to(&lab.plain, "GET", "/settings/change?setting=models.paused&old=off&value=on", &[("cookie", &cookie)], "").await;
+    let r = lab
+        .send_to(
+            &lab.plain,
+            "GET",
+            "/settings/change?setting=models.paused&old=off&value=on",
+            &[("cookie", &cookie)],
+            "",
+        )
+        .await;
     assert_eq!(r.status, 400, "a switch is no setting of that console");
 }
 
@@ -384,7 +435,11 @@ async fn the_card_unlocks_stays_on_and_locks() {
     let lab = Lab::new();
     let (cookie, csrf) = lab.sign_in().await;
     let page = lab.get("/settings", &cookie).await.body;
-    assert!(page.contains("id=\"admin-access\"") && page.contains("Unlock with the key") && page.contains("Make a text to sign"));
+    assert!(
+        page.contains("id=\"admin-access\"")
+            && page.contains("Unlock with the key")
+            && page.contains("Make a text to sign")
+    );
     assert!(!page.contains("Unlock with the code"), "no authenticator is set up");
     assert!(page.contains("type=\"password\""));
     let models = lab.get("/settings?open=models", &cookie).await.body;
@@ -436,7 +491,8 @@ async fn wrong_keys_are_refused_then_locked_out_and_never_said_back() {
     let (cookie, csrf) = lab.sign_in().await;
     let wrong = "a wrong admin key";
     for n in 1..=5 {
-        let r = lab.post("/settings/unlock", &cookie, &[("csrf", &csrf), ("method", "admin_key"), ("key", wrong)]).await;
+        let r =
+            lab.post("/settings/unlock", &cookie, &[("csrf", &csrf), ("method", "admin_key"), ("key", wrong)]).await;
         assert_eq!(r.status, if n < 5 { 403 } else { 429 }, "{n}");
         assert!(!r.body.contains(wrong));
     }
@@ -483,7 +539,11 @@ async fn signing_out_ends_the_unlock() {
         let lab = Lab::new();
         let (cookie, csrf) = lab.unlocked().await;
         let held = || {
-            let db = spud_store::open_ro(&spud_store::DbPath::new(&lab.store).unwrap(), &spud_store::OpenOptions::read_only()).unwrap();
+            let db = spud_store::open_ro(
+                &spud_store::DbPath::new(&lab.store).unwrap(),
+                &spud_store::OpenOptions::read_only(),
+            )
+            .unwrap();
             db.query_row("SELECT count(*) FROM admin_unlocks", [], |r| r.get::<_, i64>(0)).unwrap()
         };
         assert_eq!(held(), 1);
@@ -504,14 +564,22 @@ async fn a_custom_models_key_is_in_its_own_file_and_nowhere_else() {
     let r = lab.models("test", &cookie, &csrf, "second", 1, &with_key).await;
     assert_eq!((r.status, location(&r)), (303, "/settings?open=models#model-slot-second"), "{}", r.body);
     bodies.push(r.body);
-    assert_eq!(*lab.tried.lock().unwrap(), [("http://127.0.0.1:8000/v1".to_owned(), "a-model".to_owned(), Some(API_KEY.to_owned()))]);
+    assert_eq!(
+        *lab.tried.lock().unwrap(),
+        [("http://127.0.0.1:8000/v1".to_owned(), "a-model".to_owned(), Some(API_KEY.to_owned()))]
+    );
     let page = lab.get("/settings?open=models", &cookie).await.body;
     assert!(page.contains("Reachable") && page.contains("412 ms, model: served-model"), "{page}");
     bodies.push(page);
     assert_eq!(lab.holding(API_KEY), [] as [PathBuf; 0], "a test keeps no key");
     assert!(lab.asked().is_empty());
     // A failed one says a code, whatever the tester said.
-    *lab.answer.lock().unwrap() = ModelTestResult { ok: false, latency_ms: 3, served_model: Some("<b>".into()), error_code: Some(format!("401 {API_KEY}")) };
+    *lab.answer.lock().unwrap() = ModelTestResult {
+        ok: false,
+        latency_ms: 3,
+        served_model: Some("<b>".into()),
+        error_code: Some(format!("401 {API_KEY}")),
+    };
     assert_eq!(lab.test(&cookie, &csrf, "second", &with_key).await.status, 303);
     let page = lab.get("/settings?open=models", &cookie).await.body;
     assert!(page.contains("inference_transport_failed") && !page.contains("<b>"));
@@ -534,7 +602,10 @@ async fn a_custom_models_key_is_in_its_own_file_and_nowhere_else() {
         plain_http: false,
         allow_external: false,
     });
-    assert_eq!((one.setting.as_str(), one.old_value.as_str(), one.new_value.clone()), (SECOND_MODEL, "default", want.code()));
+    assert_eq!(
+        (one.setting.as_str(), one.old_value.as_str(), one.new_value.clone()),
+        (SECOND_MODEL, "default", want.code())
+    );
     let auth = one.admin_auth.clone().unwrap();
     assert!(auth.held_at(one.at) && auth.unlocked_at == NOW as i64);
     let one = one.clone();
@@ -548,7 +619,8 @@ async fn a_custom_models_key_is_in_its_own_file_and_nowhere_else() {
         let s = c.slots.iter_mut().find(|s| s.slot == Slot::Second).unwrap();
         s.selection = want.code();
         s.endpoint = Some("http://127.0.0.1:8000/v1".into());
-        (s.mode, s.key_set, s.key_sha256_prefix) = ("advice".into(), true, Some(crate::admin::key_sha256(API_KEY)[..8].to_owned()));
+        (s.mode, s.key_set, s.key_sha256_prefix) =
+            ("advice".into(), true, Some(crate::admin::key_sha256(API_KEY)[..8].to_owned()));
     }
     lab.tried.lock().unwrap().clear();
     lab.test(&cookie, &csrf, "second", &LOCAL).await;
@@ -557,7 +629,10 @@ async fn a_custom_models_key_is_in_its_own_file_and_nowhere_else() {
     let keys: Vec<Option<String>> = lab.tried.lock().unwrap().iter().map(|t| t.2.clone()).collect();
     assert_eq!(keys, [Some(API_KEY.to_owned()), None]);
     let page = lab.get("/settings?open=models", &cookie).await.body;
-    assert!(page.contains(&format!("Set (sha256: {}…)", &crate::admin::key_sha256(API_KEY)[..8])) && page.contains("Clear the saved key"));
+    assert!(
+        page.contains(&format!("Set (sha256: {}…)", &crate::admin::key_sha256(API_KEY)[..8]))
+            && page.contains("Clear the saved key")
+    );
     assert!(page.contains("Advice only"));
     bodies.push(page);
     for uri in ["/settings", "/model", "/brief", "/", "/api/v1/overview", "/api/v1/cases"] {
@@ -617,8 +692,16 @@ async fn a_model_is_asked_for_only_as_the_manager_takes_it() {
         let r = lab.apply(&cookie, &csrf, slot, n, &fields).await;
         assert_eq!(r.status, want, "{slot} {fields:?}");
     }
-    for endpoint in ["ftp://127.0.0.1/v1", "127.0.0.1:8000", "https://user@example.com/v1", "https://example.com/v1?x=1", "https://example.com/v1#x", "https://"] {
-        let r = lab.apply(&cookie, &csrf, "second", 1, &[("kind", "custom"), ("endpoint", endpoint), ("model", "m")]).await;
+    for endpoint in [
+        "ftp://127.0.0.1/v1",
+        "127.0.0.1:8000",
+        "https://user@example.com/v1",
+        "https://example.com/v1?x=1",
+        "https://example.com/v1#x",
+        "https://",
+    ] {
+        let r =
+            lab.apply(&cookie, &csrf, "second", 1, &[("kind", "custom"), ("endpoint", endpoint), ("model", "m")]).await;
         assert_eq!(r.status, 400, "{endpoint}");
     }
     assert!(lab.asked().is_empty());
@@ -631,7 +714,8 @@ async fn a_model_is_asked_for_only_as_the_manager_takes_it() {
     assert!(asked[1].0 == BIG_MODEL && asked[1].1.starts_with("custom:"));
 
     // What the site file leaves off is not offered, and is refused.
-    let external = [("kind", "custom"), ("endpoint", "https://api.example.com/v1"), ("model", "m"), ("allow_external", "on")];
+    let external =
+        [("kind", "custom"), ("endpoint", "https://api.example.com/v1"), ("model", "m"), ("allow_external", "on")];
     lab.live.control.lock().unwrap().takes.external_models = false;
     assert_eq!(lab.apply(&cookie, &csrf, "front", 3, &external).await.status, 409);
     assert!(!lab.get("/settings?open=models", &cookie).await.body.contains("name=\"allow_external\""));
@@ -649,13 +733,21 @@ async fn a_model_is_asked_for_only_as_the_manager_takes_it() {
 
     // A slot the site has not set up.
     *lab.live.control.lock().unwrap() = control();
-    lab.live.control.lock().unwrap().slots.iter_mut().filter(|s| s.slot == Slot::Front).for_each(|s| s.available = false);
+    lab.live
+        .control
+        .lock()
+        .unwrap()
+        .slots
+        .iter_mut()
+        .filter(|s| s.slot == Slot::Front)
+        .for_each(|s| s.available = false);
     assert_eq!(lab.apply(&cookie, &csrf, "front", 3, &LOCAL).await.status, 409);
 }
 
 const OTHER_KEY: &str = "sk-another-fedcba9876543210";
 /// A custom model somewhere else on this machine, with [`OTHER_KEY`].
-const OTHER: [(&str, &str); 4] = [("kind", "custom"), ("endpoint", "http://[::1]:9000/v1"), ("model", "b-model"), ("api_key", OTHER_KEY)];
+const OTHER: [(&str, &str); 4] =
+    [("kind", "custom"), ("endpoint", "http://[::1]:9000/v1"), ("model", "b-model"), ("api_key", OTHER_KEY)];
 
 /// A console whose second line is the custom model of [`LOCAL`] with [`API_KEY`], as the manager
 /// applied it; the code of that choice.
@@ -708,7 +800,11 @@ async fn a_key_stays_until_what_takes_its_place_is_settled_and_is_there_to_go_ba
     sweep().await;
     assert_eq!(kept(), (false, true), "applied");
     // To a model without a key: the same.
-    for (n, kind, outcome, left) in [(5, "default", "rolled_back:restarted", true), (6, "clear_key", "rolled_back:not_settled", true), (7, "clear_key", "applied", false)] {
+    for (n, kind, outcome, left) in [
+        (5, "default", "rolled_back:restarted", true),
+        (6, "clear_key", "rolled_back:not_settled", true),
+        (7, "clear_key", "applied", false),
+    ] {
         assert_eq!(lab.apply(&cookie, &csrf, "second", n, &[("kind", kind)]).await.status, 303, "{kind}");
         lab.age_keys();
         assert!(two.exists(), "{kind}: asked");
@@ -727,11 +823,14 @@ async fn a_request_that_could_not_be_recorded_leaves_the_keys_as_they_were() {
     let (lab, cookie, csrf, first) = keyed_lab().await;
     let (one, two) = (lab.key_file(Slot::Second, API_KEY), lab.key_file(Slot::Second, OTHER_KEY));
     // The inbox's chain no longer holds: nothing more is written to it.
-    let db = spud_store::open_rw(&spud_store::DbPath::new(&lab.changes).unwrap(), &spud_store::OpenOptions::python_shared()).unwrap();
+    let db =
+        spud_store::open_rw(&spud_store::DbPath::new(&lab.changes).unwrap(), &spud_store::OpenOptions::python_shared())
+            .unwrap();
     db.execute("UPDATE changes SET hash='x'", []).unwrap();
     drop(db);
     // Another model with the key in use, one with a new key, and one with none.
-    let same = [("kind", "custom"), ("endpoint", "http://127.0.0.1:9999/v1"), ("model", "b-model"), ("api_key", API_KEY)];
+    let same =
+        [("kind", "custom"), ("endpoint", "http://127.0.0.1:9999/v1"), ("model", "b-model"), ("api_key", API_KEY)];
     for (n, fields) in [(2, &same[..]), (3, &OTHER), (4, &[("kind", "default")]), (5, &[("kind", "clear_key")])] {
         let r = lab.apply(&cookie, &csrf, "second", n, fields).await;
         assert_eq!(r.status, 503, "{fields:?}");
@@ -752,7 +851,13 @@ async fn a_stale_page_clears_no_key() {
         let r = lab.apply(&cookie, &csrf, "second", 2, &[("kind", "clear_key"), ("old", &old)]).await;
         assert_eq!(r.status, 409, "{old}");
     }
-    let r = lab.post("/settings/models/apply", &cookie, &[("csrf", &csrf), ("request_id", &format!("{RID}2")), ("slot", "second"), ("kind", "clear_key")]).await;
+    let r = lab
+        .post(
+            "/settings/models/apply",
+            &cookie,
+            &[("csrf", &csrf), ("request_id", &format!("{RID}2")), ("slot", "second"), ("kind", "clear_key")],
+        )
+        .await;
     assert_eq!(r.status, 409);
     assert_eq!(lab.asked().len(), 1);
     assert!(lab.key_file(Slot::Second, API_KEY).exists());
@@ -801,8 +906,19 @@ async fn a_request_id_is_for_one_request_by_one_person_only() {
 
     // One recorded by somebody else.
     let mut inbox = crate::changes::ChangeInbox::open(&lab.changes).unwrap();
-    let theirs = crate::changes::NewChange { setting: BIG_MODEL.into(), old_value: "default".into(), new_value: "profile:x".into(), request_id: format!("{RID}2") };
-    let auth = crate::admin::AdminAuth { method: crate::admin::Method::Ssh, unlocked_at: NOW as i64, expires: NOW as i64 + 900, unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(), signed_in_at: NOW as i64 };
+    let theirs = crate::changes::NewChange {
+        setting: BIG_MODEL.into(),
+        old_value: "default".into(),
+        new_value: "profile:x".into(),
+        request_id: format!("{RID}2"),
+    };
+    let auth = crate::admin::AdminAuth {
+        method: crate::admin::Method::Ssh,
+        unlocked_at: NOW as i64,
+        expires: NOW as i64 + 900,
+        unlock_id: crate::admin::SAMPLE_UNLOCK_ID.into(),
+        signed_in_at: NOW as i64,
+    };
     inbox.record_unlocked(&theirs, "somebody-else", NOW as f64, &auth).unwrap();
     drop(inbox);
     let r = lab.apply(&cookie, &csrf, "big", 2, &[("kind", "profile"), ("profile", "x")]).await;
@@ -814,7 +930,15 @@ async fn a_request_id_is_for_one_request_by_one_person_only() {
 async fn a_key_goes_over_plain_http_to_this_machine_itself_only() {
     let lab = Lab::new();
     let (cookie, csrf) = lab.unlocked().await;
-    for yes in ["https://example.com/v1", "http://127.0.0.1/v1", "http://127.0.0.1:8000/v1", "http://127.8.8.8", "http://[::1]/v1", "http://[::1]:8000/v1", "http://[::1]"] {
+    for yes in [
+        "https://example.com/v1",
+        "http://127.0.0.1/v1",
+        "http://127.0.0.1:8000/v1",
+        "http://127.8.8.8",
+        "http://[::1]/v1",
+        "http://[::1]:8000/v1",
+        "http://[::1]",
+    ] {
         assert!(super::may_carry_key(yes), "{yes}");
     }
     for no in [
@@ -841,7 +965,8 @@ async fn a_key_goes_over_plain_http_to_this_machine_itself_only() {
         assert!(!super::may_carry_key(no), "{no}");
         for what in ["test", "apply"] {
             lab.time.fetch_add(6, Ordering::SeqCst);
-            let fields = [("kind", "custom"), ("endpoint", no), ("model", "m"), ("plain_http", "on"), ("api_key", API_KEY)];
+            let fields =
+                [("kind", "custom"), ("endpoint", no), ("model", "m"), ("plain_http", "on"), ("api_key", API_KEY)];
             assert_eq!(lab.models(what, &cookie, &csrf, "second", 1, &fields).await.status, 400, "{what} {no}");
         }
     }
@@ -894,7 +1019,8 @@ async fn a_slow_test_of_a_model_takes_no_page_s_place() {
         }
         assert_eq!(lab.reads.available_permits(), super::super::MAX_BLOCKING_READ_JOBS);
         // All but one of the pages' places are taken by others, and everything goes on.
-        let _others = lab.reads.clone().try_acquire_many_owned(super::super::MAX_BLOCKING_READ_JOBS as u32 - 1).unwrap();
+        let _others =
+            lab.reads.clone().try_acquire_many_owned(super::super::MAX_BLOCKING_READ_JOBS as u32 - 1).unwrap();
         for uri in ["/", "/settings", "/api/v1/overview"] {
             assert_eq!(lab.get(uri, &cookie).await.status, 200, "{uri}");
         }
@@ -923,10 +1049,16 @@ async fn a_switch_is_confirmed_then_asked_for_under_the_unlock() {
         let lab = &lab;
         async move {
             let id = format!("{RID}{n}");
-            lab.post("/settings/change", &cookie, &[("csrf", &csrf), ("request_id", &id), ("setting", setting), ("old", old), ("value", value)]).await
+            lab.post(
+                "/settings/change",
+                &cookie,
+                &[("csrf", &csrf), ("request_id", &id), ("setting", setting), ("old", old), ("value", value)],
+            )
+            .await
         }
     };
-    let confirm = |setting: &str, old: &str, value: &str| format!("/settings/change?setting={setting}&old={old}&value={value}");
+    let confirm =
+        |setting: &str, old: &str, value: &str| format!("/settings/change?setting={setting}&old={old}&value={value}");
     // Locked: not even the question.
     assert_eq!(lab.get(&confirm(MODELS_PAUSED, "off", "on"), &cookie).await.status, 403);
     assert_eq!(post(1, MODELS_PAUSED, "off", "on").await.status, 403);
@@ -937,13 +1069,22 @@ async fn a_switch_is_confirmed_then_asked_for_under_the_unlock() {
     assert_eq!(page.status, 200, "{}", page.body);
     assert!(lab.asked().is_empty(), "a question asks nothing");
     let id = hidden(&page.body, "request_id");
-    let r = lab.post("/settings/change", &cookie, &[("csrf", &csrf), ("request_id", &id), ("setting", MODELS_PAUSED), ("old", "off"), ("value", "on")]).await;
+    let r = lab
+        .post(
+            "/settings/change",
+            &cookie,
+            &[("csrf", &csrf), ("request_id", &id), ("setting", MODELS_PAUSED), ("old", "off"), ("value", "on")],
+        )
+        .await;
     assert_eq!((r.status, location(&r)), (303, "/settings?open=models#model-control"), "{}", r.body);
     // The demo's own guard is on and its playbooks off.
     assert_eq!(post(2, LINE1_GUARD, "on", "off").await.status, 303);
     assert_eq!(post(3, PLAYBOOKS, "off", "on").await.status, 303);
     let asked = lab.asked();
-    assert_eq!(asked.iter().map(|c| (c.setting.as_str(), c.new_value.as_str())).collect::<Vec<_>>(), [(MODELS_PAUSED, "on"), (LINE1_GUARD, "off"), (PLAYBOOKS, "on")]);
+    assert_eq!(
+        asked.iter().map(|c| (c.setting.as_str(), c.new_value.as_str())).collect::<Vec<_>>(),
+        [(MODELS_PAUSED, "on"), (LINE1_GUARD, "off"), (PLAYBOOKS, "on")]
+    );
     assert!(asked.iter().all(|c| c.admin_auth.as_ref().is_some_and(|a| a.held_at(c.at))));
     let waiting = lab.get("/settings?open=models", &cookie).await.body;
     assert!(waiting.contains("for paused: waiting for the manager to check it."), "{waiting}");
@@ -995,16 +1136,42 @@ async fn the_demo_shows_a_sample_with_nothing_to_press() {
         telemetry: Arc::new(crate::telemetry::NoFeeds),
         clock: Arc::new(|| NOW as f64),
     };
-    let app = router_with_views(api, token(), HOST.parse().unwrap(), CasePageMode::OfflineSnapshot, crate::fixtures::demo_views()).unwrap();
+    let app = router_with_views(
+        api,
+        token(),
+        HOST.parse().unwrap(),
+        CasePageMode::OfflineSnapshot,
+        crate::fixtures::demo_views(),
+    )
+    .unwrap();
     let lab = Lab::new();
     let auth = format!("Bearer {}", token());
     let headers = [("authorization", auth.as_str()), ("origin", ORIGIN), ("content-type", FORM)];
     let page = lab.send_to(&app, "GET", "/settings", &headers, "").await;
     assert_eq!(page.status, 200);
-    for shown in ["id=\"admin-access\"", "A sample of the page.", "id=\"model-control\"", "id=\"model-slot-front\"", "Hybrid line 1 guard", "Scenario playbooks (shadow only)", "Test connection", "Apply model", "Lock admin settings now"] {
+    for shown in [
+        "id=\"admin-access\"",
+        "A sample of the page.",
+        "id=\"model-control\"",
+        "id=\"model-slot-front\"",
+        "Hybrid line 1 guard",
+        "Scenario playbooks (shadow only)",
+        "Test connection",
+        "Apply model",
+        "Lock admin settings now",
+    ] {
         assert!(page.body.contains(shown), "{shown}");
     }
-    for never in ["method=\"post\"", "type=\"password\"", "type=\"submit\" formaction", "/settings/unlock", "/settings/models", "http://", "https://", "<textarea"] {
+    for never in [
+        "method=\"post\"",
+        "type=\"password\"",
+        "type=\"submit\" formaction",
+        "/settings/unlock",
+        "/settings/models",
+        "http://",
+        "https://",
+        "<textarea",
+    ] {
         assert!(!page.body.contains(never), "{never}");
     }
     for path in crate::phone::ADMIN_POST_PATHS {
@@ -1023,11 +1190,24 @@ fn admin_settings_need_the_full_sign_in() {
             clock: Arc::new(|| NOW as f64),
         };
         let settings = AdminSettings { key_file: Some("/srv/example/admin.key".into()), ..AdminSettings::default() };
-        let made = router_with_admin(api, token(), HOST.parse().unwrap(), CasePageMode::LiveShadow, Views::unwired(), si, Some(AdminDesk { settings, tester: None }));
+        let made = router_with_admin(
+            api,
+            token(),
+            HOST.parse().unwrap(),
+            CasePageMode::LiveShadow,
+            Views::unwired(),
+            si,
+            Some(AdminDesk { settings, tester: None }),
+        );
         made.err().map(|e| e.code())
     };
     let si = |change_inbox: Option<&str>| {
-        Some(crate::phone::SignInSettings { operator_store: "/srv/example/operator.sqlite".into(), answer_inbox: None, public_host: None, change_inbox: change_inbox.map(PathBuf::from) })
+        Some(crate::phone::SignInSettings {
+            operator_store: "/srv/example/operator.sqlite".into(),
+            answer_inbox: None,
+            public_host: None,
+            change_inbox: change_inbox.map(PathBuf::from),
+        })
     };
     assert_eq!(refused(None), Some("console_config"));
     assert_eq!(refused(si(None)), Some("console_config"));
@@ -1038,16 +1218,25 @@ fn admin_settings_need_the_full_sign_in() {
         toml::from_str::<Config>(&file).unwrap().validate().map_err(|e| e.code())
     };
     let full = "operator_store = '/srv/c/operator.sqlite'\nchange_inbox = '/srv/c/changes.sqlite'\n";
-    let keys = ["admin_key_file", "admin_totp_file", "admin_ssh_keys_file", "model_keys_dir"];
+    let keys = ["admin_key_file", "admin_totp_file", "admin_ssh_keys_file", "admin_passkeys_file", "model_keys_dir"];
     for key in keys {
         assert_eq!(text(&format!("{full}{key} = '/srv/a/{key}'\n")), Ok(()), "{key}");
         assert_eq!(text(&format!("{key} = '/srv/a/{key}'\n")), Err("console_config"), "{key}");
-        assert_eq!(text(&format!("operator_store = '/srv/c/operator.sqlite'\n{key} = '/srv/a/{key}'\n")), Err("console_config"), "{key}");
+        assert_eq!(
+            text(&format!("operator_store = '/srv/c/operator.sqlite'\n{key} = '/srv/a/{key}'\n")),
+            Err("console_config"),
+            "{key}"
+        );
         for bad in ["a", "/srv/a/../b", "/srv/c/changes.sqlite"] {
             assert_eq!(text(&format!("{full}{key} = '{bad}'\n")), Err("console_config"), "{key} = {bad}");
         }
     }
-    assert!(!toml::from_str::<Config>(&format!("bind = '127.0.0.1:8080'\ntoken_file = '/srv/example/token'\n{full}")).unwrap().admin().any());
+    assert!(
+        !toml::from_str::<Config>(&format!("bind = '127.0.0.1:8080'\ntoken_file = '/srv/example/token'\n{full}"))
+            .unwrap()
+            .admin()
+            .any()
+    );
 }
 
 /// The manager's record: it takes the trial and live switches (or not), its sensor cases in
@@ -1078,7 +1267,15 @@ async fn the_trial_and_live_switches_need_an_unlock_and_ask_the_manager() {
     // Wave 30D: the row of links at the top names "All settings" too; the card comes before its
     // heading.
     assert!(card < page.find(&format!("id=\"settings-all-h\">{ALL}<")).unwrap(), "the card comes before all settings");
-    for words in ["Monitoring mode \u{2014} Trial vs Live", MODE_LEAD, WATCH_ONLY, WATCH_ONLY_NOTE, "Auto-closing rules", "Automated response actions", "href=\"/setup\""] {
+    for words in [
+        "Monitoring mode \u{2014} Trial vs Live",
+        MODE_LEAD,
+        WATCH_ONLY,
+        WATCH_ONLY_NOTE,
+        "Auto-closing rules",
+        "Automated response actions",
+        "href=\"/setup\"",
+    ] {
         assert!(page.contains(words), "{words}");
     }
     // Locked: nothing to press, and a switch asked for anyway is refused and not asked.
@@ -1091,7 +1288,12 @@ async fn the_trial_and_live_switches_need_an_unlock_and_ask_the_manager() {
 
     assert_eq!(lab.unlock(&cookie, &csrf).await.status, 303);
     let page = lab.get("/settings", &cookie).await.body;
-    assert!(page.contains("action=\"/settings/mode\"") && page.contains("Turn live cases on") && page.contains("Switch to live alarms"), "{page}");
+    assert!(
+        page.contains("action=\"/settings/mode\"")
+            && page.contains("Turn live cases on")
+            && page.contains("Switch to live alarms"),
+        "{page}"
+    );
     // Only the two settings, only their values, only these fields; the closing rules and the
     // response actions are no setting at all.
     let c = csrf.as_str();
@@ -1110,12 +1312,18 @@ async fn the_trial_and_live_switches_need_an_unlock_and_ask_the_manager() {
         let r = lab.post("/settings/mode", &cookie, &fields).await;
         assert_eq!(r.status, want, "{fields:?} {}", r.body);
     }
-    assert!(lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "agents.cases"), ("value", "shadow")]).await.body.contains("Nothing to change."));
+    assert!(
+        lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "agents.cases"), ("value", "shadow")])
+            .await
+            .body
+            .contains("Nothing to change.")
+    );
     assert!(lab.asked().is_empty() && lab.audit("admin_mode_switch") == 0);
 
     let r = lab.post("/settings/mode", &cookie, &switch).await;
     assert_eq!((r.status, location(&r)), (303, MODE_ANCHOR), "{}", r.body);
-    let r = lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "publication.role"), ("value", "live")]).await;
+    let r =
+        lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "publication.role"), ("value", "live")]).await;
     assert_eq!((r.status, location(&r)), (303, MODE_ANCHOR), "{}", r.body);
     let asked = lab.asked();
     let said: Vec<_> = asked.iter().map(|a| (a.setting.as_str(), a.old_value.as_str(), a.new_value.as_str())).collect();
@@ -1164,7 +1372,8 @@ async fn a_manager_that_does_not_take_the_switches_is_not_asked() {
     lab.live.over.lock().unwrap()["publication"] = serde_json::json!("none");
     let page = lab.get("/settings", &cookie).await.body;
     assert!(page.contains("Live alarms need the phone service"), "{page}");
-    let r = lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "publication.role"), ("value", "live")]).await;
+    let r =
+        lab.post("/settings/mode", &cookie, &[("csrf", c), ("setting", "publication.role"), ("value", "live")]).await;
     assert_eq!(r.status, 409);
     // Sensor cases off in the site file: not switched from here.
     lab.live.over.lock().unwrap()["agent_cases"] = serde_json::json!({"mode": "off"});
@@ -1181,7 +1390,8 @@ async fn the_setup_guide_counts_its_steps_and_the_home_card_goes_when_all_are_do
 
     // The demo manager: sensors delivering and models asked; no phone service, its last backup
     // ten days old, cases in shadow.
-    *lab.live.over.lock().unwrap() = serde_json::json!({"backup": {"known": true, "running": false, "finished_seconds_ago": 864_000}});
+    *lab.live.over.lock().unwrap() =
+        serde_json::json!({"backup": {"known": true, "running": false, "finished_seconds_ago": 864_000}});
     let guide = lab.get("/setup", &cookie).await;
     assert_eq!(guide.status, 200);
     no_markup_of_scripts(&guide.body, "/setup");
@@ -1197,12 +1407,17 @@ async fn the_setup_guide_counts_its_steps_and_the_home_card_goes_when_all_are_do
     let home = lab.get("/", &cookie).await;
     assert_eq!(home.status, 200);
     no_markup_of_scripts(&home.body, "/");
-    assert!(home.body.contains("id=\"first-run\"") && home.body.contains("Finish setting up SpudGuard (3 of 5 complete)"), "{}", home.body);
+    assert!(
+        home.body.contains("id=\"first-run\"") && home.body.contains("Finish setting up SpudGuard (3 of 5 complete)"),
+        "{}",
+        home.body
+    );
     assert!(home.body.contains("Full step-by-step setup guide") && home.body.contains("href=\"/setup\""));
     assert!(lab.get("/settings", &cookie).await.body.contains("href=\"/setup\""));
 
     // All five done: the guide says so, and home has no card.
-    *lab.live.over.lock().unwrap() = serde_json::json!({"publication": "shadow_notify", "publication_role": "live", "agent_cases": {"mode": "on"}});
+    *lab.live.over.lock().unwrap() =
+        serde_json::json!({"publication": "shadow_notify", "publication_role": "live", "agent_cases": {"mode": "on"}});
     let guide = lab.get("/setup", &cookie).await.body;
     assert!(guide.contains("5 of 5 setup steps complete") && !guide.contains("Next step"), "{guide}");
     let home = lab.get("/", &cookie).await.body;
@@ -1213,14 +1428,17 @@ async fn the_setup_guide_counts_its_steps_and_the_home_card_goes_when_all_are_do
 /// The ids the operator store still holds for the manager (`admin_revoked_ids`), and those of the
 /// unlocks held now (`admin_unlock_ids`).
 fn store_ids(lab: &Lab, table: &str) -> Vec<String> {
-    let db = spud_store::open_ro(&spud_store::DbPath::new(&lab.store).unwrap(), &spud_store::OpenOptions::read_only()).unwrap();
+    let db = spud_store::open_ro(&spud_store::DbPath::new(&lab.store).unwrap(), &spud_store::OpenOptions::read_only())
+        .unwrap();
     let mut st = db.prepare(&format!("SELECT unlock_id FROM {table} ORDER BY unlock_id")).unwrap();
     st.query_map([], |r| r.get::<_, String>(0)).unwrap().collect::<Result<Vec<_>, _>>().unwrap()
 }
 
 /// Whether the change inbox holds `id` as revoked, as the manager reads it.
 fn revoked_in_inbox(lab: &Lab, id: &str) -> bool {
-    let db = spud_store::open_ro(&spud_store::DbPath::new(&lab.changes).unwrap(), &spud_store::OpenOptions::read_only()).unwrap();
+    let db =
+        spud_store::open_ro(&spud_store::DbPath::new(&lab.changes).unwrap(), &spud_store::OpenOptions::read_only())
+            .unwrap();
     crate::changes::is_admin_revoked(&db, id).unwrap()
 }
 
@@ -1251,7 +1469,12 @@ async fn a_revocation_the_inbox_refuses_stays_queued_and_holds_back_every_new_re
         let lab = &lab;
         async move {
             let id = format!("{RID}{n}");
-            lab.post("/settings/change", &cookie, &[("csrf", &csrf), ("request_id", &id), ("setting", setting), ("old", "off"), ("value", "on")]).await
+            lab.post(
+                "/settings/change",
+                &cookie,
+                &[("csrf", &csrf), ("request_id", &id), ("setting", setting), ("old", "off"), ("value", "on")],
+            )
+            .await
         }
     };
     // A request asked under the first unlock while it held: the manager has not read it yet.
@@ -1267,10 +1490,21 @@ async fn a_revocation_the_inbox_refuses_stays_queued_and_holds_back_every_new_re
     assert!(!revoked_in_inbox(&lab, &first));
     let page = lab.get(ADMIN_LOCK_QUEUED_ANCHOR.split('#').next().unwrap(), &cookie).await;
     assert_eq!(page.status, 200);
-    assert!(page.body.contains("Admin settings are locked here.") && page.body.contains(ADMIN_LOCK_QUEUED), "{}", page.body);
+    assert!(
+        page.body.contains("Admin settings are locked here.") && page.body.contains(ADMIN_LOCK_QUEUED),
+        "{}",
+        page.body
+    );
     assert!(page.body.contains("Unlock with the key"), "locked on this browser");
-    assert!(!lab.get("/settings", &cookie).await.body.contains(ADMIN_LOCK_QUEUED), "said once, where the lock comes back to");
-    assert_eq!(store_ids(&lab, "admin_revoked_ids"), std::slice::from_ref(&first), "a page that could not hand it over keeps it");
+    assert!(
+        !lab.get("/settings", &cookie).await.body.contains(ADMIN_LOCK_QUEUED),
+        "said once, where the lock comes back to"
+    );
+    assert_eq!(
+        store_ids(&lab, "admin_revoked_ids"),
+        std::slice::from_ref(&first),
+        "a page that could not hand it over keeps it"
+    );
     let r = ask(2, cookie.clone(), csrf.clone(), PLAYBOOKS).await;
     assert_eq!(r.status, 403, "locked: {}", r.body);
 
@@ -1314,4 +1548,242 @@ async fn a_revocation_the_inbox_refuses_stays_queued_and_holds_back_every_new_re
     let r = lab.post("/settings/lock", &other, &[("csrf", &other_csrf)]).await;
     assert_eq!((r.status, location(&r)), (303, "/settings#admin-access"));
     assert!(revoked_in_inbox(&lab, &kept[0]) && store_ids(&lab, "admin_revoked_ids").is_empty());
+}
+
+#[tokio::test]
+async fn passkey_ceremony_is_isolated_off_by_default_and_unlocks_admin_mode() {
+    use crate::webauthn::{
+        CredentialKind, PASSKEY_CSP, PASSKEY_PERMISSIONS_POLICY,
+        tests::{build_assertion, build_registration_payload, test_signing_key},
+    };
+    // 1. Off by default: /settings/passkey and /static/passkey.js stay 404.
+    let default_lab = Lab::new();
+    let (cookie, _) = default_lab.sign_in().await;
+    assert_eq!(default_lab.get("/settings/passkey", &cookie).await.status, 404);
+    assert_eq!(default_lab.get("/static/passkey.js", &cookie).await.status, 404);
+    // Signed-in Settings without public_host MUST NOT emit an unreachable loopback QR code.
+    let settings_body = default_lab.get("/settings", &cookie).await.body;
+    no_markup_of_scripts(&settings_body, "/settings");
+    assert!(settings_body.contains("id=\"pair-phone-qr\"") && !settings_body.contains("<svg class=\"qr-code\""));
+    assert!(settings_body.contains("public_host"));
+
+    // 1b. First-time passkey enrollment (admin_passkeys_file absent) + reachable public_host QR code.
+    {
+        let boot_dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let bat = |name: &str| boot_dir.path().join(name);
+        let missing_pk = bat("admin/passkeys.json");
+        let live_b = Arc::new(AdminLive {
+            demo: DemoLive::new(NOW as f64, DemoState::Waiting),
+            control: Mutex::new(control()),
+            over: Mutex::new(serde_json::json!({})),
+        });
+        let settings_b = AdminSettings { passkeys_file: Some(missing_pk.clone()), ..AdminSettings::default() };
+        let sign_in_b = crate::phone::SignInSettings {
+            operator_store: bat("operator.sqlite"),
+            answer_inbox: None,
+            public_host: Some("console.example.test".into()),
+            change_inbox: Some(bat("changes.sqlite")),
+        };
+        let api_b = Api {
+            config: Arc::new(Default::default()),
+            cases: Arc::new(crate::cases::Unconfigured),
+            telemetry: Arc::new(crate::telemetry::NoFeeds),
+            clock: Arc::new(|| NOW as f64),
+        };
+        let views_b = Views { live: Some(live_b), ..Views::unwired() };
+        let app_b = router_with_admin(
+            api_b,
+            token(),
+            HOST.parse().unwrap(),
+            CasePageMode::LiveShadow,
+            views_b,
+            Some(sign_in_b.clone()),
+            Some(AdminDesk { settings: settings_b, tester: None }),
+        )
+        .unwrap();
+        let ticket_b = crate::phone::mint_ticket(&sign_in_b.operator_store, Arc::new(|| NOW as f64)).unwrap();
+        let si_req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/sign-in")
+            .header("host", HOST)
+            .header("origin", format!("http://{HOST}"))
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body(axum::body::Body::from(format!("ticket={}", ticket_b.as_str())))
+            .unwrap();
+        let si_res = app_b.clone().oneshot(si_req).await.unwrap();
+        let cookie_b =
+            si_res.headers().get("set-cookie").unwrap().to_str().unwrap().split(';').next().unwrap().to_owned();
+
+        // With public_host set, Settings emits the HTTPS QR code.
+        let s_req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/settings")
+            .header("host", HOST)
+            .header("cookie", &cookie_b)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let s_res = app_b.clone().oneshot(s_req).await.unwrap();
+        let s_body =
+            String::from_utf8(axum::body::to_bytes(s_res.into_body(), 512 * 1024).await.unwrap().to_vec()).unwrap();
+        assert!(s_body.contains("<svg class=\"qr-code\"") && s_body.contains("https://console.example.test/sign-in"));
+
+        // With admin_passkeys_file absent, /settings/passkey opens in registration-only mode (200 OK).
+        let pk_req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/settings/passkey")
+            .header("host", HOST)
+            .header("cookie", &cookie_b)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let pk_res = app_b.clone().oneshot(pk_req).await.unwrap();
+        assert_eq!(pk_res.status().as_u16(), 200);
+        let pk_body =
+            String::from_utf8(axum::body::to_bytes(pk_res.into_body(), 512 * 1024).await.unwrap().to_vec()).unwrap();
+        assert!(pk_body.contains("Enroll your first passkey or security key"));
+        assert!(pk_body.contains("data-rp-id=\"console.example.test\""));
+        assert!(pk_body.contains("id=\"passkey-register-helper\" open"));
+        assert!(!pk_body.contains("id=\"passkey-unlock-btn\""));
+
+        // If an existing passkeys file is malformed, it MUST still fail closed with 503.
+        std::fs::create_dir_all(missing_pk.parent().unwrap()).unwrap();
+        std::fs::write(&missing_pk, b"{broken json").unwrap();
+        std::fs::set_permissions(&missing_pk, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let bad_req = axum::http::Request::builder()
+            .method("GET")
+            .uri("/settings/passkey")
+            .header("host", HOST)
+            .header("cookie", &cookie_b)
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let bad_res = app_b.oneshot(bad_req).await.unwrap();
+        assert_eq!(bad_res.status().as_u16(), 503);
+    }
+
+    // 2. Configured passkeys_file: /settings stays zero-JS while /settings/passkey serves PASSKEY_CSP + single-use challenge.
+    let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+    let at = |name: &str| dir.path().join(name);
+    let passkeys_path = at("admin/passkeys.json");
+    let sk = test_signing_key(77);
+    let cred_id = b"yk-server-test-1";
+    let rp_id = "127.0.0.1";
+    let origin = "http://127.0.0.1:8080";
+    let reg_ch = crate::webauthn::mint_registration_challenge().unwrap();
+    let reg_json = build_registration_payload(&sk, cred_id, rp_id, origin, &reg_ch, 0x45);
+    crate::admin::add_passkey_from_registration(
+        Some(&passkeys_path),
+        &reg_json,
+        rp_id,
+        origin,
+        &reg_ch,
+        "yk-1",
+        "YubiKey 5C",
+        CredentialKind::HardwareKey,
+    )
+    .unwrap();
+
+    let live = Arc::new(AdminLive {
+        demo: DemoLive::new(NOW as f64, DemoState::Waiting),
+        control: Mutex::new(control()),
+        over: Mutex::new(serde_json::json!({})),
+    });
+    let settings = AdminSettings { passkeys_file: Some(passkeys_path), ..AdminSettings::default() };
+    let sign_in = crate::phone::SignInSettings {
+        operator_store: at("operator.sqlite"),
+        answer_inbox: None,
+        public_host: None,
+        change_inbox: Some(at("changes.sqlite")),
+    };
+    let api = Api {
+        config: Arc::new(Default::default()),
+        cases: Arc::new(crate::cases::Unconfigured),
+        telemetry: Arc::new(crate::telemetry::NoFeeds),
+        clock: Arc::new(|| NOW as f64),
+    };
+    let views = Views { live: Some(live), ..Views::unwired() };
+    let app = router_with_admin(
+        api,
+        token(),
+        HOST.parse().unwrap(),
+        CasePageMode::LiveShadow,
+        views,
+        Some(sign_in.clone()),
+        Some(AdminDesk { settings, tester: None }),
+    )
+    .unwrap();
+
+    let ticket = crate::phone::mint_ticket(&sign_in.operator_store, Arc::new(|| NOW as f64)).unwrap();
+    let sign_in_req = axum::http::Request::builder()
+        .method("POST")
+        .uri("/sign-in")
+        .header("host", HOST)
+        .header("origin", format!("http://{HOST}"))
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from(format!("ticket={}", ticket.as_str())))
+        .unwrap();
+    let sign_in_res = app.clone().oneshot(sign_in_req).await.unwrap();
+    let cookie =
+        sign_in_res.headers().get("set-cookie").unwrap().to_str().unwrap().split(';').next().unwrap().to_owned();
+
+    let fetch = |uri: &str| {
+        let app = app.clone();
+        let cookie = cookie.clone();
+        let uri = uri.to_owned();
+        async move {
+            let req = axum::http::Request::builder()
+                .method("GET")
+                .uri(&uri)
+                .header("host", HOST)
+                .header("cookie", &cookie)
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let res = app.oneshot(req).await.unwrap();
+            let (parts, body) = res.into_parts();
+            let bytes = axum::body::to_bytes(body, 512 * 1024).await.unwrap();
+            (parts.status.as_u16(), parts.headers, String::from_utf8(bytes.to_vec()).unwrap())
+        }
+    };
+
+    // Main /settings page remains 100% zero-JS with strict CSP and links to /settings/passkey.
+    let (st, hdrs, body) = fetch("/settings").await;
+    assert_eq!(st, 200);
+    assert_eq!(hdrs.get("content-security-policy").unwrap(), CSP);
+    no_markup_of_scripts(&body, "/settings");
+    assert!(body.contains("href=\"/settings/passkey\""));
+
+    // /static/passkey.js is served only now.
+    let (js_st, js_hdrs, js_body) = fetch("/static/passkey.js").await;
+    assert_eq!(js_st, 200);
+    assert_eq!(js_hdrs.get("content-type").unwrap(), "application/javascript; charset=utf-8");
+    assert!(js_body.contains("navigator.credentials.get"));
+
+    // /settings/passkey carries isolated PASSKEY_CSP + PASSKEY_PERMISSIONS_POLICY and a fresh challenge.
+    let (pk_st, pk_hdrs, pk_body) = fetch("/settings/passkey").await;
+    assert_eq!(pk_st, 200);
+    assert_eq!(pk_hdrs.get("content-security-policy").unwrap(), PASSKEY_CSP);
+    assert_eq!(pk_hdrs.get("permissions-policy").unwrap(), PASSKEY_PERMISSIONS_POLICY);
+    assert!(pk_body.contains("<script src=\"/static/passkey.js\" defer"));
+    let challenge = pk_body.split("data-challenge=\"").nth(1).unwrap().split('"').next().unwrap().to_owned();
+    let csrf = pk_body.split("name=\"csrf\" value=\"").nth(1).unwrap().split('"').next().unwrap().to_owned();
+
+    // Posting a valid signed P-256 WebAuthn assertion unlocks Admin Mode!
+    let (cid, ad, cd, sig) = build_assertion(&sk, cred_id, rp_id, origin, &challenge, 0x05, 1);
+    let form_body = format!(
+        "csrf={csrf}&method=webauthn&credential_id={cid}&authenticator_data={ad}&client_data_json={cd}&signature={sig}"
+    );
+    let post_req = axum::http::Request::builder()
+        .method("POST")
+        .uri("/settings/unlock")
+        .header("host", HOST)
+        .header("origin", origin)
+        .header("cookie", &cookie)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(axum::body::Body::from(form_body))
+        .unwrap();
+    let post_res = app.clone().oneshot(post_req).await.unwrap();
+    assert_eq!(post_res.status().as_u16(), 303);
+    assert_eq!(post_res.headers().get("location").unwrap(), "/settings#admin-access");
+
+    // Verify Admin Mode is now unlocked via Method::WebAuthn!
+    let (_, _, unlocked_settings) = fetch("/settings").await;
+    assert!(unlocked_settings.contains("Admin unlocked"));
 }

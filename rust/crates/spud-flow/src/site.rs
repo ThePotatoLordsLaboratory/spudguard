@@ -86,6 +86,18 @@ pub struct FlowSite {
     /// skipped. Never inferred from an address's form (such as a last octet of `1`).
     #[serde(default)]
     pub gateway_addresses: Vec<String>,
+    /// Authorized local DNS server addresses (exact, canonical text). Excluded from rogue DNS and
+    /// DoH/DoT bypass alerts when `detect_doh_dot_bypass = true`.
+    #[serde(default)]
+    pub dns_servers: Vec<String>,
+    /// Opt-in (default `false`): flag hosts querying public DoH/DoT resolvers (port 443/853) or
+    /// sending plain DNS (port 53) to external servers instead of `dns_servers`.
+    #[serde(default)]
+    pub detect_doh_dot_bypass: bool,
+    /// Opt-in (default `false`): flag hosts contacting external destinations at suspiciously
+    /// periodic intervals (low-CV C2 beaconing).
+    #[serde(default)]
+    pub detect_c2_beaconing: bool,
 }
 
 fn name_ok(s: &str) -> bool {
@@ -161,6 +173,17 @@ impl FlowSite {
                 return fail(format!("flow.gateway_subnets[{i}]"), "duplicate_subnet");
             }
         }
+        if self.dns_servers.len() > MAX_ENTRIES {
+            return fail("flow.dns_servers", "too_many_entries");
+        }
+        for (i, a) in self.dns_servers.iter().enumerate() {
+            if !a.parse::<IpAddr>().is_ok_and(|ip| ip.to_string() == *a) {
+                return fail(format!("flow.dns_servers[{i}]"), "invalid_ip");
+            }
+            if self.dns_servers.iter().take(i).any(|o| o == a) {
+                return fail(format!("flow.dns_servers[{i}]"), "duplicate_address");
+            }
+        }
         Ok(())
     }
 
@@ -188,6 +211,9 @@ impl FlowSite {
         cfg.admins = self.admins.iter().filter_map(|a| a.parse().ok()).collect();
         cfg.gateway_mac_prefix = self.gateway_mac_prefix.as_deref().and_then(parse_prefix).unwrap_or_default();
         cfg.gateways = self.gateway_addresses.iter().filter_map(|a| a.parse().ok()).collect();
+        cfg.dns_servers = self.dns_servers.iter().filter_map(|a| a.parse().ok()).collect();
+        cfg.detect_doh_dot_bypass = self.detect_doh_dot_bypass;
+        cfg.detect_c2_beaconing = self.detect_c2_beaconing;
         Ok(cfg)
     }
 }
@@ -232,6 +258,9 @@ pub mod testing {
             // Not guessed: the example site configures no gateway topology.
             gateway_subnets: Vec::new(),
             gateway_addresses: vec!["192.0.2.1".into()],
+            dns_servers: Vec::new(),
+            detect_doh_dot_bypass: false,
+            detect_c2_beaconing: false,
         }
     }
 
@@ -316,6 +345,26 @@ mod tests {
         let refs: Vec<&str> = many.iter().map(String::as_str).collect();
         assert_eq!(bad(&refs).0.reason, "too_many_entries");
         assert!(!bad(&["a-secret-value"]).0.to_string().contains("a-secret-value"), "the value is never echoed");
+    }
+
+    #[test]
+    fn flow_hardening_options_validate_and_propagate_to_detector_config() {
+        let mut s = testing::site();
+        s.dns_servers = vec!["192.0.2.53".into(), "2001:db8::53".into()];
+        s.detect_doh_dot_bypass = true;
+        s.detect_c2_beaconing = true;
+        let cfg = s.detector_config().expect("valid flow hardening site");
+        assert!(cfg.detect_doh_dot_bypass);
+        assert!(cfg.detect_c2_beaconing);
+        assert!(cfg.dns_servers.contains(&"192.0.2.53".parse().unwrap()));
+        assert!(cfg.dns_servers.contains(&"2001:db8::53".parse().unwrap()));
+
+        let mut dup = testing::site();
+        dup.dns_servers = vec!["192.0.2.53".into(), "192.0.2.53".into()];
+        assert_eq!(dup.validate().unwrap_err().reason, "duplicate_address");
+        let mut bad_ip = testing::site();
+        bad_ip.dns_servers = vec!["not-an-ip".into()];
+        assert_eq!(bad_ip.validate().unwrap_err().reason, "invalid_ip");
     }
 
     fn from_json(json: &str) -> FlowSite {

@@ -28,7 +28,9 @@ fn from_words(input: &str) -> Markup {
     match input {
         "agents" => html! { "a sensor" },
         "alerts" => html! { "the imported alert file" },
-        "flow" => html! { "the network sensor" },
+        "flow" | "netsensor" => html! { "the network sensor" },
+        "gateway_settings" => html! { "router settings drift" },
+        "dns_counters" => html! { "the DNS counter monitor" },
         other => html! { "the " span.from { (other) } " input" },
     }
 }

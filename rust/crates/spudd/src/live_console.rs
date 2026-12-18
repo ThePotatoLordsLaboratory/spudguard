@@ -54,8 +54,9 @@ mod network_types;
 
 use spud_console::case_list::{Origin, Sort};
 use spud_console::live::{
-    CaseStore, LiveCase, LiveCasePage, LiveCaseQuery, LiveCaseRow, LiveDevice, LiveGap, LiveInput, LiveNotificationQuery,
-    LiveNotificationRow, LiveNotifications, LiveReading, LiveSource, LiveSourceReport, PAGE_SIZE, input_of_event,
+    CaseStore, LiveCase, LiveCasePage, LiveCaseQuery, LiveCaseRow, LiveDevice, LiveGap, LiveInput,
+    LiveNotificationQuery, LiveNotificationRow, LiveNotifications, LiveReading, LiveSource, LiveSourceReport,
+    PAGE_SIZE, input_of_event,
 };
 use spud_proto::Value;
 use spud_store::{
@@ -189,7 +190,9 @@ impl From<CasesError> for Fail {
             CasesError::Store(StoreError::Missing) => Fail::Missing,
             CasesError::Store(other) => Fail::Unavailable(other.code()),
             // The cases library's own clock (`Deadline::check`): a read out of its time.
-            CasesError::Rejected(r) if r.code() == spud_cases::deadline::DEADLINE_CODE => Fail::Unavailable(READ_OUT_OF_TIME),
+            CasesError::Rejected(r) if r.code() == spud_cases::deadline::DEADLINE_CODE => {
+                Fail::Unavailable(READ_OUT_OF_TIME)
+            }
             CasesError::Rejected(r) => Fail::Unavailable(match r.code() {
                 "queue_evidence_integrity" | "archive_readback_integrity" => "case_integrity_failed",
                 "case_size_limit" | "event_size_limit" | "result_size_limit" => "case_size_limit",
@@ -374,9 +377,7 @@ impl LiveReader {
             name.push(suffix);
             PathBuf::from(name)
         };
-        let connected = [side("-wal"), side("-shm")]
-            .iter()
-            .any(|p| std::fs::symlink_metadata(p).is_ok());
+        let connected = [side("-wal"), side("-shm")].iter().any(|p| std::fs::symlink_metadata(p).is_ok());
         if connected {
             return self.read(file, f);
         }
@@ -449,7 +450,9 @@ impl LiveReader {
             CaseStore::Archived => {
                 match self.read(&self.in_state(ARCHIVE), |c| page_from(c, query, names, CaseStore::Archived)) {
                     // No archive file yet: nothing has been archived.
-                    Err(Fail::Missing) => Ok(LiveCasePage { rows: Vec::new(), total: Some(0), has_more: false, sealed_scope: None }),
+                    Err(Fail::Missing) => {
+                        Ok(LiveCasePage { rows: Vec::new(), total: Some(0), has_more: false, sealed_scope: None })
+                    }
                     other => other,
                 }
             }
@@ -512,7 +515,10 @@ impl LiveReader {
             detail.shadow_event_sha256 = Some(digest);
             Ok(Some((detail, None)))
         });
-        match read { Err(Fail::Missing) => Ok(None), other => other }
+        match read {
+            Err(Fail::Missing) => Ok(None),
+            other => other,
+        }
     }
 
     fn find_case(&self, id: &str) -> Found<Option<Keyed>> {
@@ -656,10 +662,14 @@ impl LiveReader {
     /// One bounded read of the hot queue with the closing ledger (`closings`) and the action
     /// ledger (`actions`) attached read-only when their files exist, in one read transaction that
     /// ends before this returns. `None` when the hot queue does not exist.
-    pub(crate) fn read_queue_with_ledgers<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> std::result::Result<Option<T>, ReadFail> {
+    pub(crate) fn read_queue_with_ledgers<T>(
+        &self,
+        f: impl FnOnce(&Connection) -> Result<T>,
+    ) -> std::result::Result<Option<T>, ReadFail> {
         let found = (|| -> Found<T> {
             let path = DbPath::new(self.in_state(QUEUE)).map_err(|_| Fail::Unavailable("store_path"))?;
-            let options = OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
+            let options =
+                OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
             let mut db = open_ro(&path, &options)?;
             for (file, alias) in [
                 (crate::closing::LEDGER_FILE, spud_cases::autoclose::ledger::LEDGER_ALIAS),
@@ -699,13 +709,16 @@ impl LiveReader {
 
     fn read_attached<T>(&self, actions: bool, f: impl FnOnce(&Connection) -> Found<T>) -> Found<T> {
         let path = DbPath::new(self.in_state(QUEUE)).map_err(|_| Fail::Unavailable("store_path"))?;
-        let options = OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
+        let options =
+            OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
         let mut db = open_ro(&path, &options)?;
         for (file, alias) in [
             (crate::closing::LEDGER_FILE, spud_cases::autoclose::ledger::LEDGER_ALIAS),
             (crate::actions::ACTIONS_FILE, spud_response::auto::ledger::ALIAS),
         ] {
-            if !actions && file == crate::actions::ACTIONS_FILE { continue; }
+            if !actions && file == crate::actions::ACTIONS_FILE {
+                continue;
+            }
             let file = self.in_state(file);
             if file.try_exists().map_err(|_| Fail::Unavailable("store_read_failed"))? {
                 let file = DbPath::new(file).map_err(|_| Fail::Unavailable("store_path"))?;
@@ -731,8 +744,10 @@ impl LiveReader {
     ) -> std::result::Result<T, &'static str> {
         let deadline = Deadline::after(self.budget.hold);
         let opened = (|| -> Found<spud_cases::queue::ReadOnlyQueue> {
-            let path = DbPath::new(self.in_state(if archive { ARCHIVE } else { QUEUE })).map_err(|_| Fail::Unavailable("store_path"))?;
-            let options = OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
+            let path = DbPath::new(self.in_state(if archive { ARCHIVE } else { QUEUE }))
+                .map_err(|_| Fail::Unavailable("store_path"))?;
+            let options =
+                OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
             let mut db = open_ro(&path, &options)?;
             spud_cases::deadline::install_progress(&mut db, &deadline)?;
             let mut queue = spud_cases::queue::ReadOnlyQueue::from_db(db, archive);
@@ -817,11 +832,13 @@ fn rows_sql() -> String {
     let agent = field("$.source_metadata.agent_id_claim");
     format!(
         "SELECT id,state,attempts,created,{sev} AS sev,{fmt} AS fmt,{signature} AS signature,{observed} AS observed,\
-         CASE WHEN {mark}='{sensor}' THEN 'agents' WHEN {fmt}='unifi-cef-v1' THEN 'unifi' \
+         CASE WHEN {mark}='{sensor}' THEN 'agents' WHEN {mark}='netsensor' THEN 'netsensor' \
+         WHEN {mark}='gateway_settings' THEN 'gateway_settings' WHEN {mark}='dns_counters' THEN 'dns_counters' \
+         WHEN {fmt}='unifi-cef-v1' THEN 'unifi' \
          WHEN {fmt}='truenas-audit-v1' THEN 'truenas' WHEN {fmt}='{flow}' THEN 'flow' ELSE 'alerts' END AS input,\
          CASE WHEN typeof({sig})='text' AND length({sig}) BETWEEN 1 AND 10 AND {sig} NOT GLOB '*[^0-9]*' THEN {sig} END AS rule,\
          CASE WHEN typeof({sig})<>'text' THEN NULL WHEN {fmt}='{flow}' THEN 'flow:'||{sig} \
-         WHEN {fmt}='wazuh-alert' OR {mark}='{sensor}' THEN 'rule:'||{sig} END AS name_key,\
+         WHEN {fmt}='wazuh-alert' OR {mark} IN ('{sensor}','netsensor','gateway_settings','dns_counters') THEN 'rule:'||{sig} END AS name_key,\
          CASE WHEN typeof({agent})='text' AND length({agent}) BETWEEN 3 AND 8 AND {agent} NOT GLOB '*[^0-9]*' THEN {agent} END AS agent \
          FROM events",
         sev = field("$.detector_severity"),
@@ -863,7 +880,7 @@ fn order_sql(sort: Sort) -> &'static str {
 fn origin_inputs(origin: Option<Origin>) -> Option<&'static str> {
     Some(match origin? {
         Origin::Sensors => ",agents,",
-        Origin::Network => ",unifi,truenas,flow,",
+        Origin::Network => ",unifi,truenas,flow,netsensor,gateway_settings,dns_counters,",
         Origin::Imported => ",alerts,",
     })
 }
@@ -898,7 +915,9 @@ impl Names {
             .flatten()
             .take(MAX_MACHINE_NAMES)
             .filter_map(|d| Some((d.get("agent_id")?.as_str()?.to_owned(), d.get("name")?.as_str()?.to_owned())))
-            .filter(|(id, name)| (3..=8).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) && !name.is_empty())
+            .filter(|(id, name)| {
+                (3..=8).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit()) && !name.is_empty()
+            })
             .collect();
         Names { machines }
     }
@@ -910,7 +929,14 @@ impl Names {
 }
 
 /// The filter's parameters `?1` to `?6`, in order ([`WHERE_SQL`]).
-type Bound<'a> = (Option<&'static str>, Option<&'static str>, Option<&'static str>, Option<&'static str>, Option<f64>, Option<&'a str>);
+type Bound<'a> = (
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<&'static str>,
+    Option<f64>,
+    Option<&'a str>,
+);
 
 /// One store's filter, ready to bind: the query's own choices, and its search as `?6`.
 struct Filter<'q> {
@@ -933,8 +959,10 @@ impl<'q> Filter<'q> {
             return Err(Fail::Unavailable("search_too_long"));
         }
         let keys: Vec<String> = {
-            let mut statement =
-                c.prepare(&format!("SELECT DISTINCT name_key FROM ({}) WHERE name_key IS NOT NULL LIMIT ?1", rows_sql()))?;
+            let mut statement = c.prepare(&format!(
+                "SELECT DISTINCT name_key FROM ({}) WHERE name_key IS NOT NULL LIMIT ?1",
+                rows_sql()
+            ))?;
             let rows = statement.query_map([MAX_SEARCH_RULES as i64 + 1], |r| r.get::<_, String>(0))?;
             rows.collect::<std::result::Result<_, _>>()?
         };
@@ -943,7 +971,8 @@ impl<'q> Filter<'q> {
         }
         let named: Vec<(String, String)> =
             keys.into_iter().filter_map(|k| rule_name(Some(&k)).map(|n| (k, n.to_lowercase()))).collect();
-        let machines: Vec<(&str, String)> = names.machines.iter().map(|(id, n)| (id.as_str(), n.to_lowercase())).collect();
+        let machines: Vec<(&str, String)> =
+            names.machines.iter().map(|(id, n)| (id.as_str(), n.to_lowercase())).collect();
         let search: Vec<Json> = words
             .iter()
             .map(|w| {
@@ -958,7 +987,14 @@ impl<'q> Filter<'q> {
     }
 
     fn params(&self) -> Bound<'_> {
-        (self.q.state, self.q.severity, self.q.input, origin_inputs(self.q.origin), self.q.since, self.search.as_deref())
+        (
+            self.q.state,
+            self.q.severity,
+            self.q.input,
+            origin_inputs(self.q.origin),
+            self.q.since,
+            self.search.as_deref(),
+        )
     }
 }
 
@@ -972,7 +1008,14 @@ fn count_cases(c: &Connection, f: &Filter<'_>) -> Found<u64> {
     Ok(u64::try_from(n).unwrap_or(0))
 }
 
-fn select_cases(c: &Connection, f: &Filter<'_>, names: &Names, store: CaseStore, limit: u64, offset: u64) -> Found<Vec<LiveCaseRow>> {
+fn select_cases(
+    c: &Connection,
+    f: &Filter<'_>,
+    names: &Names,
+    store: CaseStore,
+    limit: u64,
+    offset: u64,
+) -> Found<Vec<LiveCaseRow>> {
     let sql = format!(
         "SELECT id,state,attempts,created,sev,fmt,signature,observed,input,rule,name_key,agent FROM ({}) ev {WHERE_SQL} {} \
          LIMIT ?7 OFFSET ?8",
@@ -983,8 +1026,9 @@ fn select_cases(c: &Connection, f: &Filter<'_>, names: &Names, store: CaseStore,
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let offset = i64::try_from(offset).unwrap_or(i64::MAX);
     let (state, severity, input, origin, since, search) = f.params();
-    let rows = statement
-        .query_map(params![state, severity, input, origin, since, search, limit, offset], |r| case_row(r, names, store))?;
+    let rows = statement.query_map(params![state, severity, input, origin, since, search, limit, offset], |r| {
+        case_row(r, names, store)
+    })?;
     Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
 }
 
@@ -1042,16 +1086,23 @@ impl LookTables {
         let none_rows = "(SELECT NULL AS seq,NULL AS at,NULL AS answer,NULL AS wrong WHERE 0)";
         let (oa, o) = if self.owner {
             // A person's looks only: never Line 3's advice (Astra R1 of Wave 33, P1 #1).
-            ("(SELECT case_id,count(*) AS n,max(seq) AS s FROM manager_owner_checks WHERE NOT (substr(actor,1,6)='line3:') GROUP BY case_id)", "manager_owner_checks")
+            (
+                "(SELECT case_id,count(*) AS n,max(seq) AS s FROM manager_owner_checks WHERE NOT (substr(actor,1,6)='line3:') GROUP BY case_id)",
+                "manager_owner_checks",
+            )
         } else {
             (none_counts, none_rows)
         };
         let (ka, k) = if self.coordinator {
-            ("(SELECT case_id,count(*) AS n,max(seq) AS s FROM manager_coordinator_checks GROUP BY case_id)", "manager_coordinator_checks")
+            (
+                "(SELECT case_id,count(*) AS n,max(seq) AS s FROM manager_coordinator_checks GROUP BY case_id)",
+                "manager_coordinator_checks",
+            )
         } else {
             (none_counts, none_rows)
         };
-        let r = if self.reasons { "manager_coordinator_reasons" } else { "(SELECT NULL AS seq,NULL AS reason WHERE 0)" };
+        let r =
+            if self.reasons { "manager_coordinator_reasons" } else { "(SELECT NULL AS seq,NULL AS reason WHERE 0)" };
         (
             format!(
                 "LEFT JOIN {oa} oa ON oa.case_id=ev.id LEFT JOIN {o} o ON o.seq=oa.s \
@@ -1083,7 +1134,13 @@ fn case_looks_from(r: &rusqlite::Row<'_>, from: usize) -> spud_console::looks::C
     };
     let (owner_count, owner, owner_bad) = row(from, false);
     let (coordinator_count, coordinator, coordinator_bad) = row(from + 4, true);
-    let owner = owner.filter(|_| owner_count > 0).map(|(at, answer, code, _)| Look { who: Some("owner".into()), at, answer, code, reason: None });
+    let owner = owner.filter(|_| owner_count > 0).map(|(at, answer, code, _)| Look {
+        who: Some("owner".into()),
+        at,
+        answer,
+        code,
+        reason: None,
+    });
     let coordinator = coordinator.filter(|_| coordinator_count > 0).map(|(at, answer, code, reason)| Look {
         who: Some("coordinator".into()),
         at,
@@ -1120,30 +1177,53 @@ fn looks_rank(severity: Option<&str>, state: Option<&str>) -> Option<u8> {
 /// (the severity its one JSON read, selected once and used nowhere else in the SQL) with its looks;
 /// which cases are in and their order are worked out here, outside the SQL. The second works out
 /// the fields of a list row only for the cases returned (at most twice `at_most`), by id.
-fn looks_answer(c: &Connection, at_most: u32, names: &Names, read_at: f64, forgotten: Option<u64>) -> rusqlite::Result<spud_console::looks::LooksAnswer> {
+fn looks_answer(
+    c: &Connection,
+    at_most: u32,
+    names: &Names,
+    read_at: f64,
+    forgotten: Option<u64>,
+) -> rusqlite::Result<spud_console::looks::LooksAnswer> {
     use spud_console::looks::{CaseLooks, Decision, LooksAnswer, LooksEntry, LooksSide, decide};
     let tables = LookTables::of(c)?;
     let (joins, columns) = tables.joins();
     let has_archive = is_attached(c, "closings")? && has_table(c, "closings", "phone_high_cases")?;
     let archive_complete = if has_archive {
         Some(c.query_row("SELECT NOT EXISTS(SELECT 1 FROM closings.phone_high_scan WHERE done=0)", [], |r| r.get(0))?)
-    } else { None };
+    } else {
+        None
+    };
     // A historical high without any look is known to wait. Count the whole index, fetching
     // only the top page of never-looked-at cases plus the bounded set with a look to evaluate.
     let checked = match (tables.owner, tables.coordinator) {
-        (true, true) => "SELECT case_id FROM manager_owner_checks WHERE NOT (substr(actor,1,6)='line3:') UNION SELECT case_id FROM manager_coordinator_checks",
+        (true, true) => {
+            "SELECT case_id FROM manager_owner_checks WHERE NOT (substr(actor,1,6)='line3:') UNION SELECT case_id FROM manager_coordinator_checks"
+        }
         (true, false) => "SELECT case_id FROM manager_owner_checks WHERE NOT (substr(actor,1,6)='line3:')",
         (false, true) => "SELECT case_id FROM manager_coordinator_checks",
         _ => "SELECT NULL WHERE 0",
     };
     let (archived_total, archived) = if has_archive {
         let total: i64 = c.query_row("SELECT count(*) FROM closings.phone_high_cases", [], |r| r.get(0))?;
-        let top = |severity: &str| format!(" UNION ALL SELECT * FROM (
+        let top = |severity: &str| {
+            format!(
+                " UNION ALL SELECT * FROM (
             SELECT id,created,state,sev FROM closings.phone_high_cases WHERE sev='{severity}'
-            AND id NOT IN (SELECT id FROM known) ORDER BY created DESC,id LIMIT {at_most})");
-        (u64::try_from(total).unwrap_or(0), format!(" UNION ALL SELECT h.id,h.created,h.state,h.sev FROM closings.phone_high_cases h
-            WHERE h.id IN (SELECT id FROM known){}{}", top("critical"), top("high")))
-    } else { (0, String::new()) };
+            AND id NOT IN (SELECT id FROM known) ORDER BY created DESC,id LIMIT {at_most})"
+            )
+        };
+        (
+            u64::try_from(total).unwrap_or(0),
+            format!(
+                " UNION ALL SELECT h.id,h.created,h.state,h.sev FROM closings.phone_high_cases h
+            WHERE h.id IN (SELECT id FROM known){}{}",
+                top("critical"),
+                top("high")
+            ),
+        )
+    } else {
+        (0, String::new())
+    };
     // A duplicate between an archive index entry and a hot row can follow restoration or
     // re-admission. Count it exactly once and use the current hot row.
     let sql = format!(
@@ -1165,8 +1245,12 @@ fn looks_answer(c: &Connection, at_most: u32, names: &Names, read_at: f64, forgo
             let text = |i: usize| r.get::<_, Option<String>>(i).ok().flatten();
             let id: String = r.get(0)?;
             let historical: i64 = r.get(4)?;
-            if historical != 0 { archived_seen += 1; }
-            if historical == 2 { continue; }
+            if historical != 0 {
+                archived_seen += 1;
+            }
+            if historical == 2 {
+                continue;
+            }
             let Some(rank) = looks_rank(text(3).as_deref(), text(2).as_deref()) else { continue };
             let created = r.get::<_, Option<f64>>(1).ok().flatten().unwrap_or(f64::NEG_INFINITY);
             wanted.push((rank, created, id, case_looks_from(r, 5)));
@@ -1202,16 +1286,20 @@ fn looks_answer(c: &Connection, at_most: u32, names: &Names, read_at: f64, forgo
         }
         if has_archive {
             let mut s = c.prepare("SELECT h.id,h.state,NULL,h.created,h.sev,NULL,NULL,NULL,h.input,h.rule,
-                CASE WHEN h.input IN ('alerts','agents') THEN 'rule:'||h.rule END,h.agent,
+                CASE WHEN h.input='flow' THEN 'flow:'||h.rule
+                     WHEN h.input IN ('alerts','agents','netsensor','gateway_settings','dns_counters') THEN 'rule:'||h.rule END,h.agent,
                 EXISTS(SELECT 1 FROM archived_events a WHERE a.id=h.id) FROM closings.phone_high_cases h
                 WHERE h.id IN (SELECT value FROM json_each(?1))")?;
-            for row in s.query_map([&list], |r| case_row(r, names, if r.get::<_, bool>(12)? { CaseStore::Archived } else { CaseStore::Sealed }))? {
+            for row in s.query_map([&list], |r| {
+                case_row(r, names, if r.get::<_, bool>(12)? { CaseStore::Archived } else { CaseStore::Sealed })
+            })? {
                 let row = row?;
                 rows.entry(row.id.clone()).or_insert(row);
             }
         }
     }
-    let side = |(cases, total): (Vec<(String, CaseLooks)>, u64), rows: &mut std::collections::BTreeMap<String, LiveCaseRow>| LooksSide {
+    let side = |(cases, total): (Vec<(String, CaseLooks)>, u64),
+                rows: &mut std::collections::BTreeMap<String, LiveCaseRow>| LooksSide {
         cases: cases.into_iter().filter_map(|(id, looks)| Some(LooksEntry { row: rows.remove(&id)?, looks })).collect(),
         total,
     };
@@ -1240,7 +1328,9 @@ fn page_from(c: &Connection, q: &LiveCaseQuery, names: &Names, store: CaseStore)
 /// Rows of several sealed parts in the order of `sort`, as [`order_sql`] orders one part.
 fn sort_rows(rows: &mut [LiveCaseRow], sort: Sort) {
     use std::cmp::Ordering;
-    let time = |a: &LiveCaseRow, b: &LiveCaseRow| b.created.partial_cmp(&a.created).unwrap_or(Ordering::Equal).then_with(|| a.id.cmp(&b.id));
+    let time = |a: &LiveCaseRow, b: &LiveCaseRow| {
+        b.created.partial_cmp(&a.created).unwrap_or(Ordering::Equal).then_with(|| a.id.cmp(&b.id))
+    };
     let standing = |state: &str| match state {
         "needs_review" => 0,
         "incomplete" => 1,
@@ -1253,7 +1343,10 @@ fn sort_rows(rows: &mut [LiveCaseRow], sort: Sort) {
         Sort::Newest => rows.sort_by(time),
         Sort::Oldest => rows.sort_by(|a, b| time(b, a)),
         Sort::Severe => rows.sort_by(|a, b| {
-            standing(&a.state).cmp(&standing(&b.state)).then_with(|| severity(b).cmp(&severity(a))).then_with(|| time(a, b))
+            standing(&a.state)
+                .cmp(&standing(&b.state))
+                .then_with(|| severity(b).cmp(&severity(a)))
+                .then_with(|| time(a, b))
         }),
     }
 }
@@ -1279,7 +1372,10 @@ fn scalar(value: Option<&Json>) -> Option<String> {
 /// (`data.sockaddr`). Shown as kept, never masked.
 fn event_net_fields(event: &Json) -> Vec<(&'static str, String)> {
     let mut out = Vec::new();
-    if let Some(o) = event.get("source_occurrence").filter(|_| event.get("source_format").and_then(Json::as_str) == Some(crate::flow_alerts::FORMAT)) {
+    if let Some(o) = event
+        .get("source_occurrence")
+        .filter(|_| event.get("source_format").and_then(Json::as_str) == Some(crate::flow_alerts::FORMAT))
+    {
         for (label, key) in [
             ("Flow direction", "direction"),
             ("Packets", "packets"),
@@ -1324,12 +1420,13 @@ fn event_net_fields(event: &Json) -> Vec<(&'static str, String)> {
         }
     }
     if let Some(sock) = data.and_then(|d| d.get("sockaddr")) {
-        let target = match (scalar(sock.get("remote_ip")), scalar(sock.get("remote_port")), scalar(sock.get("unix_path"))) {
-            (Some(ip), Some(port), _) => Some(format!("{ip}:{port}")),
-            (Some(ip), None, _) => Some(ip),
-            (None, _, Some(path)) => Some(format!("unix {path}")),
-            _ => None,
-        };
+        let target =
+            match (scalar(sock.get("remote_ip")), scalar(sock.get("remote_port")), scalar(sock.get("unix_path"))) {
+                (Some(ip), Some(port), _) => Some(format!("{ip}:{port}")),
+                (Some(ip), None, _) => Some(ip),
+                (None, _, Some(path)) => Some(format!("unix {path}")),
+                _ => None,
+            };
         if let Some(t) = target {
             let family = scalar(sock.get("addr_family")).or_else(|| scalar(sock.get("family")));
             out.push(("SOCKADDR target", family.map_or(t.clone(), |f| format!("{t} ({f})"))));
@@ -1439,8 +1536,9 @@ fn hot_case(c: &Connection, id: &str) -> Found<Option<Keyed>> {
         Err(e) if e.rejection() == Some("unknown_event") => return Ok(None),
         Err(e) => return Err(e.into()),
     };
-    let times: Option<(f64, f64)> =
-        c.query_row("SELECT created,updated FROM events WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let times: Option<(f64, f64)> = c
+        .query_row("SELECT created,updated FROM events WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
     let notification: Option<(String, i64)> = c
         .query_row("SELECT state,attempts FROM notifications WHERE event_id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
@@ -1483,7 +1581,8 @@ fn id_bytes(id: &str) -> Option<[u8; 32]> {
 fn notifications(c: &Connection, q: &LiveNotificationQuery) -> Found<LiveNotifications> {
     let mut by_state = Vec::new();
     {
-        let mut statement = c.prepare("SELECT state,count(*) FROM notifications GROUP BY state ORDER BY state LIMIT 64")?;
+        let mut statement =
+            c.prepare("SELECT state,count(*) FROM notifications GROUP BY state ORDER BY state LIMIT 64")?;
         for row in statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))? {
             let (state, n) = row?;
             by_state.push((state, u64::try_from(n).unwrap_or(0)));
@@ -1531,10 +1630,11 @@ fn follow_report(c: &Connection) -> Found<LiveSourceReport> {
         }
     }
     {
-        let mut statement = c.prepare("SELECT source,name,value FROM follow_counters ORDER BY source,name LIMIT 1024")?;
-        for row in statement.query_map([], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
-        })? {
+        let mut statement =
+            c.prepare("SELECT source,name,value FROM follow_counters ORDER BY source,name LIMIT 1024")?;
+        for row in
+            statement.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?
+        {
             let (source, name, value) = row?;
             if let Some(input) = inputs.iter_mut().find(|i| i.name == source) {
                 input.counters.push((name, u64::try_from(value).unwrap_or(0)));
@@ -1543,9 +1643,8 @@ fn follow_report(c: &Connection) -> Found<LiveSourceReport> {
     }
     let mut gaps = Vec::new();
     {
-        let mut statement = c.prepare(
-            "SELECT source,reason,offset,lost_bytes,observed FROM follow_gaps ORDER BY id DESC LIMIT 50",
-        )?;
+        let mut statement =
+            c.prepare("SELECT source,reason,offset,lost_bytes,observed FROM follow_gaps ORDER BY id DESC LIMIT 50")?;
         let rows = statement.query_map([], |r| {
             Ok(LiveGap {
                 source: r.get(0)?,
@@ -1658,12 +1757,16 @@ impl LiveReader {
             if !has_table(c, "main", "manager_case_facts")? || !has_column(c, "manager_case_facts", "record")? {
                 return Ok(None);
             }
-            Ok(c.query_row("SELECT record FROM manager_case_facts WHERE case_id=?1", [id], |r| r.get::<_, Option<i64>>(0))
-                .optional()?
-                .flatten())
+            Ok(c.query_row("SELECT record FROM manager_case_facts WHERE case_id=?1", [id], |r| {
+                r.get::<_, Option<i64>>(0)
+            })
+            .optional()?
+            .flatten())
         });
         let Ok(Some(named)) = named else { return Vec::new() };
-        match self.read_log(&self.in_state(AGENTS), |c| crate::package_context::summary(c, named).map_err(|e| Fail::Unavailable(e.code()))) {
+        match self.read_log(&self.in_state(AGENTS), |c| {
+            crate::package_context::summary(c, named).map_err(|e| Fail::Unavailable(e.code()))
+        }) {
             Ok(rows) => rows,
             Err(Fail::Busy) => vec![("Package activity", "store busy".to_owned())],
             Err(_) => Vec::new(),
@@ -1703,7 +1806,9 @@ impl LiveReader {
 /// exist, an error code when it cannot be read or names another day.
 fn read_one_brief(state: &Path, day: i64) -> Option<std::result::Result<Json, &'static str>> {
     match crate::daily_brief::read_brief(state, day) {
-        Ok(Some(brief)) if brief.get("day").and_then(Json::as_str) == Some(crate::brief_days::date(day).as_str()) => Some(Ok(brief)),
+        Ok(Some(brief)) if brief.get("day").and_then(Json::as_str) == Some(crate::brief_days::date(day).as_str()) => {
+            Some(Ok(brief))
+        }
         // Pruned between the listing and the read.
         Ok(None) => None,
         Ok(Some(_)) | Err(_) => Some(Err("brief_unreadable")),
@@ -1721,7 +1826,10 @@ fn brief_days_present(state: &Path) -> Result<Vec<i64>> {
         Err(e) => return Err(e.into()),
     }
     let mut days = crate::daily_brief::written_days(state)?;
-    days.retain(|day| std::fs::symlink_metadata(dir.join(format!("{}.json", crate::brief_days::date(*day)))).is_ok_and(|m| m.is_file()));
+    days.retain(|day| {
+        std::fs::symlink_metadata(dir.join(format!("{}.json", crate::brief_days::date(*day))))
+            .is_ok_and(|m| m.is_file())
+    });
     Ok(days)
 }
 
@@ -1759,7 +1867,8 @@ fn code_of(text: &str) -> Option<String> {
 
 /// A SHA-256 digest as 64 lower-case hex digits, or nothing.
 fn digest_of(text: Option<&str>) -> Option<String> {
-    text.filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).map(str::to_owned)
+    text.filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+        .map(str::to_owned)
 }
 
 /// What is kept of the evidence a case was shown.
@@ -1781,9 +1890,11 @@ fn kept_evidence(c: &Connection, id: &str) -> Found<Kept> {
             continue;
         }
         let row: Option<(i64, String, Option<String>)> = c
-            .query_row(&format!("SELECT evidence_version,evidence_sha256,document FROM {sent} WHERE case_id=?1"), [id], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-            })
+            .query_row(
+                &format!("SELECT evidence_version,evidence_sha256,document FROM {sent} WHERE case_id=?1"),
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
             .optional()?;
         match row {
             Some((_, sha256, Some(text))) => return Ok(Kept::Document { text, sha256, front_line: false }),
@@ -1806,7 +1917,9 @@ fn kept_evidence(c: &Connection, id: &str) -> Found<Kept> {
     // Asked with evidence version 2 by a build that kept no document.
     if has_table(c, "main", "manager_reviews")? && has_column(c, "manager_reviews", "evidence_version")? {
         let v2: bool =
-            c.query_row("SELECT count(*)>0 FROM manager_reviews WHERE case_id=?1 AND evidence_version=2", [id], |r| r.get(0))?;
+            c.query_row("SELECT count(*)>0 FROM manager_reviews WHERE case_id=?1 AND evidence_version=2", [id], |r| {
+                r.get(0)
+            })?;
         if v2 {
             return Ok(Kept::Unrecorded);
         }
@@ -1872,7 +1985,9 @@ fn review_row(c: &Connection, id: &str) -> Found<Option<Option<ReviewRow>>> {
     if !has_table(c, "main", "manager_reviews")? {
         return Ok(None);
     }
-    let col = |name: &'static str| -> Found<&'static str> { Ok(if has_column(c, "manager_reviews", name)? { name } else { "NULL" }) };
+    let col = |name: &'static str| -> Found<&'static str> {
+        Ok(if has_column(c, "manager_reviews", name)? { name } else { "NULL" })
+    };
     let sql = format!(
         "SELECT asked_at,answered_at,outcome,disposition,confidence,abstained,{},{},{},{},{},{} FROM manager_reviews WHERE case_id=?1",
         col("version")?,
@@ -1930,8 +2045,12 @@ const MAX_SUMMARY_CHARS: usize = 2000;
 /// fences), bounded.
 fn verdict_words(result: Option<&Json>) -> (Vec<String>, Option<String>, Vec<String>) {
     let verdict = result.and_then(|r| r.get("verdict"));
-    let list = |key: &str| verdict.and_then(|v| v.get(key)).and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str);
-    let id_ok = |id: &&str| (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'));
+    let list = |key: &str| {
+        verdict.and_then(|v| v.get(key)).and_then(Json::as_array).into_iter().flatten().filter_map(Json::as_str)
+    };
+    let id_ok = |id: &&str| {
+        (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    };
     let mut cited: Vec<String> = Vec::new();
     for id in list("primary_evidence").chain(list("context_evidence")).filter(id_ok) {
         if cited.len() < MAX_CITED && !cited.iter().any(|c| c == id) {
@@ -1992,7 +2111,8 @@ fn review_of(row: ReviewRow, case: Option<&spud_cases::Case>) -> spud_console::c
     CaseReview::Asked(Box::new(ReviewAttempt {
         at: row.asked_at,
         seconds: row.asked_at.zip(row.answered_at).map(|(a, b)| b - a).filter(|s| s.is_finite() && *s >= 0.0),
-        evidence_version: small(row.evidence_version).or_else(|| small(attempt.and_then(|a| a.get("evidence_version")).and_then(Json::as_i64))),
+        evidence_version: small(row.evidence_version)
+            .or_else(|| small(attempt.and_then(|a| a.get("evidence_version")).and_then(Json::as_i64))),
         verdict_version: small(row.version),
         outcome: code_of(&row.outcome).unwrap_or_else(|| "other".into()),
         refused,
@@ -2010,9 +2130,8 @@ fn review_of(row: ReviewRow, case: Option<&spud_cases::Case>) -> spud_console::c
 fn closing_rows(c: &Connection, id: &str) -> Found<Vec<(String, bool, i64)>> {
     let mut statement =
         c.prepare("SELECT class,outcome,decided_at FROM closings.auto_outcomes WHERE case_id=?1 ORDER BY seq LIMIT 2")?;
-    let rows = statement.query_map([id], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)? == "closed", r.get::<_, i64>(2)?))
-    })?;
+    let rows = statement
+        .query_map([id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)? == "closed", r.get::<_, i64>(2)?)))?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)
 }
 
@@ -2038,7 +2157,8 @@ fn first_appearance_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>
             rules.push(member);
         }
     }
-    let stored: Option<f64> = c.query_row("SELECT created FROM events WHERE id=?1", [id], |r| r.get(0)).optional()?.flatten();
+    let stored: Option<f64> =
+        c.query_row("SELECT created FROM events WHERE id=?1", [id], |r| r.get(0)).optional()?.flatten();
     let archived = || {
         let record = case.and_then(|c| c.archive_record.as_ref()).map(|m| json_of(&Value::Object(m.clone())));
         record.as_ref().and_then(|r| r.get("created")).and_then(Json::as_f64)
@@ -2047,9 +2167,11 @@ fn first_appearance_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>
     let mut all_earlier = true;
     for rule in rules.into_iter().take(MAX_FIRST_RULES) {
         let row: Option<(String, f64)> = c
-            .query_row("SELECT first_case,first_at FROM manager_first_seen WHERE asset=?1 AND rule=?2", [asset, rule], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT first_case,first_at FROM manager_first_seen WHERE asset=?1 AND rule=?2",
+                [asset, rule],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?;
         match row {
             Some((first, _)) if first == id => return Ok(Some(true)),
@@ -2062,7 +2184,11 @@ fn first_appearance_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>
 
 /// What the rules concluded about a case, from the closing ledger and what the hot queue keeps
 /// beside it. `None` when the closing ledger is not there.
-fn rules_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>) -> Found<Option<spud_console::case_detail::RulesConclusion>> {
+fn rules_of(
+    c: &Connection,
+    id: &str,
+    case: Option<&spud_cases::Case>,
+) -> Found<Option<spud_console::case_detail::RulesConclusion>> {
     use spud_console::case_detail::{Closing, RulesConclusion};
     if !is_attached(c, spud_cases::autoclose::ledger::LEDGER_ALIAS)? || !has_table(c, "closings", "auto_outcomes")? {
         return Ok(None);
@@ -2082,15 +2208,18 @@ fn rules_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>) -> Found<
         Some(RulesConclusion { decided_at, closing, first_appearance, never_close: Vec::new(), reasons_kept })
     };
     if has_table(c, "closings", "deferred_decisions")? {
-        let put: Option<i64> =
-            c.query_row("SELECT put_at FROM closings.deferred_decisions WHERE case_id=?1", [id], |r| r.get(0)).optional()?;
+        let put: Option<i64> = c
+            .query_row("SELECT put_at FROM closings.deferred_decisions WHERE case_id=?1", [id], |r| r.get(0))
+            .optional()?;
         if let Some(put) = put {
             return Ok(conclusion(Closing::NotDecided("not_old_enough".into()), Some(put as f64), true));
         }
     }
     if has_table(c, "main", "manager_case_links")? {
         let ending: Option<String> = c
-            .query_row("SELECT ending FROM manager_case_links WHERE case_key=?1", [crate::history::case_key(id)], |r| r.get(0))
+            .query_row("SELECT ending FROM manager_case_links WHERE case_key=?1", [crate::history::case_key(id)], |r| {
+                r.get(0)
+            })
             .optional()?;
         match ending.as_deref() {
             Some(crate::history::STAYED_OPEN) => return Ok(conclusion(Closing::StaysOpen, None, false)),
@@ -2103,7 +2232,11 @@ fn rules_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>) -> Found<
         }
     }
     let open = case.and_then(|c| c.state.as_str()).is_some_and(|s| matches!(s, "pending" | "processing"));
-    Ok(if open { conclusion(Closing::NotDecided("not_ended".into()), None, true) } else { conclusion(Closing::NotDecided("no_record".into()), None, false) })
+    Ok(if open {
+        conclusion(Closing::NotDecided("not_ended".into()), None, true)
+    } else {
+        conclusion(Closing::NotDecided("no_record".into()), None, false)
+    })
 }
 
 /// What the system did with a case, or would have done in trial, oldest first: the closing
@@ -2112,7 +2245,8 @@ fn rules_of(c: &Connection, id: &str, case: Option<&spud_cases::Case>) -> Found<
 fn steps_of(c: &Connection, id: &str) -> Found<Option<Vec<spud_console::case_detail::SystemStep>>> {
     use spud_console::case_detail::{StepKind, SystemStep};
     use spud_response::auto::ActionClass;
-    let closings = is_attached(c, spud_cases::autoclose::ledger::LEDGER_ALIAS)? && has_table(c, "closings", "auto_outcomes")?;
+    let closings =
+        is_attached(c, spud_cases::autoclose::ledger::LEDGER_ALIAS)? && has_table(c, "closings", "auto_outcomes")?;
     let actions = is_attached(c, spud_response::auto::ledger::ALIAS)? && has_table(c, "actions", "action_requests")?;
     if !closings && !actions {
         return Ok(None);
@@ -2137,7 +2271,12 @@ fn steps_of(c: &Connection, id: &str) -> Found<Option<Vec<spud_console::case_det
                 let (class, outcome, at, ends) = row?;
                 let class = code_of(&class).unwrap_or_else(|| "other".into());
                 acted.push(class.clone());
-                steps.push(SystemStep { at: Some(at), kind: StepKind::Action(class), for_real: outcome == "acted", until: Some(ends) });
+                steps.push(SystemStep {
+                    at: Some(at),
+                    kind: StepKind::Action(class),
+                    for_real: outcome == "acted",
+                    until: Some(ends),
+                });
             }
         }
         let mut requested = false;
@@ -2156,9 +2295,24 @@ fn steps_of(c: &Connection, id: &str) -> Found<Option<Vec<spud_console::case_det
             let step = match state.as_str() {
                 // Its outcome row is the step.
                 "would_act" | "acted" if acted.contains(&code) => continue,
-                "would_act" => SystemStep { at: ended.or(Some(created)), kind: StepKind::Action(code), for_real: false, until: None },
-                "acted" | "dispatching" => SystemStep { at: ended.or(Some(created)), kind: StepKind::Action(code), for_real: true, until: None },
-                "waiting" => SystemStep { at: Some(created), kind: StepKind::Waiting(code), for_real: false, until: Some(wait_until) },
+                "would_act" => SystemStep {
+                    at: ended.or(Some(created)),
+                    kind: StepKind::Action(code),
+                    for_real: false,
+                    until: None,
+                },
+                "acted" | "dispatching" => SystemStep {
+                    at: ended.or(Some(created)),
+                    kind: StepKind::Action(code),
+                    for_real: true,
+                    until: None,
+                },
+                "waiting" => SystemStep {
+                    at: Some(created),
+                    kind: StepKind::Waiting(code),
+                    for_real: false,
+                    until: Some(wait_until),
+                },
                 other => SystemStep {
                     at: ended.or(Some(created)),
                     kind: StepKind::NotActed(code, code_of(other).unwrap_or_else(|| "other".into())),
@@ -2172,7 +2326,11 @@ fn steps_of(c: &Connection, id: &str) -> Found<Option<Vec<spud_console::case_det
             let mut decided_on: Option<i64> = None;
             for class in ActionClass::ALL {
                 let day: Option<i64> = c
-                    .query_row("SELECT day FROM manager_action_decided WHERE key=?1", [format!("{}:{id}", class.code())], |r| r.get(0))
+                    .query_row(
+                        "SELECT day FROM manager_action_decided WHERE key=?1",
+                        [format!("{}:{id}", class.code())],
+                        |r| r.get(0),
+                    )
                     .optional()?;
                 decided_on = decided_on.or(day);
             }
@@ -2245,7 +2403,9 @@ impl LiveSource for LiveReader {
     /// What is in force now, from the manager's own notes (Wave 26C): each a small owner-only
     /// file read whole under its bound. A note that cannot be read is named, not guessed at.
     fn ops_state(&self) -> LiveReading<spud_console::ops_state::OpsState> {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
         LiveReading::Available(ops_state_of(&self.state, now))
     }
 
@@ -2294,7 +2454,11 @@ impl LiveSource for LiveReader {
     /// names them: from the site configuration already read, no store opened, whether or not the
     /// random inspection is switched on. The health record itself stays without them.
     fn blackbox_labels(&self) -> std::collections::BTreeMap<String, String> {
-        self.blackbox_site.devices.iter().map(|(device, d)| (device.clone(), crate::agent_watch::display_name(&d.name, 64))).collect()
+        self.blackbox_site
+            .devices
+            .iter()
+            .map(|(device, d)| (device.clone(), crate::agent_watch::display_name(&d.name, 64)))
+            .collect()
     }
 
     fn cases(&self, query: &LiveCaseQuery) -> LiveReading<LiveCasePage> {
@@ -2312,7 +2476,8 @@ impl LiveSource for LiveReader {
             LiveReading::Available(h) => h.pointer("/checks/coordinator/evicted_since_start").and_then(Json::as_u64),
             _ => None,
         };
-        let read_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(f64::NAN, |d| d.as_secs_f64());
+        let read_at =
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(f64::NAN, |d| d.as_secs_f64());
         self.read_with_closing_ledger(|c| looks_answer(c, at_most, &names, read_at, forgotten).map_err(Fail::from))
             .map_or_else(Fail::reading, LiveReading::Available)
     }
@@ -2423,7 +2588,9 @@ impl LiveSource for LiveReader {
     /// The days with a brief in `briefs/`, newest first ([`brief_days_present`]).
     fn brief_days(&self) -> LiveReading<Vec<String>> {
         match brief_days_present(&self.state) {
-            Ok(days) => LiveReading::Available(days.into_iter().rev().take(spud_console::live::MAX_BRIEF_DAYS).map(crate::brief_days::date).collect()),
+            Ok(days) => LiveReading::Available(
+                days.into_iter().rev().take(spud_console::live::MAX_BRIEF_DAYS).map(crate::brief_days::date).collect(),
+            ),
             Err(_) => LiveReading::Unavailable("brief_unreadable"),
         }
     }
@@ -2492,7 +2659,13 @@ impl LiveSource for LiveReader {
         use spud_console::case_detail::{Closing, RULES_NOT_SUPPLIED, RulesConclusion};
         if !case_id_ok(id) {
             let none = Closing::NotDecided("no_record".into());
-            return LiveReading::Available(RulesConclusion { decided_at: None, closing: none, first_appearance: None, never_close: Vec::new(), reasons_kept: false });
+            return LiveReading::Available(RulesConclusion {
+                decided_at: None,
+                closing: none,
+                first_appearance: None,
+                never_close: Vec::new(),
+                reasons_kept: false,
+            });
         }
         // No closing ledger (the closing step never ran here), or no hot queue: not supplied,
         // before the case is looked up.
@@ -2598,7 +2771,8 @@ impl LiveSource for LiveReader {
 
     /// The figures of the Overview's charts, read-only and bounded ([`LiveReader::dash_at`]).
     fn dash(&self) -> LiveReading<spud_console::live::DashFigures> {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(f64::NAN, |d| d.as_secs_f64());
+        let now =
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(f64::NAN, |d| d.as_secs_f64());
         LiveReading::Available(self.dash_at(now))
     }
 
@@ -2626,10 +2800,14 @@ impl LiveSource for LiveReader {
         let ignored: Vec<String> = extensions
             .and_then(|e| e.get("ignored_at_start"))
             .and_then(Json::as_array)
-            .map(|list| list.iter().filter_map(Json::as_str).filter(|item| !in_force(item)).map(str::to_owned).collect())
+            .map(|list| {
+                list.iter().filter_map(Json::as_str).filter(|item| !in_force(item)).map(str::to_owned).collect()
+            })
             .unwrap_or_default();
         match crate::console_changes::extensions::in_force_for_console(&self.state, &ignored) {
-            Ok(list) => LiveReading::Available(list.into_iter().map(|(setting, code)| (setting.to_owned(), code)).collect()),
+            Ok(list) => {
+                LiveReading::Available(list.into_iter().map(|(setting, code)| (setting.to_owned(), code)).collect())
+            }
             Err(_) => LiveReading::Unavailable("console_extensions_unreadable"),
         }
     }
@@ -2679,7 +2857,9 @@ impl LiveReader {
         let LiveReading::Available(health) = self.health() else { return None };
         let named = health.get("agent_devices")?.get("named")?.as_array()?;
         let protected: std::collections::BTreeSet<String> = match self.site_machines() {
-            LiveReading::Available(list) => list.into_iter().filter(|m| m.protected == Some(true)).map(|m| m.agent_id).collect(),
+            LiveReading::Available(list) => {
+                list.into_iter().filter(|m| m.protected == Some(true)).map(|m| m.agent_id).collect()
+            }
             _ => std::collections::BTreeSet::new(),
         };
         Some(
@@ -2690,10 +2870,12 @@ impl LiveReader {
                     let h = d.get("health");
                     Some(spud_console::live::MachineLoad {
                         rss_bytes: h.and_then(|h| h.get("rss_bytes")).and_then(Json::as_u64),
-                        cpu_cores: h.and_then(|health| match health.get("cpu_millicores") {
-                            Some(value) => value.as_u64().map(|milli| milli as f64 / 1000.0),
-                            None => health.get("cpu_cores").and_then(Json::as_f64),
-                        }).filter(|c| c.is_finite() && (0.0..=spud_agent::self_load::MAX_CORES).contains(c)),
+                        cpu_cores: h
+                            .and_then(|health| match health.get("cpu_millicores") {
+                                Some(value) => value.as_u64().map(|milli| milli as f64 / 1000.0),
+                                None => health.get("cpu_cores").and_then(Json::as_f64),
+                            })
+                            .filter(|c| c.is_finite() && (0.0..=spud_agent::self_load::MAX_CORES).contains(c)),
                         protected: d.get("agent_id").and_then(Json::as_str).is_some_and(|id| protected.contains(id)),
                         machine,
                     })
@@ -2717,7 +2899,8 @@ impl LiveReader {
             return Ok((None, None));
         }
         let path = DbPath::new(self.in_state(QUEUE)).map_err(|_| Fail::Unavailable("store_path"))?;
-        let options = OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
+        let options =
+            OpenOptions { busy_timeout: self.budget.wait, cache_size_kib: Some(512), ..OpenOptions::read_only() };
         let mut db = open_ro(&path, &options)?;
         let archive = self.in_state(ARCHIVE);
         let cold = archive.try_exists().map_err(|_| Fail::Unavailable("store_read_failed"))?;
@@ -2739,7 +2922,9 @@ impl LiveReader {
                 );
                 let mut periods = vec![0u64; DASH_ALERT_PERIODS];
                 let mut st = db.prepare(&sql)?;
-                let rows = st.query_map(params![start, now, DASH_PERIOD_SECONDS], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+                let rows = st.query_map(params![start, now, DASH_PERIOD_SECONDS], |r| {
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
+                })?;
                 for row in rows {
                     let (period, n) = row?;
                     if let Some(slot) = usize::try_from(period).ok().and_then(|p| periods.get_mut(p)) {
@@ -2754,10 +2939,15 @@ impl LiveReader {
                 let today = crate::review_store::day_of(now);
                 let first = today - (DASH_DAYS as i64 - 1);
                 let mut week: Vec<spud_console::views::charts::VerdictDay> = (first..=today)
-                    .map(|day| spud_console::views::charts::VerdictDay { label: WEEKDAYS.get(day.rem_euclid(7) as usize).copied().unwrap_or_default().to_owned(), ..Default::default() })
+                    .map(|day| spud_console::views::charts::VerdictDay {
+                        label: WEEKDAYS.get(day.rem_euclid(7) as usize).copied().unwrap_or_default().to_owned(),
+                        ..Default::default()
+                    })
                     .collect();
                 let mut st = db.prepare("SELECT day,name,value FROM manager_review_days WHERE day>=?1 AND day<=?2 AND (name LIKE 'verdict.%' OR name LIKE 'outcome.%')")?;
-                let rows = st.query_map(params![first, today], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))?;
+                let rows = st.query_map(params![first, today], |r| {
+                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))
+                })?;
                 for row in rows {
                     let (day, name, value) = row?;
                     let Some(d) = usize::try_from(day - first).ok().and_then(|i| week.get_mut(i)) else { continue };
@@ -2768,7 +2958,12 @@ impl LiveReader {
                         "verdict.suspicious" => &mut d.suspicious,
                         "verdict.insufficient_evidence" => &mut d.no_answer,
                         // Every outcome that is no verdict: asked, and no usable answer.
-                        o if o.strip_prefix("outcome.").is_some_and(|o| o != "verdict" && crate::review_store::OUTCOMES.contains(&o)) => &mut d.no_answer,
+                        o if o
+                            .strip_prefix("outcome.")
+                            .is_some_and(|o| o != "verdict" && crate::review_store::OUTCOMES.contains(&o)) =>
+                        {
+                            &mut d.no_answer
+                        }
                         _ => continue,
                     };
                     *slot = slot.saturating_add(value);
@@ -2854,8 +3049,14 @@ fn both_enabled(console: bool, site: bool) -> bool {
 }
 
 /// Construct direct adapters only from the manager's trusted startup policy.
-pub fn ui_bridges(reader: &LiveReader, settings: &spud_console::server::Config) -> Result<spud_console::bridges::UiBridges> {
-    use bridges::{OAuthBridge, UiAgentLink, UiBackups, UiBlackboxAudit, UiCaseExport, UiHostResources, UiLine3AutoDecide, UiNotify, UiOAuth, UiProviderStudio};
+pub fn ui_bridges(
+    reader: &LiveReader,
+    settings: &spud_console::server::Config,
+) -> Result<spud_console::bridges::UiBridges> {
+    use bridges::{
+        OAuthBridge, UiAgentLink, UiBackups, UiBlackboxAudit, UiCaseExport, UiHostResources, UiLine3AutoDecide,
+        UiNotify, UiOAuth, UiProviderStudio,
+    };
     if !reader.site_matches_manager() {
         if reader.site_sha256.is_some() {
             tracing::warn!("direct console actions disabled because the active manager site could not be verified");
@@ -2909,7 +3110,8 @@ pub fn ui_bridges(reader: &LiveReader, settings: &spud_console::server::Config) 
     }
     let exports = section.allow_console_exports_and_verify;
     if both_enabled(settings.notify_config_file.is_some(), exports) {
-        wired.notify_test = Some(Arc::new(UiNotify::new(settings.notify_config_file.as_deref().ok_or_else(config)?, section.clone())));
+        wired.notify_test =
+            Some(Arc::new(UiNotify::new(settings.notify_config_file.as_deref().ok_or_else(config)?, section.clone())));
     }
     if both_enabled(settings.allow_case_export, exports) {
         wired.case_export = Some(Arc::new(UiCaseExport::new(reader.clone())));
@@ -2925,7 +3127,8 @@ pub fn ui_bridges(reader: &LiveReader, settings: &spud_console::server::Config) 
     }
     if both_enabled(settings.backup_dir.is_some(), exports) {
         let dir = settings.backup_dir.as_deref().ok_or_else(config)?;
-        wired.backup_verify = Some(Arc::new(UiBackups::new(dir, settings.backup_posture_input.as_deref(), section.clone())));
+        wired.backup_verify =
+            Some(Arc::new(UiBackups::new(dir, settings.backup_posture_input.as_deref(), section.clone())));
     }
     if both_enabled(settings.sensor_gateway_host.is_some(), exports) {
         wired.sensor_gateway = settings.sensor_gateway();
@@ -2949,7 +3152,11 @@ async fn serve_pages(
     listener: tokio::net::TcpListener,
     clock: spud_console::api::Clock,
     pages: spud_console::api::Config,
-    (sign_in, admin, bridges): (Option<spud_console::phone::SignInSettings>, Option<spud_console::admin::AdminDesk>, spud_console::bridges::UiBridges),
+    (sign_in, admin, bridges): (
+        Option<spud_console::phone::SignInSettings>,
+        Option<spud_console::admin::AdminDesk>,
+        spud_console::bridges::UiBridges,
+    ),
     shutdown: impl std::future::Future<Output = ()> + Send + 'static,
 ) -> Result<()> {
     let bind = listener.local_addr().map_err(|_| Error::new("console_bind_failed"))?;
@@ -2980,7 +3187,10 @@ async fn serve_pages(
 /// the server said.
 fn test_model(test: &spud_console::admin::ModelTest, external: bool) -> spud_console::admin::ModelTestResult {
     if test.allow_external && !external {
-        return spud_console::admin::ModelTestResult { error_code: Some("external_models_off".to_owned()), ..Default::default() };
+        return spud_console::admin::ModelTestResult {
+            error_code: Some("external_models_off".to_owned()),
+            ..Default::default()
+        };
     }
     use spud_ai::inference::http::{ModelProbe, custom::PROBE_SECONDS, probe_model};
     const { assert!(PROBE_SECONDS < spud_console::server::REQUEST_SECONDS) };
@@ -3019,7 +3229,10 @@ fn console_views(reader: LiveReader) -> spud_console::sources::Views {
 /// (its own parent must exist), and refuse one that is open to other accounts, is a link, or lies
 /// inside the manager's state directory (the console creates nothing there). Nothing without
 /// sign-in settings.
-pub fn prepare_console_folders(state: Option<&Path>, sign_in: Option<&spud_console::phone::SignInSettings>) -> Result<()> {
+pub fn prepare_console_folders(
+    state: Option<&Path>,
+    sign_in: Option<&spud_console::phone::SignInSettings>,
+) -> Result<()> {
     use std::os::unix::fs::DirBuilderExt;
     let Some(si) = sign_in else { return Ok(()) };
     for store in std::iter::once(&si.operator_store).chain(si.answer_inbox.as_ref()).chain(si.change_inbox.as_ref()) {
@@ -3029,7 +3242,10 @@ pub fn prepare_console_folders(state: Option<&Path>, sign_in: Option<&spud_conso
         let folder = store.parent().filter(|p| !p.as_os_str().is_empty()).ok_or(Error::new("console_config"))?;
         match std::fs::symlink_metadata(folder) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::DirBuilder::new().mode(0o700).create(folder).map_err(|_| Error::new("console_folder_create"))?;
+                std::fs::DirBuilder::new()
+                    .mode(0o700)
+                    .create(folder)
+                    .map_err(|_| Error::new("console_folder_create"))?;
             }
             Err(_) => return Err(Error::new("console_folder_unreadable")),
             Ok(_) => {}
@@ -3064,10 +3280,15 @@ fn ticket_label(label: Option<&str>) -> Result<Option<String>> {
 
 /// Mint from a config already read, for a name already checked: a name that is refused leaves
 /// nothing behind.
-fn mint_from(cfg: &spud_console::server::Config, clock: spud_console::api::Clock, label: Option<&str>) -> Result<zeroize::Zeroizing<String>> {
+fn mint_from(
+    cfg: &spud_console::server::Config,
+    clock: spud_console::api::Clock,
+    label: Option<&str>,
+) -> Result<zeroize::Zeroizing<String>> {
     let si = cfg.sign_in().ok_or(Error::new("console_sign_in_not_set_up"))?;
     prepare_console_folders(None, Some(&si))?;
-    spud_console::phone::mint_ticket_for(&si.operator_store, clock, TICKET_SECONDS, label).map_err(|e| Error::new(e.code()))
+    spud_console::phone::mint_ticket_for(&si.operator_store, clock, TICKET_SECONDS, label)
+        .map_err(|e| Error::new(e.code()))
 }
 
 /// [`mint_ticket_for`], as `--qr` prints it: the sign-in page's address as a code to scan, the
@@ -3093,12 +3314,20 @@ pub fn sign_out_everywhere(config: &Path, clock: spud_console::api::Clock) -> Re
     let cfg = spud_console::server::Config::load(config).map_err(|e| Error::new(e.code()))?;
     let si = cfg.sign_in().ok_or(Error::new("console_sign_in_not_set_up"))?;
     // The admin unlocks it ends are handed to the manager too, where a change inbox is set.
-    spud_console::phone::sign_out_everywhere_relayed(&si.operator_store, si.change_inbox.as_deref(), clock).map_err(|e| Error::new(e.code()))
+    spud_console::phone::sign_out_everywhere_relayed(&si.operator_store, si.change_inbox.as_deref(), clock)
+        .map_err(|e| Error::new(e.code()))
 }
 
 /// `spudd console-admin-init`: put a new admin key or a new authenticator secret in the file the
 /// config names for it, and what to say on the terminal, once. Opens no other file.
-pub fn admin_init(config: &Path, totp: bool, qr: bool, generate: bool, force: bool, colour: bool) -> Result<impl std::ops::Deref<Target = String> + use<>> {
+pub fn admin_init(
+    config: &Path,
+    totp: bool,
+    qr: bool,
+    generate: bool,
+    force: bool,
+    colour: bool,
+) -> Result<impl std::ops::Deref<Target = String> + use<>> {
     use spud_console::admin::{KeySource, init_key, init_key_typed, init_totp};
     let cfg = spud_console::server::Config::load(config).map_err(|e| Error::new(e.code()))?;
     let said = if totp {
@@ -3109,6 +3338,56 @@ pub fn admin_init(config: &Path, totp: bool, qr: bool, generate: bool, force: bo
         init_key_typed(cfg.admin_key_file.as_deref(), force)
     };
     said.map_err(|e| Error::new(e.code()))
+}
+
+/// `spudd console-admin-init --passkey-challenge`: mint a fresh 32-byte WebAuthn registration
+/// challenge and print the next CLI pinning command for this console's `rp_id` and `origin`.
+pub fn admin_init_passkey_challenge(config: &Path) -> Result<String> {
+    let cfg = spud_console::server::Config::load(config).map_err(|e| Error::new(e.code()))?;
+    if cfg.admin_passkeys_file.is_none() {
+        return Err(Error::new("admin_passkeys_file_not_set"));
+    }
+    let (rp_id, origin) = spud_console::webauthn::default_rp_and_origin(cfg.bind, cfg.public_host.as_deref());
+    let challenge = spud_console::webauthn::mint_registration_challenge().map_err(Error::new)?;
+    Ok(format!(
+        "WebAuthn registration challenge (rp_id={rp_id}, origin={origin}):\n\
+         {challenge}\n\n\
+         1. Open /settings/passkey in the Console, expand 'Enroll a new YubiKey or passkey', paste the challenge, and tap your key.\n\
+         2. Save the JSON output to a private 0600 file (e.g. /tmp/passkey-reg.json).\n\
+         3. Pin it on this host:\n\
+            spudd console-admin-init --config {} --passkey-register-file /tmp/passkey-reg.json \\\n\
+              --passkey-challenge-value {challenge} --passkey-id yubikey-1 --passkey-label \"YubiKey 5C\" --passkey-kind hardware_key\n",
+        config.display()
+    ))
+}
+
+/// `spudd console-admin-init --passkey-register-file ...`: verify a browser WebAuthn registration
+/// JSON file against the CLI-minted challenge and pin the credential into `admin_passkeys_file`.
+pub fn admin_init_passkey_register(
+    config: &Path,
+    register_file: &Path,
+    challenge: &str,
+    id: &str,
+    label: &str,
+    kind: &str,
+) -> Result<String> {
+    let cfg = spud_console::server::Config::load(config).map_err(|e| Error::new(e.code()))?;
+    let parsed_kind =
+        spud_console::webauthn::CredentialKind::parse(kind).ok_or_else(|| Error::new("webauthn_kind_invalid"))?;
+    let raw = spud_store::fs::read_private_file_bounded(register_file, 16 * 1024, spud_store::fs::ModeRule::OwnerOnly)
+        .map_err(|e| Error::new(e.code()))?;
+    let (rp_id, origin) = spud_console::webauthn::default_rp_and_origin(cfg.bind, cfg.public_host.as_deref());
+    spud_console::admin::add_passkey_from_registration(
+        cfg.admin_passkeys_file.as_deref(),
+        &raw,
+        &rp_id,
+        &origin,
+        challenge,
+        id,
+        label,
+        parsed_kind,
+    )
+    .map_err(|e| Error::new(e.code()))
 }
 
 /// How long the requests under way may take once the console is told to stop. Without a bound a
@@ -3164,8 +3443,7 @@ pub fn run_with_site(state: &Path, config: &Path, site: &crate::site::SiteConfig
     let served = runtime.block_on(async {
         // Before the listener: whoever can connect can already be told to stop.
         let stop = stop_signal()?;
-        let listener =
-            tokio::net::TcpListener::bind(cfg.bind).await.map_err(|_| Error::new("console_bind_failed"))?;
+        let listener = tokio::net::TcpListener::bind(cfg.bind).await.map_err(|_| Error::new("console_bind_failed"))?;
         let (told, stopping) = tokio::sync::oneshot::channel::<()>();
         let serving = serve_configured(reader, token, listener, spud_console::api::system_clock(), &cfg, async move {
             stop.await;

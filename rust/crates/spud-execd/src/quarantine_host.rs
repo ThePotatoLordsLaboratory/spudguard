@@ -929,6 +929,16 @@ pub fn build_openwrt_spec(target: &QuarantineTarget, action: DriverAction) -> Re
     Ok(spec("POST", "/ubus".to_owned(), Some(body)))
 }
 
+/// OpenWrt 22.03+ (`fw4` / `nftables`) gateway quarantine or release script with kernel-side
+/// `timeout <lease_secs>s` auto-expiry and mandatory manager escape-hatch rules before any drop.
+pub fn build_openwrt_nft_script(target: &QuarantineTarget, action: DriverAction) -> Result<String, &'static str> {
+    match action {
+        DriverAction::Quarantine => build_nft_quarantine_script(target, NftPlacement::GatewayForward),
+        DriverAction::Release => build_nft_release_script(target),
+        DriverAction::Status => Err("openwrt_nft_status_uses_set_list"),
+    }
+}
+
 /// Generic signed webhook for any other firewall, switch, hypervisor or cloud: `POST /` under
 /// the configured URL with the [`WEBHOOK_SCHEMA`] envelope. Sign the body with
 /// [`sign_webhook_body`].

@@ -1,0 +1,35 @@
+# Opt-in unattended signed SpudGuard auto-update.
+#
+# OFF BY DEFAULT in two independent places:
+#   1. This timer is never enabled automatically.
+#   2. `spudctl update apply --auto --apply` refuses with `update_auto_disabled` unless
+#      `auto_update = true` is explicitly set in `/etc/spudguard/update.toml`, refuses
+#      outside `maintenance_window_utc`, refuses major-version bumps unless `allow_major = true`,
+#      verifies the pinned Ed25519 SSHSIG signature and per-binary SHA-256 hashes in-process,
+#      runs `spudd rehearse-upgrade` first, and rolls back automatically if a restarted
+#      service fails health verification.
+[Unit]
+Description=SpudGuard: opt-in signed auto-update (disabled unless auto_update = true)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/spudguard/update.toml
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/spudguard/spudctl update apply --config /etc/spudguard/update.toml --auto --apply
+UMask=0077
+TimeoutStartSec=10min
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+Nice=10
+IOSchedulingClass=idle

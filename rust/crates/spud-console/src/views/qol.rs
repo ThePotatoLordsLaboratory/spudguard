@@ -493,6 +493,18 @@ pub fn add_sensor(p: &AddSensor<'_>) -> Markup {
                             li { h3 { "On the new machine, as root: check the pin and the gateway, then start the sensor" } (commands(&sheet.step2)) p.small { "The first command starts nothing unless the sensor's settings name exactly this gateway and this pin." } }
                             li { h3 { "On the manager: see that it reports" } (commands(&sheet.step3)) }
                         }
+                        @if sheet.complete {
+                            @let qr_payload = format!("spudguard-enroll:v1;host={};sensor={};arch={}", sheet.gateway, sheet.hostname, sheet.arch.code());
+                            @if let Some(qr_svg) = crate::qr::svg_markup(&qr_payload, "Sensor gateway enrollment summary QR code") {
+                                details.fold id="sensor-qr" {
+                                    summary { "Sensor gateway QR" }
+                                    div.fold-body {
+                                        p.fine { "Non-secret gateway and sensor target summary (no key or password is encoded)." }
+                                        (qr_svg)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

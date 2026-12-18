@@ -5,6 +5,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
+pub mod agent_harness;
+pub mod arp_watch;
 pub mod audit;
 pub mod audit_coalesce;
 pub mod audit_exec;
@@ -13,7 +15,6 @@ pub mod blackbox;
 pub mod canary;
 pub mod clock;
 pub mod collectors;
-pub mod net_conn;
 pub mod enroll;
 pub mod enroll_request;
 pub mod error;
@@ -28,8 +29,8 @@ pub mod health;
 pub mod inventory;
 pub mod inventory_source;
 pub mod journal;
-pub mod journal_files;
 pub mod journal_decompress;
+pub mod journal_files;
 pub mod journal_format;
 pub mod journal_helper;
 pub mod journal_native;
@@ -37,11 +38,12 @@ pub mod journal_silence;
 pub mod keep_local;
 pub mod liveness;
 pub mod md5sum;
+pub mod net_conn;
 pub mod package_log;
 pub mod package_owner;
 pub mod policy;
-pub mod recovery;
 pub mod product_login;
+pub mod recovery;
 pub mod rootwatch;
 pub mod rootwatch_format;
 pub mod runtime;

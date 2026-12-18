@@ -45,9 +45,12 @@ pub struct Config {
     pub flow: Option<Input>,
     /// Agent records from the gateway's export, kept as retained evidence only.
     pub agents: Option<crate::agent_feed::AgentInput>,
-    /// The network sensor's records, kept as context for one machine's cases only; see
-    /// [`crate::net_context`]. An older build refuses a site file that has it.
+    /// The network sensor's records, kept as context for one machine's cases (or alerts when
+    /// `enable_alerts = true`); see [`crate::net_context`]. An older build refuses a site file that has it.
     pub netsensor: Option<crate::net_context::NetInput>,
+    /// Additional multi-host network sensor feeds (`[[feeds.netsensors]]`, up to 16 hosts).
+    #[serde(default)]
+    pub netsensors: Vec<crate::net_context::NetInput>,
     /// The DNS server's summary snapshot, read as context for cases only; see
     /// [`crate::dns_context`]. An older build refuses a site file that has it.
     pub dns: Option<crate::dns_context::DnsInput>,
@@ -169,7 +172,8 @@ fn read_receiver_file(path: &Path) -> std::result::Result<Vec<u8>, &'static str>
 /// datagram input, or none since the receiver started). A time given as `null` is not said.
 pub(crate) fn receiver_heard(path: &Path, now: Timestamp, limit: u64) -> std::result::Result<f64, &'static str> {
     let bytes = read_receiver_file(path)?;
-    let record = spud_proto::strict::parse(&bytes, &spud_proto::strict::Limits::IMPORT).map_err(|_| "receiver_health_invalid")?;
+    let record = spud_proto::strict::parse(&bytes, &spud_proto::strict::Limits::IMPORT)
+        .map_err(|_| "receiver_health_invalid")?;
     if !record.get("schema").and_then(Value::as_str).is_some_and(|s| RECEIVER_HEALTH_SCHEMAS.contains(&s)) {
         return Err("receiver_health_invalid");
     }
@@ -247,8 +251,16 @@ impl Config {
             .unifi
             .iter()
             .map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref()))
-            .chain(self.truenas.iter().map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())))
-            .chain(self.flow.iter().map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())))
+            .chain(
+                self.truenas
+                    .iter()
+                    .map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())),
+            )
+            .chain(
+                self.flow
+                    .iter()
+                    .map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())),
+            )
         {
             starts_at_end(start)?;
             if !path.is_absolute() || path.as_os_str().len() > 4096 {
@@ -270,6 +282,21 @@ impl Config {
         }
         if let Some(netsensor) = &self.netsensor {
             netsensor.validate(self.agents.as_ref())?;
+        }
+        if self.netsensors.len() > crate::net_context::MAX_EXTRA_NETSENSORS {
+            return Err(Error::new("feed_netsensor_too_many"));
+        }
+        let mut seen_agents = std::collections::BTreeSet::new();
+        let mut seen_paths = std::collections::BTreeSet::new();
+        if let Some(primary) = &self.netsensor {
+            seen_agents.insert(primary.agent_id.clone());
+            seen_paths.insert(primary.path.clone());
+        }
+        for extra in &self.netsensors {
+            extra.validate(self.agents.as_ref())?;
+            if !seen_agents.insert(extra.agent_id.clone()) || !seen_paths.insert(extra.path.clone()) {
+                return Err(Error::new("feed_netsensor_duplicate"));
+            }
         }
         if let Some(dns) = &self.dns {
             dns.validate()?;
@@ -303,7 +330,8 @@ pub(crate) fn initialize(conn: &Connection) -> CoreResult<()> {
     for (column, kind) in [("named", "INTEGER"), ("record_digest", "BLOB")] {
         let exists: bool = conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM pragma_table_info('manager_feed_urgent') WHERE name=?1)",
-            [column], |r| r.get(0),
+            [column],
+            |r| r.get(0),
         )?;
         if !exists {
             conn.execute_batch(&format!("ALTER TABLE manager_feed_urgent ADD COLUMN {column} {kind}"))?;
@@ -377,7 +405,10 @@ pub(crate) fn admission(conn: &Connection, event: &Map, now: Timestamp, network_
         if recent >= MAX_URGENT_PER_WINDOW as i64 {
             return Err(reject("feed_urgent_window_limit").into());
         }
-        conn.execute("INSERT OR IGNORE INTO manager_feed_urgent(id,format,admitted) VALUES(?1,?2,?3)", params![id, format, now.as_f64()])?;
+        conn.execute(
+            "INSERT OR IGNORE INTO manager_feed_urgent(id,format,admitted) VALUES(?1,?2,?3)",
+            params![id, format, now.as_f64()],
+        )?;
     } else {
         // The lower ones of the window: high and critical ones are not counted here.
         let recent: i64 = conn.query_row(
@@ -396,7 +427,10 @@ pub(crate) fn admission(conn: &Connection, event: &Map, now: Timestamp, network_
         "DELETE FROM manager_feed_admissions WHERE admitted<?1",
         [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64],
     )?;
-    conn.execute("DELETE FROM manager_feed_urgent WHERE admitted<?1", [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64])?;
+    conn.execute(
+        "DELETE FROM manager_feed_urgent WHERE admitted<?1",
+        [now.as_f64() - native::ADMISSION_HISTORY_SECONDS as f64],
+    )?;
     // These formats create a notification only for the live system ([`notify`]).
     Ok(())
 }
@@ -501,19 +535,47 @@ pub(crate) struct Feeds(
     Option<crate::record_feeds::RecordFeeds>,
     /// The receiver's companion context files, shown only; never fails the loop.
     Option<crate::event_context::EventContext>,
+    /// Additional multi-host `[[feeds.netsensors]]` readers.
+    Vec<crate::net_context::NetFeed>,
+    /// Flow correlation events dropped when a single poll exceeded the dedicated capture cap.
+    u64,
 );
 impl Feeds {
     pub fn open(config: &Config, flow: &spud_flow::site::FlowSite, state: &Path, now: Timestamp) -> Result<Self> {
         let mut feeds = BTreeMap::new();
         let inputs = [
             config.unifi.as_ref().map(|i| {
-                ("unifi", "unifi-cef-v1", &i.path, Vec::new(), i.stale_after_seconds, i.new_path_start.as_deref(), &i.receiver_health)
+                (
+                    "unifi",
+                    "unifi-cef-v1",
+                    &i.path,
+                    Vec::new(),
+                    i.stale_after_seconds,
+                    i.new_path_start.as_deref(),
+                    &i.receiver_health,
+                )
             }),
             config.truenas.as_ref().map(|i| {
-                ("truenas", "truenas-audit-v1", &i.path, i.endpoints.clone(), i.stale_after_seconds, i.new_path_start.as_deref(), &i.receiver_health)
+                (
+                    "truenas",
+                    "truenas-audit-v1",
+                    &i.path,
+                    i.endpoints.clone(),
+                    i.stale_after_seconds,
+                    i.new_path_start.as_deref(),
+                    &i.receiver_health,
+                )
             }),
             config.flow.as_ref().map(|i| {
-                ("flow", crate::flow_alerts::FORMAT, &i.path, Vec::new(), i.stale_after_seconds, i.new_path_start.as_deref(), &i.receiver_health)
+                (
+                    "flow",
+                    crate::flow_alerts::FORMAT,
+                    &i.path,
+                    Vec::new(),
+                    i.stale_after_seconds,
+                    i.new_path_start.as_deref(),
+                    &i.receiver_health,
+                )
             }),
         ];
         for (name, format, path, endpoints, stale_after_seconds, start, receiver) in inputs.into_iter().flatten() {
@@ -547,6 +609,13 @@ impl Feeds {
             (Some(_), None) => return Err(Error::new("feed_netsensor_agent_id")),
             _ => None,
         };
+        let mut extra_nets = Vec::with_capacity(config.netsensors.len());
+        if !config.netsensors.is_empty() {
+            let Some(agents) = &config.agents else { return Err(Error::new("feed_netsensor_agent_id")) };
+            for input in &config.netsensors {
+                extra_nets.push(crate::net_context::NetFeed::open_multi(input, agents, state)?);
+            }
+        }
         let dns = config.dns.as_ref().map(|input| {
             let source = crate::dns_context::DnsSource::new(input);
             source.refresh();
@@ -554,14 +623,28 @@ impl Feeds {
         });
         let records = crate::record_feeds::RecordFeeds::open(config, state, now)?;
         let context = crate::event_context::EventContext::open(config, state, now)?;
-        Ok(Self(feeds, agents, net, dns, records, context))
+        Ok(Self(feeds, agents, net, dns, records, context, extra_nets, 0))
     }
+    #[cfg(test)]
     pub fn poll(&mut self, manager: &mut Manager, now: Timestamp, headroom: u32) {
-        let mut admitted_network = self.1.as_ref().filter(|agents| agents.auto_pulls_enabled()).map(|_| Vec::new());
+        let _ = self.poll_with_flow_capture(manager, now, headroom, false);
+    }
+
+    /// Poll all configured feeds, optionally capturing newly admitted flow/network events for
+    /// cross-source intrusion chain correlation when `[detection] enable_cross_source_chains = true`.
+    pub(crate) fn poll_with_flow_capture(
+        &mut self,
+        manager: &mut Manager,
+        now: Timestamp,
+        headroom: u32,
+        capture_flow: bool,
+    ) -> Vec<Map> {
+        let mut auto_pull = self.1.as_ref().is_some_and(|agents| agents.auto_pulls_enabled()).then(Vec::new);
+        let mut flow_cap = capture_flow.then(FlowCapture::default);
         for feed in self.0.values_mut() {
             feed.pause = None;
             feed.error = None;
-            if let Err(e) = feed.poll(manager, now, headroom, &mut admitted_network) {
+            if let Err(e) = feed.poll(manager, now, headroom, &mut auto_pull, &mut flow_cap) {
                 feed.error = Some(e.code());
                 feed.state = "error";
             }
@@ -569,13 +652,46 @@ impl Feeds {
         // Agent records never reach the queue: this input has no manager handle at all.
         if let Some(agents) = &mut self.1 {
             agents.poll(now);
-            for ev in admitted_network.as_deref().unwrap_or_default() {
-                agents.maybe_auto_pull(ev, now);
+            if agents.auto_pulls_enabled() {
+                for ev in auto_pull.as_deref().unwrap_or_default() {
+                    agents.maybe_auto_pull(ev, now);
+                }
             }
         }
-        // Network records are context only: this input has no manager handle either.
+        // Network sensor records: context by default, and opt-in alerts when `enable_alerts = true`.
         if let Some(net) = &mut self.2 {
             net.poll(now);
+            let (mut admitted, mut refused, mut last_err) = (0u64, 0u64, None);
+            for alert in net.take_alerts() {
+                match crate::pipeline::admit_from(manager, "spud-netsensor", Some("netsensor"), alert, now) {
+                    Ok(ack) if ack.accepted > 0 => admitted += 1,
+                    Ok(_) => {}
+                    Err(e) => {
+                        refused += 1;
+                        last_err = Some(e.code());
+                    }
+                }
+            }
+            if admitted > 0 || refused > 0 {
+                net.record_alert_admission(admitted, refused, last_err);
+            }
+        }
+        for net in &mut self.6 {
+            net.poll(now);
+            let (mut admitted, mut refused, mut last_err) = (0u64, 0u64, None);
+            for alert in net.take_alerts() {
+                match crate::pipeline::admit_from(manager, "spud-netsensor", Some("netsensor"), alert, now) {
+                    Ok(ack) if ack.accepted > 0 => admitted += 1,
+                    Ok(_) => {}
+                    Err(e) => {
+                        refused += 1;
+                        last_err = Some(e.code());
+                    }
+                }
+            }
+            if admitted > 0 || refused > 0 {
+                net.record_alert_admission(admitted, refused, last_err);
+            }
         }
         // The record files: findings recorded by the playbook step in shadow, nothing queued.
         if let Some(records) = &mut self.4 {
@@ -585,6 +701,12 @@ impl Feeds {
         if let Some(context) = &mut self.5 {
             context.poll(now);
         }
+        if let Some(cap) = flow_cap {
+            self.7 = self.7.saturating_add(cap.truncated);
+            cap.events
+        } else {
+            Vec::new()
+        }
     }
     pub fn health(&self, now: Timestamp) -> Result<serde_json::Value> {
         let mut out = serde_json::Map::new();
@@ -593,16 +715,12 @@ impl Feeds {
             let position = feed.store.position()?;
             let meta = std::fs::metadata(&feed.path).ok();
             let behind = position.as_ref().and_then(|p| {
-                meta.as_ref()
-                    .filter(|m| m.dev() == p.dev && m.ino() == p.ino)
-                    .map(|m| m.len().saturating_sub(p.offset))
+                meta.as_ref().filter(|m| m.dev() == p.dev && m.ino() == p.ino).map(|m| m.len().saturating_sub(p.offset))
             });
             let file_age_seconds = meta.as_ref().and(file_age(&feed.path, now));
             let state = if feed.state == "following"
                 && behind == Some(0)
-                && feed
-                    .stale_after_seconds
-                    .is_some_and(|limit| file_age_seconds.is_some_and(|age| age > limit as f64))
+                && feed.stale_after_seconds.is_some_and(|limit| file_age_seconds.is_some_and(|age| age > limit as f64))
             {
                 "stale"
             } else {
@@ -659,6 +777,9 @@ impl Feeds {
                         fields.insert(name.into(), (*n).into());
                     }
                 }
+                if *name == "flow" && self.7 > 0 {
+                    fields.insert("flow_capture_truncated".into(), self.7.into());
+                }
             }
             out.insert((*name).into(), entry);
         }
@@ -667,6 +788,9 @@ impl Feeds {
         }
         if let Some(net) = &self.2 {
             out.insert("netsensor".into(), net.health(now)?);
+        }
+        for net in &self.6 {
+            out.insert(format!("netsensor:{}", net.agent_id()), net.health(now)?);
         }
         if let Some(dns) = &self.3 {
             out.insert("dns".into(), dns.health(now.as_f64()));
@@ -686,6 +810,9 @@ impl Feeds {
             agents.age(now);
         }
         if let Some(net) = &mut self.2 {
+            net.age(now);
+        }
+        for net in &mut self.6 {
             net.age(now);
         }
     }
@@ -736,7 +863,8 @@ impl Feeds {
         self.0
             .iter()
             .map(|(name, feed)| {
-                let ahead = feed.store.counters().ok().and_then(|c| c.get("urgent_ahead_admitted").copied()).unwrap_or(0);
+                let ahead =
+                    feed.store.counters().ok().and_then(|c| c.get("urgent_ahead_admitted").copied()).unwrap_or(0);
                 let entry = serde_json::json!({
                     "waiting": feed.wait_since.is_some(),
                     "since": feed.wait_since,
@@ -753,10 +881,42 @@ impl Feeds {
         self.1.as_ref().map(|agents| agents.devices_health(now)).unwrap_or(serde_json::Value::Null)
     }
 }
+const MAX_FLOW_CAPTURE_EVENTS: usize = 256;
+
+#[derive(Default)]
+struct FlowCapture {
+    events: Vec<Map>,
+    truncated: u64,
+}
+
 fn record_auto_pull_candidate(admitted: &mut Option<Vec<Map>>, accepted: usize, event: Map) {
-    if accepted > 0 && let Some(events) = admitted && events.len() < 64 {
+    if accepted > 0
+        && let Some(events) = admitted
+        && events.len() < 64
+    {
         events.push(event);
     }
+}
+
+fn record_admitted_signals(
+    auto_pull: &mut Option<Vec<Map>>,
+    flow_cap: &mut Option<FlowCapture>,
+    accepted: usize,
+    event: Map,
+) {
+    if accepted == 0 {
+        return;
+    }
+    if let Some(cap) = flow_cap
+        && event.get("source_format").and_then(Value::as_str) == Some(crate::flow_alerts::FORMAT)
+    {
+        if cap.events.len() < MAX_FLOW_CAPTURE_EVENTS {
+            cap.events.push(event.clone());
+        } else {
+            cap.truncated = cap.truncated.saturating_add(1);
+        }
+    }
+    record_auto_pull_candidate(auto_pull, accepted, event);
 }
 
 fn feed_allowance_refused(code: &str) -> bool {
@@ -789,15 +949,17 @@ impl Feed {
         if self.format == crate::flow_alerts::FORMAT {
             crate::flow_alerts::project(line, &self.networks, now.as_f64())
         } else {
-            spud_proto::strict::parse(line, &spud_proto::strict::Limits::EVENT).map_err(|e| Error::new(e.code())).and_then(|v| {
-                native::validate_for_admission(
-                    &v,
-                    self.format,
-                    &self.endpoints.iter().map(String::as_str).collect::<Vec<_>>(),
-                    now.as_f64(),
-                )
+            spud_proto::strict::parse(line, &spud_proto::strict::Limits::EVENT)
                 .map_err(|e| Error::new(e.code()))
-            })
+                .and_then(|v| {
+                    native::validate_for_admission(
+                        &v,
+                        self.format,
+                        &self.endpoints.iter().map(String::as_str).collect::<Vec<_>>(),
+                        now.as_f64(),
+                    )
+                    .map_err(|e| Error::new(e.code()))
+                })
         }
     }
     /// Read ahead of a waiting line without advancing the cursor. With only reserve
@@ -810,7 +972,8 @@ impl Feed {
         now: Timestamp,
         mut ordinary_slots: i64,
         refused_urgent: Option<bool>,
-        admitted_network: &mut Option<Vec<Map>>,
+        auto_pull: &mut Option<Vec<Map>>,
+        flow_cap: &mut Option<FlowCapture>,
     ) -> Result<()> {
         // A last time ahead of `now` is a clock since set back: it holds nothing up.
         if (0.0..LOOKAHEAD_EVERY_SECONDS).contains(&(now.as_f64() - self.looked_ahead_at)) {
@@ -845,7 +1008,7 @@ impl Feed {
                 Ok(a) => {
                     admitted = admitted.saturating_add(a.accepted as u64);
                     ordinary_slots -= a.accepted as i64;
-                    record_auto_pull_candidate(admitted_network, a.accepted, event);
+                    record_admitted_signals(auto_pull, flow_cap, a.accepted, event);
                 }
                 Err(e) if self.look_ahead_after_refusal && feed_allowance_refused(e.code()) => {
                     self.wait(now, Some(rank));
@@ -884,7 +1047,14 @@ impl Feed {
         Ok(if names.contains(&key) || names.len() < 15 { key } else { "rejected_other".into() })
     }
 
-    fn poll(&mut self, manager: &mut Manager, now: Timestamp, headroom: u32, admitted_network: &mut Option<Vec<Map>>) -> Result<()> {
+    fn poll(
+        &mut self,
+        manager: &mut Manager,
+        now: Timestamp,
+        headroom: u32,
+        auto_pull: &mut Option<Vec<Map>>,
+        flow_cap: &mut Option<FlowCapture>,
+    ) -> Result<()> {
         if self.follower.is_none() {
             match std::fs::symlink_metadata(&self.path) {
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -939,14 +1109,13 @@ impl Feed {
                 let parsed = self.parse(line, now);
                 // No room but the urgent share: ordinary lines wait, and lines behind are read
                 // for network attack / high / critical alerts.
-                let queue_urgent = parsed
-                    .as_ref()
-                    .is_ok_and(|event| spud_core::queue::is_urgent_event(event, self.network_first));
+                let queue_urgent =
+                    parsed.as_ref().is_ok_and(|event| spud_core::queue::is_urgent_event(event, self.network_first));
                 if ordinary_slots <= 0 && !queue_urgent {
                     self.wait(now, Some(parsed.as_ref().ok().and_then(event_rank)));
                     self.pause = Some("queue_capacity_no_events_accepted");
                     self.count("paused_polls", now)?;
-                    self.look_ahead(manager, now, 0, None, admitted_network)?;
+                    self.look_ahead(manager, now, 0, None, auto_pull, flow_cap)?;
                     return Ok(());
                 }
                 match parsed {
@@ -960,7 +1129,7 @@ impl Feed {
                             Ok(a) => {
                                 counts.push(("admitted".into(), a.accepted as u64));
                                 counts.push(("duplicates".into(), a.duplicates as u64));
-                                record_auto_pull_candidate(admitted_network, a.accepted, event);
+                                record_admitted_signals(auto_pull, flow_cap, a.accepted, event);
                             }
                             // No room on the disk: nothing behind this line fits either, so nothing is
                             // read ahead; and the count of it may not fit, which is no fault of the input's.
@@ -968,7 +1137,8 @@ impl Feed {
                                 self.wait(now, Some(rank));
                                 self.pause = Some(e.code());
                                 let counted = self.count("paused_polls", now);
-                                return counted.or_else(|e| if e.code() == "store_disk_full" { Ok(()) } else { Err(e) });
+                                return counted
+                                    .or_else(|e| if e.code() == "store_disk_full" { Ok(()) } else { Err(e) });
                             }
                             Err(e)
                                 if feed_allowance_refused(e.code())
@@ -979,13 +1149,15 @@ impl Feed {
                                 self.count("paused_polls", now)?;
                                 if self.look_ahead_after_refusal && feed_allowance_refused(e.code()) {
                                     let feed_urgent = is_feed_urgent(&event, self.network_first);
-                                    self.look_ahead(manager, now, ordinary_slots, Some(feed_urgent), admitted_network)?;
+                                    self.look_ahead(manager, now, ordinary_slots, Some(feed_urgent), auto_pull, flow_cap)?;
                                 } else if !queue_urgent {
-                                    self.look_ahead(manager, now, 0, None, admitted_network)?;
+                                    self.look_ahead(manager, now, 0, None, auto_pull, flow_cap)?;
                                 }
                                 return Ok(());
                             }
-                            Err(e) if matches!(e.code(), "queue_evidence_integrity" | "archived_evidence_integrity") => {
+                            Err(e)
+                                if matches!(e.code(), "queue_evidence_integrity" | "archived_evidence_integrity") =>
+                            {
                                 counts.push((self.reject_key(e.code(), &counts)?, 1));
                             }
                             Err(e) => return Err(e.into()),
@@ -1038,20 +1210,32 @@ mod auto_pull_candidate_tests {
 mod refused_head_tests {
     use super::*;
     use spud_store::rusqlite::hooks::{AuthAction, AuthContext, Authorization};
-    use std::{io::Write, os::unix::fs::PermissionsExt, sync::{Arc, Mutex}};
+    use std::{
+        io::Write,
+        os::unix::fs::PermissionsExt,
+        sync::{Arc, Mutex},
+    };
 
     fn watch_sql(db: &mut Connection) -> Arc<Mutex<Vec<String>>> {
         db.set_prepared_statement_cache_capacity(0);
         let trace = Arc::new(Mutex::new(Vec::new()));
         let copy = trace.clone();
         db.authorizer(Some(move |ctx: AuthContext<'_>| {
-            if matches!(ctx.action, AuthAction::Select | AuthAction::Read { .. } | AuthAction::Insert { .. }
-                | AuthAction::Update { .. } | AuthAction::Delete { .. } | AuthAction::Transaction { .. }
-                | AuthAction::Pragma { .. }) {
+            if matches!(
+                ctx.action,
+                AuthAction::Select
+                    | AuthAction::Read { .. }
+                    | AuthAction::Insert { .. }
+                    | AuthAction::Update { .. }
+                    | AuthAction::Delete { .. }
+                    | AuthAction::Transaction { .. }
+                    | AuthAction::Pragma { .. }
+            ) {
                 copy.lock().unwrap().push(format!("{:?}", ctx.action));
             }
             Authorization::Allow
-        })).unwrap();
+        }))
+        .unwrap();
         trace
     }
 
@@ -1061,14 +1245,19 @@ mod refused_head_tests {
         std::fs::create_dir(&state).unwrap();
         std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
         let feed_path = root.path().join("flow.jsonl");
-        let setting = if opt_in { "[feeds]
+        let setting = if opt_in {
+            "[feeds]
 look_ahead_after_refusal = true
-" } else { "" };
+"
+        } else {
+            ""
+        };
         let site = crate::site::SiteConfig::from_toml_str(&format!(
             "schema=1
 {setting}[feeds.flow]
 path={feed_path:?}"
-        )).unwrap();
+        ))
+        .unwrap();
         let now = Timestamp::from_secs_f64(1_800_000_000.0).unwrap();
         let mut manager = Manager::open_shadow_live(&state, spud_detect::Config::default()).unwrap();
         crate::day_counts::start(manager.queue.0.db_mut(), crate::day_counts::Kind::Cases, now.as_f64()).unwrap();
@@ -1097,7 +1286,9 @@ path={feed_path:?}"
                 proto_num: None,
                 srcport: None,
                 tcp_flags: None,
-            }.to_json_line().unwrap()
+            }
+            .to_json_line()
+            .unwrap()
         };
         let first: Vec<_> = (0..30).flat_map(|n| line(n, true)).collect();
         std::fs::write(&feed_path, &first).unwrap();
@@ -1117,11 +1308,19 @@ path={feed_path:?}"
         let (queue_count, follow_count, digest) = {
             let queue = queue_sql.lock().unwrap();
             let follow = follow_sql.lock().unwrap();
-            let identity = format!("{}
+            let identity = format!(
+                "{}
 -- follower --
-{}", queue.join("
-"), follow.join("
-"));
+{}",
+                queue.join(
+                    "
+"
+                ),
+                follow.join(
+                    "
+"
+                )
+            );
             (queue.len(), follow.len(), spud_proto::digest::sha256_hex(identity.as_bytes()).to_string())
         };
         let health = feeds.health(now).unwrap();
@@ -1131,9 +1330,8 @@ path={feed_path:?}"
         assert_eq!(health["flow"]["admitted"], 30);
         assert_eq!(waiting[0].1["urgent_ahead_admitted"], usize::from(opt_in));
         assert_eq!(manager.hot_usage().unwrap().0.values().sum::<i64>(), 30 + i64::from(opt_in));
-        let projected = crate::flow_alerts::project(
-            &lower, &crate::flow_alerts::Networks::of(site.flow()), now.as_f64(),
-        ).unwrap();
+        let projected =
+            crate::flow_alerts::project(&lower, &crate::flow_alerts::Networks::of(site.flow()), now.as_f64()).unwrap();
         let id = projected["event_id"].as_str().unwrap();
         assert_eq!(manager.case(id).is_ok(), opt_in);
         (digest, queue_count, follow_count, waiting[0].1.clone())
@@ -1146,10 +1344,13 @@ path={feed_path:?}"
         // Taken with the same fixture in the 61be1c82 export.
         assert_eq!(default.0, "5bccdbf47f6701b4f9a2c3d26e25416247ada7d7226cd69a3259aaec47353864");
         assert_eq!((default.1, default.2), (51, 24));
-        assert_eq!(default.3, serde_json::json!({
-            "highest_level": "high", "seconds": 0, "since": 1_800_000_000.0,
-            "urgent_ahead_admitted": 0, "waiting": true,
-        }));
+        assert_eq!(
+            default.3,
+            serde_json::json!({
+                "highest_level": "high", "seconds": 0, "since": 1_800_000_000.0,
+                "urgent_ahead_admitted": 0, "waiting": true,
+            })
+        );
         let enabled = run(true);
         eprintln!("high-head opt-in SQL {:?}; health {}", (&enabled.0, enabled.1, enabled.2), enabled.3);
         assert!(enabled.1 > default.1);
@@ -1163,7 +1364,8 @@ path={feed_path:?}"
         std::fs::create_dir(&state).unwrap();
         std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
         let feed_path = root.path().join("flow.jsonl");
-        let site = crate::site::SiteConfig::from_toml_str(&format!("schema=1\n[feeds.flow]\npath={feed_path:?}")).unwrap();
+        let site =
+            crate::site::SiteConfig::from_toml_str(&format!("schema=1\n[feeds.flow]\npath={feed_path:?}")).unwrap();
         std::fs::write(&feed_path, flow_lines(levels, now)).unwrap();
         let mut manager = Manager::open_shadow_live(&state, spud_detect::Config::default()).unwrap();
         crate::day_counts::start(manager.queue.0.db_mut(), crate::day_counts::Kind::Cases, now.as_f64()).unwrap();
@@ -1261,7 +1463,10 @@ path={feed_path:?}"
                 feeds.poll(&mut manager, now, 0);
             }
             let health = feeds.health(now).unwrap();
-            assert_eq!((&health["flow"]["pause_reason"], &health["flow"]["admitted"]), (&serde_json::Value::Null, &10.into()));
+            assert_eq!(
+                (&health["flow"]["pause_reason"], &health["flow"]["admitted"]),
+                (&serde_json::Value::Null, &10.into())
+            );
             assert_eq!(health["flow"]["offset"], lines.len());
         }
     }
@@ -1307,10 +1512,11 @@ path={feed_path:?}"
         let now = Timestamp::from_secs_f64(1_800_000_000.0).unwrap();
         let (_root, mut manager, mut feeds) = flow(&[true], now);
         let feed = feeds.0.get_mut("flow").unwrap();
-        feed.poll(&mut manager, now, 0, &mut None).unwrap();
-        for (last, again) in [(now.as_f64() + 3600.0, true), (now.as_f64() - 59.0, false), (now.as_f64() - 60.0, true)] {
+        feed.poll(&mut manager, now, 0, &mut None, &mut None).unwrap();
+        for (last, again) in [(now.as_f64() + 3600.0, true), (now.as_f64() - 59.0, false), (now.as_f64() - 60.0, true)]
+        {
             feed.looked_ahead_at = last;
-            feed.look_ahead(&mut manager, now, 0, None, &mut None).unwrap();
+            feed.look_ahead(&mut manager, now, 0, None, &mut None, &mut None).unwrap();
             assert_eq!(feed.looked_ahead_at, if again { now.as_f64() } else { last });
         }
     }

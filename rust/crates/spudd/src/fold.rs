@@ -387,7 +387,8 @@ impl Writes {
             )?;
         }
         for (opener, named, body) in &self.bodies {
-            let snapshot = admission_facts.remove(opener).ok_or(crate::Error::new("agent_admission_snapshot_missing"))?;
+            let snapshot =
+                admission_facts.remove(opener).ok_or(crate::Error::new("agent_admission_snapshot_missing"))?;
             let changed = tx.execute(
                 "UPDATE agent_decisions SET admission='pending', body=?2, pending_named=?3,
                  pending_digest=(SELECT digest FROM agent_records WHERE id=?3),
@@ -395,10 +396,10 @@ impl Writes {
                 params![opener, body, named, snapshot.facts.to_text(), snapshot.shape, snapshot.authenticated],
             )?;
             if changed != 1 {
-                let decided = tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM agent_decisions WHERE record=?1)",
-                    [opener], |r| r.get::<_, bool>(0),
-                )?;
+                let decided =
+                    tx.query_row("SELECT EXISTS(SELECT 1 FROM agent_decisions WHERE record=?1)", [opener], |r| {
+                        r.get::<_, bool>(0)
+                    })?;
                 if !decided {
                     return Err(crate::Error::new("agent_admission_snapshot_not_written"));
                 }
@@ -454,7 +455,9 @@ fn keep_members_within(conn: &Connection, max: i64, day: i64) -> Result<u64> {
 /// `members_forgotten`. Nothing without this step's table.
 pub(crate) fn forget_expired(tx: &Transaction<'_>, part: i64, lo: i64, hi: i64, day: i64) -> Result<u64> {
     let present: bool = tx
-        .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_fold_members'", [], |r| r.get::<_, i64>(0))
+        .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_fold_members'", [], |r| {
+            r.get::<_, i64>(0)
+        })
         .optional()?
         .is_some();
     if !present {
@@ -573,8 +576,15 @@ struct Shape {
 }
 
 fn shape(asset: &str, value: &Value, hint: &Hint) -> Shape {
-    let mut out =
-        Shape { kind: "single", key: None, part: Part::Other, users: BTreeSet::new(), pid: false, folder: None, path: None };
+    let mut out = Shape {
+        kind: "single",
+        key: None,
+        part: Part::Other,
+        users: BTreeSet::new(),
+        pid: false,
+        folder: None,
+        path: None,
+    };
     if text(value, &["location"]) == Some(spud_ingest::agent_alert::SYSCHECK_LOCATION) {
         out.part = Part::File;
         let Some(path) = text(value, &["syscheck", "path"]) else { return out };
@@ -641,6 +651,161 @@ fn shape(asset: &str, value: &Value, hint: &Hint) -> Shape {
     out
 }
 
+fn journalctl_is_readonly(args: &[&str]) -> bool {
+    const FORBIDDEN: &[&str] = &[
+        "--rotate",
+        "--flush",
+        "--sync",
+        "--relinquish-var",
+        "--smart-relinquish-var",
+        "--setup-keys",
+        "--update-catalog",
+        "--header",
+        "--file",
+        "--directory",
+        "--root",
+        "--image",
+        "--verify-key",
+    ];
+    for arg in args {
+        if arg.starts_with("--vacuum") || arg.starts_with("-D") {
+            return false;
+        }
+        if FORBIDDEN.iter().any(|f| arg.strip_prefix(f).is_some_and(|rest| rest.is_empty() || rest.starts_with('='))) {
+            return false;
+        }
+    }
+    true
+}
+
+fn smartctl_is_readonly(args: &[&str]) -> bool {
+    // Positive allowlist of read-only query flags; any write/test/self-test flag fails closed.
+    let mut expect_value = false;
+    for arg in args {
+        if expect_value {
+            expect_value = false;
+            continue;
+        }
+        if !arg.starts_with('-') {
+            continue;
+        }
+        let flag = arg.split_once('=').map_or(*arg, |(f, _)| f);
+        let takes_val = matches!(
+            flag,
+            "-l" | "--log"
+                | "-d"
+                | "--device"
+                | "-q"
+                | "--quietmode"
+                | "-n"
+                | "--nocheck"
+                | "-f"
+                | "--format"
+                | "-g"
+                | "--get"
+        );
+        let read_only = takes_val
+            || matches!(
+                flag,
+                "-a" | "--all"
+                    | "-x"
+                    | "--xall"
+                    | "-H"
+                    | "--health"
+                    | "-i"
+                    | "--info"
+                    | "-A"
+                    | "--attributes"
+                    | "-c"
+                    | "--capabilities"
+                    | "-j"
+                    | "--json"
+                    | "--scan"
+                    | "--scan-open"
+            );
+        if !read_only {
+            return false;
+        }
+        if takes_val && !arg.contains('=') {
+            expect_value = true;
+        }
+    }
+    true
+}
+
+fn btrfs_readonly_key(args: &[&str]) -> Option<String> {
+    let group = *args.first()?;
+    let verb = *args.get(1)?;
+    let allowed = matches!(
+        (group, verb),
+        ("subvolume", "list" | "show")
+            | ("filesystem", "usage" | "df" | "show" | "du")
+            | ("device", "stats" | "usage")
+            | ("property", "get")
+            | ("scrub", "status")
+            | ("balance", "status")
+            | ("qgroup", "show")
+    );
+    allowed.then(|| format!("diag:btrfs:{group}:{verb}"))
+}
+
+/// Normalize strictly read-only system diagnostic commands invoked via low-level sudo (`5402` or
+/// `5407`) so varying timestamps, device names, or non-sensitive paths during a maintenance burst
+/// fold into one case per tool/account/hour instead of opening dozens of separate cases.
+///
+/// Fails closed (`None`, keeping the exact full command string) for shells, interpreters,
+/// file-content readers, mutating flags, destructive subcommands, non-system executable paths,
+/// shell metacharacters, or any argument referencing sensitive paths or credential names.
+fn readonly_sudo_repeat_command(command: &str) -> Option<String> {
+    if command.is_empty()
+        || command.bytes().any(|b| b < 0x20 || b == 0x7f || matches!(b, b';' | b'|' | b'&' | b'`' | b'$' | b'>' | b'<'))
+    {
+        return None;
+    }
+    let mut tokens = command.split_whitespace();
+    let exe = tokens.next()?;
+    let base = exe
+        .strip_prefix("/usr/bin/")
+        .or_else(|| exe.strip_prefix("/bin/"))
+        .or_else(|| exe.strip_prefix("/usr/sbin/"))
+        .or_else(|| exe.strip_prefix("/sbin/"))?;
+    if base.is_empty() || base.contains('/') {
+        return None;
+    }
+    let args: Vec<&str> = tokens.collect();
+    // Never fold commands touching sensitive paths or credential/key material.
+    const SENSITIVE: &[&str] = &[
+        "shadow",
+        "sudoers",
+        "passwd",
+        ".ssh",
+        "authorized_keys",
+        ".gnupg",
+        "/root",
+        "secret",
+        "token",
+        "private",
+        "id_rsa",
+        "id_ed25519",
+        "keytab",
+        ".pem",
+        ".key",
+    ];
+    for arg in &args {
+        let lower = arg.to_ascii_lowercase();
+        if SENSITIVE.iter().any(|s| lower.contains(s)) {
+            return None;
+        }
+    }
+    match base {
+        "ls" | "stat" | "df" | "du" | "lsblk" | "free" | "uptime" | "ps" => Some(format!("diag:{base}")),
+        "journalctl" => journalctl_is_readonly(&args).then(|| "diag:journalctl".to_owned()),
+        "smartctl" => smartctl_is_readonly(&args).then(|| "diag:smartctl".to_owned()),
+        "btrfs" => btrfs_readonly_key(&args),
+        _ => None,
+    }
+}
+
 /// The repeat key of a case: kind, machine, naming rule and the naming record's distinguishing
 /// members (whichever it carries), as a digest. For a burst the watched folder stands for the path.
 pub(crate) fn repeat_key(kind: &str, asset: &str, rule: &str, value: &Value, folder: Option<&str>) -> String {
@@ -656,7 +821,15 @@ pub(crate) fn repeat_key(kind: &str, asset: &str, rule: &str, value: &Value, fol
     }
     for key in ["srcip", "srcuser", "dstuser", "command", "url"] {
         if let Some(v) = text(value, &["data", key]) {
-            members.insert(key.to_owned(), Value::from(v));
+            if key == "command"
+                && kind == "sudo"
+                && matches!(rule, "5402" | "5407")
+                && let Some(norm) = readonly_sudo_repeat_command(v)
+            {
+                members.insert(key.to_owned(), Value::from(norm));
+            } else {
+                members.insert(key.to_owned(), Value::from(v));
+            }
         }
     }
     if let Some(v) = text(value, &["predecoder", "program_name"]) {
@@ -822,7 +995,17 @@ impl Folder {
             // High and critical never wait and are never folded.
             count(&mut self.writes, "records", 1);
             count(&mut self.writes, "records_alone", 1);
-            let episode = self.new_episode(offer, "alone", String::new(), false, member(Part::Other), BTreeSet::new(), None, None, now_s);
+            let episode = self.new_episode(
+                offer,
+                "alone",
+                String::new(),
+                false,
+                member(Part::Other),
+                BTreeSet::new(),
+                None,
+                None,
+                now_s,
+            );
             self.make(episode, made);
             return Placed::Opened;
         }
@@ -830,8 +1013,17 @@ impl Folder {
         count(&mut self.writes, "records", 1);
         count(&mut self.writes, &format!("records_{}", shape.kind), 1);
         let Some(key) = shape.key.clone() else {
-            let episode =
-                self.new_episode(offer, "single", String::new(), false, member(shape.part), shape.users, None, None, now_s);
+            let episode = self.new_episode(
+                offer,
+                "single",
+                String::new(),
+                false,
+                member(shape.part),
+                shape.users,
+                None,
+                None,
+                now_s,
+            );
             self.make(episode, made);
             return Placed::Opened;
         };
@@ -863,7 +1055,9 @@ impl Folder {
             && let Some(keyed) = self
                 .keys
                 .get(&late)
-                .filter(|k| k.until_ms >= offer.observed_ms && offer.observed_ms >= k.first_ms.saturating_sub(EARLIER_MS))
+                .filter(|k| {
+                    k.until_ms >= offer.observed_ms && offer.observed_ms >= k.first_ms.saturating_sub(EARLIER_MS)
+                })
                 .cloned()
             && shape.users.iter().all(|u| keyed.users.contains(u))
         {
@@ -881,7 +1075,8 @@ impl Folder {
                 self.note_seen(offer.asset, &rule, offer.observed_ms);
                 return Placed::Folded;
             }
-            let episode = self.new_episode(offer, shape.kind, key, true, member(shape.part), shape.users, None, None, now_s);
+            let episode =
+                self.new_episode(offer, shape.kind, key, true, member(shape.part), shape.users, None, None, now_s);
             count(&mut self.writes, "late_own", 1);
             self.make_late_own(episode, keyed.case, made);
             return Placed::Opened;
@@ -1046,7 +1241,8 @@ impl Folder {
     fn put_key(&mut self, key: String, keyed: Keyed) {
         if !self.keys.contains_key(&key) {
             while self.keys.len() >= MAX_KEYS {
-                let Some(first) = self.keys.iter().min_by_key(|(_, k)| (k.until_ms, k.case)).map(|(k, _)| k.clone()) else {
+                let Some(first) = self.keys.iter().min_by_key(|(_, k)| (k.until_ms, k.case)).map(|(k, _)| k.clone())
+                else {
                     break;
                 };
                 self.keys.remove(&first);
@@ -1278,7 +1474,9 @@ impl Folder {
 /// One day's counts of this step, by name. Empty when the table does not exist.
 pub(crate) fn day_counts(conn: &Connection, day: i64) -> Result<BTreeMap<String, u64>> {
     let present: bool = conn
-        .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_fold_days'", [], |r| r.get::<_, i64>(0))
+        .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_fold_days'", [], |r| {
+            r.get::<_, i64>(0)
+        })
         .optional()?
         .is_some();
     if !present {
@@ -1371,7 +1569,17 @@ pub(crate) fn replay(offers: &[Offer<'_>], alone: bool) -> Option<(Value, Record
     } else {
         let pid = opened.pid && opened.key.is_some();
         let key = opened.key.unwrap_or_default();
-        fresh_episode(first, opened.kind, key, pid, member(first, opened.part), opened.users, opened.folder, opened.path, 0)
+        fresh_episode(
+            first,
+            opened.kind,
+            key,
+            pid,
+            member(first, opened.part),
+            opened.users,
+            opened.folder,
+            opened.path,
+            0,
+        )
     };
     for offer in rest {
         let joined = shape(offer.asset, offer.value, offer.hint);
@@ -1555,7 +1763,9 @@ pub(crate) fn member_rules(event: &Map) -> Vec<&str> {
         .iter()
         .take(MAX_RULES)
         .filter_map(Value::as_str)
-        .filter(|r| (1..=64).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+        .filter(|r| {
+            (1..=64).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
         .collect()
 }
 
@@ -1572,10 +1782,7 @@ mod tests {
         let mut map = Map::new();
         map.insert("location".into(), Value::from("journald"));
         map.insert("full_log".into(), Value::from(header));
-        map.insert(
-            "predecoder".into(),
-            Value::Object(Map::from([("program_name".to_owned(), Value::from(program))])),
-        );
+        map.insert("predecoder".into(), Value::Object(Map::from([("program_name".to_owned(), Value::from(program))])));
         map.insert(
             "data".into(),
             Value::Object(data.iter().map(|(k, v)| ((*k).to_owned(), Value::from(*v))).collect()),
@@ -1591,7 +1798,12 @@ mod tests {
     }
 
     fn facts() -> RecordFacts {
-        RecordFacts { persistence_change: Fact::No, sensor_problem: Fact::No, message_too_long: false, announced: false }
+        RecordFacts {
+            persistence_change: Fact::No,
+            sensor_problem: Fact::No,
+            message_too_long: false,
+            announced: false,
+        }
     }
 
     struct Run {
@@ -1603,7 +1815,11 @@ mod tests {
     impl Run {
         fn new() -> Self {
             let conn = Connection::open_in_memory().unwrap();
-            Self { folder: Folder::open(&conn).unwrap(), made: Vec::new(), hint: Hint { boot: Some("b".into()), root: None } }
+            Self {
+                folder: Folder::open(&conn).unwrap(),
+                made: Vec::new(),
+                hint: Hint { boot: Some("b".into()), root: None },
+            }
         }
         fn offer(&mut self, record: i64, at_s: i64, value: &Value) -> Placed {
             let offer = Offer {
@@ -1623,9 +1839,27 @@ mod tests {
 
     fn login(pid: u32, user: &str, from: &str) -> [Value; 3] {
         [
-            line("sshd", Some(pid), &format!("Accepted publickey for {user} from {from} port 5{pid} ssh2"), &[("dstuser", user), ("srcip", from)], ("5715", 3)),
-            line("sshd", Some(pid), &format!("pam_unix(sshd:session): session opened for user {user}(uid=1001) by (uid=0)"), &[("dstuser", user), ("uid", "0")], ("5501", 3)),
-            line("sshd", Some(pid), &format!("pam_unix(sshd:session): session closed for user {user}"), &[("dstuser", user)], ("5502", 3)),
+            line(
+                "sshd",
+                Some(pid),
+                &format!("Accepted publickey for {user} from {from} port 5{pid} ssh2"),
+                &[("dstuser", user), ("srcip", from)],
+                ("5715", 3),
+            ),
+            line(
+                "sshd",
+                Some(pid),
+                &format!("pam_unix(sshd:session): session opened for user {user}(uid=1001) by (uid=0)"),
+                &[("dstuser", user), ("uid", "0")],
+                ("5501", 3),
+            ),
+            line(
+                "sshd",
+                Some(pid),
+                &format!("pam_unix(sshd:session): session closed for user {user}"),
+                &[("dstuser", user)],
+                ("5502", 3),
+            ),
         ]
     }
 
@@ -1641,7 +1875,10 @@ mod tests {
         let made = &run.made[0];
         assert_eq!(made.case, 1);
         let fold = made.record.get(FOLD_MEMBER).unwrap();
-        assert_eq!(fold.get("text").and_then(Value::as_str), Some("SSH login by a user, session opened and closed: 3 records"));
+        assert_eq!(
+            fold.get("text").and_then(Value::as_str),
+            Some("SSH login by a user, session opened and closed: 3 records")
+        );
         assert_eq!(made.record.get("rule").and_then(|r| r.get("id")).and_then(Value::as_str), Some("5715"));
         let writes = run.folder.drain();
         let roles: Vec<(i64, &str)> = writes.members.iter().map(|m| (m.0, m.2)).collect();
@@ -1662,25 +1899,41 @@ mod tests {
         let hint = Hint { boot: Some("b".into()), root: None };
         let mut made = Vec::new();
         for (record, value) in [(1, &open), (2, &login), (3, &close)] {
-            let offer = Offer { record, asset: "002", observed_ms: 100_000, value, facts: facts(),
-                native: None, hint: &hint, on: true, login_failure: false };
+            let offer = Offer {
+                record,
+                asset: "002",
+                observed_ms: 100_000,
+                value,
+                facts: facts(),
+                native: None,
+                hint: &hint,
+                on: true,
+                login_failure: false,
+            };
             folder.offer(&offer, 100, &mut made);
         }
-        assert_eq!(made.iter().map(|m| (m.case,m.named)).collect::<Vec<_>>(), [(1,2)]);
+        assert_eq!(made.iter().map(|m| (m.case, m.named)).collect::<Vec<_>>(), [(1, 2)]);
         let tx = conn.transaction().unwrap();
-        let snapshot = crate::agent_decide::PendingAdmissionFacts { facts: made[0].facts, shape: Some(42), authenticated: true };
+        let snapshot =
+            crate::agent_decide::PendingAdmissionFacts { facts: made[0].facts, shape: Some(42), authenticated: true };
         let mut snapshots = BTreeMap::from([(1, snapshot)]);
         folder.drain().apply(&tx, 1, &mut snapshots).unwrap();
         assert!(snapshots.is_empty());
-        let kept: (i64, i64, String) = tx.query_row(
-            "SELECT record,pending_named,pending_digest FROM agent_decisions WHERE admission='pending'", [],
-            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
-        ).unwrap();
+        let kept: (i64, i64, String) = tx
+            .query_row(
+                "SELECT record,pending_named,pending_digest FROM agent_decisions WHERE admission='pending'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
         assert_eq!(kept, (1, 2, "login".to_owned()));
-        let kept: (String, i64, bool) = tx.query_row(
-            "SELECT pending_facts,pending_shape,pending_authenticated FROM agent_decisions WHERE record=1", [],
-            |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?)),
-        ).unwrap();
+        let kept: (String, i64, bool) = tx
+            .query_row(
+                "SELECT pending_facts,pending_shape,pending_authenticated FROM agent_decisions WHERE record=1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
         assert_eq!(kept, (snapshot.facts.to_text(), 42, true));
     }
 
@@ -1692,7 +1945,13 @@ mod tests {
         run.offer(1, 100, &a);
         run.offer(2, 100, &x);
         // Same process id but another account: not joined, the open episode is made as it is.
-        let odd = line("sshd", Some(4100), "pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)", &[("dstuser", "root")], ("5501", 3));
+        let odd = line(
+            "sshd",
+            Some(4100),
+            "pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)",
+            &[("dstuser", "root")],
+            ("5501", 3),
+        );
         run.offer(3, 101, &odd);
         assert_eq!(run.made.iter().map(|m| m.case).collect::<Vec<_>>(), [1]);
         // The session line of the first account now finds the root line's episode: not joined either.
@@ -1783,7 +2042,13 @@ mod tests {
     #[test]
     fn high_records_and_worse_members_are_never_folded() {
         let mut run = Run::new();
-        let high = line("sshd", Some(1), "Accepted password for root from 192.0.2.66 port 1 ssh2", &[("dstuser", "root")], ("40101", 12));
+        let high = line(
+            "sshd",
+            Some(1),
+            "Accepted password for root from 192.0.2.66 port 1 ssh2",
+            &[("dstuser", "root")],
+            ("40101", 12),
+        );
         assert_eq!(run.offer(1, 100, &high), Placed::Opened);
         assert_eq!(run.made.len(), 1, "made at once");
         let writes = run.folder.drain();
@@ -1795,7 +2060,13 @@ mod tests {
             run.offer(1 + i64::try_from(i).unwrap(), 100, l);
         }
         let [a2, _, c2] = login(11, "svc1", "192.0.2.10");
-        let other = line("sshd", Some(11), "pam_unix(sshd:session): session opened for user svc1(uid=1001) by (uid=0)", &[("dstuser", "svc1")], ("5599", 3));
+        let other = line(
+            "sshd",
+            Some(11),
+            "pam_unix(sshd:session): session opened for user svc1(uid=1001) by (uid=0)",
+            &[("dstuser", "svc1")],
+            ("5599", 3),
+        );
         run.offer(4, 160, &a2);
         run.offer(5, 160, &other);
         run.offer(6, 161, &c2);
@@ -1903,6 +2174,72 @@ mod tests {
         assert!(worse(facts(), yes) && worse(announced, facts()) && !worse(yes, facts()));
     }
 
+    #[test]
+    fn readonly_sudo_diagnostics_fold_safely_and_fail_closed_for_sensitive_or_mutating_commands() {
+        let sudo_val = |src: &str, dst: &str, cmd: &str| {
+            Value::Object(Map::from([
+                (
+                    "data".to_owned(),
+                    Value::Object(Map::from([
+                        ("srcuser".to_owned(), Value::from(src)),
+                        ("dstuser".to_owned(), Value::from(dst)),
+                        ("command".to_owned(), Value::from(cmd)),
+                    ])),
+                ),
+                ("predecoder".to_owned(), Value::Object(Map::from([("program_name".to_owned(), Value::from("sudo"))]))),
+                (
+                    "rule".to_owned(),
+                    Value::Object(Map::from([
+                        ("id".to_owned(), Value::from("5402")),
+                        ("level".to_owned(), Value::from(3)),
+                    ])),
+                ),
+            ]))
+        };
+        let key = |src: &str, dst: &str, cmd: &str| repeat_key("sudo", "002", "5402", &sudo_val(src, dst, cmd), None);
+
+        // Benign read-only diagnostic bursts fold per tool, machine, and account pair.
+        assert_eq!(
+            key("alice", "root", "/usr/bin/journalctl -u smartd --since '10m ago'"),
+            key("alice", "root", "/usr/bin/journalctl -u smartd --since '5m ago'")
+        );
+        assert_eq!(
+            key("alice", "root", "/usr/bin/ls -lh /var/log/a"),
+            key("alice", "root", "/usr/bin/ls -la /var/log/b")
+        );
+        assert_eq!(
+            key("alice", "root", "/usr/bin/btrfs subvolume list -s /"),
+            key("alice", "root", "/usr/bin/btrfs subvolume list -o /mnt/data")
+        );
+        assert_eq!(
+            key("alice", "root", "/usr/sbin/smartctl -a /dev/nvme0n1"),
+            key("alice", "root", "/usr/sbin/smartctl -H /dev/nvme1n1")
+        );
+
+        // Different users or target accounts never fold together.
+        assert_ne!(key("alice", "root", "/usr/bin/ls /var/log"), key("bob", "root", "/usr/bin/ls /var/log"));
+        assert_ne!(key("alice", "root", "/usr/bin/ls /var/log"), key("alice", "svc", "/usr/bin/ls /var/log"));
+
+        // Fail-closed: different tools, mutating flags, destructive btrfs verbs, file readers,
+        // shells, non-system paths, and sensitive targets stay distinct exact-command keys.
+        assert_ne!(
+            key("alice", "root", "/usr/bin/btrfs subvolume list /"),
+            key("alice", "root", "/usr/bin/btrfs subvolume delete /mnt/snap")
+        );
+        assert_ne!(
+            key("alice", "root", "/usr/bin/journalctl -u smartd"),
+            key("alice", "root", "/usr/bin/journalctl --vacuum-time=1s")
+        );
+        assert_ne!(
+            key("alice", "root", "/usr/sbin/smartctl -a /dev/nvme0n1"),
+            key("alice", "root", "/usr/sbin/smartctl -t short /dev/nvme0n1")
+        );
+        assert_ne!(key("alice", "root", "/usr/bin/ls /var/log"), key("alice", "root", "/usr/bin/ls /root/.ssh"));
+        assert_ne!(key("alice", "root", "/usr/bin/ls /var/log"), key("alice", "root", "/tmp/ls /var/log"));
+        assert_ne!(key("alice", "root", "/usr/bin/cat /var/log/a"), key("alice", "root", "/usr/bin/cat /etc/shadow"));
+        assert_ne!(key("alice", "root", "/usr/bin/bash -c id"), key("alice", "root", "/usr/bin/bash -c whoami"));
+    }
+
     /// The fixture's accepted login and its session-opened line, projected, judged and folded,
     /// become a queue event whose review evidence shows what was folded and still fits the
     /// reviewer's summary (2,000 characters).
@@ -1916,7 +2253,9 @@ mod tests {
             .collect();
         let asset = spud_ingest::agent_alert::Asset { id: "002", name: "host1", manager: "manager1" };
         let judged = |event: &Value, id: u32, level: u8| {
-            let spud_ingest::agent_alert::Projection::Candidate(map) = spud_ingest::agent_alert::project(&asset, event).unwrap() else {
+            let spud_ingest::agent_alert::Projection::Candidate(map) =
+                spud_ingest::agent_alert::project(&asset, event).unwrap()
+            else {
                 panic!("a candidate")
             };
             let mut value = Value::Object(map);
@@ -1952,8 +2291,15 @@ mod tests {
             }
         }
         let evidence = spud_ai::projector::evidence_for(&event, &Names).unwrap();
-        let message = evidence.data().get("events").and_then(|e| e.as_array()).and_then(|e| e.first())
-            .and_then(|e| e.get("message")).and_then(Value::as_str).unwrap().to_owned();
+        let message = evidence
+            .data()
+            .get("events")
+            .and_then(|e| e.as_array())
+            .and_then(|e| e.first())
+            .and_then(|e| e.get("message"))
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
         assert!(message.contains("SSH login by a user, session opened: 2 records"), "{message}");
         assert!(message.chars().count() <= 2000, "{}", message.len());
     }
