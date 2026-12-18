@@ -381,11 +381,13 @@ impl Config {
         if outputs.windows(2).any(|pair| matches!(pair, [a, b] if a == b)) {
             return Err("config_output_name_repeated");
         }
-        let paths = self.required_paths();
-        let req_count = self.required_outputs().len() + STATE_FILES.len();
-        for i in 0..req_count {
-            if paths.conflicts_with(Owner::Required(i)) {
-                return Err("config_output_name_overlaps");
+        if self.otlp.is_some() {
+            let paths = self.required_paths();
+            let req_count = self.required_outputs().len() + STATE_FILES.len();
+            for i in 0..req_count {
+                if paths.conflicts_with(Owner::Required(i)) {
+                    return Err("config_output_name_overlaps");
+                }
             }
         }
         if !streams.iter().all(|s| is_stream(s)) {
