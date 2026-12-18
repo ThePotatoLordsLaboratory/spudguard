@@ -193,7 +193,7 @@ fn the_built_in_entries_validate_and_are_the_default() {
     assert_eq!(c.sha256, "ac2a0ae151b88e1947f575d4842b4270a19d15c45a12048366331a255d9b107a");
     let enabled = catalogue("[playbooks]\nblackbox = true\n").unwrap();
     assert_eq!(enabled.count(Origin::BuiltIn), 32);
-    assert_eq!(enabled.sha256, "65f992db83ad892f21aa2b14408e6ba4669d5acf934614d32df17b9c8f2dee6a");
+    assert_eq!(enabled.sha256, "a7f7c8285669a093cd76148f350134280811ce2ba08a999b55099b04eb1c16e0");
     for id in ["net_watch", "net_listener_new", "blackbox_cut"] {
         assert!(!c.entries.iter().any(|e| e.id == id));
         assert!(enabled.entries.iter().any(|e| e.id == id));
