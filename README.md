@@ -123,11 +123,9 @@ Use this on macOS, Windows, older Linux (glibc < 2.39), or if you want to build 
 
 You do **not** need a GPU or local LLM to protect your network and trace cases. Pick whichever tier fits your hardware:
 
-| Tier | Hardware needed | What you get |
-|---|---|---|
-| **1. No AI (default)** | Any 2-core / 2 GB Linux box | Full deterministic detection, daily briefs, case timelines, network & process evidence, backups, and alerts. Zero outbound traffic. |
-| **2. Cloud API or account sign-in (optional)** | **No GPU** | Sign in with ChatGPT/OpenAI, Google Gemini, Claude, OpenRouter, GitHub Models, or any of **38 built-in providers** (OAuth PKCE / device flow or API key) directly in `/models` for plain-English case explanations and evidence checks. External APIs receive only the case summaries you choose to send and may charge for usage. |
-| **3. 100% local models (optional)** | Local GPU (or CPU server) | Connect `Ollama`, `llama.cpp`, or `vLLM` to keep AI triage completely on your own LAN. |
+1. **No AI (default — any 2-core / 2 GB Linux box):** Full deterministic detection, daily briefs, case timelines, network and process evidence, backups, and alerts with zero outbound traffic.
+2. **Cloud API or account sign-in (optional — no GPU needed):** Sign in with ChatGPT/OpenAI, Google Gemini, Claude, OpenRouter, GitHub Models, or any of **38 built-in providers** (OAuth PKCE / device flow or API key) directly in `/models` for plain-English case explanations and evidence checks. External APIs receive only the case summaries you choose to send and may charge for usage.
+3. **100% local models (optional — local GPU or CPU server):** Connect `Ollama`, `llama.cpp`, or `vLLM` to keep AI triage completely on your own LAN. Run our open-source Apache-2.0 fine-tuned SpudGuard models from [**PotatoLordsLaboratory (Hugging Face)**](https://huggingface.co/PotatoLordsLaboratory) — [**`kev-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/kev-4b-spudguard) *(recommended Line 1 screening model)*, [**`vega-u-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/vega-u-4b-spudguard) *(~15 MB adapter)*, and our custom 12.8 GB [**`Zero-Cool-Mini-LookAtMyQuant-12.8GB`**](https://huggingface.co/PotatoLordsLaboratory/Zero-Cool-Mini-LookAtMyQuant-12.8GB) quant — or any strong structured-JSON model (such as [PrismML ternary 27B](https://huggingface.co/prism-ml)).
 
 **AI safety rule:** Models are strictly **advisory**. No AI model can run commands, edit configs, or approve containment on its own.
 
