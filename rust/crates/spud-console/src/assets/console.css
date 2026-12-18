@@ -2677,7 +2677,7 @@ ol.pb-key li { margin: 0 0 var(--sp-1); overflow-wrap: anywhere; }
   line-height: 1.35;
   white-space: normal;
   overflow-wrap: anywhere;
-  max-width: 100%;
+  max-inline-size: 100%;
 }
 [data-finish] :is(.host-head, .pulse-row, .hb-cell, .hero-say, .reading-value) > .status.tone-ok { background: color-mix(in oklch, var(--ok) 9%, var(--s1)); box-shadow: none; }
 [data-finish] :is(.host-head, .pulse-row, .hb-cell, .hero-say, .reading-value) > .status.tone-warn { background: color-mix(in oklch, var(--warn) 10%, var(--s1)); box-shadow: none; }
@@ -3358,9 +3358,9 @@ details:is(.sg-add, .sg-verbs, .sg-community-card)[open] > summary::before { tra
 .qr-code {
   display: block;
   margin: var(--sp-3) 0;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: #ffffff;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--rule);
+  background: oklch(1 0 0);
   max-inline-size: 192px;
   block-size: auto;
 }

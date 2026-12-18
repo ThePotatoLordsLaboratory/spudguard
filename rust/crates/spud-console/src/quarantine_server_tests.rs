@@ -774,7 +774,7 @@ async fn quarantine_cards_on_machines_needs_you_and_the_case_with_release_undo_a
     }
     lab.unlock(&cookie, &csrf).await;
     let machines = lab.get("/machines", &cookie).await.body;
-    for words in ["id=\"machine-actions\"", "QUARANTINED", "demo-sandbox", "Protected \u{2014} never quarantined", "action=\"/actions/quarantine/release\"", "/settings?tab=actions#allowlist"] {
+    for words in ["id=\"machine-actions\"", "Awaiting Release", "View lease", "demo-sandbox", "Protected \u{2014} never quarantined", "action=\"/actions/quarantine/release\"", "/settings?tab=actions#allowlist"] {
         assert!(machines.contains(words), "{words}");
     }
     let needs = lab.get("/needs-you", &cookie).await.body;
