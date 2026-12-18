@@ -22,14 +22,18 @@
 use crate::clock::{Clock, SystemClock};
 use crate::decode::MacAddr;
 use crate::health::FaultCode;
+use crate::l2_anomaly::{
+    AuthorizedDhcpServer, AuthorizedIpv6Router, DEFAULT_ARP_TTL_SECS, DEFAULT_COOLDOWN_SECS, L2Config,
+};
 use crate::record::Record;
 use crate::sensor::{RecordSink, Sensor, SensorConfig, SinkError};
 use crate::source::{AfPacketSource, CaptureScope, LinkType, PacketSource, interface_label};
 use crate::uid::{OsUidSource, UidSource};
 use crate::SensorError;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -259,6 +263,137 @@ fn default_keep_rotated_files() -> usize {
     DEFAULT_KEEP_ROTATED_FILES
 }
 
+fn default_l2_arp_ttl_secs() -> u64 {
+    DEFAULT_ARP_TTL_SECS
+}
+
+fn default_l2_cooldown_secs() -> u64 {
+    DEFAULT_COOLDOWN_SECS
+}
+
+const MAX_L2_GATEWAY_IPS: usize = 32;
+const MAX_L2_AUTHORIZED_SERVERS: usize = 16;
+
+/// Configured authorized DHCPv4 server entry (`ip` canonical IPv4; optional lowercase `mac`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthorizedDhcpServiceEntry {
+    /// Canonical IPv4 address of the authorized DHCP server.
+    pub ip: String,
+    /// Optional lowercase `aa:bb:cc:dd:ee:ff` MAC address that must match as well.
+    #[serde(default)]
+    pub mac: Option<String>,
+}
+
+/// Configured authorized IPv6 Router Advertisement sender (`ip` canonical IPv6; optional `mac`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthorizedIpv6RouterServiceEntry {
+    /// Canonical IPv6 address (typically link-local `fe80::...`) of the authorized router.
+    pub ip: String,
+    /// Optional lowercase `aa:bb:cc:dd:ee:ff` MAC address that must match as well.
+    #[serde(default)]
+    pub mac: Option<String>,
+}
+
+/// Opt-in passive L2 anomaly detector configuration (`l2_anomaly` section).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct L2ServiceConfig {
+    /// Gateway IPv4 addresses whose ARP MAC flips carry `is_gateway = true` (at most 32).
+    #[serde(default)]
+    pub gateway_ips: Vec<String>,
+    /// Authorized DHCPv4 servers (empty disables rogue-DHCP detection; at most 16).
+    #[serde(default)]
+    pub authorized_dhcp_servers: Vec<AuthorizedDhcpServiceEntry>,
+    /// Authorized IPv6 routers (empty disables rogue-RA detection; at most 16).
+    #[serde(default)]
+    pub authorized_ipv6_routers: Vec<AuthorizedIpv6RouterServiceEntry>,
+    /// Passive ARP binding TTL in seconds (`60..=86400`, default 3600).
+    #[serde(default = "default_l2_arp_ttl_secs")]
+    pub arp_ttl_secs: u64,
+    /// Per-alert cooldown in seconds (`1..=86400`, default 300).
+    #[serde(default = "default_l2_cooldown_secs")]
+    pub cooldown_secs: u64,
+}
+
+fn parse_mac_strict(text: &str) -> Option<[u8; 6]> {
+    if text.len() != 17 {
+        return None;
+    }
+    let mut out = [0u8; 6];
+    let mut count = 0usize;
+    for part in text.split(':') {
+        if part.len() != 2 || !part.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+            return None;
+        }
+        let slot = out.get_mut(count)?;
+        *slot = u8::from_str_radix(part, 16).ok()?;
+        count += 1;
+    }
+    (count == 6).then_some(out)
+}
+
+impl L2ServiceConfig {
+    /// Validate and convert into an engine [`L2Config`].
+    pub fn to_l2_config(&self) -> Result<L2Config, SensorError> {
+        if self.gateway_ips.len() > MAX_L2_GATEWAY_IPS {
+            return Err(error("l2_gateway_ips_too_many"));
+        }
+        if self.authorized_dhcp_servers.len() > MAX_L2_AUTHORIZED_SERVERS {
+            return Err(error("l2_dhcp_servers_too_many"));
+        }
+        if self.authorized_ipv6_routers.len() > MAX_L2_AUTHORIZED_SERVERS {
+            return Err(error("l2_ipv6_routers_too_many"));
+        }
+        if !(60..=86_400).contains(&self.arp_ttl_secs) {
+            return Err(error("l2_arp_ttl_out_of_range"));
+        }
+        if !(1..=86_400).contains(&self.cooldown_secs) {
+            return Err(error("l2_cooldown_out_of_range"));
+        }
+        let mut gateway_ips = BTreeSet::new();
+        for raw in &self.gateway_ips {
+            let ip: Ipv4Addr = raw.parse().map_err(|_| error("l2_gateway_ip_invalid"))?;
+            if ip.to_string() != *raw {
+                return Err(error("l2_gateway_ip_invalid"));
+            }
+            gateway_ips.insert(ip);
+        }
+        let mut authorized_dhcp_servers = Vec::with_capacity(self.authorized_dhcp_servers.len());
+        for entry in &self.authorized_dhcp_servers {
+            let ip: Ipv4Addr = entry.ip.parse().map_err(|_| error("l2_dhcp_ip_invalid"))?;
+            if ip.to_string() != entry.ip {
+                return Err(error("l2_dhcp_ip_invalid"));
+            }
+            let mac = match &entry.mac {
+                Some(m) => Some(parse_mac_strict(m).ok_or_else(|| error("l2_mac_invalid"))?),
+                None => None,
+            };
+            authorized_dhcp_servers.push(AuthorizedDhcpServer { ip, mac });
+        }
+        let mut authorized_ipv6_routers = Vec::with_capacity(self.authorized_ipv6_routers.len());
+        for entry in &self.authorized_ipv6_routers {
+            let ip: Ipv6Addr = entry.ip.parse().map_err(|_| error("l2_router_ip_invalid"))?;
+            if ip.to_string() != entry.ip {
+                return Err(error("l2_router_ip_invalid"));
+            }
+            let mac = match &entry.mac {
+                Some(m) => Some(parse_mac_strict(m).ok_or_else(|| error("l2_mac_invalid"))?),
+                None => None,
+            };
+            authorized_ipv6_routers.push(AuthorizedIpv6Router { ip, mac });
+        }
+        Ok(L2Config {
+            gateway_ips,
+            authorized_dhcp_servers,
+            authorized_ipv6_routers,
+            arp_ttl_secs: self.arp_ttl_secs,
+            cooldown_secs: self.cooldown_secs,
+        })
+    }
+}
+
 fn error(code: &'static str) -> SensorError {
     SensorError::Service(code)
 }
@@ -309,14 +444,59 @@ pub struct ServiceConfig {
     /// owner-only and may not be in it.
     #[serde(default)]
     pub shared_output_dir: Option<PathBuf>,
+    /// Optional rotating JSON-lines sidecar for opt-in extended metadata
+    /// (`spudguard.netsensor-extended.v1`): TLS JA4 + TLS 1.2 cert flags, QUIC Initial metadata,
+    /// and passive L2 anomalies. Off when absent.
+    #[serde(default)]
+    pub extended_records: Option<PathBuf>,
+    /// Opt-in: emit TLS JA4 fingerprints and TLS 1.2 structural certificate flags into
+    /// `extended_records`. Requires `extended_records` to be set.
+    #[serde(default)]
+    pub emit_tls_ja4: bool,
+    /// Opt-in: emit QUIC Long Header Initial metadata into `extended_records`. Requires
+    /// `extended_records` to be set.
+    #[serde(default)]
+    pub emit_quic: bool,
+    /// Opt-in: passive L2 anomaly detection (ARP spoof, rogue DHCPv4, rogue IPv6 RA) written to
+    /// `extended_records`. Requires `extended_records` to be set and installs the opt-in L2 BPF
+    /// filter in `run_live`.
+    #[serde(default)]
+    pub l2_anomaly: Option<L2ServiceConfig>,
 }
 
-/// A plain absolute directory path: no `..` component and not `/`.
+/// A plain absolute directory path validated on raw OS bytes: starts with `/`, not `/` itself,
+/// no NUL byte, and no empty (`//`), `.`, or `..` segments (including interior `.` segments that
+/// `Path::components()` would otherwise normalize away).
 fn plain_absolute_dir(path: &Path) -> bool {
-    use std::path::Component;
-    path.is_absolute()
-        && path.parent().is_some()
-        && path.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_)))
+    let bytes = path.as_os_str().as_encoded_bytes();
+    if bytes.len() <= 1 || bytes.first() != Some(&b'/') || bytes.contains(&0) {
+        return false;
+    }
+    bytes
+        .get(1..)
+        .is_some_and(|rest| rest.split(|&b| b == b'/').all(|c| !c.is_empty() && c != b"." && c != b".."))
+}
+
+/// A plain absolute file path: no `..` or `.` component, non-empty filename, not `/`.
+fn plain_absolute_file(path: &Path) -> bool {
+    plain_absolute_dir(path) && path.file_name().is_some()
+}
+
+/// Resolved `(dev, ino)` of an existing directory (following symlinks on intermediate components).
+fn resolved_dir_id(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()))
+}
+
+/// True when `a` and `b` are lexically equal or resolve to the same parent directory inode + basename.
+fn paths_match_or_alias(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    let (Some(an), Some(bn), Some(ap), Some(bp)) = (a.file_name(), b.file_name(), a.parent(), b.parent()) else {
+        return false;
+    };
+    an == bn && resolved_dir_id(ap).is_some_and(|aid| resolved_dir_id(bp) == Some(aid))
 }
 
 impl ServiceConfig {
@@ -353,12 +533,85 @@ impl ServiceConfig {
                 return Err(error("engine_limit_out_of_range"));
             }
         }
+        let any_extended = self.emit_tls_ja4 || self.emit_quic || self.l2_anomaly.is_some();
+        if any_extended && self.extended_records.is_none() {
+            return Err(error("extended_records_required"));
+        }
+        if let Some(l2) = &self.l2_anomaly {
+            l2.to_l2_config()?;
+        }
+        if let Some(ext) = &self.extended_records {
+            if !ext.is_absolute() {
+                return Err(error("output_path_not_absolute"));
+            }
+            if !plain_absolute_file(ext) {
+                return Err(error("output_path_invalid"));
+            }
+            let status_tmp = status.file_name().map(|name| {
+                let mut tmp = std::ffi::OsString::from(".");
+                tmp.push(name);
+                tmp.push(".tmp");
+                status.with_file_name(tmp)
+            });
+            let health_tmp_prefix = self.health.file_name().map(|name| {
+                let mut tmp = std::ffi::OsString::from(".");
+                tmp.push(name);
+                tmp.push(".tmp");
+                tmp
+            });
+            let collides_reserved = |candidate: &Path| -> bool {
+                if paths_match_or_alias(candidate, &self.records)
+                    || paths_match_or_alias(candidate, &self.health)
+                    || paths_match_or_alias(candidate, &status)
+                {
+                    return true;
+                }
+                if status_tmp.as_deref().is_some_and(|st| paths_match_or_alias(candidate, st)) {
+                    return true;
+                }
+                if let (Some(hp), Some(cp), Some(prefix), Some(cname)) = (
+                    self.health.parent(),
+                    candidate.parent(),
+                    health_tmp_prefix.as_deref(),
+                    candidate.file_name(),
+                ) {
+                    let same_dir =
+                        hp == cp || resolved_dir_id(hp).is_some_and(|hid| resolved_dir_id(cp) == Some(hid));
+                    if same_dir && cname.as_encoded_bytes().starts_with(prefix.as_encoded_bytes()) {
+                        return true;
+                    }
+                }
+                false
+            };
+            if collides_reserved(ext) {
+                return Err(error("output_paths_not_distinct"));
+            }
+            for index in 1..=self.keep_rotated_files {
+                let rec_rot = rotated_path(&self.records, index)?;
+                let ext_rot = rotated_path(ext, index)?;
+                if paths_match_or_alias(ext, &rec_rot) || collides_reserved(&ext_rot) {
+                    return Err(error("output_paths_not_distinct"));
+                }
+                for other_idx in 1..=self.keep_rotated_files {
+                    let other_rec_rot = rotated_path(&self.records, other_idx)?;
+                    if paths_match_or_alias(&ext_rot, &other_rec_rot) {
+                        return Err(error("output_paths_not_distinct"));
+                    }
+                }
+            }
+        }
         if let Some(shared) = &self.shared_output_dir {
             if !plain_absolute_dir(shared) {
                 return Err(error("shared_output_dir_invalid"));
             }
             if self.records.parent() != Some(shared.as_path()) {
                 return Err(error("records_not_in_shared_output_dir"));
+            }
+            // Extended records stay strictly private (0600, O_NOFOLLOW) outside the shared group-readable dir.
+            if let Some(ext) = &self.extended_records
+                && ext.starts_with(shared)
+            {
+                return Err(error("extended_records_in_shared_output_dir"));
             }
             if let Some(private) = self.health.parent() {
                 if private.starts_with(shared) {
@@ -381,7 +634,10 @@ impl ServiceConfig {
             return Ok(None);
         };
         let dir = check_shared_output_dir(path)?;
-        let private: Vec<&Path> = self.health.parent().into_iter().collect();
+        let mut private: Vec<&Path> = self.health.parent().into_iter().collect();
+        if let Some(ext_parent) = self.extended_records.as_deref().and_then(Path::parent) {
+            private.push(ext_parent);
+        }
         dir.check_outside(&private)?;
         dir.check_existing(&self.records)?;
         for index in 1..=self.keep_rotated_files {
@@ -417,6 +673,9 @@ impl ServiceConfig {
             cfg.max_pending_app = value;
         }
         cfg.interface = interface_label(&self.interface);
+        cfg.emit_tls_ja4 = self.emit_tls_ja4;
+        cfg.emit_quic = self.emit_quic;
+        cfg.l2_anomaly = self.l2_anomaly.as_ref().and_then(|l2| l2.to_l2_config().ok());
         cfg
     }
 }
@@ -502,9 +761,9 @@ pub fn check_shared_output_dir(path: &Path) -> Result<SharedOutputDir, SensorErr
 }
 
 impl SharedOutputDir {
-    /// Refuse when this directory is one of `private_dirs` or lies inside one of them, compared by
-    /// device and inode of each of its ancestors (so a differently spelled path is caught too).
-    /// A private directory that does not exist yet is skipped; its own check refuses it later.
+    /// Refuse when this directory is one of `private_dirs`, lies inside one of them, OR contains
+    /// any of `private_dirs` (including through symlinks or alternate path spellings), compared by
+    /// resolved device and inode in both ancestor directions.
     pub fn check_outside(&self, private_dirs: &[&Path]) -> Result<(), SensorError> {
         use std::os::unix::fs::MetadataExt;
         let mut private = Vec::new();
@@ -521,6 +780,35 @@ impl SharedOutputDir {
                 && private.contains(&(meta.dev(), meta.ino()))
             {
                 return Err(error("shared_output_dir_inside_state_dir"));
+            }
+        }
+        if let Ok(canon_shared) = std::fs::canonicalize(&self.path) {
+            for ancestor in canon_shared.ancestors().skip(1) {
+                if let Ok(meta) = std::fs::metadata(ancestor)
+                    && private.contains(&(meta.dev(), meta.ino()))
+                {
+                    return Err(error("shared_output_dir_inside_state_dir"));
+                }
+            }
+        }
+        // Reverse direction: refuse if any private directory resolves inside `self` (directly or
+        // via an ancestor symlink / alternate spelling).
+        for dir in private_dirs {
+            for ancestor in dir.ancestors() {
+                if let Ok(meta) = std::fs::metadata(ancestor)
+                    && (meta.dev(), meta.ino()) == (self.dev, self.ino)
+                {
+                    return Err(error("private_file_in_shared_output_dir"));
+                }
+            }
+            if let Ok(canon) = std::fs::canonicalize(dir) {
+                for ancestor in canon.ancestors() {
+                    if let Ok(meta) = std::fs::metadata(ancestor)
+                        && (meta.dev(), meta.ino()) == (self.dev, self.ino)
+                    {
+                        return Err(error("private_file_in_shared_output_dir"));
+                    }
+                }
             }
         }
         Ok(())
@@ -708,6 +996,26 @@ fn count_lines(path: &Path) -> Option<u64> {
         }
         let read = buf.get(..n)?;
         lines = lines.saturating_add(read.iter().filter(|b| **b == b'\n').count() as u64);
+    }
+}
+
+/// Destination for opt-in canonical `spudguard.netsensor-extended.v1` JSON lines.
+pub trait ExtendedSink {
+    /// Append one canonical JSON object line (without trailing newline).
+    fn append_extended(&mut self, canonical_json: &[u8]) -> Result<(), SinkError>;
+    /// Ask the kernel to persist what was written; called once when a run ends.
+    fn sync_extended(&mut self) -> Result<(), SinkError> {
+        Ok(())
+    }
+}
+
+impl ExtendedSink for RotatingRecordFile {
+    fn append_extended(&mut self, canonical_json: &[u8]) -> Result<(), SinkError> {
+        self.append_line(canonical_json)
+    }
+
+    fn sync_extended(&mut self) -> Result<(), SinkError> {
+        <Self as RecordOutput>::sync_output(self)
     }
 }
 
@@ -1088,6 +1396,24 @@ pub struct HealthRecord {
     pub rotated_records_removed: u64,
     /// Bytes in those files.
     pub rotated_bytes_removed: u64,
+    /// Opt-in extended sidecar sink counters (`None` and omitted when `extended_records` is off).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub extended: Option<ExtendedHealth>,
+}
+
+/// Opt-in health counters for the private `spudguard.netsensor-extended.v1` sidecar sink.
+#[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
+pub struct ExtendedHealth {
+    /// Extended records successfully appended to the private sidecar file.
+    pub written: u64,
+    /// Extended records dropped before sink handoff because `extended_outbox` hit its cap.
+    pub dropped: u64,
+    /// Append errors encountered by the extended sidecar sink.
+    pub write_failures: u64,
+    /// Flush/sync errors encountered by the extended sidecar sink.
+    pub sync_failures: u64,
+    /// True when any extended record was dropped or failed to write/sync.
+    pub degraded: bool,
 }
 
 /// The status record (`netsensor-status.json` beside the record file, same access). Rewritten
@@ -1256,6 +1582,29 @@ pub struct Driver<'a> {
     last_frame_mono_ms: Option<u64>,
     fragments_noted: u64,
     last_fragment_wall_ns: Option<u64>,
+    extended_sink: Option<&'a mut dyn ExtendedSink>,
+    extended_written: u64,
+    extended_write_failures: u64,
+    extended_sync_failures: u64,
+}
+
+fn write_extended_batch(
+    sink: &mut Option<&mut dyn ExtendedSink>,
+    written: &mut u64,
+    write_failures: &mut u64,
+    records: Vec<spud_proto::Value>,
+) {
+    let Some(sink) = sink.as_deref_mut() else {
+        return;
+    };
+    for value in records {
+        let bytes = spud_proto::canonical::to_vec(&value);
+        if sink.append_extended(&bytes).is_ok() {
+            *written = written.saturating_add(1);
+        } else {
+            *write_failures = write_failures.saturating_add(1);
+        }
+    }
 }
 
 impl<'a> Driver<'a> {
@@ -1279,7 +1628,28 @@ impl<'a> Driver<'a> {
             last_frame_mono_ms: None,
             fragments_noted: 0,
             last_fragment_wall_ns: None,
+            extended_sink: None,
+            extended_written: 0,
+            extended_write_failures: 0,
+            extended_sync_failures: 0,
         }
+    }
+
+    /// Also write opt-in `spudguard.netsensor-extended.v1` sidecar records to `sink`.
+    #[must_use]
+    pub fn with_extended_sink(mut self, sink: &'a mut dyn ExtendedSink) -> Self {
+        self.extended_sink = Some(sink);
+        self
+    }
+
+    fn drain_extended(&mut self, sensor: &mut Sensor) {
+        let records = sensor.take_extended_records();
+        write_extended_batch(
+            &mut self.extended_sink,
+            &mut self.extended_written,
+            &mut self.extended_write_failures,
+            records,
+        );
     }
 
     /// Also write the status record on every health interval and at the end.
@@ -1421,6 +1791,18 @@ impl<'a> Driver<'a> {
         for (name, count) in loss.indicators.iter().map(|(name, count)| (*name, *count)) {
             indicators.insert(name, count);
         }
+        let extended = self.extended_sink.as_ref().map(|_| {
+            let dropped = sensor.extended_dropped();
+            let degraded = dropped > 0 || self.extended_write_failures > 0 || self.extended_sync_failures > 0;
+            ExtendedHealth {
+                written: self.extended_written,
+                dropped,
+                write_failures: self.extended_write_failures,
+                sync_failures: self.extended_sync_failures,
+                degraded,
+            }
+        });
+        let ext_degraded = extended.as_ref().is_some_and(|e| e.degraded);
         HealthRecord {
             generated_at_unix: now_ns / 1_000_000_000,
             started_at_unix: self.health.started_at_unix,
@@ -1440,7 +1822,7 @@ impl<'a> Driver<'a> {
             capture_loss_recent: self.loss_recent(sensor, clock),
             capture_loss_log_lines: self.loss_log.lines(),
             loss_indicators: indicators,
-            degraded: health.is_degraded(),
+            degraded: health.is_degraded() || ext_degraded,
             fault: loss.fault.map(FaultCode::as_str),
             seconds_since_last_frame: age,
             record_lines_written: sink.lines_written(),
@@ -1456,6 +1838,7 @@ impl<'a> Driver<'a> {
             rotated_files_removed: sink.removed().files,
             rotated_records_removed: sink.removed().records,
             rotated_bytes_removed: sink.removed().bytes,
+            extended,
         }
     }
 
@@ -1509,11 +1892,19 @@ impl<'a> Driver<'a> {
                         break;
                     }
                     let net_ns = wall_ns(clock);
-                    if let Err(cause) = sensor.tick(net_ns, clock.wall_secs(), sink) {
+                    let ticked = {
+                        let ext_sink = &mut self.extended_sink;
+                        let written = &mut self.extended_written;
+                        let write_failures = &mut self.extended_write_failures;
+                        let mut cb = |records| write_extended_batch(ext_sink, written, write_failures, records);
+                        sensor.tick_with_extended(net_ns, clock.wall_secs(), sink, &mut cb)
+                    };
+                    if let Err(cause) = ticked {
                         self.note_error(sensor, &cause);
                         ended = Some(EndReason::SinkFailed);
                         break;
                     }
+                    self.drain_extended(sensor);
                     continue;
                 }
                 Ok(None) => {
@@ -1542,7 +1933,13 @@ impl<'a> Driver<'a> {
                 break;
             }
             let link = source.link_label().unwrap_or(link_fallback);
-            let admitted = sensor.ingest_on(&meta, &buf, link, clock.wall_secs(), sink);
+            let admitted = {
+                let ext_sink = &mut self.extended_sink;
+                let written = &mut self.extended_written;
+                let write_failures = &mut self.extended_write_failures;
+                let mut cb = |records| write_extended_batch(ext_sink, written, write_failures, records);
+                sensor.ingest_on_with_extended(&meta, &buf, link, clock.wall_secs(), sink, &mut cb)
+            };
             buf.fill(0);
             buf.clear();
             if let Err(cause) = admitted {
@@ -1550,6 +1947,7 @@ impl<'a> Driver<'a> {
                 ended = Some(EndReason::SinkFailed);
                 break;
             }
+            self.drain_extended(sensor);
             self.last_frame_wall_ns = Some(wall_ns(clock));
             self.last_frame_mono_ms = Some(clock.mono_ms());
             // Sources that cannot refresh counters per frame are polled every 256 accepted frames,
@@ -1576,11 +1974,24 @@ impl<'a> Driver<'a> {
 
         // Whatever stopped the loop, end admission cleanly: finalize flows and flush.
         let clean_exit = matches!(ended, EndReason::Stopped | EndReason::SourceClosed);
-        if let Err(cause) = sensor.finish(clock.wall_secs(), sink) {
+        let finished = {
+            let ext_sink = &mut self.extended_sink;
+            let written = &mut self.extended_written;
+            let write_failures = &mut self.extended_write_failures;
+            let mut cb = |records| write_extended_batch(ext_sink, written, write_failures, records);
+            sensor.finish_with_extended(clock.wall_secs(), sink, &mut cb)
+        };
+        if let Err(cause) = finished {
             self.note_error(sensor, &cause);
             if clean_exit {
                 ended = EndReason::SinkFailed;
             }
+        }
+        self.drain_extended(sensor);
+        if let Some(ext) = self.extended_sink.as_deref_mut()
+            && ext.sync_extended().is_err()
+        {
+            self.extended_sync_failures = self.extended_sync_failures.saturating_add(1);
         }
         if sink.sync_output().is_err() {
             let _ = self.last_error.get_or_insert("record_file_sync_failed");
@@ -1646,7 +2057,7 @@ pub fn run_with_probe<S: PacketSource, C: Clock>(
         Some(dir) => RotatingRecordFile::open_shared(&cfg.records, cfg.max_record_file_bytes, cfg.keep_rotated_files, &dir)?,
         None => RotatingRecordFile::open(&cfg.records, cfg.max_record_file_bytes, cfg.keep_rotated_files)?,
     };
-    run_inner(cfg, source, own_mac, uid, clock, stop, &mut sink, probe)
+    run_inner(cfg, source, own_mac, uid, clock, stop, &mut sink, None, probe)
 }
 
 /// Like [`run_with`] but with a caller-supplied record output, so a test can fail the sink.
@@ -1659,7 +2070,22 @@ pub fn run_with_sink<S: PacketSource, C: Clock>(
     stop: &dyn StopSignal,
     sink: &mut dyn RecordOutput,
 ) -> Result<RunOutcome, SensorError> {
-    run_inner(cfg, source, own_mac, uid, clock, stop, sink, None)
+    run_inner(cfg, source, own_mac, uid, clock, stop, sink, None, None)
+}
+
+/// Like [`run_with_sink`] with an optional caller-supplied extended sidecar sink (for failure/batch tests).
+#[allow(clippy::too_many_arguments)]
+pub fn run_with_sinks<S: PacketSource, C: Clock>(
+    cfg: &ServiceConfig,
+    source: &mut S,
+    own_mac: MacAddr,
+    uid: Box<dyn UidSource + Send>,
+    clock: &C,
+    stop: &dyn StopSignal,
+    sink: &mut dyn RecordOutput,
+    extended_sink: Option<&mut dyn ExtendedSink>,
+) -> Result<RunOutcome, SensorError> {
+    run_inner(cfg, source, own_mac, uid, clock, stop, sink, extended_sink, None)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1671,6 +2097,7 @@ fn run_inner<S: PacketSource, C: Clock>(
     clock: &C,
     stop: &dyn StopSignal,
     sink: &mut dyn RecordOutput,
+    extended_override: Option<&mut dyn ExtendedSink>,
     probe: Option<&dyn LinkProbe>,
 ) -> Result<RunOutcome, SensorError> {
     cfg.validate()?;
@@ -1681,10 +2108,24 @@ fn run_inner<S: PacketSource, C: Clock>(
     }
     let mut sensor = Sensor::new(cfg.sensor_config(own_mac), uid)?;
     let writer = HealthWriter::new(cfg.health.clone(), wall_ns(clock) / 1_000_000_000, cfg.interface.clone());
-    let status = StatusWriter::new(&cfg.records, cfg.check_shared_output()?);
+    let shared = cfg.check_shared_output()?;
+    // Extended sidecar records stay strictly private (0600, O_NOFOLLOW) outside any shared directory.
+    let mut extended_file = match (&cfg.extended_records, &extended_override) {
+        (_, Some(_)) => None,
+        (Some(path), None) => {
+            Some(RotatingRecordFile::open(path, cfg.max_record_file_bytes, cfg.keep_rotated_files)?)
+        }
+        (None, None) => None,
+    };
+    let status = StatusWriter::new(&cfg.records, shared);
     let mut driver = Driver::new(writer, Duration::from_secs(cfg.health_interval_secs))
         .with_status(status)
         .with_quiet_after(cfg.quiet_after_secs);
+    if let Some(ext) = extended_override {
+        driver = driver.with_extended_sink(ext);
+    } else if let Some(ext) = extended_file.as_mut() {
+        driver = driver.with_extended_sink(ext);
+    }
     if let Some(probe) = probe {
         driver = driver.with_link_probe(probe);
     }
@@ -1701,7 +2142,11 @@ pub fn shared_output_report(dir: &SharedOutputDir) -> String {
 /// socket; it needs `CAP_NET_RAW` and nothing else, and no other privilege after the open.
 pub fn run_live(cfg: &ServiceConfig) -> Result<RunOutcome, SensorError> {
     cfg.validate()?;
-    let mut source = AfPacketSource::open(&cfg.interface)?;
+    let mut source = if cfg.l2_anomaly.is_some() {
+        AfPacketSource::open_with_l2(&cfg.interface)?
+    } else {
+        AfPacketSource::open(&cfg.interface)?
+    };
     let own_mac = source.own_mac();
     let stop = source.stop_handle();
     stop_signal_handlers(Arc::clone(&stop))?;

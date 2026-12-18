@@ -22,7 +22,7 @@ pub const SECRET_KINDS: [&str; 2] = ["secret_path_touch", "uid_change"];
 /// `decoder.name` of a sensor network alert (H2).
 pub const NET_WATCH_DECODER: &str = "spud-net-watch";
 /// The network kinds a sensor may route as alerts.
-pub const NET_ALERT_KINDS: [&str; 3] = ["net_listener_new", "net_watch_port", "net_scan_burst"];
+pub const NET_ALERT_KINDS: [&str; 4] = ["net_listener_new", "net_watch_port", "net_scan_burst", "arp_mac_flip"];
 /// `decoder.name` of a black-box alarm: a local clear or a loss (E6, E3).
 pub const BLACKBOX_DECODER: &str = "spud-blackbox";
 /// Why the sensor sent a read (`reason`).
@@ -30,6 +30,40 @@ pub const SECRET_REASONS: [&str; 4] = ["undeclared_reader", "decoy", "unresolved
 
 fn label_ok(s: &str, max: usize) -> bool {
     !s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn iface_ok(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 32
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+}
+
+fn mac_unicast_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 17
+        || !b.iter().enumerate().all(|(i, &c)| {
+            if i % 3 == 2 {
+                c == b':'
+            } else {
+                c.is_ascii_digit() || (b'a'..=b'f').contains(&c)
+            }
+        })
+    {
+        return false;
+    }
+    if s == "00:00:00:00:00:00" {
+        return false;
+    }
+    s.get(..2).and_then(|p| u8::from_str_radix(p, 16).ok()).is_some_and(|first| (first & 1) == 0)
+}
+
+fn arp_ipv4_ok(s: &str) -> Option<String> {
+    let ip: std::net::Ipv4Addr = s.parse().ok()?;
+    if ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
+        return None;
+    }
+    let canon = ip.to_string();
+    (canon == s).then_some(canon)
 }
 
 /// Text the sensor bounded (by escaped bytes); the manager's own bound is a little wider and
@@ -207,12 +241,38 @@ pub(super) fn product_login(data: &Map) -> Result<Body, &'static str> {
     })
 }
 
-/// A network alert from the sensor's socket collector (H2): only its typed members, with the
-/// addresses in canonical form. Routine connections never reach here (retain-only route).
+/// A network alert from the sensor's socket or ARP watch collector (H2): only its typed
+/// members, with addresses in canonical form. Routine connections never reach here.
 pub(super) fn net_watch(data: &Map) -> Result<Body, &'static str> {
     const BAD: &str = "net_shape";
     let kind = data.get("kind").and_then(Value::as_str).filter(|k| NET_ALERT_KINDS.contains(k)).ok_or(BAD)?;
     let mut fact = Map::from([("kind".to_owned(), Value::from(kind))]);
+    if kind == "arp_mac_flip" {
+        let ip = data.get("ip").and_then(Value::as_str).and_then(arp_ipv4_ok).ok_or(BAD)?;
+        let iface = data.get("iface").and_then(Value::as_str).filter(|t| iface_ok(t)).ok_or(BAD)?;
+        let prev_mac = data.get("prev_mac").and_then(Value::as_str).filter(|m| mac_unicast_ok(m)).ok_or(BAD)?;
+        let new_mac = data.get("new_mac").and_then(Value::as_str).filter(|m| mac_unicast_ok(m)).ok_or(BAD)?;
+        if prev_mac == new_mac {
+            return Err(BAD);
+        }
+        let is_gateway = data.get("is_gateway").and_then(Value::as_bool).ok_or(BAD)?;
+        fact.insert("ip".into(), Value::from(ip.as_str()));
+        fact.insert("iface".into(), Value::from(iface));
+        fact.insert("prev_mac".into(), Value::from(prev_mac));
+        fact.insert("new_mac".into(), Value::from(new_mac));
+        fact.insert("is_gateway".into(), Value::Bool(is_gateway));
+        let mut out = Map::new();
+        out.insert("srcip".into(), Value::from(ip));
+        out.insert("net".into(), Value::Object(fact));
+        return Ok(Body {
+            location: NET_WATCH_DECODER.into(),
+            full_log: None,
+            predecoder: None,
+            decoder: (NET_WATCH_DECODER, false),
+            data: out,
+            syscheck: None,
+        });
+    }
     for key in ["proto", "direction", "mode", "state"] {
         if let Some(v) = data.get(key) {
             fact.insert(key.into(), Value::from(v.as_str().filter(|t| label_ok(t, 32)).ok_or(BAD)?));

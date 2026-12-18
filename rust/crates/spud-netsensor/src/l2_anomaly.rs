@@ -103,7 +103,10 @@ pub struct L2Alert {
     pub kind: L2AlertKind,
     pub reason: &'static str,
     pub ts_secs: u64,
+    /// Outer (or single) 802.1Q/802.1ad VLAN identifier, when tagged (`None` when untagged).
     pub vlan_id: Option<u16>,
+    /// Inner 802.1Q VLAN identifier for QinQ double-tagged frames, when present.
+    pub inner_vlan_id: Option<u16>,
     pub src_mac: [u8; 6],
     pub prev_mac: Option<[u8; 6]>,
     pub ip: IpAddr,
@@ -121,6 +124,9 @@ impl L2Alert {
         if let Some(vlan) = self.vlan_id {
             m.insert("vlan_id".into(), Value::from(u64::from(vlan)));
         }
+        if let Some(inner) = self.inner_vlan_id {
+            m.insert("inner_vlan_id".into(), Value::from(u64::from(inner)));
+        }
         m.insert("src_mac".into(), Value::from(format_mac(self.src_mac)));
         if let Some(prev) = self.prev_mac {
             m.insert("prev_mac".into(), Value::from(format_mac(prev)));
@@ -134,18 +140,29 @@ impl L2Alert {
     }
 }
 
+fn vlan_scope_label(outer: Option<u16>, inner: Option<u16>) -> String {
+    match (outer, inner) {
+        (None, None) => "u".to_owned(),
+        (Some(o), None) => format!("t{o}"),
+        (Some(o), Some(i)) => format!("q{o}.{i}"),
+        (None, Some(i)) => format!("i{i}"),
+    }
+}
+
 /// Format a 6-byte MAC address as lowercase colon-separated hex.
 pub fn format_mac(mac: [u8; 6]) -> String {
     let [a, b, c, d, e, f] = mac;
     format!("{a:02x}:{b:02x}:{c:02x}:{d:02x}:{e:02x}:{f:02x}")
 }
 
+type ArpBindingKey = (Option<u16>, Option<u16>, Ipv4Addr);
+
 /// Bounded passive L2 anomaly detector.
 #[derive(Debug)]
 pub struct L2AnomalyDetector {
     cfg: L2Config,
-    /// `(vlan_id, ipv4) -> (mac, last_seen_secs)`
-    arp_table: BTreeMap<(u16, Ipv4Addr), ([u8; 6], u64)>,
+    /// `(outer_vlan, inner_vlan, ipv4) -> (mac, last_seen_secs)`
+    arp_table: BTreeMap<ArpBindingKey, ([u8; 6], u64)>,
     /// `(kind, key) -> last_alert_secs`
     cooldowns: BTreeMap<(L2AlertKind, String), u64>,
     pub arp_evictions: u64,
@@ -169,12 +186,16 @@ impl L2AnomalyDetector {
         let mut ethertype = be16(frame, 12)?;
         let mut offset = ETH_HEADER_LEN;
         let mut outer_vlan: Option<u16> = None;
+        let mut inner_vlan: Option<u16> = None;
 
         for _ in 0..2 {
             if matches!(ethertype, ETHERTYPE_VLAN_8021Q | ETHERTYPE_VLAN_8021AD | ETHERTYPE_VLAN_QINQ) {
                 let tci = be16(frame, offset)?;
+                let vid = tci & 0x0fff;
                 if outer_vlan.is_none() {
-                    outer_vlan = Some(tci & 0x0fff);
+                    outer_vlan = Some(vid);
+                } else {
+                    inner_vlan = Some(vid);
                 }
                 ethertype = be16(frame, offset.checked_add(2)?)?;
                 offset = offset.checked_add(4)?;
@@ -185,12 +206,12 @@ impl L2AnomalyDetector {
 
         let payload = frame.get(offset..)?;
         match ethertype {
-            ETHERTYPE_ARP => self.inspect_arp(src_mac, outer_vlan, payload, now_secs),
+            ETHERTYPE_ARP => self.inspect_arp(src_mac, outer_vlan, inner_vlan, payload, now_secs),
             ETHERTYPE_IPV4 if !self.cfg.authorized_dhcp_servers.is_empty() => {
-                self.inspect_dhcpv4(src_mac, outer_vlan, payload, now_secs)
+                self.inspect_dhcpv4(src_mac, outer_vlan, inner_vlan, payload, now_secs)
             }
             ETHERTYPE_IPV6 if !self.cfg.authorized_ipv6_routers.is_empty() => {
-                self.inspect_ipv6_ra(src_mac, outer_vlan, payload, now_secs)
+                self.inspect_ipv6_ra(src_mac, outer_vlan, inner_vlan, payload, now_secs)
             }
             _ => None,
         }
@@ -219,6 +240,7 @@ impl L2AnomalyDetector {
         &mut self,
         eth_src_mac: [u8; 6],
         vlan_id: Option<u16>,
+        inner_vlan_id: Option<u16>,
         payload: &[u8],
         now_secs: u64,
     ) -> Option<L2Alert> {
@@ -244,17 +266,18 @@ impl L2AnomalyDetector {
         }
 
         let is_gateway = self.cfg.gateway_ips.contains(&spa);
-        let vlan_key = vlan_id.unwrap_or(0);
+        let vlan_tag = vlan_scope_label(vlan_id, inner_vlan_id);
 
         // 1. Ethernet source MAC disagrees with ARP sender hardware address.
         if eth_src_mac != sha {
-            let key = format!("mismatch:{vlan_key}:{spa}");
+            let key = format!("mismatch:{vlan_tag}:{spa}");
             if self.allow_alert(L2AlertKind::ArpSpoof, key, now_secs) {
                 return Some(L2Alert {
                     kind: L2AlertKind::ArpSpoof,
                     reason: "ethernet_sender_mac_mismatch",
                     ts_secs: now_secs,
                     vlan_id,
+                    inner_vlan_id,
                     src_mac: sha,
                     prev_mac: Some(eth_src_mac),
                     ip: IpAddr::V4(spa),
@@ -270,18 +293,19 @@ impl L2AnomalyDetector {
             return None;
         }
 
-        let table_key = (vlan_key, spa);
+        let table_key = (vlan_id, inner_vlan_id, spa);
         if let Some(&(prev_mac, last_seen)) = self.arp_table.get(&table_key) {
             let fresh = now_secs.saturating_sub(last_seen) <= self.cfg.arp_ttl_secs;
             self.arp_table.insert(table_key, (sha, now_secs));
             if fresh && prev_mac != sha {
-                let cd_key = format!("flip:{vlan_key}:{spa}:{}", format_mac(sha));
+                let cd_key = format!("flip:{vlan_tag}:{spa}:{}", format_mac(sha));
                 if self.allow_alert(L2AlertKind::ArpSpoof, cd_key, now_secs) {
                     return Some(L2Alert {
                         kind: L2AlertKind::ArpSpoof,
                         reason: "ip_mac_flip",
                         ts_secs: now_secs,
                         vlan_id,
+                        inner_vlan_id,
                         src_mac: sha,
                         prev_mac: Some(prev_mac),
                         ip: IpAddr::V4(spa),
@@ -311,6 +335,7 @@ impl L2AnomalyDetector {
         &mut self,
         eth_src_mac: [u8; 6],
         vlan_id: Option<u16>,
+        inner_vlan_id: Option<u16>,
         ipv4: &[u8],
         now_secs: u64,
     ) -> Option<L2Alert> {
@@ -385,7 +410,8 @@ impl L2AnomalyDetector {
         if authorized {
             return None;
         }
-        let cd_key = format!("dhcp:{}:{advertised_ip}:{}", vlan_id.unwrap_or(0), format_mac(eth_src_mac));
+        let cd_key =
+            format!("dhcp:{}:{advertised_ip}:{}", vlan_scope_label(vlan_id, inner_vlan_id), format_mac(eth_src_mac));
         if !self.allow_alert(L2AlertKind::RogueDhcp, cd_key, now_secs) {
             return None;
         }
@@ -394,6 +420,7 @@ impl L2AnomalyDetector {
             reason: "unauthorized_dhcp_server",
             ts_secs: now_secs,
             vlan_id,
+            inner_vlan_id,
             src_mac: eth_src_mac,
             prev_mac: None,
             ip: IpAddr::V4(advertised_ip),
@@ -406,6 +433,7 @@ impl L2AnomalyDetector {
         &mut self,
         eth_src_mac: [u8; 6],
         vlan_id: Option<u16>,
+        inner_vlan_id: Option<u16>,
         ipv6: &[u8],
         now_secs: u64,
     ) -> Option<L2Alert> {
@@ -444,7 +472,7 @@ impl L2AnomalyDetector {
         if authorized {
             return None;
         }
-        let cd_key = format!("ra:{}:{src_ip}:{}", vlan_id.unwrap_or(0), format_mac(eth_src_mac));
+        let cd_key = format!("ra:{}:{src_ip}:{}", vlan_scope_label(vlan_id, inner_vlan_id), format_mac(eth_src_mac));
         if !self.allow_alert(L2AlertKind::RogueIpv6Ra, cd_key, now_secs) {
             return None;
         }
@@ -454,6 +482,7 @@ impl L2AnomalyDetector {
             reason: "unauthorized_ipv6_router_advertisement",
             ts_secs: now_secs,
             vlan_id,
+            inner_vlan_id,
             src_mac: eth_src_mac,
             prev_mac: None,
             ip: IpAddr::V6(src_ip),
@@ -617,5 +646,43 @@ mod tests {
         // Truncated/junk frames never panic.
         assert!(det.observe_ethernet(&[], 1_050).is_none());
         assert!(det.observe_ethernet(&[0u8; 18], 1_050).is_none());
+    }
+
+    #[test]
+    fn qinq_inner_vlans_and_untagged_vs_vlan0_stay_distinct() {
+        let qinq_arp = |outer: u16, inner: u16, mac: [u8; 6], ip: Ipv4Addr| -> Vec<u8> {
+            let mut f = vec![0xff; 6];
+            f.extend_from_slice(&mac);
+            f.extend_from_slice(&ETHERTYPE_VLAN_8021AD.to_be_bytes());
+            f.extend_from_slice(&outer.to_be_bytes());
+            f.extend_from_slice(&ETHERTYPE_VLAN_8021Q.to_be_bytes());
+            f.extend_from_slice(&inner.to_be_bytes());
+            f.extend_from_slice(&ETHERTYPE_ARP.to_be_bytes());
+            f.extend_from_slice(&[0, 1, 8, 0, 6, 4, 0, 2]);
+            f.extend_from_slice(&mac);
+            f.extend_from_slice(&ip.octets());
+            f.extend_from_slice(&[0; 6]);
+            f.extend_from_slice(&ip.octets());
+            f
+        };
+        let mut det = L2AnomalyDetector::new(L2Config::default());
+        let ip = Ipv4Addr::new(192, 0, 2, 10);
+        let m1 = [0x02, 0x00, 0x00, 0x00, 0x01, 0x01];
+        let m2 = [0x02, 0x00, 0x00, 0x00, 0x01, 0x02];
+        let m3 = [0x02, 0x00, 0x00, 0x00, 0x01, 0x03];
+
+        // Same outer S-TAG (100), same IP, different inner C-TAGs (10 vs 20) -> NOT a MAC flip.
+        assert!(det.observe_ethernet(&qinq_arp(100, 10, m1, ip), 1_000).is_none());
+        assert!(det.observe_ethernet(&qinq_arp(100, 20, m2, ip), 1_001).is_none());
+
+        // Flip on the exact same (outer=100, inner=10) -> alert carries both vlan_id and inner_vlan_id.
+        let alert = det.observe_ethernet(&qinq_arp(100, 10, m3, ip), 1_002).expect("qinq flip");
+        assert_eq!(alert.vlan_id, Some(100));
+        assert_eq!(alert.inner_vlan_id, Some(10));
+        assert_eq!(alert.to_value().get("inner_vlan_id").and_then(Value::as_i64), Some(10));
+
+        // Untagged (None) vs VLAN 0 (Some(0)) with same IP and different MACs stay distinct.
+        assert!(det.observe_ethernet(&arp_frame(m1, None, 2, m1, ip, ip), 1_003).is_none());
+        assert!(det.observe_ethernet(&arp_frame(m2, Some(0), 2, m2, ip, ip), 1_004).is_none());
     }
 }

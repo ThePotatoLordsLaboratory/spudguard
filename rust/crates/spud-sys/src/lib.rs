@@ -58,6 +58,15 @@ pub struct Capture {
 impl Capture {
     /// Requires CAP_NET_RAW only. Bind to one Ethernet interface and install own-MAC/IP BPF.
     pub fn open(interface: &str) -> io::Result<Self> {
+        Self::open_inner(interface, false)
+    }
+    /// Requires CAP_NET_RAW only. Like [`Capture::open`], additionally admitting ARP (`0x0806`),
+    /// IPv4 broadcast (for DHCPv4 replies), and IPv6 multicast (`33:33:*`, for ICMPv6 Router
+    /// Advertisements) while still dropping unrelated unicast traffic between other hosts.
+    pub fn open_with_l2(interface: &str) -> io::Result<Self> {
+        Self::open_inner(interface, true)
+    }
+    fn open_inner(interface: &str, include_l2: bool) -> io::Result<Self> {
         if interface.is_empty() || interface.len() >= libc::IFNAMSIZ {
             return Err(io::Error::other("capture_interface_identity"));
         }
@@ -72,7 +81,7 @@ impl Capture {
         let mac = identity(&fd, &name)?;
         let mut capture = Self { fd, name, index, mac, totals: Statistics::default(), identity_checked: Cell::new(Instant::now()), guard: Guard::default() };
         capture.enable_aux_and_timestamps()?;
-        capture.filter()?;
+        capture.filter(include_l2)?;
         let address = libc::sockaddr_ll {
             sll_family: libc::AF_PACKET as u16,
             sll_protocol: (libc::ETH_P_ALL as u16).to_be(),
@@ -195,9 +204,17 @@ impl Capture {
         };
         Ok(())
     }
-    fn filter(&mut self) -> io::Result<()> {
-        let mut code = filter_program(self.mac);
-        let program = libc::sock_fprog { len: code.len() as u16, filter: code.as_mut_ptr() };
+    fn filter(&mut self, include_l2: bool) -> io::Result<()> {
+        let mut default_code;
+        let mut l2_code;
+        let slice: &mut [libc::sock_filter] = if include_l2 {
+            l2_code = filter_program_with_l2(self.mac);
+            &mut l2_code
+        } else {
+            default_code = filter_program(self.mac);
+            &mut default_code
+        };
+        let program = libc::sock_fprog { len: slice.len() as u16, filter: slice.as_mut_ptr() };
         // SAFETY: program and its instruction array remain live; kernel copies them synchronously.
         cv(unsafe { libc::setsockopt(self.fd.as_raw_fd(), libc::SOL_SOCKET, libc::SO_ATTACH_FILTER, (&program as *const libc::sock_fprog).cast(), size_of::<libc::sock_fprog>() as _) })?;
         Ok(())
@@ -356,6 +373,52 @@ fn filter_program(mac: [u8; 6]) -> [libc::sock_filter; 25] {
         ins(0x06, 0, 0, 0),
     ]
 }
+/// Classic BPF (opt-in L2 mode): accepts everything [`filter_program`] accepts plus ARP (`0x0806`)
+/// for any MAC, IPv4 broadcast (`dst == ff:ff:ff:ff:ff:ff`, e.g. DHCPv4 replies), and IPv6
+/// multicast (`dst[0..2] == 0x3333`, e.g. ICMPv6 Router Advertisements), untagged or with 1–2
+/// VLAN tags (802.1Q / 802.1ad / QinQ). Unrelated unicast traffic between other hosts is dropped.
+fn filter_program_with_l2(mac: [u8; 6]) -> [libc::sock_filter; 28] {
+    let [a, b, c, d, e, f] = mac;
+    let word = u32::from_be_bytes([a, b, c, d]);
+    let half = u32::from(u16::from_be_bytes([e, f]));
+    let ins = |code, jt, jf, k| libc::sock_filter { code, jt, jf, k };
+    [
+        // 0..=8: unwrap 0, 1, or 2 VLAN tags so A holds the inner EtherType at instruction 9.
+        ins(0x28, 0, 0, 12),
+        ins(0x15, 2, 0, 0x8100),
+        ins(0x15, 1, 0, 0x88a8),
+        ins(0x15, 0, 5, 0x9100),
+        ins(0x28, 0, 0, 16),
+        ins(0x15, 2, 0, 0x8100),
+        ins(0x15, 1, 0, 0x88a8),
+        ins(0x15, 0, 1, 0x9100),
+        ins(0x28, 0, 0, 20),
+        // 9..=11: dispatch inner EtherType (ARP -> 26 ACCEPT; IPv4 -> 12; IPv6 -> 16; else 27 DROP).
+        ins(0x15, 16, 0, 0x0806),
+        ins(0x15, 1, 0, 0x0800),
+        ins(0x15, 4, 15, 0x86dd),
+        // 12..=15: IPv4 broadcast dst == ff:ff:ff:ff:ff:ff -> 26 ACCEPT; else 18 own-MAC check.
+        ins(0x20, 0, 0, 0),
+        ins(0x15, 0, 4, 0xffff_ffff),
+        ins(0x28, 0, 0, 4),
+        ins(0x15, 10, 2, 0xffff),
+        // 16..=17: IPv6 multicast dst[0..2] == 0x3333 -> 26 ACCEPT; else 18 own-MAC check.
+        ins(0x28, 0, 0, 0),
+        ins(0x15, 8, 0, 0x3333),
+        // 18..=25: own MAC (dst == mac OR src == mac) -> 26 ACCEPT; else 27 DROP.
+        ins(0x20, 0, 0, 0),
+        ins(0x15, 0, 2, word),
+        ins(0x28, 0, 0, 4),
+        ins(0x15, 4, 0, half),
+        ins(0x20, 0, 0, 6),
+        ins(0x15, 0, 3, word),
+        ins(0x28, 0, 0, 10),
+        ins(0x15, 0, 1, half),
+        // 26: ACCEPT whole frame; 27: DROP.
+        ins(0x06, 0, 0, ACCEPT_WHOLE_FRAME),
+        ins(0x06, 0, 0, 0),
+    ]
+}
 fn identity(fd: &OwnedFd, name: &CString) -> io::Result<[u8; 6]> {
     // SAFETY: zeroed ifreq is valid and ensures name termination and padding initialization.
     let mut request: libc::ifreq = unsafe { zeroed() };
@@ -486,6 +549,42 @@ mod tests {
         // Too short to hold EtherType(s): out-of-range load drops it.
         assert_eq!(run(&program, &OWN, false), 0);
         assert_eq!(run(&program, &vlan_frame(OWN, OTHER, &[(0x8100, 10)], 0x0800, 18)[..17], false), 0);
+    }
+
+    #[test]
+    fn filter_with_l2_admits_arp_dhcp_broadcast_and_ipv6_ra_while_dropping_unrelated_unicast() {
+        let program = filter_program_with_l2(OWN);
+        const BCAST: [u8; 6] = [0xff; 6];
+        const RA_MCAST: [u8; 6] = [0x33, 0x33, 0x00, 0x00, 0x00, 0x01];
+        let keep = |dst, src, ethertype| run(&program, &frame(dst, src, ethertype, 60), false) == ACCEPT_WHOLE_FRAME;
+
+        // Own-MAC IPv4/IPv6 stays admitted.
+        assert!(keep(OWN, NEAR, 0x0800));
+        assert!(keep(NEAR, OWN, 0x86dd));
+        // ARP admitted untagged, 1-VLAN, and QinQ, regardless of MAC.
+        assert!(keep(BCAST, NEAR, 0x0806));
+        assert!(keep(NEAR, OTHER, 0x0806));
+        assert_eq!(run(&program, &vlan_frame(BCAST, NEAR, &[(0x8100, 20)], 0x0806, 64), false), ACCEPT_WHOLE_FRAME);
+        assert_eq!(
+            run(&program, &vlan_frame(NEAR, OTHER, &[(0x88a8, 100), (0x8100, 20)], 0x0806, 68), false),
+            ACCEPT_WHOLE_FRAME
+        );
+        // Broadcast IPv4 (DHCPv4 OFFER/ACK) and multicast 33:33:* IPv6 (ICMPv6 RA) admitted.
+        assert!(keep(BCAST, NEAR, 0x0800));
+        assert_eq!(run(&program, &vlan_frame(BCAST, NEAR, &[(0x8100, 10)], 0x0800, 64), false), ACCEPT_WHOLE_FRAME);
+        assert!(keep(RA_MCAST, NEAR, 0x86dd));
+        assert_eq!(run(&program, &vlan_frame(RA_MCAST, NEAR, &[(0x8100, 10)], 0x86dd, 64), false), ACCEPT_WHOLE_FRAME);
+        // Unrelated unicast traffic, non-broadcast IPv4 multicast from other hosts, non-IP/ARP EtherTypes, and 3-tag frames dropped.
+        assert!(!keep(NEAR, OTHER, 0x0800));
+        assert!(!keep(NEAR, OTHER, 0x86dd));
+        assert!(!keep(OTHER, NEAR, 0x0800));
+        assert!(!keep(BCAST, NEAR, 0x86dd));
+        assert!(!keep(OWN, NEAR, 0x88cc));
+        assert!(!keep(BCAST, NEAR, 0x88cc));
+        let triple = vlan_frame(OWN, NEAR, &[(0x88a8, 1), (0x8100, 2), (0x8100, 3)], 0x0800, 72);
+        assert_eq!(run(&program, &triple, false), 0);
+        // Short frame dropped.
+        assert_eq!(run(&program, &[0xff; 10], false), 0);
     }
 
     #[test]

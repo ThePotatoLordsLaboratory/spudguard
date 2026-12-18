@@ -1,6 +1,6 @@
 # SpudGuard system state
 
-**What version 1.1.0 contains, and how far along each part is.** Where a page disagrees with the
+**What version 1.2.0 contains, and how far along each part is.** Where a page disagrees with the
 code, trust the code.
 
 SpudGuard is a private network and endpoint defence system in Rust. **Sensors** send records to a
@@ -25,7 +25,7 @@ SpudGuard is a private network and endpoint defence system in Rust. **Sensors** 
 | Gateway and manager | **Core.** Two separate `spudd` processes: the gateway takes records over pinned mutual TLS 1.3; the manager decides, stores and seals. |
 | Network summaries | **Core.** The flow collector writes five-minute slots. A separate tool makes the daily report. |
 | Console | **Core.** The example listens on `127.0.0.1` only. The authenticated console reads manager files and can submit answers and authorized settings requests. Optional bridges can contact other services. It cannot approve, apply or release a containment. Network host quarantine, below, is a separate opt-in. |
-| Console, through v1.1.0 | Server-rendered pages include the daily brief (`/brief`), every machine (`/machines`), read-only `/updates` status, `/settings/passkey` WebAuthn ES256 Admin Mode ceremony, inline zero-JS SVG QR codes for phone pairing and sensor gateway setup, and a read-only approval helper that shows what to type and where. Sign-in from a phone or browser is **off by default**; with it on, each device has a name and can be signed out by itself. |
+| Console, through v1.2.0 | Server-rendered pages include the daily brief (`/brief`), every machine (`/machines`), read-only `/updates` status, `/settings/passkey` WebAuthn ES256 Admin Mode ceremony, inline zero-JS SVG QR codes for phone pairing and sensor gateway setup, and a read-only approval helper that shows what to type and where. Sign-in from a phone or browser is **off by default**; with it on, each device has a name and can be signed out by itself. |
 | Model review | **On trial.** Budgeted and permit-gated. Advice alone changes nothing. |
 | Response and remediation | **Shadow only.** For `[actions]` and the scenario playbooks, the manager records what it *would* do, and blocks, isolates or fixes nothing. Containment by the separate program `spud-execd` is [not qualified](#not-qualified-or-preview-only). |
 | Network host quarantine | **Off by default.** With the console's `allow_quarantine_actions`, **Actions & Quarantine** offers Trial (the default, never acts), Learning (dry-run "would act" records only) and Live, an empty per-host allowlist, protected infrastructure, the emergency stop, eight network host providers and four action playbooks. Line 3's confined tools need a repair door in the site's `quarantine-site.json`. Prove each network host in Learning on your own equipment before Live. [Guide](NETWORK-HOST-QUARANTINE.md) |
@@ -67,6 +67,10 @@ runs them.
 | Attack-step chains | `[detection] enable_cross_source_chains` | Steps of an intrusion on one machine open or raise a case. Evidence only. Needs `[feeds.agents] cases`. |
 | Flood counts | `[detection] enable_ingest_burst_rollup` | Exact counts of floods in the health record. Nothing is folded or dropped. Needs `[feeds.agents] cases`. |
 | Sensor canaries | `[canary]` in the sensor's settings | Inert honeyfiles and connect-only decoy ports. Not measured on a real host. |
+| Sensor ARP MAC-flip watch | `[arp_watch]` in `spud-agent` settings | Watches `/proc/net/arp` for gateway/peer MAC changes and spools normalized `spud-arp-watch` records. Off by default. |
+| Sensor listener posture export | `[posture_export]` in `spud-agent` settings | Periodically writes atomic `0600` posture snapshots from `/proc/net/tcp*`. Off by default. |
+| Loopback OTLP log receiver | `[otlp]` in `spud-feedsd` settings | Loopback-only `/v1/logs` HTTP/1.1 JSON receiver with `0600` bearer token, secret redaction, and bounded drain to `otlp.jsonl`. Off by default. |
+| Extended network sensor sidecar | `extended_records` in `spud-netsensord` settings | Opt-in sidecar JSONL emitting TLS JA4 / TLS 1.2 cert-flags, QUIC Initial metadata, and passive L2 ARP/DHCP/RA anomaly records. Live `CAP_NET_RAW` capture RSS/CPU still needs host qualification. |
 | Threat-Brief and Early-Signal bundles | `[intel]` manifests in `site.toml` | Offline files, taken up without a restart. No rule, verdict or action reads them. |
 | Daily device profiles, GeoIP/ASN | `spud-network-summary` flags | Offline context in the daily report. |
 | Scheduled reports | `spudguard-backup-posture-refresh.timer`, `spudguard-custody-audit-refresh.timer`, `spudguard-notification-backlog-refresh.timer` | Keep `/backups/posture`, `/custody` and `/notifications/backlog` up to date, each through a `.service` of the same name. Readiness and recovery have no timer, by design: they rest on facts a person checked. |
@@ -110,9 +114,6 @@ All six are offline. They sign, approve, execute and release nothing.
 |---|---|
 | Owner posture packs (`[intel] posture_pack`, `posture_snapshot`) | A caller. The keys are accepted and listed, but the manager does not read the files yet. |
 | Handset probe | A caller. Until then SpudGuard never claims that a message reached your phone. |
-| `spud-netsensor` TLS JA4/cert-flags, QUIC Initial (`quic`) & passive L2 anomaly (`l2_anomaly`) | Live collector wiring and measured RSS/CPU fit (unit-tested library code in `v1.1.0`). |
-| `spud-agent` `/proc/net/arp` MAC-flip monitor (`arp_watch`) | Live sensor collector wiring and measured RSS/CPU fit (unit-tested library code in `v1.1.0`). |
-| `spud-feeds` loopback OTLP/HTTP JSON log parser (`otlp`) & `net_conn` → `posture_pack` export | Live daemon listener/exporter wiring (unit-tested library code in `v1.1.0`). |
 
 ### Not qualified, or preview only
 

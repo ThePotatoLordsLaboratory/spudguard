@@ -18,9 +18,13 @@ use crate::dns::{self, DnsDone, DnsFlow};
 use crate::health::Health;
 use crate::http::{self, HttpDone, HttpFlow};
 use crate::record::{Body, ConnBody, ConnState, DnsBody, HttpBody, Record, ServiceSet, TlsBody, Transport, MAX_COUNTER};
-use crate::tls::{self, TlsDone, TlsFlow};
+use crate::tls::{self, TlsCertFlags, TlsDone, TlsFlow};
 use crate::util::{Budget, Pair};
+use spud_proto::{Map, Value};
 use std::net::IpAddr;
+
+/// Canonical schema tag for opt-in extended sensor sidecar records.
+pub const EXTENDED_SCHEMA: &str = "spudguard.netsensor-extended.v1";
 
 /// Outstanding sequence holes tracked per TCP direction.
 pub const MAX_HOLES: usize = 8;
@@ -310,6 +314,20 @@ struct StreamApp {
     http: Option<Box<HttpFlow>>,
 }
 
+/// Optional opt-in extended metadata collector (TLS JA4 / cert flags, QUIC Initial).
+pub struct ExtendedOpts<'a> {
+    /// Emit TLS JA4 fingerprints and TLS 1.2 structural certificate flags.
+    pub emit_tls_ja4: bool,
+    /// Emit QUIC Long Header Initial metadata once per UDP flow.
+    pub emit_quic: bool,
+    /// Bounded outbox for canonical `spudguard.netsensor-extended.v1` objects.
+    pub out: &'a mut Vec<Value>,
+    /// Maximum entries kept in `out` before dropping new items.
+    pub cap: usize,
+    /// Count of extended records dropped because `out` reached `cap`.
+    pub dropped: &'a mut u64,
+}
+
 /// Mutable context shared by flow operations: counters, the parser budget and the output
 /// queue (records only, never bytes).
 pub struct Ctx<'a> {
@@ -319,6 +337,8 @@ pub struct Ctx<'a> {
     pub budget: &'a mut Budget,
     /// Finished records, in emission order.
     pub out: &'a mut Vec<Record>,
+    /// Optional opt-in extended metadata sink (off when `None`).
+    pub extended: Option<ExtendedOpts<'a>>,
 }
 
 /// One tracked connection.
@@ -343,6 +363,8 @@ pub struct Flow {
     missed: u64,
     services: ServiceSet,
     app: App,
+    quic_checked: bool,
+    tls_meta_emitted: bool,
     /// Currently scheduled deadline (managed by the sensor's timer index).
     pub deadline: u64,
 }
@@ -449,6 +471,8 @@ impl Flow {
             missed: 0,
             services: ServiceSet::default(),
             app,
+            quic_checked: false,
+            tls_meta_emitted: false,
             deadline: ts,
         }
     }
@@ -630,6 +654,19 @@ impl Flow {
             self.services.insert(ServiceSet::DNS);
         }
         self.emit_dns(done, ctx);
+        if !self.quic_checked && !matches!(self.app, App::Dns(_)) && dgram.missing == 0
+            && let Some(ext) = ctx.extended.as_mut()
+            && ext.emit_quic
+        {
+            self.quic_checked = true;
+            if let Some(meta) = crate::quic::parse_quic_initial(dgram.payload) {
+                if ext.out.len() < ext.cap {
+                    ext.out.push(self.extended_quic(ts, &meta));
+                } else {
+                    *ext.dropped = ext.dropped.saturating_add(1);
+                }
+            }
+        }
     }
 
     /// Handle one ICMP / ICMPv6 message.
@@ -1041,7 +1078,10 @@ impl Flow {
                 }
                 match kind {
                     Kind::Tls => {
-                        let tls = s.tls.get_or_insert_with(|| Box::new(TlsFlow::new()));
+                        let want_certs = ctx.extended.as_ref().is_some_and(|e| e.emit_tls_ja4);
+                        let tls = s.tls.get_or_insert_with(|| {
+                            Box::new(if want_certs { TlsFlow::with_cert_flags() } else { TlsFlow::new() })
+                        });
                         tls.on_stream(dir, ts, chunk, ctx.budget, &mut tls_out);
                     }
                     Kind::Http => {
@@ -1092,12 +1132,83 @@ impl Flow {
         }
     }
 
-    fn emit_tls(&self, done: Vec<TlsDone>, ctx: &mut Ctx<'_>) {
+    fn emit_tls(&mut self, done: Vec<TlsDone>, ctx: &mut Ctx<'_>) {
+        let mut first_done: Option<TlsDone> = None;
         for d in done {
+            if first_done.is_none() {
+                first_done = Some(d);
+            }
             let body = Body::Tls(TlsBody { version: d.version, cipher: d.cipher, resumed: d.resumed, established: d.established });
             // The pilot hard-codes `tcp` for TLS rows.
             ctx.out.push(self.record(d.ts_ns, Transport::Tcp, body));
         }
+        if let Some(d) = first_done
+            && !self.tls_meta_emitted
+            && ctx.extended.as_ref().is_some_and(|e| e.emit_tls_ja4)
+        {
+            let (ja4, cert_flags) = match &self.app {
+                App::Stream(s) => s.tls.as_ref().map_or((None, None), |t| (t.ja4().map(str::to_owned), t.cert_flags())),
+                _ => (None, None),
+            };
+            if ja4.is_some() || cert_flags.is_some() {
+                self.tls_meta_emitted = true;
+                let value = self.extended_tls_meta(d, ja4, cert_flags);
+                if let Some(ext) = ctx.extended.as_mut() {
+                    if ext.out.len() < ext.cap {
+                        ext.out.push(value);
+                    } else {
+                        *ext.dropped = ext.dropped.saturating_add(1);
+                    }
+                }
+            }
+        }
+    }
+
+    fn extended_quic(&self, ts_ns: u64, meta: &crate::quic::QuicInitialMeta) -> Value {
+        let mut m = match meta.to_value() {
+            Value::Object(map) => map,
+            _ => Map::new(),
+        };
+        m.insert("schema".into(), Value::from(EXTENDED_SCHEMA));
+        m.insert("ts".into(), Value::from(ts_ns / NS));
+        m.insert("uid".into(), Value::from(self.uid.as_str()));
+        m.insert("orig_h".into(), Value::from(self.orig.ip.to_string()));
+        m.insert("orig_p".into(), Value::from(u64::from(self.orig.port)));
+        m.insert("resp_h".into(), Value::from(self.resp.ip.to_string()));
+        m.insert("resp_p".into(), Value::from(u64::from(self.resp.port)));
+        Value::Object(m)
+    }
+
+    fn extended_tls_meta(&self, done: TlsDone, ja4: Option<String>, cert_flags: Option<TlsCertFlags>) -> Value {
+        let mut m = Map::new();
+        m.insert("schema".into(), Value::from(EXTENDED_SCHEMA));
+        m.insert("kind".into(), Value::from("tls_meta"));
+        m.insert("ts".into(), Value::from(done.ts_ns / NS));
+        m.insert("uid".into(), Value::from(self.uid.as_str()));
+        m.insert("orig_h".into(), Value::from(self.orig.ip.to_string()));
+        m.insert("orig_p".into(), Value::from(u64::from(self.orig.port)));
+        m.insert("resp_h".into(), Value::from(self.resp.ip.to_string()));
+        m.insert("resp_p".into(), Value::from(u64::from(self.resp.port)));
+        m.insert("established".into(), Value::Bool(done.established));
+        if let Some(ver) = done.version {
+            m.insert("version_hex".into(), Value::from(format!("0x{ver:04x}")));
+        }
+        if let Some(fp) = ja4 {
+            m.insert("ja4".into(), Value::from(fp));
+        }
+        if let Some(cf) = cert_flags {
+            let mut cm = Map::new();
+            cm.insert("cert_count".into(), Value::from(u64::from(cf.cert_count)));
+            cm.insert("leaf_der_len".into(), Value::from(u64::from(cf.leaf_der_len)));
+            cm.insert("self_issued".into(), Value::Bool(cf.self_issued));
+            if let Some(days) = cf.validity_days {
+                cm.insert("validity_days".into(), Value::from(u64::from(days)));
+            }
+            cm.insert("short_lived".into(), Value::Bool(cf.short_lived));
+            cm.insert("excessive_validity".into(), Value::Bool(cf.excessive_validity));
+            m.insert("cert_flags".into(), Value::Object(cm));
+        }
+        Value::Object(m)
     }
 
     fn emit_http(&self, done: Vec<HttpDone>, ctx: &mut Ctx<'_>) {
@@ -1236,12 +1347,12 @@ mod tests {
         fn tcp(&mut self, dir: usize, ts: u64, flags: &str, seq: u32, ack: u32, payload: &[u8]) {
             let flags = TcpFlags { syn: flags.contains('S'), ack: flags.contains('A'), fin: flags.contains('F'), rst: flags.contains('R') };
             let seg = TcpSeg { sport: 0, dport: 0, seq, ack, flags, window: 1000, payload, missing: 0 };
-            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.out };
+            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.out, extended: None };
             self.flow.on_tcp(dir, &seg, ts, &mut ctx);
         }
 
         fn finish(&mut self) -> ConnBody {
-            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.out };
+            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.out, extended: None };
             self.flow.finalize(&mut ctx);
             match self.out.last().map(|r| r.body.clone()) {
                 Some(Body::Conn(c)) => c,
@@ -1473,7 +1584,7 @@ mod tests {
         let mut h = Harness::new();
         for i in 0..120u64 {
             let seg = TcpSeg { sport: 0, dport: 0, seq: 1, ack: 1, flags: TcpFlags { ack: true, ..Default::default() }, window: 0, payload: b"", missing: 0 };
-            let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out };
+            let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out, extended: None };
             h.flow.on_tcp(0, &seg, i, &mut ctx);
         }
         let ws = h.flow.history().chars().filter(|c| *c == 'W').count();
@@ -1619,7 +1730,7 @@ mod tests {
             (b"GE", true, Kind::Neither),
         ] {
             let mut h = Harness::new();
-            let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out };
+            let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out, extended: None };
             h.flow.deliver_stream(0, 1, data, &mut ctx);
             if gap {
                 h.flow.deliver_gap(0, 1, 2, &mut ctx);
@@ -1668,7 +1779,7 @@ mod tests {
             for (i, (dir, bits, seq, ack, payload, missing, window)) in segs.iter().enumerate() {
                 let flags = TcpFlags { syn: bits & 1 != 0, ack: bits & 2 != 0, fin: bits & 4 != 0, rst: bits & 8 != 0 };
                 let seg = TcpSeg { sport: 0, dport: 0, seq: *seq, ack: *ack, flags, window: *window, payload, missing: *missing };
-                let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out };
+                let mut ctx = Ctx { health: &mut h.health, budget: &mut h.budget, out: &mut h.out, extended: None };
                 h.flow.on_tcp(*dir, &seg, i as u64, &mut ctx);
                 prop_assert!(h.flow.tcp.orig.holes.len() <= MAX_HOLES && h.flow.tcp.resp.holes.len() <= MAX_HOLES);
                 prop_assert!(h.flow.history().len() <= HIST_MAX + 1);
@@ -1707,7 +1818,7 @@ mod tests {
                 let mut health = Health::default();
                 let mut budget = Budget::new(10);
                 let mut out = Vec::new();
-                let mut ctx = Ctx { health: &mut health, budget: &mut budget, out: &mut out };
+                let mut ctx = Ctx { health: &mut health, budget: &mut budget, out: &mut out, extended: None };
                 flow.on_udp(i % 2, &d, i as u64, &mut ctx);
                 flow.on_icmp(i % 2, &IcmpMsg { v6: false, icmp_type: 8, code: 0, body_len: *n }, i as u64);
             }

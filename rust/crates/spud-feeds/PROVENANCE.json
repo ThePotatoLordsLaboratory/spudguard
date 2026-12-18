@@ -959,6 +959,28 @@
    "writer_model_basis": "recorded by the task that wrote the file",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/otlp_server.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [
+    "HTTP/1.1",
+    "OpenTelemetry OTLP/HTTP JSON"
+   ],
+   "task": {
+    "name": "Wave 59: opt-in pure-std loopback HTTP/1.1 OTLP/HTTP JSON log receiver wired into spud-feedsd",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "8e681b01",
+   "commit_date": "2026-12-18",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

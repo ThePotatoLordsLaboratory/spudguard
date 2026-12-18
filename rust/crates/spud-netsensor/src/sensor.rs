@@ -9,8 +9,9 @@ use crate::clock::Clock;
 use crate::decode::{Decoded, L4, MacAddr, Skip, decode, decode_supplied};
 use crate::dedup::{MirrorDedup, MirrorDedupConfig};
 use crate::error::SensorError;
-use crate::flow::{Ctx, Ep, Flow, FlowKey, LinkScope, Proto, Timeouts, icmp_ports, is_ipv4_mapped, is_link_scoped};
+use crate::flow::{Ctx, Ep, EXTENDED_SCHEMA, ExtendedOpts, Flow, FlowKey, LinkScope, Proto, Timeouts, icmp_ports, is_ipv4_mapped, is_link_scoped};
 use crate::health::{CaptureMonitor, FaultCode, Health, LossReport, capture_stats_value};
+use crate::l2_anomaly::{L2Alert, L2AnomalyDetector, L2Config};
 use crate::projected::parse_projected_record;
 use crate::record::Record;
 use crate::source::{CaptureScope, FrameMeta, LinkType, PacketSource, SourceStats};
@@ -30,6 +31,8 @@ const UID_ATTEMPTS: usize = 8;
 const EVICT_SCAN: usize = 64;
 /// Flush between flows once this many records have accumulated. One flow can emit several rows.
 const FINALIZE_BATCH_RECORDS: usize = 256;
+/// Hard cap on queued opt-in extended sidecar records before draining.
+const MAX_EXTENDED_OUTBOX: usize = 2_048;
 
 /// Sensor configuration. All limits are explicit; none is silently adjusted.
 #[derive(Clone, Debug)]
@@ -51,6 +54,15 @@ pub struct SensorConfig {
     /// Mirrored-duplicate filter. `None` (default) keeps every frame; enable it only for a
     /// supplied mirror vantage, where one packet can arrive twice.
     pub mirror_dedup: Option<MirrorDedupConfig>,
+    /// Opt-in: emit TLS JA4 fingerprints and TLS 1.2 structural certificate flags to the
+    /// extended record outbox (`false` by default).
+    pub emit_tls_ja4: bool,
+    /// Opt-in: emit QUIC Long Header Initial metadata to the extended record outbox
+    /// (`false` by default).
+    pub emit_quic: bool,
+    /// Opt-in: passive L2 anomaly detector (ARP spoof, rogue DHCPv4, rogue IPv6 RA).
+    /// `None` (default) disables L2 frame inspection.
+    pub l2_anomaly: Option<L2Config>,
 }
 
 impl SensorConfig {
@@ -64,6 +76,9 @@ impl SensorConfig {
             max_pending_app: 32_768,
             interface: 0,
             mirror_dedup: None,
+            emit_tls_ja4: false,
+            emit_quic: false,
+            l2_anomaly: None,
         }
     }
 
@@ -172,6 +187,9 @@ pub struct Sensor {
     sink_failed: bool,
     dedup: Option<MirrorDedup>,
     capture_scope: CaptureScope,
+    l2: Option<L2AnomalyDetector>,
+    extended_outbox: Vec<Value>,
+    extended_dropped: u64,
 }
 
 impl std::fmt::Debug for Sensor {
@@ -187,6 +205,7 @@ impl Sensor {
         cfg.validate()?;
         let budget = Budget::new(cfg.parser_budget_bytes);
         let dedup = cfg.mirror_dedup.map(MirrorDedup::new).transpose()?;
+        let l2 = cfg.l2_anomaly.clone().map(L2AnomalyDetector::new);
         Ok(Sensor {
             cfg,
             flows: HashMap::new(),
@@ -205,6 +224,9 @@ impl Sensor {
             sink_failed: false,
             dedup,
             capture_scope: CaptureScope::OwnMac,
+            l2,
+            extended_outbox: Vec::new(),
+            extended_dropped: 0,
         })
     }
 
@@ -239,6 +261,30 @@ impl Sensor {
     /// Pending application halves across all flows.
     pub fn pending_app(&self) -> usize {
         self.pending_app
+    }
+
+    /// Drain queued opt-in extended metadata records (`spudguard.netsensor-extended.v1`).
+    /// Always empty unless `emit_tls_ja4`, `emit_quic`, or `l2_anomaly` is enabled.
+    pub fn take_extended_records(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.extended_outbox)
+    }
+
+    /// Number of extended metadata records dropped because the bounded outbox was full.
+    pub fn extended_dropped(&self) -> u64 {
+        self.extended_dropped
+    }
+
+    fn push_extended_l2(&mut self, alert: &L2Alert) {
+        if self.extended_outbox.len() >= MAX_EXTENDED_OUTBOX {
+            self.extended_dropped = self.extended_dropped.saturating_add(1);
+            return;
+        }
+        let mut m = match alert.to_value() {
+            Value::Object(map) => map,
+            _ => spud_proto::Map::new(),
+        };
+        m.insert("schema".into(), Value::from(EXTENDED_SCHEMA));
+        self.extended_outbox.push(Value::Object(m));
     }
 
     /// Start watching capture statistics (call when the source can report them).
@@ -320,6 +366,20 @@ impl Sensor {
         self.ingest_on(meta, frame, self.cfg.interface, wall, sink)
     }
 
+    /// Like [`Sensor::ingest_on`], draining extended records at finalization batch boundaries.
+    pub fn ingest_on_with_extended(
+        &mut self,
+        meta: &FrameMeta,
+        frame: &[u8],
+        link: u32,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut dyn FnMut(Vec<Value>),
+    ) -> Result<(), SensorError> {
+        let mut cb: Option<&mut dyn FnMut(Vec<Value>)> = Some(on_extended);
+        self.ingest_frame(meta, frame, link, LinkType::Ethernet, wall, sink, &mut cb)
+    }
+
     /// Like [`Sensor::ingest`] for a frame seen on the link labelled `link` (zero: not
     /// identified). Flows on different links never merge, even with identical addresses.
     pub fn ingest_on(
@@ -330,9 +390,10 @@ impl Sensor {
         wall: f64,
         sink: &mut dyn RecordSink,
     ) -> Result<(), SensorError> {
-        self.ingest_frame(meta, frame, link, LinkType::Ethernet, wall, sink)
+        self.ingest_frame(meta, frame, link, LinkType::Ethernet, wall, sink, &mut None)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn ingest_frame(
         &mut self,
         meta: &FrameMeta,
@@ -341,6 +402,7 @@ impl Sensor {
         link_type: LinkType,
         wall: f64,
         sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
     ) -> Result<(), SensorError> {
         if self.status != Status::Running {
             return Err(SensorError::NotRunning);
@@ -355,7 +417,7 @@ impl Sensor {
         }
         let ts = if meta.ts_ns < self.now_ns {
             if self.now_ns - meta.ts_ns > CLOCK_STEP_BACK_NS {
-                self.step_back(meta.ts_ns, wall, sink);
+                self.step_back(meta.ts_ns, wall, sink, on_extended);
                 meta.ts_ns
             } else {
                 inc(&mut self.health.time_regressions);
@@ -364,12 +426,18 @@ impl Sensor {
         } else {
             meta.ts_ns
         };
-        self.expire(ts, wall, sink);
+        self.expire(ts, wall, sink, on_extended);
         self.now_ns = ts;
         // Finish delivering old records before admitting a new frame. A full batch can fail
         // with an empty outbox, so check the sticky fault even when there is no tail to flush.
         if self.sink_failed || !self.outbox.is_empty() {
             self.flush(wall, sink)?;
+        }
+        if link_type == LinkType::Ethernet
+            && let Some(l2) = self.l2.as_mut()
+            && let Some(alert) = l2.observe_ethernet(frame, ts / 1_000_000_000)
+        {
+            self.push_extended_l2(&alert);
         }
         let decoded = if link_type == LinkType::Ethernet {
             decode(frame, self.cfg.own_mac)
@@ -414,15 +482,37 @@ impl Sensor {
 
     /// Advance network time without a packet (idle live source), expiring due flows.
     pub fn tick(&mut self, net_ns: u64, wall: f64, sink: &mut dyn RecordSink) -> Result<(), SensorError> {
+        self.tick_inner(net_ns, wall, sink, &mut None)
+    }
+
+    /// Like [`Sensor::tick`], draining extended records at finalization batch boundaries.
+    pub fn tick_with_extended(
+        &mut self,
+        net_ns: u64,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut dyn FnMut(Vec<Value>),
+    ) -> Result<(), SensorError> {
+        let mut cb: Option<&mut dyn FnMut(Vec<Value>)> = Some(on_extended);
+        self.tick_inner(net_ns, wall, sink, &mut cb)
+    }
+
+    fn tick_inner(
+        &mut self,
+        net_ns: u64,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) -> Result<(), SensorError> {
         if self.status != Status::Running {
             return Err(SensorError::NotRunning);
         }
         let net = net_ns.min(MAX_TS_NS);
         if net.saturating_add(CLOCK_STEP_BACK_NS) < self.now_ns {
-            self.step_back(net, wall, sink);
+            self.step_back(net, wall, sink, on_extended);
         }
         let ts = net.max(self.now_ns);
-        self.expire(ts, wall, sink);
+        self.expire(ts, wall, sink, on_extended);
         self.now_ns = ts;
         self.flush(wall, sink)
     }
@@ -431,9 +521,15 @@ impl Sensor {
     /// until restart, flows never expired and records carried wrong times. Every open
     /// flow's times belong to the old clock, so each is finalized now (as at a restart),
     /// and time continues from `ts`. Counted in `clock_steps_back`.
-    fn step_back(&mut self, ts: u64, wall: f64, sink: &mut dyn RecordSink) {
+    fn step_back(
+        &mut self,
+        ts: u64,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) {
         inc(&mut self.health.clock_steps_back);
-        self.finalize_all(wall, sink);
+        self.finalize_all(wall, sink, on_extended);
         self.now_ns = ts;
     }
 
@@ -441,7 +537,33 @@ impl Sensor {
     /// final `conn` row each), flush to the sink, and declare stopped. A crash cannot do
     /// this; that case must be detected from the unclean-stop evidence kept outside.
     pub fn finish(&mut self, wall: f64, sink: &mut dyn RecordSink) -> Result<(), SensorError> {
-        self.finalize_all(wall, sink);
+        self.finish_inner(wall, sink, &mut None)
+    }
+
+    /// Like [`Sensor::finish`], draining extended records at finalization batch boundaries so
+    /// shutting down a large flow table never overflows `extended_outbox`.
+    pub fn finish_with_extended(
+        &mut self,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut dyn FnMut(Vec<Value>),
+    ) -> Result<(), SensorError> {
+        let mut cb: Option<&mut dyn FnMut(Vec<Value>)> = Some(on_extended);
+        self.finish_inner(wall, sink, &mut cb)
+    }
+
+    fn finish_inner(
+        &mut self,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) -> Result<(), SensorError> {
+        self.finalize_all(wall, sink, on_extended);
+        if let Some(cb) = on_extended.as_deref_mut()
+            && !self.extended_outbox.is_empty()
+        {
+            cb(std::mem::take(&mut self.extended_outbox));
+        }
         let flushed = self.flush(wall, sink);
         if self.status == Status::Running {
             self.status = Status::Stopped;
@@ -529,7 +651,7 @@ impl Sensor {
             }
             let fallback = if scope == CaptureScope::SuppliedCaptureUnverified { 0 } else { self.cfg.interface };
             let link = source.link_label().unwrap_or(fallback);
-            let admitted = self.ingest_frame(&meta, &buf, link, link_type, clock.wall_secs(), sink);
+            let admitted = self.ingest_frame(&meta, &buf, link, link_type, clock.wall_secs(), sink, &mut None);
             buf.fill(0);
             buf.clear();
             admitted?;
@@ -611,7 +733,14 @@ impl Sensor {
         let old_deadline = flow.deadline;
         let pending_before = flow.pending_app();
         {
-            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox };
+            let extended = (self.cfg.emit_tls_ja4 || self.cfg.emit_quic).then_some(ExtendedOpts {
+                emit_tls_ja4: self.cfg.emit_tls_ja4,
+                emit_quic: self.cfg.emit_quic,
+                out: &mut self.extended_outbox,
+                cap: MAX_EXTENDED_OUTBOX,
+                dropped: &mut self.extended_dropped,
+            });
+            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox, extended };
             let mut dir = flow.dir_of(src);
             match &decoded.l4 {
                 L4::Tcp(seg) => {
@@ -629,7 +758,7 @@ impl Sensor {
         self.pending_app = self.pending_app.saturating_sub(pending_before).saturating_add(counted);
         if self.pending_app > self.cfg.max_pending_app {
             // Global pending cap: flush the touched flow's halves as incomplete records.
-            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox };
+            let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox, extended: None };
             flow.flush_app(&mut ctx);
             self.pending_app = self.pending_app.saturating_sub(counted).saturating_add(flow.pending_app());
         }
@@ -694,30 +823,52 @@ impl Sensor {
         inc(&mut self.health.flows_evicted);
     }
 
-    fn expire(&mut self, ts: u64, wall: f64, sink: &mut dyn RecordSink) {
+    fn expire(
+        &mut self,
+        ts: u64,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) {
         while let Some(&(deadline, id)) = self.sched.first() {
             if deadline > ts {
                 break;
             }
-            self.finalize_batched(id, wall, sink);
+            self.finalize_batched(id, wall, sink, on_extended);
         }
     }
 
-    fn finalize_all(&mut self, wall: f64, sink: &mut dyn RecordSink) {
+    fn finalize_all(
+        &mut self,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) {
         let mut ids: Vec<u64> = self.flows.keys().copied().collect();
         ids.sort_unstable();
         for id in ids {
-            self.finalize_batched(id, wall, sink);
+            self.finalize_batched(id, wall, sink, on_extended);
         }
     }
 
     // Check at flow boundaries so all application records precede their final connection row.
     // A failed flush sets sink_failed. Keep draining and counting subsequent rows as lost.
     // Each caller flushes the last partial batch and propagates the sticky error.
-    fn finalize_batched(&mut self, id: u64, wall: f64, sink: &mut dyn RecordSink) {
+    fn finalize_batched(
+        &mut self,
+        id: u64,
+        wall: f64,
+        sink: &mut dyn RecordSink,
+        on_extended: &mut Option<&mut dyn FnMut(Vec<Value>)>,
+    ) {
         self.finalize_flow(id);
         if self.outbox.len() >= FINALIZE_BATCH_RECORDS {
             let _ = self.flush(wall, sink);
+        }
+        if let Some(cb) = on_extended.as_deref_mut()
+            && self.extended_outbox.len() >= FINALIZE_BATCH_RECORDS
+        {
+            cb(std::mem::take(&mut self.extended_outbox));
         }
     }
 
@@ -731,7 +882,14 @@ impl Sensor {
         self.index.remove(&flow.key);
         self.uids.remove(&flow.uid);
         self.pending_app = self.pending_app.saturating_sub(flow.pending_app());
-        let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox };
+        let extended = (self.cfg.emit_tls_ja4 || self.cfg.emit_quic).then_some(ExtendedOpts {
+            emit_tls_ja4: self.cfg.emit_tls_ja4,
+            emit_quic: self.cfg.emit_quic,
+            out: &mut self.extended_outbox,
+            cap: MAX_EXTENDED_OUTBOX,
+            dropped: &mut self.extended_dropped,
+        });
+        let mut ctx = Ctx { health: &mut self.health, budget: &mut self.budget, out: &mut self.outbox, extended };
         flow.finalize(&mut ctx);
         inc(&mut self.health.flows_finalized);
     }
@@ -808,9 +966,9 @@ mod tests {
                 query(&mut sensor, &mut sink, id, NOW)?;
             }
             if step_back {
-                sensor.step_back(NOW - 10 * SEC, WALL, &mut sink);
+                sensor.step_back(NOW - 10 * SEC, WALL, &mut sink, &mut None);
             } else {
-                sensor.expire(NOW + 10 * SEC, WALL, &mut sink);
+                sensor.expire(NOW + 10 * SEC, WALL, &mut sink, &mut None);
             }
             assert_eq!(sink.items.len(), FINALIZE_BATCH_RECORDS);
             assert_eq!(sensor.outbox.len(), 2);

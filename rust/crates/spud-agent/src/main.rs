@@ -124,7 +124,7 @@ fn main() -> std::process::ExitCode {
             }
             // Agent-wide checks only; each source is checked by `collectors::check` (here)
             // or by start, which runs the sources that pass and reports the others.
-            let spud_agent::supervisor::ConfigFile { config, canary } =
+            let spud_agent::supervisor::ConfigFile { config, canary, arp_watch, posture_export } =
                 spud_agent::supervisor::ConfigFile::parse(&args.config)?;
             if args.state && !args.check {
                 return Err(spud_agent::error::reject("explicit_mode_required"));
@@ -136,7 +136,7 @@ fn main() -> std::process::ExitCode {
                 return spud_agent::collectors::check(&config);
             }
             if args.service {
-                return run_service(config, canary);
+                return run_service(config, canary, arp_watch, posture_export);
             }
             let ticks = args
                 .ticks
@@ -144,7 +144,10 @@ fn main() -> std::process::ExitCode {
                 .ok_or_else(|| spud_agent::error::reject("finite_ticks_required"))?;
             let now = millis()?;
             // Opt-in collectors exist only for configured `native_journal` / `fim_extended` sources.
-            let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?.with_canary(canary, now)?;
+            let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?
+                .with_canary(canary, now)?
+                .with_arp_watch(arp_watch)?
+                .with_posture_export(posture_export)?;
             let worker = supervisor.start_upload_worker()?;
             return run_supervisor(&mut supervisor, worker, ticks, now);
         }
@@ -192,10 +195,15 @@ fn main() -> std::process::ExitCode {
 fn run_service(
     config: spud_agent::supervisor::Config,
     canary: Option<spud_agent::canary::CanaryConfig>,
+    arp_watch: Option<spud_agent::arp_watch::ArpWatchSectionConfig>,
+    posture_export: Option<spud_agent::supervisor::PostureExportConfig>,
 ) -> Result<(), spud_agent::AgentError> {
     spud_agent::service::check_enrollment(&config.state_dir, &config.device, config.epoch)?;
     let now = millis()?;
-    let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?.with_canary(canary, now)?;
+    let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?
+        .with_canary(canary, now)?
+        .with_arp_watch(arp_watch)?
+        .with_posture_export(posture_export)?;
     let worker = supervisor.start_upload_worker()?;
     let rt = tokio::runtime::Builder::new_current_thread().max_blocking_threads(2).enable_all().build()?;
     let report = rt.block_on(async {

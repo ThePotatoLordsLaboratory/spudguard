@@ -310,6 +310,25 @@ fn older_watches_have_no_synthetic_enrichment_and_default_to_remote_source() {
     assert_eq!(listener.get("data"), Some(&parse(
         r#"{"dstport":"22","net":{"kind":"net_listener_new","local_port":22,"dstport":22,"state":"LISTEN"}}"#
     )));
+    let arp = projected(
+        "net",
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0.100","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:02","is_gateway":true}"#,
+    );
+    assert_eq!(
+        arp.get("data"),
+        Some(&parse(
+            r#"{"srcip":"192.0.2.1","net":{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0.100","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:02","is_gateway":true}}"#
+        ))
+    );
+    for bad in [
+        r#"{"kind":"arp_mac_flip","ip":"not-an-ip","iface":"eth0","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:02","is_gateway":false}"#,
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:01","is_gateway":false}"#,
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0","prev_mac":"UPPER","new_mac":"00:00:5e:00:53:02","is_gateway":false}"#,
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"bad/iface","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:02","is_gateway":false}"#,
+    ] {
+        let e = event("net", "alert", parse(bad).as_object().unwrap().clone());
+        assert_eq!(evidence(project(&ASSET, &e).unwrap()), "net_shape", "{bad}");
+    }
 }
 
 #[test]
@@ -769,4 +788,17 @@ fn product_sign_ins_carry_product_outcome_account_and_address() {
     let extra = fact.replace("{\"product\"", "{\"message\":\"x\",\"product\"");
     assert_eq!(evidence(project(&ASSET, &product_login(&extra, "verified")).unwrap()), "product_login_shape");
     assert_eq!(evidence(project(&ASSET, &product_login(fact, "claimed")).unwrap()), "journal_unverified");
+}
+
+#[test]
+fn arp_mac_flip_rejects_ipv6_unspecified_zero_and_multicast_mac() {
+    for bad in [
+        r#"{"kind":"arp_mac_flip","ip":"2001:db8::1","iface":"eth0","prev_mac":"02:00:00:00:00:01","new_mac":"02:00:00:00:00:02","is_gateway":true}"#,
+        r#"{"kind":"arp_mac_flip","ip":"0.0.0.0","iface":"eth0","prev_mac":"02:00:00:00:00:01","new_mac":"02:00:00:00:00:02","is_gateway":false}"#,
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0","prev_mac":"00:00:00:00:00:00","new_mac":"02:00:00:00:00:02","is_gateway":false}"#,
+        r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0","prev_mac":"02:00:00:00:00:01","new_mac":"01:00:5e:90:10:01","is_gateway":false}"#,
+    ] {
+        let data = parse(bad).as_object().unwrap().clone();
+        assert_eq!(evidence(project(&ASSET, &event("net", "alert", data)).unwrap()), "net_shape", "{bad}");
+    }
 }

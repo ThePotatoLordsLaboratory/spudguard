@@ -2357,7 +2357,7 @@ dependencies = [
 
 [[package]]
 name = "spud-agent"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -2397,7 +2397,7 @@ dependencies = [
 
 [[package]]
 name = "spud-ai"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "axum",
  "base64",
@@ -2431,7 +2431,7 @@ dependencies = [
 
 [[package]]
 name = "spud-backup"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "crc32fast",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "spud-cases"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hex",
  "proptest",
@@ -2478,7 +2478,7 @@ dependencies = [
 
 [[package]]
 name = "spud-console"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2524,7 +2524,7 @@ dependencies = [
 
 [[package]]
 name = "spud-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "crc32fast",
@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "spud-detect"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "globset",
  "ipnet",
@@ -2571,7 +2571,7 @@ dependencies = [
 
 [[package]]
 name = "spud-execd"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2597,7 +2597,7 @@ dependencies = [
 
 [[package]]
 name = "spud-feeds"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "libc",
@@ -2612,11 +2612,12 @@ dependencies = [
  "spud-store",
  "tempfile",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]
 name = "spud-flow"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "bytes",
  "ipnet",
@@ -2635,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "spud-ingest"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "bytes",
@@ -2668,7 +2669,7 @@ dependencies = [
 
 [[package]]
 name = "spud-intel"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hex",
  "ipnet",
@@ -2687,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "spud-labgate"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hmac",
  "nix",
@@ -2710,7 +2711,7 @@ dependencies = [
 
 [[package]]
 name = "spud-netsensor"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "etherparse",
  "hex",
@@ -2729,11 +2730,12 @@ dependencies = [
  "time",
  "tracing",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
 name = "spud-notify"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "axum",
  "base64",
@@ -2759,7 +2761,7 @@ dependencies = [
 
 [[package]]
 name = "spud-proto"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hex",
  "proptest",
@@ -2772,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "spud-remediate"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "globset",
  "hex",
@@ -2791,7 +2793,7 @@ dependencies = [
 
 [[package]]
 name = "spud-response"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -2821,7 +2823,7 @@ dependencies = [
 
 [[package]]
 name = "spud-store"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "hex",
  "nix",
@@ -2836,14 +2838,14 @@ dependencies = [
 
 [[package]]
 name = "spud-sys"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "spud-wire"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64",
  "bytes",
@@ -2873,7 +2875,7 @@ dependencies = [
 
 [[package]]
 name = "spudctl"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "base64",
@@ -2918,7 +2920,7 @@ dependencies = [
 
 [[package]]
 name = "spudd"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "clap",

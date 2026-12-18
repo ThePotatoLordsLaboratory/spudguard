@@ -23,6 +23,7 @@ tokio.workspace = true
 # The collector that fetches from a storage server: TLS to the server, and the one hash a WebSocket opening needs.
 rustls.workspace = true
 sha1.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

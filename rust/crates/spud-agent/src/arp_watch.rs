@@ -6,9 +6,10 @@
 //! emits a `Source::Net` / `Route::Alert` event (`kind = "arp_mac_flip"`).
 
 use crate::{
-    error::AgentError,
+    error::{AgentError, reject},
     event::{AgentEvent, EventSink, Route, SinkError, Source},
 };
+use serde::Deserialize;
 use spud_proto::{Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -33,6 +34,81 @@ const MAX_COOLDOWNS: usize = 256;
 pub const DEFAULT_ENTRY_TTL_MS: i64 = 3_600_000;
 /// Default alert cooldown per `(ip, iface, new_mac)` (5 minutes).
 pub const DEFAULT_COOLDOWN_MS: i64 = 300_000;
+/// Default poll interval for `[arp_watch]` in supervisor mode (15 seconds).
+pub const DEFAULT_ARP_INTERVAL_MS: i64 = 15_000;
+/// Maximum explicit gateway IPv4 addresses in `[arp_watch]`.
+pub const MAX_CONFIGURED_GATEWAYS: usize = 32;
+
+fn default_arp_collector_id() -> String {
+    "arp_watch".to_owned()
+}
+fn default_arp_interval_ms() -> i64 {
+    DEFAULT_ARP_INTERVAL_MS
+}
+fn default_entry_ttl_ms() -> i64 {
+    DEFAULT_ENTRY_TTL_MS
+}
+fn default_cooldown_ms() -> i64 {
+    DEFAULT_COOLDOWN_MS
+}
+
+/// Opt-in `[arp_watch]` section of `sensor.toml`. Off by default (`enabled = false`).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ArpWatchSectionConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_arp_collector_id")]
+    pub collector_id: String,
+    #[serde(default = "default_arp_interval_ms")]
+    pub interval_ms: i64,
+    #[serde(default)]
+    pub gateway_ips: Vec<String>,
+    #[serde(default = "default_entry_ttl_ms")]
+    pub entry_ttl_ms: i64,
+    #[serde(default = "default_cooldown_ms")]
+    pub cooldown_ms: i64,
+}
+
+impl ArpWatchSectionConfig {
+    /// True only when explicitly enabled.
+    pub fn active(&self) -> bool {
+        self.enabled
+    }
+
+    /// Strictly validate every setting and build the runtime [`ArpWatchConfig`].
+    pub fn validate(&self) -> Result<ArpWatchConfig, AgentError> {
+        if self.collector_id.is_empty()
+            || self.collector_id.len() > 64
+            || !self.collector_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        {
+            return Err(reject("arp_watch_config"));
+        }
+        if !(1_000..=3_600_000).contains(&self.interval_ms)
+            || !(60_000..=86_400_000).contains(&self.entry_ttl_ms)
+            || self.entry_ttl_ms < self.interval_ms.saturating_mul(2)
+            || !(1_000..=86_400_000).contains(&self.cooldown_ms)
+            || self.gateway_ips.len() > MAX_CONFIGURED_GATEWAYS
+        {
+            return Err(reject("arp_watch_config"));
+        }
+        let mut gateways = BTreeSet::new();
+        for raw in &self.gateway_ips {
+            let ip: Ipv4Addr = raw.parse().map_err(|_| reject("arp_watch_config"))?;
+            if ip.to_string() != *raw || ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
+                return Err(reject("arp_watch_config"));
+            }
+            gateways.insert(ip);
+        }
+        Ok(ArpWatchConfig {
+            id: self.collector_id.clone(),
+            proc_net_dir: PathBuf::from(DEFAULT_PROC_NET_DIR),
+            gateway_ips: gateways,
+            entry_ttl_ms: self.entry_ttl_ms,
+            cooldown_ms: self.cooldown_ms,
+        })
+    }
+}
 
 /// Configuration for [`ArpWatchCollector`].
 #[derive(Clone, Debug)]
@@ -80,6 +156,19 @@ struct PendingFlip {
     event: AgentEvent,
 }
 
+/// Outcome of one bounded [`ArpWatchCollector::step_bounded`] call.
+///
+/// Always carries any committed prefix (`accepted`, `bytes`) alongside a deferred sink/IO `error`,
+/// so callers never lose turn accounting or spool ordering runs when a later chunk fails.
+#[derive(Debug, Default)]
+pub struct ArpStepResult {
+    pub accepted: usize,
+    /// Source bytes read from `/proc/net/{arp,route}` plus encoded event bytes admitted.
+    pub bytes: usize,
+    pub more: bool,
+    pub error: Option<AgentError>,
+}
+
 /// Zero-privilege bounded `/proc/net/arp` MAC-flip monitor.
 pub struct ArpWatchCollector {
     cfg: ArpWatchConfig,
@@ -87,6 +176,7 @@ pub struct ArpWatchCollector {
     table: BTreeMap<(Ipv4Addr, String), ([u8; 6], i64)>,
     cooldowns: BTreeMap<(Ipv4Addr, String, [u8; 6]), i64>,
     pending_flips: VecDeque<PendingFlip>,
+    next_observation_seq: u64,
     pub flips_detected: u64,
 }
 
@@ -98,12 +188,28 @@ impl ArpWatchCollector {
             table: BTreeMap::new(),
             cooldowns: BTreeMap::new(),
             pending_flips: VecDeque::new(),
+            next_observation_seq: 1,
             flips_detected: 0,
         }
     }
 
     pub fn entry_count(&self) -> usize {
         self.table.len()
+    }
+
+    /// Configured collector identifier.
+    pub fn id(&self) -> &str {
+        &self.cfg.id
+    }
+
+    /// Number of queued MAC-flip alerts awaiting spool admission.
+    pub fn pending_count(&self) -> usize {
+        self.pending_flips.len()
+    }
+
+    /// Override `/proc/net` directory (for hermetic tests).
+    pub fn set_proc_net_dir(&mut self, dir: impl Into<PathBuf>) {
+        self.cfg.proc_net_dir = dir.into();
     }
 
     fn insert_table_bounded(
@@ -133,16 +239,51 @@ impl ArpWatchCollector {
         self.table.insert(key, (mac, now_ms));
     }
 
-    fn drain_pending(&mut self, sink: &mut dyn EventSink, now_ms: i64) -> Result<usize, AgentError> {
+    fn drain_pending(
+        &mut self,
+        sink: &mut dyn EventSink,
+        now_ms: i64,
+        max_records: usize,
+        max_bytes: usize,
+        should_stop: &impl Fn() -> bool,
+    ) -> ArpStepResult {
         const ADMIT_CHUNK: usize = 64;
-        let mut accepted = 0usize;
+        let mut out = ArpStepResult::default();
         while !self.pending_flips.is_empty() {
-            let count = self.pending_flips.len().min(ADMIT_CHUNK);
-            let events: Vec<AgentEvent> =
-                self.pending_flips.iter().take(count).map(|item| item.event.clone()).collect();
+            if should_stop() {
+                out.more = true;
+                break;
+            }
+            let rem_records = max_records.saturating_sub(out.accepted);
+            let rem_bytes = max_bytes.saturating_sub(out.bytes);
+            if rem_records == 0 {
+                out.more = true;
+                break;
+            }
+            let cap = self.pending_flips.len().min(ADMIT_CHUNK).min(rem_records);
+            let mut events: Vec<AgentEvent> = Vec::with_capacity(cap);
+            let mut chunk_bytes = 0usize;
+            for item in self.pending_flips.iter().take(cap) {
+                let sz = item.event.encoded().len();
+                if !events.is_empty() && chunk_bytes.saturating_add(sz) > rem_bytes {
+                    break;
+                }
+                if events.is_empty() && sz > rem_bytes {
+                    out.more = true;
+                    break;
+                }
+                chunk_bytes = chunk_bytes.saturating_add(sz);
+                events.push(item.event.clone());
+            }
+            if events.is_empty() {
+                out.more = !self.pending_flips.is_empty();
+                break;
+            }
+            let count = events.len();
             match sink.admit(&events) {
                 Ok(ack) => {
-                    accepted = accepted.saturating_add(ack.accepted);
+                    out.accepted = out.accepted.saturating_add(ack.accepted);
+                    out.bytes = out.bytes.saturating_add(chunk_bytes);
                     self.flips_detected = self.flips_detected.saturating_add(count as u64);
                     let committed: Vec<PendingFlip> = self.pending_flips.drain(..count).collect();
                     let remaining_keys: BTreeSet<(Ipv4Addr, String)> =
@@ -161,28 +302,74 @@ impl ArpWatchCollector {
                         self.cooldowns.insert(item.cd_key, item.observed_ms);
                     }
                 }
-                Err(SinkError::Full) => return Err(crate::error::reject("spool_full")),
-                Err(e) => return Err(e.into()),
+                Err(SinkError::Full) => {
+                    out.error = Some(crate::error::reject("spool_full"));
+                    break;
+                }
+                Err(e) => {
+                    out.error = Some(e.into());
+                    break;
+                }
             }
         }
-        Ok(accepted)
+        out.more |= !self.pending_flips.is_empty();
+        out
     }
 
     /// Take one bounded snapshot of `/proc/net/arp` and emit any MAC-flip alerts to `sink`.
     pub fn step(&mut self, sink: &mut dyn EventSink, now_ms: i64) -> Result<usize, AgentError> {
-        // Retry any previously failed flip chunks first before reading a new snapshot.
-        let mut accepted = self.drain_pending(sink, now_ms)?;
+        let res = self.step_bounded(sink, now_ms, usize::MAX, usize::MAX, || false);
+        match res.error {
+            Some(err) => Err(err),
+            None => Ok(res.accepted),
+        }
+    }
+
+    /// Take one turn-budgeted snapshot of `/proc/net/arp`, draining pending flips first and
+    /// respecting remaining record/byte allowances and cancellation.
+    ///
+    /// Always returns an [`ArpStepResult`] carrying any committed prefix alongside any deferred
+    /// error so supervisor turn accounting and spool ordering remain exact.
+    pub fn step_bounded(
+        &mut self,
+        sink: &mut dyn EventSink,
+        now_ms: i64,
+        max_records: usize,
+        max_bytes: usize,
+        should_stop: impl Fn() -> bool,
+    ) -> ArpStepResult {
+        // Retry any previously failed/deferred flip chunks first before reading a new snapshot.
+        let mut total = self.drain_pending(sink, now_ms, max_records, max_bytes, &should_stop);
+        if total.error.is_some() || total.more || should_stop() {
+            return total;
+        }
+        let max_snapshot_bytes =
+            usize::try_from(MAX_ARP_FILE_BYTES.saturating_add(MAX_ROUTE_FILE_BYTES)).unwrap_or(usize::MAX);
+        if max_bytes.saturating_sub(total.bytes) < max_snapshot_bytes {
+            total.more = true;
+            return total;
+        }
 
         let arp_path = self.cfg.proc_net_dir.join("arp");
-        let Some(text) = read_bounded_proc_file(&arp_path, MAX_ARP_FILE_BYTES)? else {
-            return Ok(accepted);
+        let text = match read_bounded_proc_file(&arp_path, MAX_ARP_FILE_BYTES) {
+            Ok(Some((text, raw_bytes))) => {
+                total.bytes = total.bytes.saturating_add(raw_bytes);
+                text
+            }
+            Ok(None) => return total,
+            Err(err) => {
+                total.error = Some(err);
+                return total;
+            }
         };
         let entries = parse_proc_net_arp(&text);
-        let mut gateways = self.cfg.gateway_ips.clone();
-        if let Ok(Some(route_text)) = read_bounded_proc_file(&self.cfg.proc_net_dir.join("route"), MAX_ROUTE_FILE_BYTES)
-        {
-            gateways.extend(parse_default_gateways(&route_text));
-        }
+        let auto_gateways = match read_bounded_proc_file(&self.cfg.proc_net_dir.join("route"), MAX_ROUTE_FILE_BYTES) {
+            Ok(Some((route_text, raw_bytes))) => {
+                total.bytes = total.bytes.saturating_add(raw_bytes);
+                parse_default_gateways_by_iface(&route_text)
+            }
+            _ => BTreeSet::new(),
+        };
 
         // Pass 1: Detect flips against the unmodified baseline table so new neighbors in the same
         // snapshot cannot evict an existing baseline entry before comparison.
@@ -200,7 +387,10 @@ impl ArpWatchCollector {
                             || seen_cooldowns.contains(&cd_key);
                     if !in_cd {
                         seen_cooldowns.insert(cd_key.clone());
-                        let is_gateway = gateways.contains(&entry.ip);
+                        let is_gateway = self.cfg.gateway_ips.contains(&entry.ip)
+                            || auto_gateways.contains(&(entry.iface.clone(), entry.ip));
+                        let obs_seq = self.next_observation_seq;
+                        self.next_observation_seq = self.next_observation_seq.saturating_add(1);
                         let data = Map::from([
                             ("collector_id".into(), Value::from(self.cfg.id.as_str())),
                             ("kind".into(), Value::from("arp_mac_flip")),
@@ -209,14 +399,18 @@ impl ArpWatchCollector {
                             ("prev_mac".into(), Value::from(format_mac(prev_mac))),
                             ("new_mac".into(), Value::from(format_mac(entry.mac))),
                             ("is_gateway".into(), Value::from(is_gateway)),
+                            ("observed_ms".into(), Value::from(now_ms)),
+                            ("observation_seq".into(), Value::from(obs_seq)),
                         ]);
-                        new_flips.push(PendingFlip {
-                            key,
-                            mac: entry.mac,
-                            cd_key,
-                            observed_ms: now_ms,
-                            event: AgentEvent::build(Source::Net, Route::Alert, now_ms, data)?,
-                        });
+                        match AgentEvent::build(Source::Net, Route::Alert, now_ms, data) {
+                            Ok(event) => {
+                                new_flips.push(PendingFlip { key, mac: entry.mac, cd_key, observed_ms: now_ms, event })
+                            }
+                            Err(err) => {
+                                total.error = Some(err);
+                                return total;
+                            }
+                        }
                     } else {
                         non_flip_updates.push((key, entry.mac));
                     }
@@ -237,20 +431,25 @@ impl ArpWatchCollector {
             self.insert_table_bounded(key, mac, now_ms, &protected);
         }
 
-        // Pass 3: Enqueue new flips (bounded at `MAX_PENDING_FLIPS`) and admit in chunks of <= 64,
-        // checkpointing each accepted chunk and keeping any failed suffix queued for retry.
+        // Pass 3: Enqueue new flips (bounded at `MAX_PENDING_FLIPS`) and admit within remaining turn budget.
         for flip in new_flips {
             if self.pending_flips.len() < MAX_PENDING_FLIPS {
                 self.pending_flips.push_back(flip);
             }
         }
-        accepted = accepted.saturating_add(self.drain_pending(sink, now_ms)?);
         self.baselined = true;
-        Ok(accepted)
+        let rem_records = max_records.saturating_sub(total.accepted);
+        let rem_bytes = max_bytes.saturating_sub(total.bytes);
+        let flushed = self.drain_pending(sink, now_ms, rem_records, rem_bytes, &should_stop);
+        total.accepted = total.accepted.saturating_add(flushed.accepted);
+        total.bytes = total.bytes.saturating_add(flushed.bytes);
+        total.more = flushed.more;
+        total.error = flushed.error;
+        total
     }
 }
 
-fn read_bounded_proc_file(path: &Path, max_bytes: u64) -> Result<Option<String>, AgentError> {
+fn read_bounded_proc_file(path: &Path, max_bytes: u64) -> Result<Option<(String, usize)>, AgentError> {
     let file = match OpenOptions::new()
         .read(true)
         .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK | nix::libc::O_CLOEXEC)
@@ -262,7 +461,14 @@ fn read_bounded_proc_file(path: &Path, max_bytes: u64) -> Result<Option<String>,
     };
     let mut buf = Vec::new();
     file.take(max_bytes).read_to_end(&mut buf)?;
-    Ok(Some(String::from_utf8_lossy(&buf).into_owned()))
+    let raw_bytes = buf.len();
+    Ok(Some((String::from_utf8_lossy(&buf).into_owned(), raw_bytes)))
+}
+
+fn iface_ok(iface: &str) -> bool {
+    !iface.is_empty()
+        && iface.len() <= 32
+        && iface.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
 
 /// Parse complete entries from Linux `/proc/net/arp` text.
@@ -276,6 +482,9 @@ pub fn parse_proc_net_arp(text: &str) -> Vec<ArpEntry> {
             continue;
         };
         let Ok(ip) = ip_s.parse::<Ipv4Addr>() else { continue };
+        if ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() {
+            continue;
+        }
         let flags_hex = flags_s.strip_prefix("0x").or_else(|| flags_s.strip_prefix("0X")).unwrap_or(flags_s);
         let Ok(flags) = u32::from_str_radix(flags_hex, 16) else { continue };
         // ATF_COM = 0x02 (complete ARP entry)
@@ -286,7 +495,7 @@ pub fn parse_proc_net_arp(text: &str) -> Vec<ArpEntry> {
         if mac == [0; 6] || mac.first().is_some_and(|b| (b & 1) != 0) {
             continue;
         }
-        if iface.is_empty() || iface.len() > 32 || !iface.bytes().all(|b| b.is_ascii_graphic()) {
+        if !iface_ok(iface) {
             continue;
         }
         out.push(ArpEntry { ip, mac, iface: iface.to_owned() });
@@ -294,17 +503,35 @@ pub fn parse_proc_net_arp(text: &str) -> Vec<ArpEntry> {
     out
 }
 
-/// Parse default IPv4 gateways (`Destination == 00000000` with `RTF_GATEWAY = 0x2`) from `/proc/net/route`.
-pub fn parse_default_gateways(text: &str) -> BTreeSet<Ipv4Addr> {
+/// Parse default IPv4 gateways (`Destination == 00000000`, `Mask == 00000000`, `RTF_UP | RTF_GATEWAY`)
+/// keyed by interface name from `/proc/net/route`.
+pub fn parse_default_gateways_by_iface(text: &str) -> BTreeSet<(String, Ipv4Addr)> {
     let mut out = BTreeSet::new();
     for line in text.lines().skip(1).take(256) {
         let mut parts = line.split_whitespace();
-        let (Some(_iface), Some(dest_s), Some(gw_s), Some(flags_s)) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
+        let (
+            Some(iface),
+            Some(dest_s),
+            Some(gw_s),
+            Some(flags_s),
+            Some(_refcnt),
+            Some(_use),
+            Some(_metric),
+            Some(mask_s),
+        ) = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        )
         else {
             continue;
         };
-        if dest_s != "00000000" {
+        if !iface_ok(iface) || dest_s != "00000000" || mask_s != "00000000" {
             continue;
         }
         let Ok(flags) = u32::from_str_radix(flags_s, 16) else { continue };
@@ -314,12 +541,17 @@ pub fn parse_default_gateways(text: &str) -> BTreeSet<Ipv4Addr> {
         }
         if let Ok(raw) = u32::from_str_radix(gw_s, 16) {
             let ip = Ipv4Addr::from(raw.to_ne_bytes());
-            if !ip.is_unspecified() {
-                out.insert(ip);
+            if !ip.is_unspecified() && !ip.is_multicast() && !ip.is_broadcast() {
+                out.insert((iface.to_owned(), ip));
             }
         }
     }
     out
+}
+
+/// Parse default IPv4 gateway addresses (`Destination == 00000000`, `Mask == 00000000`, `RTF_UP | RTF_GATEWAY`).
+pub fn parse_default_gateways(text: &str) -> BTreeSet<Ipv4Addr> {
+    parse_default_gateways_by_iface(text).into_iter().map(|(_, ip)| ip).collect()
 }
 
 fn parse_mac(s: &str) -> Option<[u8; 6]> {
@@ -472,5 +704,71 @@ mod tests {
         assert_eq!(watch.flips_detected, 257);
         let key_last = (Ipv4Addr::new(198, 51, 100, 7), "eth0".to_owned());
         assert_eq!(watch.table.get(&key_last).map(|(_, ts)| *ts), Some(1_010_000));
+    }
+
+    #[test]
+    fn recurring_arp_flips_get_distinct_event_ids_and_route_checks_mask_and_iface() {
+        let dir = tempfile::tempdir().unwrap();
+        let gw_ip = Ipv4Addr::new(192, 0, 2, 1);
+        let gw_hex = format!("{:08X}", u32::from_ne_bytes(gw_ip.octets()));
+        // Non-zero mask on eth0 must NOT match default route; real default route is on eth1 only.
+        std::fs::write(
+            dir.path().join("route"),
+            format!(
+                "Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n\
+                 eth0\t00000000\t{gw_hex}\t0003\t0\t0\t100\t00FFFFFF\t0\t0\t0\n\
+                 eth1\t00000000\t{gw_hex}\t0003\t0\t0\t100\t00000000\t0\t0\t0\n"
+            ),
+        )
+        .unwrap();
+        let arp_path = dir.path().join("arp");
+        let write_mac = |mac: &str| {
+            std::fs::write(
+                &arp_path,
+                format!(
+                    "IP address       HW type     Flags       HW address            Mask     Device\n\
+                     192.0.2.1        0x1         0x2         {mac}     *        eth0\n\
+                     192.0.2.5        0x1         0x2         02:00:00:00:00:05     *        eth0:bad\n"
+                ),
+            )
+            .unwrap();
+        };
+
+        let mut cfg = ArpWatchConfig::production("arp-id-test");
+        cfg.proc_net_dir = dir.path().to_path_buf();
+        cfg.cooldown_ms = 5_000;
+        let mut watch = ArpWatchCollector::new(cfg);
+        let mut sink = MemSink::default();
+
+        // Baseline: eth0:bad must be ignored; eth0 has MAC A.
+        write_mac("02:00:00:00:00:01");
+        assert_eq!(watch.step(&mut sink, 1_000_000).unwrap(), 0);
+        assert_eq!(watch.entry_count(), 1);
+
+        // Flip A -> B at t=1_010_000 (not gateway on eth0 because route mask was non-zero on eth0).
+        write_mac("02:00:00:00:00:02");
+        assert_eq!(watch.step(&mut sink, 1_010_000).unwrap(), 1);
+        let ev1: serde_json::Value = serde_json::from_slice(sink.0[0].encoded()).unwrap();
+        assert_eq!(ev1["data"]["is_gateway"], false);
+
+        // Flip B -> A at t=1_020_000, then A -> B again at t=1_030_000 (after 5s cooldown).
+        write_mac("02:00:00:00:00:01");
+        assert_eq!(watch.step(&mut sink, 1_020_000).unwrap(), 1);
+        write_mac("02:00:00:00:00:02");
+        assert_eq!(watch.step(&mut sink, 1_030_000).unwrap(), 1);
+
+        // First and third events have identical (ip, iface, prev_mac, new_mac) yet MUST have distinct EventIds.
+        assert_ne!(sink.0[0].id(), sink.0[2].id());
+
+        // TTL < 2 * interval_ms must be refused by section config validation.
+        let bad_cfg = ArpWatchSectionConfig {
+            enabled: true,
+            collector_id: "arp".into(),
+            interval_ms: 60_000,
+            gateway_ips: Vec::new(),
+            entry_ttl_ms: 60_000,
+            cooldown_ms: 60_000,
+        };
+        assert!(bad_cfg.validate().is_err());
     }
 }

@@ -61,6 +61,10 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 # /etc/systemd/system/spud-feedsd.service.d/storage.conf containing
 #   [Service]
 #   IPAddressAllow=192.0.2.20 192.0.2.21
+# With the opt-in loopback OTLP JSON receiver (`otlp` in feedsd.json), add a narrow loopback-only
+# drop-in such as /etc/systemd/system/spud-feedsd.service.d/otlp.conf containing:
+#   [Service]
+#   IPAddressAllow=localhost
 # Without a listener or collector (recorded files only), a drop-in with PrivateNetwork=yes removes
 # the network.
 IPAddressDeny=any

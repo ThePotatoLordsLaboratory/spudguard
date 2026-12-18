@@ -570,6 +570,7 @@ fn health_record() -> HealthRecord {
         rotated_files_removed: 0,
         rotated_records_removed: 0,
         rotated_bytes_removed: 0,
+        extended: None,
     }
 }
 
@@ -1001,4 +1002,400 @@ fn fragments_are_counted_in_the_status_record() {
     let health = read_health(dir.path());
     assert_eq!(health["fragment_bytes"], frag_len);
     assert_eq!(health["loss_indicators"]["decode_fragments"], 1);
+}
+
+#[test]
+fn extended_sidecar_wires_tls_ja4_cert_flags_quic_and_l2_anomaly_when_opted_in() {
+    use spud_netsensor::fixtures::Tcp;
+
+    // 1. Validation refusals: enabling any extended collector without extended_records fails closed.
+    let dir = private_dir();
+    for flag in ["emit_tls_ja4", "emit_quic"] {
+        let mut bad = example(dir.path());
+        bad[flag] = json!(true);
+        assert_eq!(load(&bad).unwrap_err(), "extended_records_required");
+    }
+    let mut bad_l2_no_sink = example(dir.path());
+    bad_l2_no_sink["l2_anomaly"] = json!({ "gateway_ips": ["192.0.2.1"] });
+    assert_eq!(load(&bad_l2_no_sink).unwrap_err(), "extended_records_required");
+
+    let mut bad_ip = example(dir.path());
+    bad_ip["extended_records"] = json!(dir.path().join("extended.jsonl"));
+    bad_ip["l2_anomaly"] = json!({ "gateway_ips": ["not-an-ip"] });
+    assert_eq!(load(&bad_ip).unwrap_err(), "l2_gateway_ip_invalid");
+
+    let mut bad_mac = example(dir.path());
+    bad_mac["extended_records"] = json!(dir.path().join("extended.jsonl"));
+    bad_mac["l2_anomaly"] = json!({
+        "authorized_dhcp_servers": [{ "ip": "192.0.2.1", "mac": "00:00:5E:00:53:10" }]
+    });
+    assert_eq!(load(&bad_mac).unwrap_err(), "l2_mac_invalid");
+
+    let mut collide = example(dir.path());
+    collide["extended_records"] = json!(dir.path().join("records.jsonl.1"));
+    collide["emit_quic"] = json!(true);
+    assert_eq!(load(&collide).unwrap_err(), "output_paths_not_distinct");
+
+    // Colliding with status temporary sibling (.netsensor-status.json.tmp) must also be refused.
+    let mut collide_tmp = example(dir.path());
+    collide_tmp["extended_records"] = json!(dir.path().join(".netsensor-status.json.tmp"));
+    collide_tmp["emit_quic"] = json!(true);
+    assert_eq!(load(&collide_tmp).unwrap_err(), "output_paths_not_distinct");
+
+    // 2. End-to-end opt-in run with TLS 1.2 (JA4 + self-signed short-lived cert), QUIC v1 Initial, and gateway ARP flip.
+    let ext_path = dir.path().join("extended.jsonl");
+    let mut value = example(dir.path());
+    value["extended_records"] = json!(&ext_path);
+    value["emit_tls_ja4"] = json!(true);
+    value["emit_quic"] = json!(true);
+    value["l2_anomaly"] = json!({
+        "gateway_ips": ["192.0.2.1"],
+        "arp_ttl_secs": 3600,
+        "cooldown_secs": 60
+    });
+    let cfg = ServiceConfig::load(&write_config(dir.path(), &value)).unwrap();
+
+    // Build synthetic QUIC v1 Initial (padded to 1200 bytes).
+    let mut quic_payload = vec![0xc3, 0x00, 0x00, 0x00, 0x01, 8];
+    quic_payload.extend_from_slice(&[0x11; 8]); // dcid
+    quic_payload.push(0); // scid len 0
+    quic_payload.push(0); // token len 0
+    quic_payload.extend_from_slice(&[0x40, 0x20]); // payload len = 32
+    quic_payload.resize(1200, 0);
+
+    // Build synthetic TLS 1.2 handshake (ClientHello with SNI + ServerHello + self-signed 3-day Certificate + CCS).
+    let tls_rec = |content_type: u8, body: &[u8]| -> Vec<u8> {
+        let mut out = vec![content_type, 3, 3, (body.len() >> 8) as u8, body.len() as u8];
+        out.extend_from_slice(body);
+        out
+    };
+    let tls_hs = |hs_type: u8, body: &[u8]| -> Vec<u8> {
+        let mut out = vec![hs_type, (body.len() >> 16) as u8, (body.len() >> 8) as u8, body.len() as u8];
+        out.extend_from_slice(body);
+        out
+    };
+    let sni_host = b"sentinel-ja4.example.test";
+    let mut sni_list = vec![0u8];
+    sni_list.extend_from_slice(&(sni_host.len() as u16).to_be_bytes());
+    sni_list.extend_from_slice(sni_host);
+    let mut sni_ext = vec![0, 0];
+    let sni_data_len = 2 + sni_list.len();
+    sni_ext.extend_from_slice(&(sni_data_len as u16).to_be_bytes());
+    sni_ext.extend_from_slice(&(sni_list.len() as u16).to_be_bytes());
+    sni_ext.extend_from_slice(&sni_list);
+    let mut ch_body = vec![3, 3];
+    ch_body.extend_from_slice(&[0x42; 32]); // random
+    ch_body.push(0); // sid len
+    ch_body.extend_from_slice(&2u16.to_be_bytes()); // cipher len
+    ch_body.extend_from_slice(&0xc02fu16.to_be_bytes()); // TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+    ch_body.extend_from_slice(&[1, 0]); // compression
+    ch_body.extend_from_slice(&(sni_ext.len() as u16).to_be_bytes());
+    ch_body.extend_from_slice(&sni_ext);
+    let ch_rec = tls_rec(22, &tls_hs(1, &ch_body));
+
+    let mut sh_body = vec![3, 3];
+    sh_body.extend_from_slice(&[0x24; 32]);
+    sh_body.push(0); // sid len
+    sh_body.extend_from_slice(&0xc02fu16.to_be_bytes());
+    sh_body.push(0); // compression
+    let sh_rec = tls_rec(22, &tls_hs(2, &sh_body));
+
+    let der_wrap = |tag: u8, body: &[u8]| -> Vec<u8> {
+        let mut out = vec![tag];
+        if body.len() < 128 {
+            out.push(body.len() as u8);
+        } else {
+            out.push(0x82);
+            out.push((body.len() >> 8) as u8);
+            out.push(body.len() as u8);
+        }
+        out.extend_from_slice(body);
+        out
+    };
+    let mut tbs = Vec::new();
+    tbs.extend_from_slice(&der_wrap(0xa0, &der_wrap(0x02, &[2])));
+    tbs.extend_from_slice(&der_wrap(0x02, &[1]));
+    tbs.extend_from_slice(&der_wrap(0x30, &[0x06, 0x01, 0x00]));
+    let cn = der_wrap(0x30, b"CN=sentinel-cert.example.test");
+    tbs.extend_from_slice(&cn);
+    let mut val = Vec::new();
+    val.extend_from_slice(&der_wrap(0x17, b"261201000000Z"));
+    val.extend_from_slice(&der_wrap(0x17, b"261204000000Z"));
+    tbs.extend_from_slice(&der_wrap(0x30, &val));
+    tbs.extend_from_slice(&cn);
+    let leaf = der_wrap(0x30, &der_wrap(0x30, &tbs));
+    let mut cert_body = Vec::new();
+    let chain_len = 3 + leaf.len();
+    cert_body.extend_from_slice(&[(chain_len >> 16) as u8, (chain_len >> 8) as u8, chain_len as u8]);
+    cert_body.extend_from_slice(&[(leaf.len() >> 16) as u8, (leaf.len() >> 8) as u8, leaf.len() as u8]);
+    cert_body.extend_from_slice(&leaf);
+    let cert_rec = tls_rec(22, &tls_hs(11, &cert_body));
+    let ccs_rec = tls_rec(20, &[1]);
+
+    // Build two ARP reply frames flipping gateway 192.0.2.1 MAC.
+    let arp_frame = |mac: [u8; 6], ip: [u8; 4]| -> Vec<u8> {
+        let mut f = Vec::with_capacity(42);
+        f.extend_from_slice(&[0xff; 6]);
+        f.extend_from_slice(&mac);
+        f.extend_from_slice(&0x0806u16.to_be_bytes());
+        f.extend_from_slice(&[0, 1, 8, 0, 6, 4, 0, 2]); // Ethernet/IPv4 reply
+        f.extend_from_slice(&mac);
+        f.extend_from_slice(&ip);
+        f.extend_from_slice(&OWN.0);
+        f.extend_from_slice(&CLIENT);
+        f
+    };
+
+    let mut source = MemorySource::new();
+    source.push(T0, Pkt::udp_v4(Eth::from(OWN), CLIENT, SERVER, 40_002, 443).payload(&quic_payload).build());
+    // TCP handshake + TLS 1.2 + CCS.
+    source.push(T0 + 1_000_000, Pkt::tcp_v4(Eth::from(OWN), CLIENT, SERVER, Tcp::new(50_001, 443, 100, 0, "S")).build());
+    source.push(T0 + 2_000_000, Pkt::tcp_v4(Eth::to(OWN), SERVER, CLIENT, Tcp::new(443, 50_001, 500, 101, "SA")).build());
+    source.push(T0 + 3_000_000, Pkt::tcp_v4(Eth::from(OWN), CLIENT, SERVER, Tcp::new(50_001, 443, 101, 501, "A")).payload(&ch_rec).build());
+    let mut s_bytes = Vec::new();
+    s_bytes.extend_from_slice(&sh_rec);
+    s_bytes.extend_from_slice(&cert_rec);
+    s_bytes.extend_from_slice(&ccs_rec);
+    source.push(
+        T0 + 4_000_000,
+        Pkt::tcp_v4(Eth::to(OWN), SERVER, CLIENT, Tcp::new(443, 50_001, 501, 101 + ch_rec.len() as u32, "A"))
+            .payload(&s_bytes)
+            .build(),
+    );
+    source.push(
+        T0 + 5_000_000,
+        Pkt::tcp_v4(Eth::from(OWN), CLIENT, SERVER, Tcp::new(50_001, 443, 101 + ch_rec.len() as u32, 501 + s_bytes.len() as u32, "A"))
+            .payload(&ccs_rec)
+            .build(),
+    );
+    source.push(T0 + 6_000_000, arp_frame([0x00, 0x00, 0x5e, 0x00, 0x53, 0x10], SERVER));
+    source.push(T0 + 7_000_000, arp_frame([0x00, 0x00, 0x5e, 0x00, 0x53, 0x20], SERVER));
+
+    let outcome = service::run_with(&cfg, &mut source, OWN, Box::new(SequentialUidSource::new()), &clock(), &AtomicBool::new(false)).unwrap();
+    assert!(outcome.ok(), "{:?}", outcome.last_error);
+
+    let ext_raw = std::fs::read_to_string(&ext_path).unwrap();
+    assert!(!ext_raw.contains("sentinel-ja4.example.test"), "SNI must never leak into extended sidecar");
+    assert!(!ext_raw.contains("sentinel-cert.example.test"), "cert CN must never leak into extended sidecar");
+    let rows: Vec<serde_json::Value> = ext_raw.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(rows.len(), 3, "expected quic_initial, tls_meta, l2_arp_spoof: {rows:?}");
+    assert!(rows.iter().all(|r| r["schema"] == "spudguard.netsensor-extended.v1"));
+
+    let quic_row = rows.iter().find(|r| r["kind"] == "quic_initial").expect("quic_initial row");
+    assert_eq!(quic_row["version"], "quic-v1");
+    assert_eq!(quic_row["padded_to_min_mtu"], true);
+    assert_eq!(quic_row["orig_p"], 40_002);
+    assert_eq!(quic_row["resp_p"], 443);
+
+    let tls_row = rows.iter().find(|r| r["kind"] == "tls_meta").expect("tls_meta row");
+    assert!(tls_row["ja4"].as_str().unwrap().starts_with("t12d"), "ja4={}", tls_row["ja4"]);
+    assert_eq!(tls_row["established"], true);
+    assert_eq!(tls_row["cert_flags"]["self_issued"], true);
+    assert_eq!(tls_row["cert_flags"]["short_lived"], true);
+    assert_eq!(tls_row["cert_flags"]["validity_days"], 3);
+
+    let l2_row = rows.iter().find(|r| r["kind"] == "l2_arp_spoof").expect("l2_arp_spoof row");
+    assert_eq!(l2_row["ip"], "192.0.2.1");
+    assert_eq!(l2_row["is_gateway"], true);
+    assert_eq!(l2_row["prev_mac"], "00:00:5e:00:53:10");
+    assert_eq!(l2_row["src_mac"], "00:00:5e:00:53:20");
+
+    // Primary records.jsonl stays strictly projected-v1 and opt-in health.extended reports written/degraded.
+    let primary_raw = std::fs::read_to_string(dir.path().join("records.jsonl")).unwrap();
+    assert!(!primary_raw.contains("netsensor-extended"));
+    let health = read_health(dir.path());
+    assert_eq!(health["degraded"], false);
+    assert_eq!(health["extended"]["written"], 3);
+    assert_eq!(health["extended"]["dropped"], 0);
+    assert_eq!(health["extended"]["write_failures"], 0);
+    assert_eq!(health["extended"]["sync_failures"], 0);
+    assert_eq!(health["extended"]["degraded"], false);
+}
+
+struct DiscardRecords;
+
+impl RecordSink for DiscardRecords {
+    fn accept(&mut self, _record: &Record, _bytes: &[u8]) -> Result<(), SinkError> {
+        Ok(())
+    }
+}
+
+impl RecordOutput for DiscardRecords {}
+
+struct FailingExtendedSink {
+    append_calls: u64,
+    sync_calls: u64,
+}
+
+impl service::ExtendedSink for FailingExtendedSink {
+    fn append_extended(&mut self, _canonical_json: &[u8]) -> Result<(), SinkError> {
+        self.append_calls += 1;
+        Err(SinkError::Failed)
+    }
+
+    fn sync_extended(&mut self) -> Result<(), SinkError> {
+        self.sync_calls += 1;
+        Err(SinkError::Failed)
+    }
+}
+
+struct CountingExtendedSink {
+    lines: u64,
+}
+
+impl service::ExtendedSink for CountingExtendedSink {
+    fn append_extended(&mut self, _canonical_json: &[u8]) -> Result<(), SinkError> {
+        self.lines += 1;
+        Ok(())
+    }
+}
+
+#[test]
+fn extended_sidecar_large_batch_failures_default_off_health_and_alias_containment() {
+    // 1. Default-off health.json is byte-identical to a HealthRecord without `extended`.
+    let default_dir = private_dir();
+    let default_cfg = ServiceConfig::load(&write_config(default_dir.path(), &example(default_dir.path()))).unwrap();
+    let mut default_src = two_udp_frames();
+    let out = service::run_with(
+        &default_cfg,
+        &mut default_src,
+        OWN,
+        Box::new(SequentialUidSource::new()),
+        &clock(),
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(out.ok());
+    let default_health_bytes = std::fs::read(default_dir.path().join("health.json")).unwrap();
+    let default_health_str = std::str::from_utf8(&default_health_bytes).unwrap();
+    assert!(!default_health_str.contains("\"extended\""), "default-off health must omit extended: {default_health_str}");
+
+    // 2. Alternate-path / symlinked containment & alias refusal.
+    let parent_root = private_dir();
+    let priv_dir = parent_root.path().join("state");
+    std::fs::create_dir(&priv_dir).unwrap();
+    std::fs::set_permissions(&priv_dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let shared = shared_dir(parent_root.path());
+    let shared_sub = shared.join("sub");
+    std::fs::create_dir(&shared_sub).unwrap();
+    let link_into_shared = parent_root.path().join("link-shared-sub");
+    std::os::unix::fs::symlink(&shared_sub, &link_into_shared).unwrap();
+    let link_to_priv = parent_root.path().join("link-priv");
+    std::os::unix::fs::symlink(&priv_dir, &link_to_priv).unwrap();
+
+    // 2a. Parent traversal (`..`) and interior `.` segment refused in extended_records.
+    for bad_rel in [priv_dir.join("sub/../extended.jsonl"), priv_dir.join("./extended.jsonl")] {
+        let mut bad_p = example(&priv_dir);
+        bad_p["extended_records"] = json!(bad_rel);
+        bad_p["emit_quic"] = json!(true);
+        assert_eq!(load(&bad_p).unwrap_err(), "output_path_invalid", "{bad_rel:?}");
+    }
+
+    // 2b. Symlinked alternate path aliasing health.json or records.jsonl.1 refused at validate().
+    let mut alias_rec = example(&priv_dir);
+    alias_rec["extended_records"] = json!(link_to_priv.join("records.jsonl.1"));
+    alias_rec["emit_quic"] = json!(true);
+    assert_eq!(load(&alias_rec).unwrap_err(), "output_paths_not_distinct");
+
+    let mut alias_htmp = example(&priv_dir);
+    alias_htmp["extended_records"] = json!(link_to_priv.join(".health.json.tmp.1"));
+    alias_htmp["emit_quic"] = json!(true);
+    assert_eq!(load(&alias_htmp).unwrap_err(), "output_paths_not_distinct");
+
+    // 2c. Symlinked alternate path resolving inside shared_output_dir/sub refused by check_shared_output().
+    let mut shared_alias = shared_example(&priv_dir, &shared);
+    shared_alias["extended_records"] = json!(link_into_shared.join("extended.jsonl"));
+    shared_alias["emit_quic"] = json!(true);
+    let shared_cfg = ServiceConfig::load(&write_config(&priv_dir, &shared_alias)).unwrap();
+    assert_eq!(shared_cfg.check_shared_output().unwrap_err().code(), "private_file_in_shared_output_dir");
+
+    // 2d. Symmetric direction: shared_output_dir reached via a 2-level intermediate symlink
+    //     (alias-to-mid -> priv_dir/mid; shared = alias-to-mid/inner-shared) whose lexical
+    //     ancestors never touch priv_dir, so ONLY canonical ancestor resolution catches it.
+    let priv_mid = priv_dir.join("mid");
+    std::fs::create_dir(&priv_mid).unwrap();
+    let priv_nested_shared = priv_mid.join("inner-shared");
+    std::fs::create_dir(&priv_nested_shared).unwrap();
+    std::fs::set_permissions(&priv_nested_shared, std::fs::Permissions::from_mode(0o2750)).unwrap();
+    let sym_mid = parent_root.path().join("alias-to-mid");
+    std::os::unix::fs::symlink(&priv_mid, &sym_mid).unwrap();
+    let aliased_shared = sym_mid.join("inner-shared");
+    let mut sym_shared_val = shared_example(&priv_dir, &aliased_shared);
+    sym_shared_val["extended_records"] = json!(priv_dir.join("extended.jsonl"));
+    sym_shared_val["emit_quic"] = json!(true);
+    let sym_shared_cfg = ServiceConfig::load(&write_config(&priv_dir, &sym_shared_val)).unwrap();
+    assert_eq!(sym_shared_cfg.check_shared_output().unwrap_err().code(), "shared_output_dir_inside_state_dir");
+
+    // 3. Large batch (> 256 FINALIZE_BATCH_RECORDS and > 2,048 MAX_EXTENDED_OUTBOX) drains ALL 2,100 QUIC extended records.
+    let mut quic_payload = vec![0xc3, 0x00, 0x00, 0x00, 0x01, 8];
+    quic_payload.extend_from_slice(&[0x11; 8]); // dcid
+    quic_payload.push(0); // scid len 0
+    quic_payload.push(0); // token len 0
+    quic_payload.extend_from_slice(&[0x40, 0x20]); // payload len = 32
+    quic_payload.resize(1200, 0);
+
+    let batch_dir = private_dir();
+    let mut batch_val = example(batch_dir.path());
+    batch_val["extended_records"] = json!(batch_dir.path().join("ext.jsonl"));
+    batch_val["emit_quic"] = json!(true);
+    let batch_cfg = ServiceConfig::load(&write_config(batch_dir.path(), &batch_val)).unwrap();
+    let mut big_src = MemorySource::new();
+    for i in 0u16..2_100 {
+        let sport = 10_000 + i;
+        big_src.push(
+            T0 + u64::from(i) * 1_000,
+            Pkt::udp_v4(Eth::from(OWN), CLIENT, SERVER, sport, 443).payload(&quic_payload).build(),
+        );
+    }
+    let mut rec_discard = DiscardRecords;
+    let mut ext_count = CountingExtendedSink { lines: 0 };
+    let batch_out = service::run_with_sinks(
+        &batch_cfg,
+        &mut big_src,
+        OWN,
+        Box::new(SequentialUidSource::new()),
+        &clock(),
+        &AtomicBool::new(false),
+        &mut rec_discard,
+        Some(&mut ext_count),
+    )
+    .unwrap();
+    assert!(batch_out.ok());
+    assert_eq!(ext_count.lines, 2_100, "all 2,100 extended records must drain across batch boundaries");
+    let bh = read_health(batch_dir.path());
+    assert_eq!(bh["degraded"], false);
+    assert_eq!(bh["extended"]["written"], 2_100);
+    assert_eq!(bh["extended"]["dropped"], 0);
+    assert_eq!(bh["extended"]["degraded"], false);
+
+    // 4. Failing ExtendedSink records write_failures + sync_failures and folds into top-level health.degraded.
+    let fail_dir = private_dir();
+    let mut fail_val = example(fail_dir.path());
+    fail_val["extended_records"] = json!(fail_dir.path().join("ext.jsonl"));
+    fail_val["emit_quic"] = json!(true);
+    let fail_cfg = ServiceConfig::load(&write_config(fail_dir.path(), &fail_val)).unwrap();
+    let mut fail_src = MemorySource::new();
+    fail_src.push(T0, Pkt::udp_v4(Eth::from(OWN), CLIENT, SERVER, 40_002, 443).payload(&quic_payload).build());
+    let mut fail_rec = DiscardRecords;
+    let mut fail_ext = FailingExtendedSink { append_calls: 0, sync_calls: 0 };
+    let fail_out = service::run_with_sinks(
+        &fail_cfg,
+        &mut fail_src,
+        OWN,
+        Box::new(SequentialUidSource::new()),
+        &clock(),
+        &AtomicBool::new(false),
+        &mut fail_rec,
+        Some(&mut fail_ext),
+    )
+    .unwrap();
+    assert!(fail_out.ok(), "primary capture stays operational when optional extended sink fails");
+    assert_eq!(fail_ext.append_calls, 1);
+    assert_eq!(fail_ext.sync_calls, 1);
+    let fh = read_health(fail_dir.path());
+    assert_eq!(fh["degraded"], true, "extended failure must fold into top-level health.degraded");
+    assert_eq!(fh["extended"]["written"], 0);
+    assert_eq!(fh["extended"]["write_failures"], 1);
+    assert_eq!(fh["extended"]["sync_failures"], 1);
+    assert_eq!(fh["extended"]["degraded"], true);
 }

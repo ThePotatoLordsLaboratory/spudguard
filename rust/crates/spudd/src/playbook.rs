@@ -129,6 +129,10 @@ pub const NET_LISTENER_NEW_RULE: &str = "sg-net-listener-new-v1";
 pub const NET_WATCH_PORT_RULE: &str = "sg-net-watch-port-v1";
 /// A sensor saw one host reach many ports or hosts within a minute (H2).
 pub const NET_SCAN_BURST_RULE: &str = "sg-net-scan-burst-v1";
+/// A sensor saw a non-gateway neighbor MAC change in `/proc/net/arp`.
+pub const NET_ARP_FLIP_RULE: &str = "sg-net-arp-flip-v1";
+/// A sensor saw a gateway neighbor MAC change in `/proc/net/arp`.
+pub const NET_ARP_GATEWAY_FLIP_RULE: &str = "sg-net-arp-gateway-flip-v1";
 /// A root operator cleared a sensor's black box on the machine (E6).
 pub const BLACKBOX_LOCAL_CLEAR_RULE: &str = "sg-blackbox-local-clear-v1";
 /// A sensor's black box lost a segment no clear explains (E3).
@@ -947,7 +951,12 @@ fn built_in_for(blackbox: bool) -> Vec<Entry> {
     if blackbox {
         // Sensor network alerts (H2): a watched port or a fan-out burst is told now; a new
         // listening socket is listed daily. Routine connections never reach the playbook.
-        let mut e = entry("net_watch", "A watched port or a scan from a sensor", &[Agent], &[NET_WATCH_PORT_RULE, NET_SCAN_BURST_RULE]);
+        let mut e = entry(
+            "net_watch",
+            "A watched port, scan, or ARP spoof from a sensor",
+            &[Agent],
+            &[NET_WATCH_PORT_RULE, NET_SCAN_BURST_RULE, NET_ARP_GATEWAY_FLIP_RULE, NET_ARP_FLIP_RULE],
+        );
         e.pass = Outcome::Now;
         e.otherwise = Outcome::Now;
         all.push(e);

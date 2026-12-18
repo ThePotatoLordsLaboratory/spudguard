@@ -436,6 +436,61 @@ pub struct Config {
     #[serde(skip)]
     pub config_sha256: String,
 }
+fn default_posture_interval_secs() -> u64 {
+    300
+}
+fn default_posture_ttl_secs() -> u64 {
+    3_600
+}
+
+/// Opt-in `[posture_export]` section of `sensor.toml`. Off by default (`enabled = false`).
+/// Periodically writes a canonical `spudguard.posture-pack.snapshot.v1` JSON document of
+/// local listening sockets (owner-only `0600`, atomic, refusing symlinks).
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct PostureExportConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    pub output_path: PathBuf,
+    pub host_id: String,
+    #[serde(default = "default_posture_interval_secs")]
+    pub interval_secs: u64,
+    #[serde(default = "default_posture_ttl_secs")]
+    pub ttl_secs: u64,
+}
+
+impl PostureExportConfig {
+    /// True only when explicitly enabled.
+    pub fn active(&self) -> bool {
+        self.enabled
+    }
+
+    /// Strictly validate paths, host id, and refresh/TTL window.
+    pub fn validate(&self, state_dir: &Path) -> Result<(), AgentError> {
+        crate::fsutil::components(&self.output_path).map_err(|_| reject("posture_export_config"))?;
+        if self.output_path.file_name().is_none()
+            || self.output_path.starts_with(state_dir)
+            || state_dir.starts_with(&self.output_path)
+        {
+            return Err(reject("posture_export_config"));
+        }
+        if self.host_id.is_empty()
+            || self.host_id.len() > 64
+            || !self.host_id.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
+            || !self.host_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        {
+            return Err(reject("posture_export_config"));
+        }
+        if !(60..=86_400).contains(&self.interval_secs)
+            || !(60..=31_536_000).contains(&self.ttl_secs)
+            || self.ttl_secs < self.interval_secs
+        {
+            return Err(reject("posture_export_config"));
+        }
+        Ok(())
+    }
+}
+
 /// What the agent's configuration file holds: the [`Config`], and the optional sections kept
 /// beside it (so that everything that builds a `Config` itself is unchanged).
 #[derive(Debug)]
@@ -444,34 +499,58 @@ pub struct ConfigFile {
     /// `[canary]` ([`crate::canary`]): absent or not `enabled` (the default), nothing runs.
     /// Given to the supervisor with [`Supervisor::with_canary`].
     pub canary: Option<crate::canary::CanaryConfig>,
+    /// `[arp_watch]` ([`crate::arp_watch`]): absent or not `enabled` (the default), nothing runs.
+    /// Given to the supervisor with [`Supervisor::with_arp_watch`].
+    pub arp_watch: Option<crate::arp_watch::ArpWatchSectionConfig>,
+    /// `[posture_export]` ([`PostureExportConfig`]): absent or not `enabled` (the default),
+    /// nothing runs. Given to the supervisor with [`Supervisor::with_posture_export`].
+    pub posture_export: Option<PostureExportConfig>,
 }
 impl ConfigFile {
-    /// Read, parse and check the file as [`Config::parse`] does, with its `[canary]` section.
+    /// Read, parse and check the file as [`Config::parse`] does, with its optional sections.
     pub fn parse(path: &Path) -> Result<Self, AgentError> {
-        /// Finds the section; everything else is for [`Config`] to judge.
+        /// Finds the optional top-level sections; everything else is for [`Config`] to judge.
         #[derive(Deserialize)]
-        struct Section {
+        struct Sections {
             canary: Option<toml::Table>,
+            arp_watch: Option<toml::Table>,
+            posture_export: Option<toml::Table>,
         }
         let bad = || reject("supervisor_config");
         let (b, h) = spud_store::fs::read_trusted_config(path, 65536)?;
         let text = std::str::from_utf8(&b).map_err(|_| bad())?;
-        let section: Section = toml::from_str(text).map_err(|_| bad())?;
-        let mut config: Config = if section.canary.is_none() {
-            toml::from_str(text).map_err(|_| bad())?
-        } else {
-            let mut rest: toml::Table = toml::from_str(text).map_err(|_| bad())?;
-            rest.remove("canary");
-            rest.try_into().map_err(|_| bad())?
-        };
+        let sections: Sections = toml::from_str(text).map_err(|_| bad())?;
+        let mut config: Config =
+            if sections.canary.is_none() && sections.arp_watch.is_none() && sections.posture_export.is_none() {
+                toml::from_str(text).map_err(|_| bad())?
+            } else {
+                let mut rest: toml::Table = toml::from_str(text).map_err(|_| bad())?;
+                rest.remove("canary");
+                rest.remove("arp_watch");
+                rest.remove("posture_export");
+                rest.try_into().map_err(|_| bad())?
+            };
         config.config_sha256 = h;
         config.validate_global()?;
         let canary: Option<crate::canary::CanaryConfig> =
-            section.canary.map(toml::Table::try_into).transpose().map_err(|_| reject("canary_config"))?;
+            sections.canary.map(toml::Table::try_into).transpose().map_err(|_| reject("canary_config"))?;
         if let Some(c) = &canary {
             config.validate_canary(c)?;
         }
-        Ok(Self { config, canary })
+        let arp_watch: Option<crate::arp_watch::ArpWatchSectionConfig> =
+            sections.arp_watch.map(toml::Table::try_into).transpose().map_err(|_| reject("arp_watch_config"))?;
+        if let Some(a) = &arp_watch {
+            a.validate()?;
+        }
+        let posture_export: Option<PostureExportConfig> = sections
+            .posture_export
+            .map(toml::Table::try_into)
+            .transpose()
+            .map_err(|_| reject("posture_export_config"))?;
+        if let Some(p) = &posture_export {
+            p.validate(&config.state_dir)?;
+        }
+        Ok(Self { config, canary, arp_watch, posture_export })
     }
 }
 impl Config {
@@ -735,6 +814,20 @@ pub type Readers = BTreeMap<String, Box<dyn crate::journal::NativeJournalReader>
 /// Tries again to build what a failing source needs ([`crate::collectors::build_one`]).
 pub type Rebuild =
     Box<dyn FnMut(&Config, &SourceConfig) -> Result<crate::collectors::Built, crate::collectors::SourceFailure> + Send>;
+struct ArpWatchRunner {
+    collector: crate::arp_watch::ArpWatchCollector,
+    interval_ms: i64,
+    next_ms: i64,
+}
+
+struct PostureExportRunner {
+    cfg: PostureExportConfig,
+    collector: crate::net_conn::NetConnCollector,
+    next_ms: i64,
+    writes_ok: u64,
+    writes_failed: u64,
+}
+
 pub struct Supervisor {
     config: Config,
     db: Db,
@@ -748,6 +841,10 @@ pub struct Supervisor {
     /// ([`Supervisor::with_canary`]).
     canary: Option<Box<crate::canary::Canary>>,
     canary_config: Option<crate::canary::CanaryConfig>,
+    /// Opt-in `/proc/net/arp` MAC-flip monitor (`[arp_watch]`); `None` unless enabled.
+    arp_watch: Option<ArpWatchRunner>,
+    /// Opt-in periodic listener posture snapshot exporter (`[posture_export]`); `None` unless enabled.
+    posture_export: Option<PostureExportRunner>,
     box_spool: crate::spool::BoxSpool,
     box_exec: Option<BoxExecAccounting>,
     last_tick: Option<i64>,
@@ -1279,6 +1376,8 @@ impl Supervisor {
             blackbox,
             canary: None,
             canary_config: None,
+            arp_watch: None,
+            posture_export: None,
             box_spool,
             box_exec,
             last_tick: None,
@@ -1429,6 +1528,156 @@ impl Supervisor {
             tracing::warn!(code = e.code(), "canary_report_deferred");
         }
         self.canary = Some(canary);
+    }
+
+    /// Enable the opt-in `[arp_watch]` monitor before the first turn. Off when `None` or `enabled = false`.
+    pub fn with_arp_watch(
+        mut self,
+        cfg: Option<crate::arp_watch::ArpWatchSectionConfig>,
+    ) -> Result<Self, AgentError> {
+        if let Some(section) = cfg.filter(crate::arp_watch::ArpWatchSectionConfig::active) {
+            let runtime_cfg = section.validate()?;
+            self.arp_watch = Some(ArpWatchRunner {
+                collector: crate::arp_watch::ArpWatchCollector::new(runtime_cfg),
+                interval_ms: section.interval_ms,
+                next_ms: i64::MIN,
+            });
+        }
+        Ok(self)
+    }
+
+    /// Override `/proc/net` directory for `[arp_watch]` (hermetic tests).
+    pub fn set_arp_watch_proc_dir(&mut self, dir: PathBuf) -> Result<(), AgentError> {
+        let r = self.arp_watch.as_mut().ok_or_else(|| reject("arp_watch_disabled"))?;
+        r.collector.set_proc_net_dir(dir);
+        Ok(())
+    }
+
+    /// Cumulative MAC flips detected by `[arp_watch]` (0 when disabled).
+    pub fn arp_watch_flips(&self) -> u64 {
+        self.arp_watch.as_ref().map_or(0, |r| r.collector.flips_detected)
+    }
+
+    /// Enable the opt-in `[posture_export]` listener snapshot writer before the first turn.
+    pub fn with_posture_export(mut self, cfg: Option<PostureExportConfig>) -> Result<Self, AgentError> {
+        if let Some(c) = cfg.filter(PostureExportConfig::active) {
+            c.validate(&self.config.state_dir)?;
+            let collector = crate::net_conn::NetConnCollector::new(crate::net_conn::NetConnConfig::production(
+                "posture_export",
+                false,
+                &[],
+                0,
+                0,
+            ));
+            self.posture_export = Some(PostureExportRunner {
+                cfg: c,
+                collector,
+                next_ms: i64::MIN,
+                writes_ok: 0,
+                writes_failed: 0,
+            });
+        }
+        Ok(self)
+    }
+
+    /// Override `/proc/net` directory for `[posture_export]` (hermetic tests).
+    pub fn set_posture_export_proc_dir(&mut self, dir: PathBuf) -> Result<(), AgentError> {
+        let r = self.posture_export.as_mut().ok_or_else(|| reject("posture_export_disabled"))?;
+        r.collector.set_proc_net_dir(dir);
+        Ok(())
+    }
+
+    /// `(writes_ok, writes_failed)` for `[posture_export]`.
+    pub fn posture_export_counts(&self) -> (u64, u64) {
+        self.posture_export.as_ref().map_or((0, 0), |r| (r.writes_ok, r.writes_failed))
+    }
+
+    fn serve_arp_watch(
+        &mut self,
+        now: i64,
+        deadline: u64,
+        cancel: &Cancellation,
+        left: &mut Left,
+        runs: &mut Vec<crate::spool::Run>,
+        out: &mut Tick,
+    ) {
+        let Some(mut runner) = self.arp_watch.take() else { return };
+        if !cancel.cancelled() && (now >= runner.next_ms || runner.collector.pending_count() > 0) {
+            if left.records == 0 || left.bytes < MIN_SLICE_BYTES || (self.work_clock)() >= deadline {
+                out.budget_exhausted = true;
+            } else {
+                let first = state::sequence(&self.spool_db, "uplink").ok();
+                match self.spool() {
+                    Ok(mut sink) => {
+                        let work_clock = &self.work_clock;
+                        let res = runner.collector.step_bounded(&mut sink, now, left.records, left.bytes, || {
+                            cancel.cancelled() || work_clock() >= deadline
+                        });
+                        // Always record spool ordering runs and turn budget accounting for any
+                        // committed prefix, even when a later chunk encounters a sink/IO error.
+                        if let (Some(first), Ok(last)) = (first, state::sequence(&self.spool_db, "uplink"))
+                            && last > first
+                        {
+                            let seq = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+                            runs.push(crate::spool::Run {
+                                source: runner.collector.id().to_owned(),
+                                from: seq(first) + 1,
+                                to: seq(last),
+                            });
+                        }
+                        left.records = left.records.saturating_sub(res.accepted);
+                        left.bytes = left.bytes.saturating_sub(res.bytes);
+                        out.records = out.records.saturating_add(res.accepted);
+                        out.bytes = out.bytes.saturating_add(u64::try_from(res.bytes).unwrap_or(u64::MAX));
+                        if res.accepted > 0 {
+                            out.progress = true;
+                        }
+                        if let Some(e) = res.error {
+                            tracing::warn!(code = e.code(), accepted = res.accepted, "arp_watch_step_deferred");
+                            if res.more {
+                                out.budget_exhausted = true;
+                            }
+                            if runner.collector.pending_count() == 0 {
+                                runner.next_ms = now.saturating_add(runner.interval_ms);
+                            }
+                        } else if res.more {
+                            out.budget_exhausted = true;
+                        } else {
+                            runner.next_ms = now.saturating_add(runner.interval_ms);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!(code = e.code(), "arp_watch_spool_deferred");
+                    }
+                }
+            }
+        }
+        self.arp_watch = Some(runner);
+    }
+
+    fn serve_posture_export(&mut self, now: i64, deadline: u64, cancel: &Cancellation) {
+        let Some(mut runner) = self.posture_export.take() else { return };
+        if !cancel.cancelled() && now >= runner.next_ms && (self.work_clock)() < deadline {
+            let now_secs = now / 1_000;
+            let write_res = runner
+                .collector
+                .export_posture_snapshot(&runner.cfg.host_id, now_secs, runner.cfg.ttl_secs)
+                .and_then(|doc| {
+                    let bytes = spud_proto::canonical::to_vec(&doc);
+                    spud_store::fs::write_private_file_atomic(&runner.cfg.output_path, &bytes)
+                        .map_err(AgentError::from)
+                });
+            match write_res {
+                Ok(()) => runner.writes_ok = runner.writes_ok.saturating_add(1),
+                Err(e) => {
+                    runner.writes_failed = runner.writes_failed.saturating_add(1);
+                    tracing::warn!(code = e.code(), "posture_export_write_failed");
+                }
+            }
+            let step_ms = i64::try_from(runner.cfg.interval_secs.saturating_mul(1_000)).unwrap_or(i64::MAX);
+            runner.next_ms = now.saturating_add(step_ms);
+        }
+        self.posture_export = Some(runner);
     }
     /// Override `/proc/net` source directory for a configured `net_conn` source (hermetic tests).
     pub fn set_net_conn_proc_dir(&mut self, id: &str, dir: PathBuf) -> Result<(), AgentError> {
@@ -1645,6 +1894,12 @@ impl Supervisor {
                 }
                 self.serve(w, 0, now, audit_budget, &mut turn_left, &mut runs, &mut out)?;
             }
+            // 1b. Opt-in ARP MAC-flip monitor, after loss-sensitive first slices so ARP bursts
+            //     cannot starve security logs, and charged to this turn's record/byte/wall budget.
+            self.serve_arp_watch(now, deadline, cancel, &mut turn_left, &mut runs, &mut out);
+            if cancel.cancelled() {
+                break 'phases;
+            }
             // 2. Catch-up slices, round-robin, for the streaming sources that stopped on
             //    their slice budget with more waiting, while the turn's records, bytes
             //    and wall time last.
@@ -1692,6 +1947,8 @@ impl Supervisor {
                 let w = work.get_mut(index).ok_or_else(|| reject("recorder_work_index"))?;
                 self.serve(w, 0, now, audit_budget, &mut turn_left, &mut runs, &mut out)?;
             }
+            // 3b. Opt-in listener posture snapshot export (repeatable snapshot work within wall budget).
+            self.serve_posture_export(now, deadline, cancel);
         }
         // Due and not reached: owed a turn, served first and whatever is left next turn.
         self.deferred = work.iter().filter(|w| !w.served).map(|w| w.source.id.clone()).collect();
@@ -1709,7 +1966,7 @@ impl Supervisor {
         // backoff and backlog. Served sources move behind unserved ones. A turn in which no
         // source was due writes nothing, unless the clock mark is due.
         let clock_due = now.saturating_sub(self.clock_saved_ms) >= CLOCK_SAVE_MS || now < self.clock_saved_ms;
-        if work.is_empty() && !out.budget_exhausted && !clock_due {
+        if work.is_empty() && runs.is_empty() && !out.budget_exhausted && !clock_due {
             if cancel.cancelled() {
                 out.cancelled = true;
                 return Ok(out);

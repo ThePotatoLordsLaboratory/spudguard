@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 - 2026-12-18
+
+Feature and hardening release shipping the guided signed Linux installer toolkit directly in the repository and wiring all four `v1.1.0` telemetry modules into opt-in live daemon collectors (all off by default).
+
+### Guided signed Linux installer (`installer/`)
+
+- **Zero-pipe, signature-first Linux installer (`installer/install-spudguard.sh`, `installer/uninstall-spudguard.sh`, `installer/verify_release_tarball.sh`, `installer/install_payload.py`):** Verifies the OpenSSH Ed25519 signature (`spudguard-release`) on `SHA256SUMS` and exact archive SHA-256 against the pinned `installer/allowed_signers` key before reading a single archive member.
+- **No-root `--demo`, `--guided`, and `--dry-run` workflows:** Launches the loopback-only sample web dashboard (`127.0.0.1:8611`) in a private temporary folder, offers an interactive guided walkthrough, previews planned files/accounts/units for `manager-gateway`, `sensor`, and `console` roles, and supports optional `--link-spudctl`, `--with-fleet-sensor`, and `--with-update-check` flags.
+- **Hardened staging and credential-safe removal:** Enforces pre-allocation PAX/GNU tar member bounds and bounded gzip decompression, writes atomic install receipts with rollback on failure, never overwrites existing files, never starts services automatically, never installs `spud-execd` containment binaries, and protects `/var/lib/spudguard-shadow/model-keys`, `/etc` configs, keys, and ambiguous files even under `--purge-data`.
+
+### Opt-in live collectors (all off by default)
+
+- **`spud-agent` `[arp_watch]` and `[posture_export]`:** Wires live `/proc/net/arp` MAC-flip detection into the sensor supervisor with partial-capacity admission, preserved observation timestamps, bounded raw byte accounting, and cross-source spool ordering, plus atomic `0600` listener posture snapshot export from live `/proc/net/tcp*` state (with bidirectional symlink/alias refusal and private state-file overlap checks).
+- **`spud-feedsd` loopback OTLP/HTTP `/v1/logs` receiver (`[otlp]`):** Adds an opt-in loopback-only OTLP JSON HTTP/1.1 receiver with strict `0600` bearer token loading, fixed-width constant-time token comparison, zeroizing non-reallocating buffers, exact byte-bounded queue accounting, `503` OTLP `Status` backpressure, secret redaction, and graceful SIGTERM drain into `otlp.jsonl`.
+- **`spud-netsensord` extended sidecar (`extended_records`):** Wires TLS JA4 / TLS 1.2 certificate-flag extraction, QUIC Initial parsing, and passive L2 anomaly detection (ARP spoofing, rogue DHCP, rogue IPv6 RA) into an opt-in sidecar JSONL output with bounded draining, bidirectional symlink containment, and graceful degradation when the extended sink fails.
+- **`spud-ingest` ARP & OTLP normalization:** Normalizes live `spud-arp-watch` and `spud-otlp` envelopes cleanly into the manager intake pipeline.
+
 ## 1.1.0 - 2026-12-17
 
 Minor feature and hardening release adding signed self-update with opt-in auto-update, browser WebAuthn passkey Admin Mode unlock with inline SVG QR pairing, multi-host network sensor correlation and flow/wire anomaly detection, shell AST and AI-agent harness inspection tools, portable offline case bundles, expanded 14-binary release bundles, and quarantine/storage/mobile-console hardening.

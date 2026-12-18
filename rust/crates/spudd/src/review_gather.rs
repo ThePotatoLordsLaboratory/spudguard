@@ -1353,10 +1353,13 @@ fn net_watch_line(read: &Read) -> LogLine {
             parts.push(format!("{k}={v}"));
         }
     }
-    for k in ["comm", "exe"] {
+    for k in ["comm", "exe", "iface", "ip", "prev_mac", "new_mac"] {
         if let Some(v) = word(k) {
             parts.push(format!("{k}={v}"));
         }
+    }
+    if let Some(gw) = net.and_then(|n| n.get("is_gateway")).and_then(Value::as_bool) {
+        parts.push(format!("is_gateway={gw}"));
     }
     let remote = word("remote_ip").and_then(|a| a.parse::<IpAddr>().ok());
     LogLine {

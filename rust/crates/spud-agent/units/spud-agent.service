@@ -15,7 +15,12 @@
 # Enrolling this device at a gateway (two hosts; nothing here opens a connection):
 #  1. Agent host: spud-agent enroll-request --config /etc/spudguard/agent.toml \
 #       --out /absolute/request.json --asset ASSET --detector-device ID --enrollment ID \
-#       --boot ID --target ID --vantage ID --source journal=medium [--source NAME=LEVEL ...]
+#       --boot ID --target ID --vantage ID \
+#       --source health=medium --source gap=medium --source policy=medium \
+#       --source quarantine=medium --source canary=medium \
+#       --source journal=medium --source tail=medium [--source NAME=LEVEL ...]
+#     (Add --source net=medium before enabling opt-in [arp_watch] or net_conn,
+#      --source audit=medium for auditd, --source fim=medium for FIM.)
 #     IDs are 32 lowercase hex characters. Device, epoch, policy, generation (the uplink
 #     pin_generation) and the certificate come from the agent configuration; the key is
 #     only checked against the certificate. An existing --out file is refused.
@@ -1141,6 +1146,15 @@ WantedBy=multi-user.target
 #    also say `owner_package`, `matches_package` and `package_check` (always on there;
 #    nothing to configure; /var/lib/dpkg is read-only under ProtectSystem=strict and
 #    readable by this account). Rich health keys: `package_logs`, `package_index`.
+#
+# 20. Opt-in ARP MAC-flip monitor (`[arp_watch]`) and posture snapshot export (`[posture_export]`).
+#    Both are off by default. `[arp_watch]` reads `/proc/net/arp` and `/proc/net/route` with no
+#    extra Linux capabilities, but requires `--source net=medium` in the device's gateway enrollment
+#    before enabling so the gateway accepts `Source::Net` alerts. `[posture_export]` requires a
+#    dedicated owner-only `0700` directory outside `state_dir` (for example `/var/lib/spudguard-posture`
+#    owned by `spudguard-agent:spudguard-agent`) plus a narrow drop-in granting write access only there:
+#      [Service]
+#      ReadWritePaths=/var/lib/spudguard-posture
 #
 # Several drop-ins combine: SupplementaryGroups= lines accumulate, and one
 # CapabilityBoundingSet/AmbientCapabilities pair covers 2 and 4. Check the

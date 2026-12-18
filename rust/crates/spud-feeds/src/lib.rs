@@ -62,6 +62,7 @@ pub mod nas;
 pub mod nas_api;
 pub mod nas_extra;
 pub mod otlp;
+pub mod otlp_server;
 pub mod output;
 mod paths;
 pub mod raw_archive;

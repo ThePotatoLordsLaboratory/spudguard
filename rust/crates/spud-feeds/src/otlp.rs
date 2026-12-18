@@ -58,6 +58,45 @@ pub struct OtlpAgentEvent {
 }
 
 impl OtlpAgentEvent {
+    /// Conservative upper bound on heap + struct bytes retained by this event, including
+    /// String capacities and Rust `BTreeMap` 11-slot node allocations.
+    pub fn approx_heap_bytes(&self) -> usize {
+        let mut total = std::mem::size_of::<Self>()
+            .saturating_add(self.service_name.capacity())
+            .saturating_add(self.severity_text.capacity());
+        if let Some(s) = &self.scope_name {
+            total = total.saturating_add(s.capacity());
+        }
+        if let Some(s) = &self.event_name {
+            total = total.saturating_add(s.capacity());
+        }
+        if let Some(s) = &self.tool_name {
+            total = total.saturating_add(s.capacity());
+        }
+        if let Some(s) = &self.session_id {
+            total = total.saturating_add(s.capacity());
+        }
+        if !self.attributes.is_empty() {
+            // Rust BTreeMap uses B = 6 (capacity 11 entries per node, min 5 per non-root leaf).
+            // A tree with N entries has at most L = ceil(N / 5) leaves and at most
+            // L + ceil(L / 5) + 1 total nodes (covers root + all internal levels + leaves;
+            // e.g. N = 12 charges 3 + 1 + 1 = 5 >= actual 3 nodes). Charge full internal-node size
+            // (11 key/value String slots + 12 child pointers + header metadata) per node plus
+            // String capacities.
+            let node_bytes = 11usize
+                .saturating_mul(std::mem::size_of::<(String, String)>())
+                .saturating_add(12usize.saturating_mul(std::mem::size_of::<usize>()))
+                .saturating_add(64);
+            let leaves = self.attributes.len().div_ceil(5);
+            let max_nodes = leaves.saturating_add(leaves.div_ceil(5)).saturating_add(1);
+            total = total.saturating_add(max_nodes.saturating_mul(node_bytes));
+            for (k, v) in &self.attributes {
+                total = total.saturating_add(k.capacity()).saturating_add(v.capacity());
+            }
+        }
+        total
+    }
+
     /// Convert to canonical SpudGuard [`Value`] (`untrusted: true`).
     pub fn to_value(&self) -> Value {
         let mut m = Map::new();
@@ -92,6 +131,7 @@ impl OtlpAgentEvent {
 pub struct OtlpParseBatch {
     pub events: Vec<OtlpAgentEvent>,
     pub truncated: bool,
+    pub truncated_records: u64,
     pub redacted_fields_total: u32,
 }
 
@@ -111,6 +151,7 @@ pub fn parse_otlp_logs_json(body: &[u8]) -> Result<OtlpParseBatch, Rejected> {
 
     let mut events = Vec::new();
     let mut truncated = false;
+    let mut truncated_records = 0u64;
     let mut redacted_fields_total = 0u32;
 
     for rl in resource_logs {
@@ -145,7 +186,8 @@ pub fn parse_otlp_logs_json(body: &[u8]) -> Result<OtlpParseBatch, Rejected> {
             for rec in log_records {
                 if events.len() >= MAX_LOG_RECORDS {
                     truncated = true;
-                    break;
+                    truncated_records = truncated_records.saturating_add(1);
+                    continue;
                 }
                 let mut redacted = 0u32;
                 let mut attrs = BTreeMap::new();
@@ -221,16 +263,10 @@ pub fn parse_otlp_logs_json(body: &[u8]) -> Result<OtlpParseBatch, Rejected> {
                     attributes: attrs,
                 });
             }
-            if truncated {
-                break;
-            }
-        }
-        if truncated {
-            break;
         }
     }
 
-    Ok(OtlpParseBatch { events, truncated, redacted_fields_total })
+    Ok(OtlpParseBatch { events, truncated, truncated_records, redacted_fields_total })
 }
 
 fn parse_u64_field(v: Option<&JsonValue>) -> Option<u64> {
@@ -277,8 +313,16 @@ fn sanitize_token(raw: &str, max: usize) -> String {
     raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':' | '/')).take(max).collect()
 }
 
-fn sanitize_value(raw: &str, max: usize) -> String {
-    raw.chars().filter(|&c| c >= ' ' && c != '\x7f').take(max).collect::<String>().trim().to_owned()
+fn sanitize_value(raw: &str, max_bytes: usize) -> String {
+    let mut out = String::new();
+    for ch in raw.chars().filter(|&c| c >= ' ' && c != '\x7f') {
+        let len = ch.len_utf8();
+        if out.len().saturating_add(len) > max_bytes {
+            break;
+        }
+        out.push(ch);
+    }
+    out.trim().to_owned()
 }
 
 fn is_sensitive_key(key: &str) -> bool {
@@ -399,5 +443,45 @@ mod tests {
     fn rejects_oversize_otlp_payload() {
         let huge = vec![b' '; MAX_OTLP_BYTES + 1];
         assert_eq!(parse_otlp_logs_json(&huge).unwrap_err().code(), "otlp_payload_too_large");
+    }
+
+    #[test]
+    fn sanitize_value_enforces_utf8_byte_cap_on_multibyte_chars() {
+        let wide = "🦀".repeat(100); // 400 bytes, 100 chars
+        let truncated = sanitize_value(&wide, MAX_ATTR_LEN);
+        assert!(truncated.len() <= MAX_ATTR_LEN);
+        assert_eq!(truncated.len(), 160);
+        assert_eq!(truncated.chars().count(), 40);
+    }
+
+    #[test]
+    fn otlp_truncation_count_and_btree_heap_estimate_are_conservative() {
+        let mut recs = String::from("[");
+        for i in 0..129 {
+            if i > 0 {
+                recs.push(',');
+            }
+            recs.push_str(&format!(
+                r#"{{"severityText":"INFO","attributes":[{{"key":"k","value":{{"stringValue":"v{i}"}}}}]}}"#
+            ));
+        }
+        recs.push(']');
+        let body = format!(
+            r#"{{"resourceLogs":[{{"resource":{{"attributes":[{{"key":"service.name","value":{{"stringValue":"s"}}}}]}},"scopeLogs":[{{"logRecords":{recs}}}]}}]}}"#
+        );
+        let batch = parse_otlp_logs_json(body.as_bytes()).unwrap();
+        assert!(batch.truncated);
+        assert_eq!(batch.events.len(), MAX_LOG_RECORDS);
+        assert_eq!(batch.truncated_records, 1);
+        // Single-attribute and exact 12-attribute (2 leaves + 1 internal root) BTreeMap estimates stay conservative.
+        let one_node = 11 * std::mem::size_of::<(String, String)>() + 12 * std::mem::size_of::<usize>() + 64;
+        assert!(batch.events[0].approx_heap_bytes() >= one_node, "got {}", batch.events[0].approx_heap_bytes());
+        let mut ev12 = batch.events[0].clone();
+        ev12.attributes.clear();
+        for i in 0..12 {
+            ev12.attributes.insert(format!("k{i:02}"), format!("v{i:02}"));
+        }
+        assert_eq!(ev12.attributes.len(), 12);
+        assert!(ev12.approx_heap_bytes() >= 3 * one_node, "12 attrs require >=3 nodes: {}", ev12.approx_heap_bytes());
     }
 }

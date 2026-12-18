@@ -451,7 +451,8 @@ mod example_tests {
 
     #[test]
     fn the_example_is_one_the_sensor_starts_with() {
-        let ConfigFile { config, canary } = load(&example(|_| false)).unwrap();
+        let ConfigFile { config, canary, arp_watch, posture_export } = load(&example(|_| false)).unwrap();
+        assert!(arp_watch.is_none() && posture_export.is_none());
         // What its comments call the defaults are.
         assert_eq!((config.turn, config.spool), (TurnBudget::default(), SpoolConfig::default()));
         assert_eq!((config.tick_ms, config.max_records, config.max_bytes), (1000, 16, 256 * 1024));
@@ -473,7 +474,7 @@ mod example_tests {
             load(&example(|name| name == block)).unwrap_or_else(|e| panic!("{block}: {}", e.code()));
         }
         let all = example(|name| name != "one pass");
-        let ConfigFile { config, canary } = load(&all).unwrap();
+        let ConfigFile { config, canary, .. } = load(&all).unwrap();
         let audit = config.sources.iter().find(|s| s.kind == Kind::AuditExec).unwrap();
         assert!(audit.secret_watch.is_some() && config.sources.iter().any(|s| s.kind == Kind::NetConn));
         assert_eq!(config.blackbox, Some(Default::default()));

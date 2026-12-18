@@ -1100,3 +1100,250 @@ fn blackbox_delivery_routes_routine_net_conn_locally_until_pulled_while_alerts_s
     assert_eq!(bb.get("st").and_then(spud_proto::Value::as_str), Some("recording"));
     assert_eq!(bb.get("h").and_then(spud_proto::Value::as_str).map(str::len), Some(32), "a chain head after flushes");
 }
+
+#[test]
+fn opt_in_arp_watch_and_posture_export_wire_into_supervisor_and_refuse_bad_configs() {
+    use spud_agent::supervisor::ConfigFile;
+
+    let dir = private();
+    let state = dir.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let inputs = dir.path().join("in");
+    std::fs::create_dir_all(&inputs).unwrap();
+    let log_path = inputs.join("app.log");
+    file(&log_path, b"hello\n");
+    let proc_net = dir.path().join("proc_net");
+    std::fs::create_dir_all(&proc_net).unwrap();
+    let posture_out = dir.path().join("posture-snapshot.json");
+
+    let cfg_path = dir.path().join("agent.toml");
+    let toml_text = format!(
+        r#"state_dir = "{state}"
+device = "0101010101010101010101010101010101010101010101010101010101010101"
+epoch = 1
+policy_digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+[[sources]]
+id = "app"
+kind = "tail"
+path = "{log}"
+expected_uid = {uid}
+
+[arp_watch]
+enabled = true
+interval_ms = 5000
+gateway_ips = ["192.0.2.1"]
+
+[posture_export]
+enabled = true
+output_path = "{posture}"
+host_id = "sensor-host.example"
+interval_secs = 60
+ttl_secs = 600
+"#,
+        state = state.display(),
+        log = log_path.display(),
+        uid = spud_store::fs::current_uid(),
+        posture = posture_out.display(),
+    );
+    file(&cfg_path, toml_text.as_bytes());
+
+    // Seed /proc/net/arp baseline and /proc/net/tcp listener before starting.
+    let arp_path = proc_net.join("arp");
+    file(
+        &arp_path,
+        b"IP address       HW type     Flags       HW address            Mask     Device\n\
+192.0.2.1        0x1         0x2         00:00:5e:00:53:01     *        eth0\n",
+    );
+    let tcp_path = proc_net.join("tcp");
+    file(
+        &tcp_path,
+        b"  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n\
+   0: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 10001 1 0 0 0\n",
+    );
+
+    let ConfigFile { config, canary, arp_watch, posture_export } = ConfigFile::parse(&cfg_path).unwrap();
+    assert!(canary.is_none());
+    assert!(arp_watch.as_ref().is_some_and(|a| a.active()));
+    assert!(posture_export.as_ref().is_some_and(|p| p.active()));
+
+    let mut sup = Supervisor::open(config, 1_800_000_000_000, BTreeMap::new())
+        .unwrap()
+        .with_arp_watch(arp_watch)
+        .unwrap()
+        .with_posture_export(posture_export)
+        .unwrap();
+    sup.set_arp_watch_proc_dir(proc_net.clone()).unwrap();
+    sup.set_posture_export_proc_dir(proc_net.clone()).unwrap();
+
+    // Tick 1: baseline ARP table (0 flips) and write initial posture snapshot (0600).
+    let cancel = Cancellation::default();
+    sup.tick(1_800_000_000_000, &cancel).unwrap();
+    assert_eq!(sup.arp_watch_flips(), 0);
+    assert_eq!(sup.posture_export_counts(), (1, 0));
+    let mode = std::fs::symlink_metadata(&posture_out).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    let snap = spud_proto::strict::parse(&std::fs::read(&posture_out).unwrap(), &spud_proto::strict::Limits::EVENT)
+        .unwrap();
+    assert_eq!(snap.get("schema").and_then(spud_proto::Value::as_str), Some("spudguard.posture-pack.snapshot.v1"));
+    assert_eq!(snap.get("host_id").and_then(spud_proto::Value::as_str), Some("sensor-host.example"));
+    assert_eq!(snap.get("listeners_complete").and_then(spud_proto::Value::as_bool), Some(true));
+    let listeners = snap.get("listeners").and_then(spud_proto::Value::as_array).unwrap();
+    assert_eq!(listeners.len(), 1);
+    assert_eq!(listeners[0].get("port").and_then(spud_proto::Value::as_i64), Some(22));
+
+    // Tick 2 (+6s): gateway MAC flips -> arp_mac_flip alert admitted to spool.
+    file(
+        &arp_path,
+        b"IP address       HW type     Flags       HW address            Mask     Device\n\
+192.0.2.1        0x1         0x2         00:00:5e:00:53:02     *        eth0\n",
+    );
+    sup.tick(1_800_000_006_000, &cancel).unwrap();
+    assert_eq!(sup.arp_watch_flips(), 1);
+    let net_rows = rows(&sup, "net");
+    assert_eq!(net_rows.len(), 1, "{net_rows:?}");
+    assert_eq!(net_rows[0].get("kind").and_then(spud_proto::Value::as_str), Some("arp_mac_flip"));
+    assert_eq!(net_rows[0].get("ip").and_then(spud_proto::Value::as_str), Some("192.0.2.1"));
+    assert_eq!(net_rows[0].get("is_gateway").and_then(spud_proto::Value::as_bool), Some(true));
+    // Posture snapshot interval (60s) has not elapsed yet -> still 1 write.
+    assert_eq!(sup.posture_export_counts(), (1, 0));
+
+    // Config refusal checks: non-canonical/unspecified/multicast/broadcast IPs in [arp_watch]
+    // and state_dir overlap / leading punctuation in [posture_export].
+    for bad_gw in ["not-an-ip", "0.0.0.0", "224.0.0.1", "255.255.255.255"] {
+        let bad_arp = dir.path().join("bad-arp.toml");
+        file(&bad_arp, toml_text.replace("192.0.2.1", bad_gw).as_bytes());
+        assert_eq!(ConfigFile::parse(&bad_arp).unwrap_err().code(), "arp_watch_config", "{bad_gw}");
+    }
+
+    let bad_posture = dir.path().join("bad-posture.toml");
+    let overlap = state.join("posture.json");
+    file(
+        &bad_posture,
+        toml_text.replace(&posture_out.display().to_string(), &overlap.display().to_string()).as_bytes(),
+    );
+    assert_eq!(ConfigFile::parse(&bad_posture).unwrap_err().code(), "posture_export_config");
+
+    // Leading punctuation in posture host_id is refused to match spud-intel::text::is_token.
+    let bad_host = dir.path().join("bad-host.toml");
+    file(&bad_host, toml_text.replace("sensor-host.example", ".leading-dot").as_bytes());
+    assert_eq!(ConfigFile::parse(&bad_host).unwrap_err().code(), "posture_export_config");
+
+    // Partial ARP admission on spool capacity exhaustion still records committed prefix
+    // accounting (records, bytes, progress) and spool ordering runs.
+    let pdir = dir.path().join("partial");
+    let pstate = pdir.join("state");
+    let pproc = pdir.join("proc_net");
+    std::fs::create_dir_all(&pstate).unwrap();
+    std::fs::set_permissions(&pstate, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::create_dir_all(&pproc).unwrap();
+    let plog = pdir.join("tail.log");
+    file(&plog, b"");
+    let pcfg_path = pdir.join("agent.toml");
+    let ptoml = format!(
+        r#"state_dir = "{state}"
+device = "0202020202020202020202020202020202020202020202020202020202020202"
+epoch = 1
+policy_digest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+[spool]
+max_records = 256
+control_reserve_percent = 50
+
+[[sources]]
+id = "t1"
+kind = "tail"
+path = "{log}"
+expected_uid = {uid}
+
+[arp_watch]
+enabled = true
+interval_ms = 5000
+"#,
+        state = pstate.display(),
+        log = plog.display(),
+        uid = spud_store::fs::current_uid(),
+    );
+    file(&pcfg_path, ptoml.as_bytes());
+    let mut base_arp =
+        String::from("IP address       HW type     Flags       HW address            Mask     Device\n");
+    let mut flip_arp = base_arp.clone();
+    for i in 1u8..=192 {
+        base_arp.push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:01:{i:02x}     *        eth0\n"));
+        flip_arp.push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:02:{i:02x}     *        eth0\n"));
+    }
+    file(&pproc.join("arp"), base_arp.as_bytes());
+    let ConfigFile { config: pcfg, arp_watch: parp, .. } = ConfigFile::parse(&pcfg_path).unwrap();
+    let mut psup = Supervisor::open(pcfg, 1_800_000_000_000, BTreeMap::new())
+        .unwrap()
+        .with_arp_watch(parp)
+        .unwrap();
+    psup.set_arp_watch_proc_dir(pproc.clone()).unwrap();
+    let t1 = psup.tick(1_800_000_000_000, &cancel).unwrap();
+    assert_eq!(t1.records, 0);
+    assert_eq!(t1.bytes, base_arp.len() as u64, "exact raw /proc/net/arp bytes must be charged");
+
+    // Append a tail line in the same turn as 192 ARP flips so both tail and arp_watch runs enter
+    // spool::order_turn together, while ARP hits spool_full after committing its initial chunk.
+    let tail_line = b"same-turn tail event\n";
+    file(&plog, tail_line);
+    file(&pproc.join("arp"), flip_arp.as_bytes());
+    let t2 = psup.tick(1_800_000_006_000, &cancel).unwrap();
+    let committed = psup.arp_watch_flips();
+    assert!(committed == 64 || committed == 128, "expected partial prefix before spool_full, got {committed}");
+    assert_eq!(t2.records as u64, committed + 1, "tail + committed ARP prefix must both be accounted");
+    assert!(t2.bytes >= (flip_arp.len() + tail_line.len()) as u64, "source + admitted bytes must be charged: {}", t2.bytes);
+    assert!(t2.progress, "committed prefix must mark turn progress");
+    assert!(t2.budget_exhausted, "remaining pending flips must signal more work");
+    assert_eq!(rows(&psup, "net").len() as u64, committed);
+    assert_eq!(rows(&psup, "tail").len(), 1);
+
+    // Cross-source turn ordering: free committed spool rows, then run turn 3 at +6s with a newer
+    // tail record (t = ...012_000) arriving in the same turn as older pending ARP flips
+    // (observed_ms = ...006_000, still pending from t2). Even when a later ARP chunk hits spool_full,
+    // spool::order_turn must place every older pending `net` observation BEFORE the newer `tail` row.
+    psup.db().execute("DELETE FROM spool", []).unwrap();
+    {
+        use std::io::Write;
+        std::fs::OpenOptions::new().append(true).open(&plog).unwrap().write_all(b"newer-tail-after-arp\n").unwrap();
+    }
+    let t3 = psup.tick(1_800_000_012_000, &cancel).unwrap();
+    assert!(t3.progress);
+    let ordered_sources: Vec<String> = {
+        let mut st = psup.db().prepare("SELECT source FROM spool WHERE source IN ('tail','net') ORDER BY seq").unwrap();
+        st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|r| r.unwrap()).collect()
+    };
+    assert!(ordered_sources.len() >= 65, "expected >=64 older ARP flips + 1 newer tail, got {}", ordered_sources.len());
+    let tail_pos = ordered_sources.iter().position(|s| s == "tail").expect("newer tail row");
+    assert_eq!(
+        tail_pos,
+        ordered_sources.len() - 1,
+        "older pending ARP flips (t=...006_000) must sort ahead of newer tail (t=...012_000): {ordered_sources:?}"
+    );
+    assert!(ordered_sources[..tail_pos].iter().all(|s| s == "net"));
+    assert!(
+        state::counter(psup.db(), "turn_records_reordered").unwrap() >= ordered_sources.len() as u64,
+        "spool::order_turn must record reordered cross-source count"
+    );
+
+    // Step with remaining byte budget below 96 KiB snapshot ceiling must defer without reading.
+    let mut low_budget_col = spud_agent::arp_watch::ArpWatchCollector::new(spud_agent::arp_watch::ArpWatchConfig {
+        id: "arp-low".to_owned(),
+        proc_net_dir: pproc.clone(),
+        gateway_ips: Default::default(),
+        entry_ttl_ms: 600_000,
+        cooldown_ms: 60_000,
+    });
+    struct NoopSink;
+    impl spud_agent::EventSink for NoopSink {
+        fn admit(&mut self, events: &[spud_agent::AgentEvent]) -> Result<spud_agent::Admission, spud_agent::SinkError> {
+            Ok(spud_agent::Admission { accepted: events.len(), duplicates: 0 })
+        }
+    }
+    let deferred = low_budget_col.step_bounded(&mut NoopSink, 1_800_000_000_000, 64, 4096, || false);
+    assert_eq!(deferred.accepted, 0);
+    assert_eq!(deferred.bytes, 0);
+    assert!(deferred.more, "snapshot exceeding remaining byte allowance must defer");
+    assert!(deferred.error.is_none());
+}

@@ -21,6 +21,7 @@
 
 use crate::collect::{CollectConfig, Collector, NetworkConnector, ServerHealth, SharedSink};
 use crate::input::{Line, Position, Reader, ReaderCounts};
+use crate::otlp_server::{OtlpConfig, OtlpHealth, OtlpServer};
 use crate::output::{Appender, OutputCounts, write_snapshot};
 use crate::paths::{Owner, Paths};
 use crate::record::{self, Shape};
@@ -113,6 +114,9 @@ pub struct Config {
     pub unifi: Option<UnifiConfig>,
     pub truenas: Option<NasConfig>,
     pub dns: Option<DnsConfig>,
+    /// Optional loopback-only OTLP/HTTP JSON log receiver (`POST /v1/logs`). Off when absent.
+    #[serde(default)]
+    pub otlp: Option<OtlpConfig>,
     #[serde(skip)]
     config_path: Option<PathBuf>,
 }
@@ -365,6 +369,10 @@ impl Config {
                 any_input = true;
             }
         }
+        if let Some(o) = &self.otlp {
+            o.validate()?;
+            any_input = true;
+        }
         let mut outputs: Vec<_> = self.required_outputs().into_iter().map(|(name, _)| name).collect();
         if !outputs.iter().all(|o| is_file_name(o)) {
             return Err("config_output_name_invalid");
@@ -372,6 +380,13 @@ impl Config {
         outputs.sort_unstable();
         if outputs.windows(2).any(|pair| matches!(pair, [a, b] if a == b)) {
             return Err("config_output_name_repeated");
+        }
+        let paths = self.required_paths();
+        let req_count = self.required_outputs().len() + STATE_FILES.len();
+        for i in 0..req_count {
+            if paths.conflicts_with(Owner::Required(i)) {
+                return Err("config_output_name_overlaps");
+            }
         }
         if !streams.iter().all(|s| is_stream(s)) {
             return Err("config_stream_invalid");
@@ -405,6 +420,9 @@ impl Config {
         if let Some(d) = &self.dns {
             paths.extend(d.files.iter().map(|f| f.path.clone()));
         }
+        if let Some(o) = &self.otlp {
+            paths.extend(o.bearer_token_file.clone());
+        }
         paths
     }
 
@@ -432,6 +450,7 @@ impl Config {
             }
         }
         outputs.extend(self.dns.as_ref().map(|d| (d.snapshot.as_str(), false)));
+        outputs.extend(self.otlp.as_ref().map(|o| (o.output.as_str(), true)));
         outputs
     }
 
@@ -443,7 +462,7 @@ impl Config {
         Some(self.paths())
     }
 
-    fn paths(&self) -> Paths {
+    fn required_paths(&self) -> Paths {
         let mut paths = Paths::default();
         let outputs = self.required_outputs();
         let output_count = outputs.len();
@@ -462,6 +481,11 @@ impl Config {
         for input in self.configured_inputs().iter().chain(self.config_path.iter()) {
             paths.file(Owner::Input, input);
         }
+        paths
+    }
+
+    fn paths(&self) -> Paths {
+        let mut paths = self.required_paths();
         if let Some(u) = &self.unifi {
             if let Some(name) = u.device_output.as_deref().filter(|n| is_file_name(n)) {
                 paths.rotations(Owner::Device, &self.output_dir.join(name));
@@ -520,10 +544,13 @@ impl Config {
     /// Returns the server's name and a fixed code.
     pub fn check_files(&self) -> Result<(), (String, &'static str)> {
         let now = i64::try_from(unix_now().as_secs()).unwrap_or(i64::MAX);
-        match self.truenas.as_ref().and_then(|n| n.collect.as_ref()) {
-            Some(c) => crate::collect::check(c, now),
-            None => Ok(()),
+        if let Some(c) = self.truenas.as_ref().and_then(|n| n.collect.as_ref()) {
+            crate::collect::check(c, now)?;
         }
+        if let Some(o) = &self.otlp {
+            o.check_token_file().map_err(|code| ("otlp".to_owned(), code))?;
+        }
+        Ok(())
     }
 
     /// Read a trusted configuration file (owned by root or this account, not writable by others).
@@ -678,6 +705,8 @@ enum Out {
     Nas,
     /// Appended by the collector's thread only.
     NasContext,
+    /// Scrubbed OTLP/HTTP JSON agent telemetry events (`spudguard.otlp-agent-event.v1`).
+    Otlp,
 }
 
 struct Recent {
@@ -752,6 +781,9 @@ pub struct Health {
     pub device_output: Option<DeviceOutputHealth>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub raw_archive: Option<DeviceOutputHealth>,
+    /// The optional loopback OTLP/HTTP JSON receiver (`otlp`); absent when not configured.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub otlp: Option<OtlpHealth>,
 }
 
 /// `receiver-health.json` in the output directory: what the manager's account needs to tell a
@@ -858,6 +890,8 @@ pub struct Service {
     /// The device record file's own thread, when `unifi.device_output` is set.
     sidecar: Option<Sidecar>,
     raw_archive: Option<Sidecar>,
+    /// The optional loopback OTLP/HTTP JSON receiver, when `otlp` is set.
+    otlp: Option<OtlpServer>,
 }
 
 /// One worker thread and whether it is still running.
@@ -1016,6 +1050,11 @@ impl Service {
                 add(format!("dns:{}", f.name), &f.path, Kind::Dns, String::new(), record::MAX_DNS_LINE);
             }
         }
+        let mut otlp = None;
+        if let Some(o) = &cfg.otlp {
+            outputs.insert(Out::Otlp, open_out(&o.output)?);
+            otlp = Some(OtlpServer::start(o)?);
+        }
         let mut collector = None;
         let mut context_out = None;
         let collector_health = Arc::new(Mutex::new(BTreeMap::new()));
@@ -1100,6 +1139,7 @@ impl Service {
             receiver_health_errors: 0,
             sidecar,
             raw_archive,
+            otlp,
             cfg,
         })
     }
@@ -1107,6 +1147,11 @@ impl Service {
     /// The bound UDP address, when a listener is configured.
     pub fn udp_addr(&self) -> Option<SocketAddr> {
         self.udp.as_ref().map(|u| u.bind)
+    }
+
+    /// The bound loopback OTLP/HTTP address, when the optional OTLP receiver is configured.
+    pub fn otlp_addr(&self) -> Option<SocketAddr> {
+        self.otlp.as_ref().map(OtlpServer::local_addr)
     }
 
     /// Queue an event line; true when it was queued (not refused, not a recent repeat).
@@ -1406,6 +1451,23 @@ impl Service {
         Ok(any)
     }
 
+    fn drain_otlp(&mut self) -> Result<bool, &'static str> {
+        let Some(server) = &self.otlp else { return Ok(false) };
+        let lines = server.drain(BATCH_LINES);
+        if lines.is_empty() {
+            return Ok(false);
+        }
+        let Some(out) = self.outputs.get_mut(&Out::Otlp) else {
+            return Err("output_not_configured");
+        };
+        for line in lines {
+            let vec = line.into_vec();
+            out.pending_bytes += vec.len();
+            out.pending.push(vec);
+        }
+        Ok(true)
+    }
+
     /// One step of the loop. Returns true when anything arrived.
     pub fn step(&mut self) -> Result<bool, &'static str> {
         let poll = Duration::from_millis(self.cfg.poll_interval_ms);
@@ -1425,11 +1487,13 @@ impl Service {
                 self.flush()?;
             }
         }
+        busy |= self.drain_otlp()?;
         let wait = if busy { Duration::from_millis(1) } else { poll };
         if self.udp.is_some() {
             busy |= self.receive(wait)?;
         } else if !busy {
             std::thread::sleep(poll);
+            busy |= self.drain_otlp()?;
         }
         self.flush()?;
         Ok(busy)
@@ -1496,6 +1560,7 @@ impl Service {
             receiver_health_errors: self.receiver_health_errors,
             device_output: self.sidecar.as_ref().map(Sidecar::health),
             raw_archive: self.raw_archive.as_ref().map(Sidecar::health),
+            otlp: self.otlp.as_ref().map(OtlpServer::health),
         }
     }
 
@@ -1598,12 +1663,20 @@ impl Service {
             }
         };
         collector_stop.store(true, Ordering::Relaxed);
+        if let Some(otlp) = self.otlp.as_mut() {
+            otlp.stop();
+        }
         for w in &mut workers {
             if w.join() && result.is_ok() {
                 self.last_error = Some("collector_thread_failed");
             }
         }
-        let result = result.and_then(|()| self.flush());
+        let result = result.and_then(|()| {
+            while self.drain_otlp()? {
+                self.flush()?;
+            }
+            self.flush()
+        });
         if result.is_ok() && let Some(u) = self.udp.as_mut() {
             u.save_times();
         }
@@ -2192,6 +2265,7 @@ mod tests {
             receiver_health_errors: 0,
             device_output: None,
             raw_archive: None,
+            otlp: None,
         };
         let json = String::from_utf8(serde_json::to_vec(&health).unwrap()).unwrap();
         let expected = concat!(

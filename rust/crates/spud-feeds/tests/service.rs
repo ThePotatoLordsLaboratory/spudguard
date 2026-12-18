@@ -1077,4 +1077,135 @@ fn lifecycle_400_to_404_skip_unifi_jsonl_by_default_and_emit_device_records_whil
     assert_eq!(file.get("device_records").and_then(Value::as_i64), Some(7));
     let side = h.get("device_output").unwrap();
     assert_eq!((side.get("queued").and_then(Value::as_i64), side.get("synced").and_then(Value::as_i64)), (Some(7), Some(7)));
+    assert!(h.get("otlp").is_none(), "otlp key must stay absent when otlp is off");
+}
+
+#[test]
+fn otlp_loopback_receiver_writes_scrubbed_events_and_rejects_non_loopback() {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+
+    let d = dirs();
+    // 1. Non-loopback bind refused by Config::parse.
+    let bad = format!(
+        r#"{{"state_dir": "{}", "output_dir": "{}", "otlp": {{"bind": "0.0.0.0:4318"}}}}"#,
+        d.state.display(),
+        d.out.display()
+    );
+    assert_eq!(Config::parse(bad.as_bytes()).unwrap_err(), "config_otlp_bind_invalid");
+
+    // 2. Pick a free loopback port and open Service with otlp enabled.
+    let port = {
+        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    let otlp_cfg = format!(r#""otlp": {{"bind": "127.0.0.1:{port}", "output": "otlp.jsonl"}}"#);
+    let mut svc = Service::open(config(&d, &otlp_cfg)).unwrap();
+    let addr = svc.otlp_addr().expect("otlp bound address");
+    assert_eq!(addr.port(), port);
+
+    // Send two OTLP log records in one batch (verifying no empty-event_id dedup collision) with a secret.
+    let tok = format!("{}{}", "sk-", "synthetic-8888");
+    let body = format!(
+        r#"{{"resourceLogs":[{{"resource":{{"attributes":[{{"key":"service.name","value":{{"stringValue":"claude-code"}}}}]}},"scopeLogs":[{{"scope":{{"name":"tools"}},"logRecords":[{{"observedTimeUnixNano":"1734400000000000000","severityText":"INFO","attributes":[{{"key":"event.name","value":{{"stringValue":"tool.use"}}}},{{"key":"tool.name","value":{{"stringValue":"shell"}}}},{{"key":"api_key","value":{{"stringValue":"{tok}"}}}}]}},{{"observedTimeUnixNano":"1734400001000000000","severityText":"WARN","attributes":[{{"key":"event.name","value":{{"stringValue":"tool.use"}}}},{{"key":"tool.name","value":{{"stringValue":"edit"}}}}]}}]}}]}}]}}"#
+    );
+    let req = format!(
+        "POST /v1/logs HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(addr).unwrap();
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    stream.write_all(req.as_bytes()).unwrap();
+    let mut resp = String::new();
+    let _ = stream.read_to_string(&mut resp);
+    assert!(resp.starts_with("HTTP/1.1 200 OK"), "{resp}");
+    assert!(resp.ends_with("\r\n\r\n{}"), "{resp}");
+
+    // Step and flush into rotating otlp.jsonl.
+    assert!(svc.step().unwrap());
+    svc.write_health("running").unwrap();
+
+    let raw = std::fs::read_to_string(d.out.join("otlp.jsonl")).unwrap();
+    assert!(!raw.contains(&tok), "secret must be scrubbed before disk write");
+    let lines: Vec<Value> = raw.lines().map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap()).collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[0].get("schema").and_then(Value::as_str), Some("spudguard.otlp-agent-event.v1"));
+    assert_eq!(lines[0].get("service_name").and_then(Value::as_str), Some("claude-code"));
+    assert_eq!(lines[0].get("tool_name").and_then(Value::as_str), Some("shell"));
+    assert_eq!(lines[0].get("attributes").unwrap().get("api_key").and_then(Value::as_str), Some("[REDACTED]"));
+    assert_eq!(lines[1].get("tool_name").and_then(Value::as_str), Some("edit"));
+
+    let h = health(&d);
+    let otlp_h = h.get("otlp").expect("otlp health section");
+    assert_eq!(otlp_h.get("requests_ok").and_then(Value::as_i64), Some(1));
+    assert_eq!(otlp_h.get("events_accepted").and_then(Value::as_i64), Some(2));
+    assert_eq!(otlp_h.get("redacted_fields").and_then(Value::as_i64), Some(1));
+    assert_eq!(otlp_h.get("serialize_errors").and_then(Value::as_i64), Some(0));
+
+    // Output overlapping another stream's rotation slot is rejected unconditionally.
+    let overlap = format!(
+        r#"{{"state_dir": "{}", "output_dir": "{}", "unifi": {{"output": "u.jsonl", "allowed_sources": ["192.0.2.1"], "files": [{{"name": "f", "shape": "recorded", "stream": "{STREAM_FILE}", "path": "/nonexistent/u.log"}}]}}, "otlp": {{"bind": "127.0.0.1:{port}", "output": "u.jsonl.1"}}}}"#,
+        d.state.display(),
+        d.out.display()
+    );
+    assert_eq!(Config::parse(overlap.as_bytes()).unwrap_err(), "config_output_name_overlaps");
+
+    // Input (including bearer_token_file) colliding with any required private state writer is rejected.
+    let state_collide = format!(
+        r#"{{"state_dir": "{}", "output_dir": "{}", "otlp": {{"bind": "127.0.0.1:{port}", "output": "otlp.jsonl", "bearer_token_file": "{}"}}}}"#,
+        d.state.display(),
+        d.out.display(),
+        d.state.join("health.json").display()
+    );
+    assert_eq!(Config::parse(state_collide.as_bytes()).unwrap_err(), "config_output_name_overlaps");
+}
+
+#[test]
+fn otlp_clean_shutdown_drains_more_than_one_batch() {
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    use std::sync::atomic::AtomicBool;
+
+    let d = dirs();
+    let port = {
+        let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+        probe.local_addr().unwrap().port()
+    };
+    let otlp_cfg = format!(
+        r#""otlp": {{"bind": "127.0.0.1:{port}", "output": "otlp.jsonl", "rate_per_second": 500, "burst": 500, "max_queued_events": 1024}}"#
+    );
+    let mut svc = Service::open(config(&d, &otlp_cfg)).unwrap();
+    let addr = svc.otlp_addr().expect("otlp addr");
+
+    // Enqueue 300 events (> 256 BATCH_LINES) BEFORE running Service::run with stop=true.
+    let mut records = String::from("[");
+    for i in 0..100 {
+        if i > 0 {
+            records.push(',');
+        }
+        records.push_str(&format!(r#"{{"severityText":"INFO","attributes":[{{"key":"seq","value":{{"intValue":"{i}"}}}}]}}"#));
+    }
+    records.push(']');
+    let body = format!(
+        r#"{{"resourceLogs":[{{"resource":{{"attributes":[{{"key":"service.name","value":{{"stringValue":"bulk"}}}}]}},"scopeLogs":[{{"logRecords":{records}}}]}}]}}"#
+    );
+    let req = format!(
+        "POST /v1/logs HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    for _ in 0..3 {
+        let mut s = TcpStream::connect(addr).unwrap();
+        s.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+        s.write_all(req.as_bytes()).unwrap();
+        let mut resp = String::new();
+        let _ = s.read_to_string(&mut resp);
+        assert!(resp.starts_with("HTTP/1.1 200 OK"), "{resp}");
+    }
+
+    // Immediate clean stop must drain ALL 300 queued events before reporting stopped.
+    let stop = AtomicBool::new(true);
+    svc.run(&stop).unwrap();
+
+    let raw = std::fs::read_to_string(d.out.join("otlp.jsonl")).unwrap();
+    assert_eq!(raw.lines().count(), 300, "shutdown must drain every queued OTLP batch");
 }

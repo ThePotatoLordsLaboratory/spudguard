@@ -11,9 +11,13 @@
 
 use crate::util::{Budget, be16, be24, byte_at, window};
 use sha2::{Digest, Sha256};
+use zeroize::{Zeroize, Zeroizing};
 
 /// Largest ClientHello/ServerHello body captured (larger hellos are skipped and counted).
 pub const MAX_HELLO_BYTES: usize = 8_192;
+/// Largest TLS 1.2 `Certificate` handshake body inspected transiently when opt-in cert flags
+/// are enabled (larger chains are skipped without failing the handshake).
+pub const MAX_CERT_BYTES: usize = 16_384;
 /// The first piece of buffer a hello gets; it then doubles, up to the hello's declared length.
 const HELLO_PIECE: usize = 256;
 /// Largest record body accepted (RFC 8446 allows 2^14 plus expansion).
@@ -25,6 +29,7 @@ const REC_HANDSHAKE: u8 = 22;
 const REC_APPDATA: u8 = 23;
 const HS_CLIENT_HELLO: u8 = 1;
 const HS_SERVER_HELLO: u8 = 2;
+const HS_CERTIFICATE: u8 = 11;
 const HS_CLIENT_KEY_EXCHANGE: u8 = 16;
 const EXT_SNI: u16 = 0;
 const EXT_SIG_ALGS: u16 = 13;
@@ -103,7 +108,7 @@ struct Dir {
     hs_type: u8,
     hs_remaining: usize,
     hs_capture: bool,
-    hs_buf: Vec<u8>,
+    hs_buf: Zeroizing<Vec<u8>>,
     reserved: usize,
     encrypted: bool,
     cke_seen: bool,
@@ -124,7 +129,7 @@ impl Dir {
             hs_type: 0,
             hs_remaining: 0,
             hs_capture: false,
-            hs_buf: Vec::new(),
+            hs_buf: Zeroizing::new(Vec::new()),
             reserved: 0,
             encrypted: false,
             cke_seen: false,
@@ -136,9 +141,8 @@ impl Dir {
         budget.release(self.reserved);
         self.reserved = 0;
         self.hs_capture = false;
-        // Wipe before dropping: hello bytes include the session ID.
-        self.hs_buf.fill(0);
-        self.hs_buf = Vec::new();
+        // Zeroizing<Vec<u8>> wipes on drop via volatile zeroize.
+        self.hs_buf = Zeroizing::new(Vec::new());
     }
 
     /// Keep `chunk` of the hello being captured, reserving room only for bytes that arrive: a
@@ -155,10 +159,9 @@ impl Dir {
                 return false;
             }
             self.reserved = want;
-            // Copied by hand, so that the outgrown buffer is wiped rather than just freed.
-            let mut grown = Vec::with_capacity(want);
+            // Copied into a new Zeroizing owner so the replaced buffer is wiped automatically on drop.
+            let mut grown = Zeroizing::new(Vec::with_capacity(want));
             grown.extend_from_slice(&self.hs_buf);
-            self.hs_buf.fill(0);
             self.hs_buf = grown;
         }
         self.hs_buf.extend_from_slice(chunk);
@@ -166,7 +169,7 @@ impl Dir {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Sid {
     bytes: [u8; 32],
     len: usize,
@@ -194,8 +197,14 @@ impl Sid {
     }
 
     fn wipe(&mut self) {
-        self.bytes = [0; 32];
+        self.bytes.zeroize();
         self.len = 0;
+    }
+}
+
+impl Drop for Sid {
+    fn drop(&mut self) {
+        self.wipe();
     }
 }
 
@@ -291,6 +300,8 @@ pub struct TlsFlow {
     version: Option<u16>,
     cipher: Option<u16>,
     ja4: Option<String>,
+    capture_cert_flags: bool,
+    cert_flags: Option<TlsCertFlags>,
     resumed: bool,
     ticket_pending: bool,
     psk_offered: bool,
@@ -318,14 +329,26 @@ impl Default for TlsFlow {
 }
 
 impl TlsFlow {
-    /// New state.
+    /// New state (default: hellos only; TLS 1.2 `Certificate` messages are skipped).
     pub fn new() -> Self {
+        Self::new_inner(false)
+    }
+
+    /// New state with opt-in transient TLS 1.2 `Certificate` structural flag extraction.
+    /// Zero certificate names, subjects, issuers, SANs, or raw bytes are retained.
+    pub fn with_cert_flags() -> Self {
+        Self::new_inner(true)
+    }
+
+    fn new_inner(capture_cert_flags: bool) -> Self {
         TlsFlow {
             dirs: [Dir::new(), Dir::new()],
             first_ts: None,
             version: None,
             cipher: None,
             ja4: None,
+            capture_cert_flags,
+            cert_flags: None,
             resumed: false,
             ticket_pending: false,
             psk_offered: false,
@@ -383,6 +406,12 @@ impl TlsFlow {
     /// Privacy-safe FoxIO JA4 fingerprint computed transiently from ClientHello metadata, if seen.
     pub fn ja4(&self) -> Option<&str> {
         self.ja4.as_deref()
+    }
+
+    /// Structural metadata flags extracted transiently from an unencrypted TLS 1.2 `Certificate`
+    /// handshake message when [`TlsFlow::with_cert_flags`] was used, if seen.
+    pub fn cert_flags(&self) -> Option<TlsCertFlags> {
+        self.cert_flags
     }
 
     /// Whether this flow still wants bytes.
@@ -510,6 +539,17 @@ impl TlsFlow {
                     } else {
                         d.hs_capture = true;
                     }
+                } else if typ == HS_CERTIFICATE
+                    && self.capture_cert_flags
+                    && self.server_hello_seen
+                    && self.version == Some(0x0303)
+                    && !self.tls13
+                    && d.role == Role::Server
+                    && self.cert_flags.is_none()
+                    && len > 0
+                    && len <= MAX_CERT_BYTES
+                {
+                    d.hs_capture = true;
                 }
                 if len == 0 {
                     self.finish_message(dir, ts_ns, budget);
@@ -541,13 +581,18 @@ impl TlsFlow {
         if !captured {
             return;
         }
-        let mut body = body;
         let ok = match typ {
             HS_CLIENT_HELLO => self.on_client_hello(dir, ts_ns, &body),
             HS_SERVER_HELLO => self.on_server_hello(dir, ts_ns, &body),
+            HS_CERTIFICATE => {
+                if self.cert_flags.is_none() {
+                    self.cert_flags = parse_tls_certificate_flags(&body);
+                }
+                true
+            }
             _ => true,
         };
-        body.fill(0);
+        drop(body);
         if !ok {
             self.violation(dir, budget);
         }
@@ -805,8 +850,8 @@ pub struct TlsCertFlags {
     pub cert_count: u8,
     /// Byte length of the leaf X.509 DER certificate.
     pub leaf_der_len: u32,
-    /// True when leaf Issuer DER equals Subject DER (self-signed leaf).
-    pub self_signed: bool,
+    /// True when leaf Issuer DER equals Subject DER (structural check only; no signature verification).
+    pub self_issued: bool,
     /// Certificate validity window in whole days, if parseable from ASN.1 `Validity`.
     pub validity_days: Option<u32>,
     /// True when `validity_days <= 7`.
@@ -933,7 +978,7 @@ pub fn parse_tls_certificate_flags(cert_msg_body: &[u8]) -> Option<TlsCertFlags>
     Some(TlsCertFlags {
         cert_count: count,
         leaf_der_len: u32::try_from(leaf.len()).unwrap_or(u32::MAX),
-        self_signed: issuer_tlv == subject_tlv,
+        self_issued: issuer_tlv == subject_tlv,
         validity_days,
         short_lived: validity_days.is_some_and(|d| d <= 7),
         excessive_validity: validity_days.is_some_and(|d| d > 825),
@@ -1553,7 +1598,7 @@ mod tests {
         validity.extend_from_slice(&der_wrap(0x17, b"261201000000Z"));
         validity.extend_from_slice(&der_wrap(0x17, b"261204000000Z"));
         tbs.extend_from_slice(&der_wrap(0x30, &validity));
-        tbs.extend_from_slice(&name); // subject == issuer -> self_signed
+        tbs.extend_from_slice(&name); // subject == issuer -> self_issued
         let leaf = der_wrap(0x30, &der_wrap(0x30, &tbs));
         let mut cert_msg = Vec::new();
         let chain_len = 3 + leaf.len();
@@ -1563,10 +1608,47 @@ mod tests {
 
         let flags = parse_tls_certificate_flags(&cert_msg).expect("cert flags");
         assert_eq!(flags.cert_count, 1);
-        assert!(flags.self_signed);
+        assert!(flags.self_issued);
         assert_eq!(flags.validity_days, Some(3));
         assert!(flags.short_lived);
         assert!(!flags.excessive_validity);
+
+        // Opt-in TlsFlow::with_cert_flags extracts cert_flags on TLS 1.2 Server Certificate without keeping raw bytes,
+        // while default TlsFlow::new() and client-side / unconfirmed Certificate messages are skipped.
+        let ch = Hello::plain().record();
+        let sh = server_hello(0x0303, &[], 0xc02f, None, false);
+        let cert_rec = record(REC_HANDSHAKE, 3, &handshake(HS_CERTIFICATE, &cert_msg));
+        let mut opt_in = TlsFlow::with_cert_flags();
+        let mut default_flow = TlsFlow::new();
+        let mut client_cert_only = TlsFlow::with_cert_flags();
+        let mut budget = Budget::new(64 * 1024);
+        let mut out_a = Vec::new();
+        let mut out_b = Vec::new();
+        let mut out_c = Vec::new();
+        for (flow, out) in [(&mut opt_in, &mut out_a), (&mut default_flow, &mut out_b)] {
+            flow.on_stream(C, 10, &ch, &mut budget, out);
+            flow.on_stream(S, 11, &sh, &mut budget, out);
+            flow.on_stream(S, 12, &cert_rec, &mut budget, out);
+            flow.on_stream(C, 13, &ccs(), &mut budget, out);
+            flow.on_stream(S, 14, &ccs(), &mut budget, out);
+        }
+        client_cert_only.on_stream(C, 10, &ch, &mut budget, &mut out_c);
+        client_cert_only.on_stream(C, 11, &cert_rec, &mut budget, &mut out_c);
+        assert_eq!(client_cert_only.cert_flags(), None);
+        // Pre-TLS-1.2 ServerHello (e.g. TLS 1.1 = 0x0302) must NOT populate TLS 1.2 cert_flags.
+        let mut tls11_flow = TlsFlow::with_cert_flags();
+        let sh11 = server_hello(0x0302, &[], 0xc02f, None, false);
+        let mut out_11 = Vec::new();
+        tls11_flow.on_stream(C, 10, &ch, &mut budget, &mut out_11);
+        tls11_flow.on_stream(S, 11, &sh11, &mut budget, &mut out_11);
+        tls11_flow.on_stream(S, 12, &cert_rec, &mut budget, &mut out_11);
+        assert_eq!(tls11_flow.cert_flags(), None);
+        assert_eq!(budget.used(), 0);
+        assert!(opt_in.ja4().is_some());
+        assert_eq!(opt_in.cert_flags(), Some(flags));
+        assert_eq!(default_flow.cert_flags(), None);
+        assert_eq!(out_a.len(), 1);
+        assert_eq!(out_b.len(), 1);
     }
 
     proptest! {

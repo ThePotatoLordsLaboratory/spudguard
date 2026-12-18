@@ -391,7 +391,21 @@ pub fn interface_label(name: &str) -> u32 {
 impl AfPacketSource {
     /// Open only the named interface. Requires CAP_NET_RAW, never NET_ADMIN.
     pub fn open(interface: &str) -> Result<Self, SensorError> {
-        let capture = spud_sys::Capture::open(interface).map_err(|_| SensorError::LiveCapture)?;
+        Self::open_inner(interface, false)
+    }
+    /// Open only the named interface with the opt-in L2 anomaly BPF filter (ARP, broadcast IPv4
+    /// DHCP replies, and multicast IPv6 Router Advertisements in addition to own-MAC IPv4/IPv6).
+    /// Still requires CAP_NET_RAW only, never promiscuous mode or NET_ADMIN.
+    pub fn open_with_l2(interface: &str) -> Result<Self, SensorError> {
+        Self::open_inner(interface, true)
+    }
+    fn open_inner(interface: &str, include_l2: bool) -> Result<Self, SensorError> {
+        let capture = if include_l2 {
+            spud_sys::Capture::open_with_l2(interface)
+        } else {
+            spud_sys::Capture::open(interface)
+        }
+        .map_err(|_| SensorError::LiveCapture)?;
         Ok(Self {
             capture,
             stop: Default::default(),

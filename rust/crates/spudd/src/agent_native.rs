@@ -74,7 +74,7 @@ pub(crate) struct SensorFinding {
 }
 
 /// Every sensor finding, by code.
-pub(crate) const SENSOR_FINDINGS: [SensorFinding; 11] = [
+pub(crate) const SENSOR_FINDINGS: [SensorFinding; 13] = [
     SensorFinding {
         code: crate::playbook::SECRET_DECOY_RULE,
         level: 13,
@@ -130,6 +130,18 @@ pub(crate) const SENSOR_FINDINGS: [SensorFinding; 11] = [
         groups: &["network", "scan"],
     },
     SensorFinding {
+        code: crate::playbook::NET_ARP_GATEWAY_FLIP_RULE,
+        level: 10,
+        description: "A gateway neighbor changed MAC address in the host ARP cache.",
+        groups: &["network", "arp_spoof", "gateway"],
+    },
+    SensorFinding {
+        code: crate::playbook::NET_ARP_FLIP_RULE,
+        level: 7,
+        description: "A neighbor changed MAC address in the host ARP cache.",
+        groups: &["network", "arp_spoof"],
+    },
+    SensorFinding {
         code: crate::playbook::BLACKBOX_LOCAL_CLEAR_RULE,
         level: 10,
         description: "The black box was cleared on the machine itself.",
@@ -168,6 +180,13 @@ pub(crate) fn sensor_finding(record: &Map) -> Option<SensorFinding> {
             "net_listener_new" => crate::playbook::NET_LISTENER_NEW_RULE,
             "net_watch_port" => crate::playbook::NET_WATCH_PORT_RULE,
             "net_scan_burst" => crate::playbook::NET_SCAN_BURST_RULE,
+            "arp_mac_flip" => {
+                if data.get("net")?.get("is_gateway").and_then(Value::as_bool) == Some(true) {
+                    crate::playbook::NET_ARP_GATEWAY_FLIP_RULE
+                } else {
+                    crate::playbook::NET_ARP_FLIP_RULE
+                }
+            }
             _ => return None,
         },
         typed::BLACKBOX_DECODER => match data.get("blackbox")?.get("alarm")?.as_str()? {
@@ -558,6 +577,18 @@ mod tests {
         assert_eq!(code(&listener), Some(crate::playbook::NET_LISTENER_NEW_RULE));
         let burst = event("net", r#"{"kind":"net_scan_burst","proto":"tcp","remote_ip":"192.0.2.10","distinct_ports":40,"distinct_hosts":3}"#);
         assert_eq!(code(&burst), Some(crate::playbook::NET_SCAN_BURST_RULE));
+        let arp_gw = event(
+            "net",
+            r#"{"kind":"arp_mac_flip","ip":"192.0.2.1","iface":"eth0","prev_mac":"00:00:5e:00:53:01","new_mac":"00:00:5e:00:53:02","is_gateway":true}"#,
+        );
+        let arp_gw_found = sensor_finding(&project(&arp_gw)).unwrap();
+        assert_eq!((arp_gw_found.code, arp_gw_found.level), (crate::playbook::NET_ARP_GATEWAY_FLIP_RULE, 10));
+        let arp_peer = event(
+            "net",
+            r#"{"kind":"arp_mac_flip","ip":"192.0.2.20","iface":"eth0","prev_mac":"00:00:5e:00:53:03","new_mac":"00:00:5e:00:53:04","is_gateway":false}"#,
+        );
+        let arp_peer_found = sensor_finding(&project(&arp_peer)).unwrap();
+        assert_eq!((arp_peer_found.code, arp_peer_found.level), (crate::playbook::NET_ARP_FLIP_RULE, 7));
         let evidence = |v: &Value| match spud_ingest::agent_alert::project(&asset, v).unwrap() {
             spud_ingest::agent_alert::Projection::EvidenceOnly(code) => code,
             other => panic!("{other:?}"),
