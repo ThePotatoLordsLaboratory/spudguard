@@ -8,7 +8,7 @@ SpudGuard turns Linux events and network metadata into cases you can investigate
 Open the daily brief, find the machine behind a finding and inspect the records that led to it.
 You can do that without a cloud account, a model or a subscription.
 
-[60-second demo](#1-look-around-first-60-seconds) · [Install](#verified-release-install) · [Operator guides](#documentation) · [Things still needed](#things-still-needed-post-v100-roadmap) · [Security](SECURITY.md)
+[60-second demo](#1-look-around-first-60-seconds) · [Install](#verified-release-install) · [What works in v1.1.0](#what-works-in-v110) · [Still needed](#still-needed-after-v110) · [Operator guides](#documentation) · [Security](SECURITY.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
@@ -54,10 +54,14 @@ privileged `spud-execd` containment path stays off and unqualified.
 [Network host quarantine](docs/NETWORK-HOST-QUARANTINE.md)
 
 The **38-provider catalogue** describes local servers, API keys, enterprise credentials and
-seven account sign-in entries. The clean-room OAuth code supports device codes and PKCE.
-The current console offers **device flow only** for configured providers. A catalogue entry does
-not guarantee access. Supply your own client registration where required. External services
-can receive case information and charge for use. [Model and privacy boundaries](docs/AI-LAYERS-ARCHITECTURE-COMPARISON.md)
+account sign-in entries. Clean-room OAuth supports both **browser PKCE** (including paste-code
+and CSRF-safe callback confirmation) and **RFC 8628 device flow**, with built-in endpoints for
+ChatGPT / OpenAI Account, Google Gemini, Hugging Face, Vercel AI Gateway, OrcaRouter, OpenRouter
+and GitHub Models plus an in-console **Save OAuth app** form for public-client custom OIDC apps
+(no client secret is ever requested or stored). Signed-in accounts can be selected on Lines 1, 2
+and 3 and remain strictly advice-only. A catalogue entry does not guarantee access; supply your
+own client registration where required. External services can receive case information and charge
+for use. [Model and privacy boundaries](docs/AI-LAYERS-ARCHITECTURE-COMPARISON.md)
 
 ### Recommended models & Hugging Face
 
@@ -68,7 +72,7 @@ Our open-source models and quantizations live on [**PotatoLordsLaboratory (Huggi
 | **Line 1 · screening** | [**`PotatoLordsLaboratory/kev-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/kev-4b-spudguard) *(recommended)* or [**`PotatoLordsLaboratory/vega-u-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/vega-u-4b-spudguard) *(~15 MB adapter)* | Apache-2.0, 100% synthetic-trained single-pass decision models (`84.9%` / `82.2%` qual73 disposition accuracy, zero private data) |
 | **Line 2 · investigation** | [**PrismML ternary 27B GGUF**](https://huggingface.co/prism-ml) (~6–8 GB GGUF) or our custom 12.8 GB Inkling/Zero-Cool quant [**`PotatoLordsLaboratory/Zero-Cool-Mini-LookAtMyQuant-12.8GB`**](https://huggingface.co/PotatoLordsLaboratory/Zero-Cool-Mini-LookAtMyQuant-12.8GB) | Fits on a single 16 GB GPU (or run any strong structured-JSON model via `llama.cpp`, `vLLM` or `Ollama`). Upstream `Zero-Cool-Mini` is an `in-testing` preview: read its model card and qualify locally first |
 | **Line 3 · deep review** | **DeepSeek**-class or higher reasoning model | Local or cloud, or through an optional advisory connector (FXBot, OpenClaw or HTTPS webhook); review outbound data first |
-| **Line 4 · cyber specialist** *(planned, post-v1.0.0)* | Large cybersecurity specialist model via [**Blackfrost AI**](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) | Not in 1.0.0 yet; provider integration, privacy boundaries and contract are still being worked out |
+| **Line 4 · cyber specialist** *(planned, post-v1.1.0)* | Large cybersecurity specialist model via [**Blackfrost AI**](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) | Not in v1.1.0 yet; provider integration, privacy boundaries and contract are still being worked out |
 
 See [Recommended models, hardware and sizing](docs/public/RECOMMENDATIONS.md#optional-a-local-ai-model) for VRAM sizing and transport options.
 
@@ -102,11 +106,21 @@ Ivory**, **Obsidian & Ivory Dark**, **Warm Ivory Studio**), one of three accents
 this browser only and changes nothing on the manager. The strip above is drawn from the stylesheet
 colours: these are design previews, not screenshots of a running console.
 
-What the console adds in 1.0.0:
+What the console includes in v1.1.0:
 
-- **Sign in once for 14 days.** A device's sign-in lasts 14 days, on the loopback address and on a
-  private host name alike, and for all of it the device may answer cases and change settings.
-  **Admin Mode** stays unlocked on that device until you lock it or sign out, up to the same 14 days.
+- **Sign in once for 14 days, with passkey Admin Mode and QR pairing.** A device's sign-in lasts
+  14 days, on the loopback address and on a private host name alike, and for all of it the device
+  may answer cases and change settings. **Admin Mode** unlocks with a password, TOTP, SSH
+  challenge or a **browser WebAuthn ES256 passkey** (`admin_passkeys_file`, isolated
+  `/settings/passkey` ceremony page with monotonic `signCount` rollback checks and CLI pinning via
+  `spudd console-admin-init`), and stays unlocked until you lock it or sign out, up to 14 days.
+  Opt-in `require_hardware_key_for_live_quarantine = true` requires a passkey or touched `sk-`
+  hardware key before Live mode, allowlist edits or quarantine release. Inline zero-JS SVG QR
+  codes render directly in **Settings → Pair another phone (QR)** and **Machines → Sensor gateway QR**.
+- **Signed self-update status (`/updates`):** Shows installed vs latest release, default-off
+  auto-update policy state, update history and read-only `spudctl update` CLI commands
+  (`check`, `verify`, `download`, `apply`, `status`, `render-units`) backed by in-process Ed25519
+  `SSHSIG` verification, `spudd rehearse-upgrade`, atomic swaps and automatic rollback.
 - **1-tap rulings on `/needs-you`:** **Safe / Routine**, **Needs a look** or **Suspicious**. With the
   opt-in `allow_line3_auto_decide`, **Ask Line 3 (Auto-decide)** asks Line 3 for one case at a time,
   up to 240 an hour, and shows **Line 3 decided & why**. Its ruling is recorded as advice, never
@@ -181,38 +195,46 @@ with an operator present and a measurement before and after. Each sensor reports
 and processor use, and **Machines** shows it beside the budget.
 [Hardware and sizing](docs/runbooks/HARDWARE-AND-SIZING.md)
 
-## What works in v1.0.0
+## What works in v1.1.0
 
 | Status | Scope |
 |---|---|
-| Core | Linux sensors on `x86_64` and `aarch64`, gateway, manager, case history, daily brief, loopback console in Black & Ivory (three finishes, three accents, Live or Paused motion), network and connection evidence on cases with built-in offline IP scope, region and port labels, backup and restore tools |
+| Core | 14-binary signed Linux bundles (`x86_64` and `aarch64`), sensors, gateway, manager, case history, daily brief, loopback console in Black & Ivory (three finishes, three accents, Live or Paused motion), VLAN/QinQ `AF_PACKET` capture (`PACKET_AUXDATA` / `SO_TIMESTAMPNS`), multi-host network sensors (`[[feeds.netsensors]]`) with per-sensor health and coded rule names, network and connection evidence with built-in offline IP scope/region/port labels, forced-command SSH `spudd repair-door`, hardened Linux `nftables` quarantine rules, and offline `spudctl` tools (`case-bundle`, `rules-test`, `agent-hook`, `backup-evidence-record`, `posture-eval`, `intel-bundle`, `update`, backup/restore) |
 | Windows and macOS | The private console in a browser, and network coverage from router flows and DNS summaries. No native sensor yet: see [Windows access and coverage](docs/WINDOWS-ACCESS-AND-COVERAGE.md) |
-| Opt-in | Black box and bounded pulls, quiet-day spot audits, network summaries, ntfy and quiet hours, model review, Admin Mode, 14-day device sign-in, 1-tap rulings and Ask Line 3 (Auto-decide), editable calls per hour, resource-plan editing, offline GeoIP files (`[geoip] dir`, `geoip_dir`), sanitized case sharing and batch export of up to 5,000 cases (`allow_case_export`) and operator tools |
-| Opt-in, starts in Trial | Network host quarantine (`allow_quarantine_actions`): Trial, Learning and Live modes behind Admin Mode, an empty per-host allowlist, protected infrastructure, eight network host providers, four action playbooks, Line 3 bounded inspection and exact-undo repair through a site repair door, and the emergency stop. Advisory until you choose Live; in Live, a Line 2 `suspicious` reading on a high or critical case can quarantine an allowlisted host automatically. Prove your own router or hypervisor in Learning before Live |
+| Opt-in | Black box and bounded pulls, quiet-day spot audits, network summaries, ntfy and quiet hours, model review with OAuth PKCE/Device sign-in across built-in and custom OIDC apps, Admin Mode with browser WebAuthn ES256 passkeys and `require_hardware_key_for_live_quarantine`, inline zero-JS SVG QR pairing, signed self-update and default-off auto-update (`/updates`), 14-day device sign-in, 1-tap rulings and Ask Line 3 (Auto-decide), editable calls per hour, resource-plan editing, offline GeoIP `.mmdb` and bidirectional `IpIndex` threat lists, wire/drift anomaly promotion, `spud-flow` DoH/DoT/rogue-DNS and C2 beaconing detectors, cross-source `net_conn`/flow chains, shell pipeline AST inspection, AI-agent harness hook (`--enforce` opt-in), timed gateway block and DNS RPZ planners, sanitized case sharing and batch export of up to 5,000 cases (`allow_case_export`), and operator tools |
+| Opt-in, starts in Trial | Network host quarantine (`allow_quarantine_actions`): Trial, Learning and Live modes behind Admin Mode, an empty per-host allowlist, protected infrastructure, eight network host providers, four action playbooks, Line 3 bounded inspection and exact-undo repair through `spudd repair-door`, pre-confirmation lease reconciliation, and the emergency stop. Advisory until you choose Live; in Live, a Line 2 `suspicious` reading on a high or critical case can quarantine an allowlisted host automatically. Prove your own router or hypervisor in Learning before Live |
+| Library-only (unit-tested) | Implemented in pure Rust with unit coverage, not yet wired as live collectors: `spud-netsensor` TLS JA4 / TLS 1.2 cert-flag extraction, QUIC Initial packet parser (`quic`) and passive L2 anomaly detector (`l2_anomaly`); `spud-agent` `/proc/net/arp` MAC-flip monitor (`arp_watch`); `spud-feeds` loopback-only OTLP/HTTP JSON log parser (`otlp`); and `net_conn` → `posture_pack` listener export helpers |
 | Shadow only | Sixteen scenario playbooks, custom pack validation and what-if decisions |
-| Integration pending | Brief receipt, full provider picker and draft viewer |
-| Qualification required | **Stage A3** physical FIDO2 approval and **Stage A4** isolated containment and rollback drills for the separate, privileged `spud-execd` containment path. Keep it off |
-| Gated, held by default | Offline Stage A4 helpers for `collect_evidence` and `exact_undo_fix`. Library code only: each needs a verified lease or Q2 hold and a fresh owner hardware approval, and no shipped program runs them, and they never act on their own |
-| Unavailable | Native Windows and macOS sensors ([upcoming](docs/UPCOMING-UPDATES.md)). Phone passkeys are a preview only. No independent security audit has been completed |
+| Integration pending | Brief receipt, full provider picker, pending draft viewer, local-time console controls, live manager posture-pack reading, and handset receipt probes |
+| Qualification required | Live clean-machine install and 7-day sensor soak receipts, live self-update rollback drills, real-device qualification of all eight quarantine providers, physical USB/NFC YubiKey ceremonies, and **Stage A3** / **Stage A4** drills for the separate privileged `spud-execd` containment path (keep `spud-execd` off) |
+| Gated, held by default | Offline Stage A4 helpers for `collect_evidence` and `exact_undo_fix`. Library code only: each needs a verified lease or Q2 hold and a fresh owner hardware approval, no shipped program runs them, and they never act on their own |
+| Unavailable | Native Windows and macOS sensors ([upcoming](docs/UPCOMING-UPDATES.md)). Browser passkey device sign-in (passkeys unlock Admin Mode only today). No independent third-party security audit has been completed |
 
-## Things still needed (post-v1.0.0 roadmap)
+## Still needed (after v1.1.0)
 
-SpudGuard 1.0.0 is a working core, not a finished product. These are the largest gaps. None of them
-is part of 1.0.0, and scope and timing can change. [Upcoming updates](docs/UPCOMING-UPDATES.md) has
-the full list.
+SpudGuard `v1.1.0` ships signed self-update and opt-in auto-update, OAuth PKCE/Device sign-in,
+browser WebAuthn ES256 Admin Mode unlock with hardware-key quarantine guards, inline zero-JS SVG QR
+pairing, forced-command `spudd repair-door`, 14-binary signed bundles, multi-host network sensor
+correlation, shell AST and AI-agent harness inspection, and portable offline case bundles.
+
+It is still an actively evolving core, not a finished or externally audited product. Here is what
+is **still needed** next — scope and timing can change, and [Upcoming updates](docs/UPCOMING-UPDATES.md)
+tracks the full list:
 
 | Area | Still needed |
 |---|---|
-| **Richer action playbooks and real-device quarantine qualification** | Action playbooks for the scenarios that have only shadow playbooks today (data exfiltration, command-and-control contact, a rogue device, backup tampering); owner-authored action playbooks; an owner **Quarantine now** button; a failed-release drill; and proof of all eight network host drivers on real routers, firewalls, switches and hypervisors |
-| **QR code onboarding and mobile pairing** | One-scan phone pairing, so a 14-day operator ticket needs no typing; QR or short-code sensor enrollment; QR codes drawn directly in the console |
-| **Hardware security keys and passkeys (FIDO2, WebAuthn, YubiKey)** | Browser WebAuthn and passkey sign-in and Admin Mode unlock; a physical key touch before turning on Live mode, editing the allowlist or releasing a quarantine; Stage A3 qualification with physical keys and YubiKey over NFC; recovery and ceremony helpers |
-| **Signed self-update and opt-in auto-update** | Verify signed GitHub Release bundles (`SHA256SUMS.sig`) against the pinned release key, rehearse and atomically swap manager, gateway, console and sensor binaries with automatic rollback on a failed health check, plus an opt-in, default-off scheduled auto-update path |
-| **Model review setup, packaging and native sensors** | A guided model-review setup and provider picker; a signed installer toolkit and distribution packages; bundling the `sg-table-load` helper script alongside the ELF binaries (`spud-network-summary`, `spud-rootwatch`, `spud-dns-fetch` and `sg-notify` are bundled in the signed release tarballs from v1.1.0); clean-machine install and 7-day sensor soak receipts; native Windows (`spud-win-agent`) and macOS (`spud-macos-agent`) sensors, proposed for a future release; the brief receipt, draft viewer and local-time console controls; the gateway store in the daily backups; and an independent third-party security audit |
-| **Line 4 — dedicated large cyber model escalation** | A fourth escalation tier backed by a large cybersecurity specialist model — planned via the [Blackfrost AI](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) — for high-stakes cases that warrant deep specialist review; model selection, privacy boundaries and contract are still being worked out |
+| **Live qualification, soak receipts & real-device proof** | Clean-machine install and 7-day fleet sensor soak receipts within the 32 MB / 0.5-core target; live clean-machine `spudctl update` and automatic-rollback drill; live phone-camera QR pairing and physical USB/NFC YubiKey WebAuthn checks; real-hardware proof of all eight quarantine providers (UniFi, Proxmox VE, OPNsense, pfSense, MikroTik, OpenWrt, Linux `nftables`, signed webhook) plus a failed-release drill |
+| **Wire v1.1.0 library modules into live collectors** | Connect the unit-tested `spud-netsensor` TLS JA4/QUIC and passive L2 anomaly detectors, `spud-agent` `/proc/net/arp` MAC-flip monitor, `spud-feeds` loopback OTLP log receiver, and `net_conn` → `posture_pack` export into live daemon config and health views with measured RSS/CPU fits |
+| **Richer action playbooks & pending console integrations** | Action playbooks for scenarios still in shadow only (data exfiltration, C2 contact, rogue device, backup tampering); owner-authored action playbooks; an owner **Quarantine now** button; and wiring the brief receipt, full provider picker, pending draft viewer, local-time console controls, live manager posture-pack reading, and handset notification receipt probes |
+| **Full passkey sign-in & Stage A3/A4 containment** | Browser passkey device sign-in (extending beyond Admin Mode unlock), short-code sensor enrollment, YubiKey recovery and ceremony helpers, **Stage A3** physical FIDO2 approvals, and **Stage A4** isolated disposable-machine drills for `spud-execd` (`collect_evidence` and `exact_undo_fix` remain held) |
+| **Packaging, installer & gateway backups** | Signed guided Linux installer toolkit and `.deb` / `.rpm` distribution packages; bundling the `sg-table-load` helper script alongside the 14 ELF binaries; including the gateway store in daily backups |
+| **Native Windows & macOS sensors** | Native Windows (`spud-win-agent`) and macOS (`spud-macos-agent`) endpoint sensors using the same mTLS gateway and 32 MB / 0.5-core budget |
+| **Line 4 cyber specialist & companion tools** | A fourth escalation tier backed by a dedicated cybersecurity model — planned via the [Blackfrost AI](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) — plus optional companion tools (Prometheus exporter, TUI console, read-only MCP server, offline forensic verifier, configuration linter, syslog bridge, signed threat packs) |
+| **Independent third-party security audit** | An external security audit and follow-up verification (internal and AI-assisted code reviews do not replace independent third-party assurance) |
 
-Optional companion tools are proposed as well: a Prometheus exporter, a terminal console, an MCP
-server, an offline forensic verifier, a configuration linter, a syslog bridge, threat packs and a
-FIDO2 ceremony helper. A read-only, advisory FXBot plugin has been submitted upstream.
+Already available separately: the standalone read-only, advisory FXBot plugin
+([`ThePotatoLordsLaboratory/fxbot-plugin-spudguard`](https://github.com/ThePotatoLordsLaboratory/fxbot-plugin-spudguard))
+is listed in FXBot `0.16.0+` under **Plugins → Browse → Listed**.
 
 > **Want something added or improved?** Open a pull request (or an issue) for any playbook, network-host driver, sensor collector, QR/hardware-key workflow, or fix you want to see — we'll review it and see what we can do!
 
@@ -269,14 +291,14 @@ release has the archives, `SHA256SUMS` and `SHA256SUMS.sig`, signed with the pro
 | Fingerprint | `SHA256:uqQuaZpOU9Es7+fbj4szjeHa8EI5xEqocFLH1wDvLO4` |
 
 Cross-check that fingerprint in both places it is published: [SECURITY.md](SECURITY.md#release-signing-key)
-in this repository and the `v1.0.0` release notes on the Releases page. In a fresh directory holding
+in this repository and the release notes on the Releases page. In a fresh directory holding
 your archive, `SHA256SUMS` and `SHA256SUMS.sig`, run this in Bash on the target machine:
 
 ```bash
 cat <<'EOF' > allowed_signers
 spudguard-release namespaces="spudguard-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHFZp2ve7ckZBnmjzUFW8F8mvTtDF33Sb1VY1Np3Khg5
 EOF
-archive="spudguard-v1.0.0-$(uname -m)-unknown-linux-gnu.tar.gz"
+archive="spudguard-v1.1.0-$(uname -m)-unknown-linux-gnu.tar.gz"
 ssh-keygen -Y verify -f allowed_signers -I spudguard-release -n spudguard-release -s SHA256SUMS.sig < SHA256SUMS &&
   awk -v f="$archive" '$2 == f && NF == 2 { n++; row=$0 } END { if (n != 1) exit 1; print row }' SHA256SUMS |
   sha256sum --check --strict - &&
@@ -286,6 +308,9 @@ ssh-keygen -Y verify -f allowed_signers -I spudguard-release -n spudguard-releas
 Proceed only if it prints `Good "spudguard-release" signature`, **your exact archive** reports `OK`
 and the last line is `VERIFIED`. Anything else, stop: do not unpack the archive. To see the
 fingerprint of the key you just wrote, run `awk '{print $3, $4}' allowed_signers | ssh-keygen -lf -`.
+Existing installations running `v1.1.0` or later can check and preview signed upgrades with
+`spudctl update check` and `spudctl update apply --plan` (and view status at `/updates`; automatic
+updates stay off by default).
 [Unpack and install](docs/public/GETTING-STARTED.md#a-use-the-release-glibc-239-or-newer).
 
 ## Build from source
@@ -306,7 +331,7 @@ Look under `rust/target/release`. Follow [Getting started](docs/public/GETTING-S
 |---|---|
 | [Documentation index](docs/INDEX.md) | Every guide, by task |
 | [Getting started](docs/public/GETTING-STARTED.md) | First sensor, one model investigator, verification and rollback |
-| [Guided Linux install](docs/public/LINUX-INSTALL.md) | The installer toolkit (not yet among the 1.0.0 release assets), roles, removal and recovery |
+| [Guided Linux install](docs/public/LINUX-INSTALL.md) | The installer toolkit (not yet among the v1.1.0 release assets), roles, removal and recovery |
 | [Device access](docs/public/DEVICE-ACCESS.md) · [Windows access and coverage](docs/WINDOWS-ACCESS-AND-COVERAGE.md) | Phone, iPad and desktop access over a private connection, and what a Windows PC shows |
 | [Recommendations](docs/public/RECOMMENDATIONS.md) | Hardware, recommended models (Hugging Face), notifications and backups |
 | [Optional configuration](docs/public/CONFIGURATION.md) | Admin unlock, playbooks, bridges, quiet hours and black-box commands |
@@ -319,7 +344,7 @@ Look under `rust/target/release`. Follow [Getting started](docs/public/GETTING-S
 | [FXBot integration](docs/FXBOT-INTEGRATION.md) | Set up FXBot, OpenClaw or an HTTPS webhook as the advisory Line 3 external agent, and its security checklist |
 | [AI review](docs/AI-LAYERS-ARCHITECTURE-COMPARISON.md) · [Verdict v2 format](docs/VERDICT-CONTRACT-V2.md) | Review stages and validated answers. The v2 format is for sites that select version 2. The default is v1 |
 | [Roadmap to release](docs/ROADMAP-TO-RELEASE.md) | The thirty steps that led to this release and remaining gates |
-| [Upcoming updates](docs/UPCOMING-UPDATES.md) | Things still needed after 1.0.0: action playbooks and quarantine qualification, QR pairing, hardware keys and passkeys, packaging, native Windows and macOS sensors, companion tools and integrations |
+| [Upcoming updates](docs/UPCOMING-UPDATES.md) | What is still needed after v1.1.0: live qualification and soak receipts, wiring library-only collectors, richer playbooks, full passkey sign-in, packaging, native Windows/macOS sensors, Line 4 and companion tools |
 | [Share sanitized cases](docs/COMMUNITY-CASES.md) · [Community cases folder](community-cases/README.md) | Prepare one case or a batch of up to 5,000 for sharing in the console, review it, and share it to improve rules, routine baselines and playbooks |
 | [Contributing](docs/public/CONTRIBUTING.md) · [Security policy](docs/public/SECURITY.md) | Development and private reporting |
 

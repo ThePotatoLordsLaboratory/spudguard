@@ -1,6 +1,6 @@
 # SpudGuard system state
 
-**What version 1.0.0 contains, and how far along each part is.** Where a page disagrees with the
+**What version 1.1.0 contains, and how far along each part is.** Where a page disagrees with the
 code, trust the code.
 
 SpudGuard is a private network and endpoint defence system in Rust. **Sensors** send records to a
@@ -25,7 +25,7 @@ SpudGuard is a private network and endpoint defence system in Rust. **Sensors** 
 | Gateway and manager | **Core.** Two separate `spudd` processes: the gateway takes records over pinned mutual TLS 1.3; the manager decides, stores and seals. |
 | Network summaries | **Core.** The flow collector writes five-minute slots. A separate tool makes the daily report. |
 | Console | **Core.** The example listens on `127.0.0.1` only. The authenticated console reads manager files and can submit answers and authorized settings requests. Optional bridges can contact other services. It cannot approve, apply or release a containment. Network host quarantine, below, is a separate opt-in. |
-| Console, new in 1.0.0 | Server-rendered pages include the daily brief (`/brief`), every machine (`/machines`), and a read-only approval helper that shows what to type and where. Sign-in from a phone or browser is **off by default**; with it on, each device has a name and can be signed out by itself. |
+| Console, through v1.1.0 | Server-rendered pages include the daily brief (`/brief`), every machine (`/machines`), read-only `/updates` status, `/settings/passkey` WebAuthn ES256 Admin Mode ceremony, inline zero-JS SVG QR codes for phone pairing and sensor gateway setup, and a read-only approval helper that shows what to type and where. Sign-in from a phone or browser is **off by default**; with it on, each device has a name and can be signed out by itself. |
 | Model review | **On trial.** Budgeted and permit-gated. Advice alone changes nothing. |
 | Response and remediation | **Shadow only.** For `[actions]` and the scenario playbooks, the manager records what it *would* do, and blocks, isolates or fixes nothing. Containment by the separate program `spud-execd` is [not qualified](#not-qualified-or-preview-only). |
 | Network host quarantine | **Off by default.** With the console's `allow_quarantine_actions`, **Actions & Quarantine** offers Trial (the default, never acts), Learning (dry-run "would act" records only) and Live, an empty per-host allowlist, protected infrastructure, the emergency stop, eight network host providers and four action playbooks. Line 3's confined tools need a repair door in the site's `quarantine-site.json`. Prove each network host in Learning on your own equipment before Live. [Guide](NETWORK-HOST-QUARANTINE.md) |
@@ -38,7 +38,7 @@ Check recorded outcomes independently of a form’s confirmation.
 
 | Available in the source | Boundary |
 |---|---|
-| `/models`, model and layer requests, connection tests | 38 catalogue profiles. Device authorization is the connected sign-in flow. Expanded picker and PKCE UI pending. |
+| `/models`, model and layer requests, connection tests | 38 catalogue profiles with browser PKCE and device OAuth sign-in across built-in and custom public-client OIDC providers (`POST /models/studio/save-app`), selectable on Lines 1, 2 and 3 (advice-only). Expanded provider picker still pending. |
 | `/playbooks`, pack diff and sanitized export | Sixteen scenarios and a 64 KiB TOML or JSON limit. Saved overrides still need proof of use in shadow evaluation. |
 | Away and Maintenance, routine drafts, sensor enrollment sheet | Time-limited context, a proposal and setup instructions. No unattended enrollment or new routine. |
 | Quiet hours, test notification, case export, backup confidence | UTC windows, explicit tests, linkable sanitized files and a bounded check. Verify actual delivery and rehearse restoration. |
@@ -79,6 +79,7 @@ are GET-only reports of recorded files, never live checks:
 
 | Page | Shows |
 |---|---|
+| `/updates` | Signed self-update status, installed vs latest version, default-off auto-update policy and history (`spudctl update`) |
 | `/release-impact` | What a release changes and what each machine still needs |
 | `/integrations` | Selected sources, their owners and what each may do |
 | `/ai-budget` | What the models were shown, used and cannot tell |
@@ -109,6 +110,9 @@ All six are offline. They sign, approve, execute and release nothing.
 |---|---|
 | Owner posture packs (`[intel] posture_pack`, `posture_snapshot`) | A caller. The keys are accepted and listed, but the manager does not read the files yet. |
 | Handset probe | A caller. Until then SpudGuard never claims that a message reached your phone. |
+| `spud-netsensor` TLS JA4/cert-flags, QUIC Initial (`quic`) & passive L2 anomaly (`l2_anomaly`) | Live collector wiring and measured RSS/CPU fit (unit-tested library code in `v1.1.0`). |
+| `spud-agent` `/proc/net/arp` MAC-flip monitor (`arp_watch`) | Live sensor collector wiring and measured RSS/CPU fit (unit-tested library code in `v1.1.0`). |
+| `spud-feeds` loopback OTLP/HTTP JSON log parser (`otlp`) & `net_conn` → `posture_pack` export | Live daemon listener/exporter wiring (unit-tested library code in `v1.1.0`). |
 
 ### Not qualified, or preview only
 

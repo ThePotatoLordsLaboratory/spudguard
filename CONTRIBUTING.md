@@ -23,7 +23,7 @@ cargo test --workspace --locked
 
 > **Want something added or improved?** Open a pull request (or an issue) for any playbook, network-host driver, sensor collector, QR/hardware-key workflow, or fix you want to see — we'll review it and see what we can do!
 
-The [things still needed after 1.0.0](README.md#things-still-needed-post-v100-roadmap) are a good place to start.
+The [things still needed after v1.1.0](README.md#still-needed-after-v110) are a good place to start.
 
 ## Share your playbooks
 
