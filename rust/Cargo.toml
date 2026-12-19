@@ -111,7 +111,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "rus
 
 # --- system ------------------------------------------------------------------------------------
 inotify = "0.11"
-nix = { version = "0.31", features = ["fs", "signal", "user", "process", "time", "poll", "term"] }
+nix = { version = "0.32", features = ["fs", "signal", "user", "process", "time", "poll", "term"] }
 libc = "0.2.175"
 
 # --- parsing / misc -------------------------------------------------------------------------------
