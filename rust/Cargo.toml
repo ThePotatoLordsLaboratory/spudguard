@@ -101,7 +101,7 @@ axum = "0.8.4"
 tower = { version = "0.5.2", features = ["util", "limit", "timeout"] }
 tower-http = { version = "0.6.6", features = ["limit", "set-header"] }
 hyper = "1.7"
-maud = { version = "0.27", features = ["axum"] }
+maud = { version = "0.28", features = ["axum"] }
 rustls = { version = "0.23.31", default-features = false, features = ["std", "ring", "logging"] }
 tokio-rustls = { version = "0.26.2", default-features = false, features = ["ring", "logging"] }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
