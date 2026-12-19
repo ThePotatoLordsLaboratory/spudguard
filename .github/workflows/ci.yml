@@ -53,6 +53,21 @@ jobs:
           umask 022
           cargo test --locked -p spud-core --test provenance_check
 
+  dependency-scan:
+    name: Dependency advisories
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan rust/Cargo.lock with OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+        with:
+          scan-args: |-
+            --lockfile=rust/Cargo.lock
+            --config=.github/osv-scanner.toml
+
   lint:
     name: Format and Clippy
     runs-on: ubuntu-24.04

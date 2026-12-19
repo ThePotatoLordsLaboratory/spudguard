@@ -220,6 +220,8 @@ pub struct Live<'a> {
     opt_in: Option<Box<crate::opt_in::AlertFile>>,
     /// The offline threat briefs of `[intel]` ([`crate::opt_in_intel`]); `None` without one.
     intel: Option<Box<crate::opt_in_intel::OfflineIntel>>,
+    /// Periodic live posture evaluator (`[intel] posture_report_output`); `None` unless set.
+    posture: Option<Box<crate::opt_in_posture::LivePosture>>,
     /// Wave 26C: settled spot audits' alerts on their way to becoming cases.
     audit_cases: AuditCases,
 }
@@ -705,6 +707,7 @@ impl<'a> Live<'a> {
             quiet,
             opt_in: crate::opt_in::AlertFile::open(site.detection()),
             intel: crate::opt_in_intel::OfflineIntel::open(site.intel(), now.as_f64() as i64),
+            posture: crate::opt_in_posture::LivePosture::open(site.intel()),
             changes,
             places: Default::default(),
             owner,
@@ -1409,6 +1412,21 @@ impl<'a> Live<'a> {
             self.blackbox_audits(now);
             // The DNS summary snapshot, read again only when it changed; never fails upkeep.
             self.feeds.refresh_dns();
+            // Periodic live posture evaluation (`[intel] posture_report_output`); never fails upkeep.
+            if let Some(posture) = &mut self.posture
+                && let Some((digest, alert)) = posture.poll(now.as_f64() as i64)
+            {
+                match pipeline::admit_from(
+                    &mut self.manager,
+                    crate::opt_in_posture::POSTURE_DECODER,
+                    Some("posture"),
+                    alert,
+                    now,
+                ) {
+                    Ok(_) => posture.confirm_alerted(digest),
+                    Err(e) => posture.record_alert_error(e.code()),
+                }
+            }
             sealed = match self.manager.seal_cases(now, self.options.seal_batch_records, SEAL_PARTS_PER_UPKEEP) {
                 Ok(sealed) => sealed,
                 Err(error) => {
@@ -1600,6 +1618,10 @@ impl<'a> Live<'a> {
         // The offline threat briefs, only with `[intel]`: which are held, how old, which refused.
         if let (Some(intel), Some(map)) = (&self.intel, health.as_object_mut()) {
             map.insert("intel".into(), intel.health(now.as_f64() as i64));
+        }
+        // Periodic live posture evaluator, only when `[intel] posture_report_output` is set.
+        if let (Some(posture), Some(map)) = (&self.posture, health.as_object_mut()) {
+            map.insert("posture".into(), posture.health());
         }
         // The quarantine engine's worker, once it has run a pass.
         if let (Some(quarantine), Some(map)) = (self.quarantine.health(), health.as_object_mut()) {

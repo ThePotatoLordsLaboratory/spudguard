@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.3.0 - 2026-12-19
+
+Feature, defense-depth, and supply-chain hardening release wiring five built-in collector/analysis modules end-to-end into `spud-feedsd` and `spudd`, adding two pure-safe-Rust Linux fileless and persistence watchers on `spud-agent`, and adding automated CI dependency scanning (`osv-scanner` + Dependabot) and a dedicated privacy policy. All new collectors and detectors stay **off by default**.
+
+### Linux fileless & persistence defense (`spud-agent`, `spud-ingest`, `spudd`)
+
+- **Opt-in `[proc_watch]` collector (`spud-agent`, `#![forbid(unsafe_code)]`):** Sweeps `/proc/<pid>/exe`, `/etc/ld.so.preload`, and `/proc/modules` under strict byte, wall-time, and cardinality budgets with resumable `ReadDir`/metadata continuation, process-identity `(dev, ino)` + `exe` binding across pauses (preventing PID-reuse metadata misattribution), original `observed_ms` preservation, chunk-aligned module cap handling, and full-baseline unloaded-module cooldown reconciliation. Flags `memfd:` fileless processes, `(deleted)` executables, `/dev/shm`/`/tmp`/`/var/tmp` execution, `ld.so.preload` tampering, and newly loaded or reloaded kernel modules.
+- **Opt-in `[persistence_watch]` collector (`spud-agent`, `#![forbid(unsafe_code)]`):** Silently baselines curated Linux persistence targets (systemd units and generators, cron, sudoers, PAM, sshd config, `/etc/profile.d`, `/etc/rc.local`, and explicit `authorized_keys_paths`) using `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC` chunked SHA-256 hashing without ever transmitting file contents. Protects baseline entries against TOCTOU races, unreadable paths, and symlinked roots, and defers unrelated cooldown-suppressed baseline updates until all alert chunks admit cleanly.
+- **End-to-end normalization and rules:** Adds typed `spud-proc-watch` and `spud-persistence-watch` decoders in `spud-ingest` and 7 `SensorFinding` rules in `spudd` (preserving default and black-box built-in playbook SHA-256 hashes).
+
+### Last-mile manager & feed wiring (all opt-in, off by default)
+
+- **Firewall logs in `spud-feedsd`:** Wires `spud-feeds::firewall_log` into live `firewall.jsonl` collection.
+- **Shell AST evidence in `spudd`:** Wires `spud-detect::shell_ast` behind `[detection] enable_shell_ast = true` (evidence-only, no automatic actions).
+- **Network sensor extended alerts in `spudd`:** Tails `spud-netsensord`'s `extended.jsonl` (`extended_path` + `enable_extended_alerts = true`) with strict L2/TLS JA4/QUIC Initial cross-field and `MAX_FRAME_BYTES` validation and backpressure-safe cursor commits.
+- **AI-agent OTLP telemetry in `spudd`:** Tails `spud-feedsd`'s loopback `otlp.jsonl` (`[feeds.otlp]`) with secret redaction, exact producer/consumer schema alignment, and content-bound durable fallback timestamps in `follow.sqlite` that survive crash/append/restart cleanly.
+- **Live posture polling in `spudd`:** Polls exported listener posture snapshots (`[intel] posture_report_output` + `posture_poll_seconds`), writes atomic reports, and preserves alert identity across unconfirmed retries.
+
+### Supply-chain CI & privacy documentation
+
+- **Automated dependency advisory scanning:** Adds `.github/osv-scanner.toml` and a pinned `osv-scanner` job (`Dependency advisories`) in `.github/workflows/ci.yml` so any new unreviewed crate advisory fails CI immediately, plus `.github/dependabot.yml` for weekly Cargo and GitHub Actions updates.
+- **Privacy & security policy refresh:** Adds `PRIVACY.md` documenting local-first defaults, OS disk encryption (LUKS) guidance for SQLite/backups at rest, and explicit opt-in outbound data boundaries, and updates `SECURITY.md` for `v1.3.0`.
+
 ## 1.2.0 - 2026-12-18
 
 Feature and hardening release shipping the guided signed Linux installer toolkit directly in the repository and wiring all four `v1.1.0` telemetry modules into opt-in live daemon collectors (all off by default).

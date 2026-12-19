@@ -1,6 +1,6 @@
 # SpudGuard security policy
 
-This policy covers the 1.0.0 source and its release packages. SpudGuard has had no independent security audit.
+This policy covers the 1.3.0 source and its release packages. SpudGuard has had no independent security audit.
 Keep it on networks you administer and retain your other defenses.
 
 ## Report privately
@@ -67,11 +67,11 @@ once and asks every network host to release its active leases.
 **Keep `spud-execd` off.** The separate privileged host-containment crate stays off and unqualified: Stage A3 hardware-key approval and Stage A4 isolated containment drills are not complete.
 TOTP admin unlock cannot substitute for the physical approval drill. Phone passkeys are preview only.
 `exact_undo_fix` and `collect_evidence`: Stage A4 remains on HOLD. Offline library helpers require the applicable verified lease or Q2 hold and fresh owner hardware approval. No shipped program registers them. Autonomous enforcement remains disabled. That hold covers the `spud-execd` path only; opt-in network host quarantine is described above.
-Keep both manager and gateway backups outside the running system.
+Keep both manager and gateway backups outside the running system. SQLite stores and backup bundles use owner-only OS permissions (`0600`/`0700`) rather than application-level database encryption; use full-disk encryption (LUKS) on hosts and backup volumes if physical disk theft is in scope (see [PRIVACY.md](PRIVACY.md)).
 
 ## Known dependency advisories
 
-Automated lockfile scanners (such as `osv-scanner` or `cargo audit`) report three transitive upstream advisories in `rust/Cargo.lock`. Each has been reviewed against the compiled release binaries for both Linux targets (`x86_64` and `aarch64`):
+CI runs `osv-scanner` automatically against `rust/Cargo.lock` using `.github/osv-scanner.toml` on every push and pull request (and Dependabot checks weekly for Rust and GitHub Actions updates), so any new unreviewed advisory fails CI immediately. Automated lockfile scanners report three reviewed transitive upstream advisories in `rust/Cargo.lock`. Each has been verified against the compiled release binaries for both Linux targets (`x86_64` and `aarch64`):
 
 - **`RUSTSEC-2023-0071` (`rsa 0.9.10`):** Listed in `Cargo.lock` as an optional dependency of `ssh-key`, but feature-gated out and not compiled into any shipped binary.
 - **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking upstream migration to `5.1.0+`.

@@ -137,6 +137,20 @@ pub const NET_ARP_GATEWAY_FLIP_RULE: &str = "sg-net-arp-gateway-flip-v1";
 pub const BLACKBOX_LOCAL_CLEAR_RULE: &str = "sg-blackbox-local-clear-v1";
 /// A sensor's black box lost a segment no clear explains (E3).
 pub const BLACKBOX_LOSS_RULE: &str = "sg-blackbox-loss-v1";
+/// A sensor saw an in-memory fileless `memfd:` executable running under `/proc/<pid>/exe`.
+pub const PROC_MEMFD_EXEC_RULE: &str = "sg-proc-memfd-exec-v1";
+/// A sensor saw a running process whose executable was unlinked (`(deleted)`).
+pub const PROC_DELETED_EXE_RULE: &str = "sg-proc-deleted-exe-v1";
+/// A sensor saw a process executing from `/dev/shm`, `/tmp`, or `/var/tmp`.
+pub const PROC_TMP_EXEC_RULE: &str = "sg-proc-tmp-exec-v1";
+/// A sensor saw `/etc/ld.so.preload` appear, change digest, or become a symlink.
+pub const PROC_LD_PRELOAD_RULE: &str = "sg-proc-ld-preload-v1";
+/// A sensor saw a new kernel module loaded after baseline in `/proc/modules`.
+pub const PROC_KERNEL_MODULE_NEW_RULE: &str = "sg-proc-kernel-module-v1";
+/// A sensor saw a high-impact Linux persistence target change (systemd, sudoers, PAM, sshd, authorized_keys).
+pub const PERSISTENCE_HIGH_RULE: &str = "sg-persistence-change-high-v1";
+/// A sensor saw a Linux persistence target change (cron, shell profile).
+pub const PERSISTENCE_MEDIUM_RULE: &str = "sg-persistence-change-v1";
 /// The record feeds' rules ([`crate::record_feeds`]): a change of the gateway's forwards, UPnP,
 /// WAN IPv6, intrusion mode or remote management.
 pub const GATEWAY_CHANGE_RULES: [&str; 5] =

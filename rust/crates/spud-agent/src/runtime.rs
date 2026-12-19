@@ -451,8 +451,9 @@ mod example_tests {
 
     #[test]
     fn the_example_is_one_the_sensor_starts_with() {
-        let ConfigFile { config, canary, arp_watch, posture_export } = load(&example(|_| false)).unwrap();
-        assert!(arp_watch.is_none() && posture_export.is_none());
+        let ConfigFile { config, canary, arp_watch, posture_export, proc_watch, persistence_watch } =
+            load(&example(|_| false)).unwrap();
+        assert!(arp_watch.is_none() && posture_export.is_none() && proc_watch.is_none() && persistence_watch.is_none());
         // What its comments call the defaults are.
         assert_eq!((config.turn, config.spool), (TurnBudget::default(), SpoolConfig::default()));
         assert_eq!((config.tick_ms, config.max_records, config.max_bytes), (1000, 16, 256 * 1024));

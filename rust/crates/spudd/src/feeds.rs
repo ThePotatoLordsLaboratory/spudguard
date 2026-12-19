@@ -65,6 +65,9 @@ pub struct Config {
     /// build refuses a site file that has either.
     pub truenas_audit_context: Option<crate::record_feeds::RecordInput>,
     pub gateway_context: Option<crate::record_feeds::RecordInput>,
+    /// Optional `spud-feedsd` loopback OTLP agent telemetry log (`otlp.jsonl`); off when absent.
+    #[serde(default)]
+    pub otlp: Option<Input>,
 }
 /// Smallest and largest optional `stale_after_seconds` accepted on a projected file feed
 /// (one minute to seven days).
@@ -261,6 +264,11 @@ impl Config {
                     .iter()
                     .map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())),
             )
+            .chain(
+                self.otlp
+                    .iter()
+                    .map(|i| (&i.path, i.stale_after_seconds, i.new_path_start.as_deref(), i.receiver_health.as_ref())),
+            )
         {
             starts_at_end(start)?;
             if !path.is_absolute() || path.as_os_str().len() > 4096 {
@@ -277,6 +285,11 @@ impl Config {
                 }
             }
         }
+        if let Some(otlp) = &self.otlp
+            && otlp.receiver_health.is_some()
+        {
+            return Err(Error::new("feed_otlp_receiver_health_unsupported"));
+        }
         if let Some(agents) = &self.agents {
             agents.validate()?;
         }
@@ -291,10 +304,18 @@ impl Config {
         if let Some(primary) = &self.netsensor {
             seen_agents.insert(primary.agent_id.clone());
             seen_paths.insert(primary.path.clone());
+            if let Some(ext) = &primary.extended_path {
+                seen_paths.insert(ext.clone());
+            }
         }
         for extra in &self.netsensors {
             extra.validate(self.agents.as_ref())?;
             if !seen_agents.insert(extra.agent_id.clone()) || !seen_paths.insert(extra.path.clone()) {
+                return Err(Error::new("feed_netsensor_duplicate"));
+            }
+            if let Some(ext) = &extra.extended_path
+                && !seen_paths.insert(ext.clone())
+            {
                 return Err(Error::new("feed_netsensor_duplicate"));
             }
         }
@@ -539,6 +560,8 @@ pub(crate) struct Feeds(
     Vec<crate::net_context::NetFeed>,
     /// Flow correlation events dropped when a single poll exceeded the dedicated capture cap.
     u64,
+    /// Optional `spud-feedsd` loopback OTLP agent telemetry reader (`[feeds.otlp]`).
+    Option<crate::otlp_feed::OtlpFeed>,
 );
 impl Feeds {
     pub fn open(config: &Config, flow: &spud_flow::site::FlowSite, state: &Path, now: Timestamp) -> Result<Self> {
@@ -623,7 +646,8 @@ impl Feeds {
         });
         let records = crate::record_feeds::RecordFeeds::open(config, state, now)?;
         let context = crate::event_context::EventContext::open(config, state, now)?;
-        Ok(Self(feeds, agents, net, dns, records, context, extra_nets, 0))
+        let otlp = config.otlp.as_ref().map(|i| crate::otlp_feed::OtlpFeed::open(i, state, now)).transpose()?;
+        Ok(Self(feeds, agents, net, dns, records, context, extra_nets, 0, otlp))
     }
     #[cfg(test)]
     pub fn poll(&mut self, manager: &mut Manager, now: Timestamp, headroom: u32) {
@@ -675,6 +699,7 @@ impl Feeds {
             if admitted > 0 || refused > 0 {
                 net.record_alert_admission(admitted, refused, last_err);
             }
+            net.poll_extended(manager, now);
         }
         for net in &mut self.6 {
             net.poll(now);
@@ -692,6 +717,7 @@ impl Feeds {
             if admitted > 0 || refused > 0 {
                 net.record_alert_admission(admitted, refused, last_err);
             }
+            net.poll_extended(manager, now);
         }
         // The record files: findings recorded by the playbook step in shadow, nothing queued.
         if let Some(records) = &mut self.4 {
@@ -700,6 +726,10 @@ impl Feeds {
         // The context files: no manager handle; only their own store.
         if let Some(context) = &mut self.5 {
             context.poll(now);
+        }
+        // Optional OTLP agent telemetry feed (`[feeds.otlp]`).
+        if let Some(otlp) = &mut self.8 {
+            otlp.poll(manager, now);
         }
         if let Some(cap) = flow_cap {
             self.7 = self.7.saturating_add(cap.truncated);
@@ -800,6 +830,9 @@ impl Feeds {
         }
         if let Some(context) = &self.5 {
             context.health(now, &mut out)?;
+        }
+        if let Some(otlp) = &self.8 {
+            out.insert("otlp".into(), otlp.health(now)?);
         }
         Ok(out.into())
     }
@@ -1149,7 +1182,14 @@ impl Feed {
                                 self.count("paused_polls", now)?;
                                 if self.look_ahead_after_refusal && feed_allowance_refused(e.code()) {
                                     let feed_urgent = is_feed_urgent(&event, self.network_first);
-                                    self.look_ahead(manager, now, ordinary_slots, Some(feed_urgent), auto_pull, flow_cap)?;
+                                    self.look_ahead(
+                                        manager,
+                                        now,
+                                        ordinary_slots,
+                                        Some(feed_urgent),
+                                        auto_pull,
+                                        flow_cap,
+                                    )?;
                                 } else if !queue_urgent {
                                     self.look_ahead(manager, now, 0, None, auto_pull, flow_cap)?;
                                 }

@@ -219,13 +219,22 @@ pub fn parse_otlp_logs_json(body: &[u8]) -> Result<OtlpParseBatch, Rejected> {
                         let val = sanitize_value(&raw_val, MAX_ATTR_LEN);
                         match key.as_str() {
                             "event.name" | "gen_ai.event.name" if event_name.is_none() => {
-                                event_name = Some(sanitize_token(&val, 64));
+                                let cleaned = sanitize_token(&val, 64);
+                                if !cleaned.is_empty() {
+                                    event_name = Some(cleaned);
+                                }
                             }
                             "tool.name" | "gen_ai.tool.name" | "agent.tool" if tool_name.is_none() => {
-                                tool_name = Some(sanitize_token(&val, 64));
+                                let cleaned = sanitize_token(&val, 64);
+                                if !cleaned.is_empty() {
+                                    tool_name = Some(cleaned);
+                                }
                             }
                             "session.id" | "gen_ai.session.id" | "conversation.id" if session_id.is_none() => {
-                                session_id = Some(sanitize_token(&val, 64));
+                                let cleaned = sanitize_token(&val, 64);
+                                if !cleaned.is_empty() {
+                                    session_id = Some(cleaned);
+                                }
                             }
                             _ => {}
                         }
@@ -483,5 +492,17 @@ mod tests {
         }
         assert_eq!(ev12.attributes.len(), 12);
         assert!(ev12.approx_heap_bytes() >= 3 * one_node, "12 attrs require >=3 nodes: {}", ev12.approx_heap_bytes());
+
+        // Optional tokens whose sanitized value becomes empty must stay None (never serialized as "").
+        let empty_tok_body = br#"{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"agent"}}]},"scopeLogs":[{"logRecords":[{"severityText":"INFO","attributes":[{"key":"event.name","value":{"stringValue":"!!!"}},{"key":"tool.name","value":{"stringValue":"   "}},{"key":"session.id","value":{"stringValue":"@@@"}}]}]}]}]}"#;
+        let b2 = parse_otlp_logs_json(empty_tok_body).unwrap();
+        let ev0 = &b2.events[0];
+        assert!(ev0.event_name.is_none());
+        assert!(ev0.tool_name.is_none());
+        assert!(ev0.session_id.is_none());
+        let val = ev0.to_value();
+        assert!(val.get("event_name").is_none());
+        assert!(val.get("tool_name").is_none());
+        assert!(val.get("session_id").is_none());
     }
 }

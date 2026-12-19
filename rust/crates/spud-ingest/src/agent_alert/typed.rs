@@ -25,6 +25,18 @@ pub const NET_WATCH_DECODER: &str = "spud-net-watch";
 pub const NET_ALERT_KINDS: [&str; 4] = ["net_listener_new", "net_watch_port", "net_scan_burst", "arp_mac_flip"];
 /// `decoder.name` of a black-box alarm: a local clear or a loss (E6, E3).
 pub const BLACKBOX_DECODER: &str = "spud-blackbox";
+/// `decoder.name` of a sensor process/fileless/ld.so.preload/module watch alert.
+pub const PROC_WATCH_DECODER: &str = "spud-proc-watch";
+/// The audit kinds emitted by `[proc_watch]`.
+pub const PROC_WATCH_KINDS: [&str; 5] =
+    ["proc_memfd_exec", "proc_deleted_exe", "proc_tmp_exec", "proc_ld_preload", "proc_kernel_module_new"];
+/// `decoder.name` of a sensor Linux persistence baseline/diff alert.
+pub const PERSISTENCE_WATCH_DECODER: &str = "spud-persistence-watch";
+/// The FIM kinds emitted by `[persistence_watch]`.
+pub const PERSISTENCE_WATCH_KINDS: [&str; 1] = ["persistence_change"];
+/// Closed categories accepted on `persistence_change` alerts.
+pub const PERSISTENCE_CATEGORIES: [&str; 8] =
+    ["systemd_generator", "systemd_unit", "cron", "sudoers", "pam", "ssh_config", "shell_profile", "authorized_keys"];
 /// Why the sensor sent a read (`reason`).
 pub const SECRET_REASONS: [&str; 4] = ["undeclared_reader", "decoy", "unresolved_path", "declared_reader"];
 
@@ -33,21 +45,16 @@ fn label_ok(s: &str, max: usize) -> bool {
 }
 
 fn iface_ok(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 32
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+    !s.is_empty() && s.len() <= 32 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
 
 fn mac_unicast_ok(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() != 17
-        || !b.iter().enumerate().all(|(i, &c)| {
-            if i % 3 == 2 {
-                c == b':'
-            } else {
-                c.is_ascii_digit() || (b'a'..=b'f').contains(&c)
-            }
-        })
+        || !b
+            .iter()
+            .enumerate()
+            .all(|(i, &c)| if i % 3 == 2 { c == b':' } else { c.is_ascii_digit() || (b'a'..=b'f').contains(&c) })
     {
         return false;
     }
@@ -139,7 +146,8 @@ pub(super) fn secret_watch(data: &Map) -> Result<Body, &'static str> {
         Some(Value::Null) if reason == "unresolved_path" => {}
         Some(Value::Object(w)) if reason != "unresolved_path" => {
             let label = w.get("label").and_then(Value::as_str).filter(|l| label_ok(l, 32)).ok_or(BAD)?;
-            let path = w.get("path").and_then(Value::as_str).filter(|p| p.starts_with('/') && text_ok(p, 2_048)).ok_or(BAD)?;
+            let path =
+                w.get("path").and_then(Value::as_str).filter(|p| p.starts_with('/') && text_ok(p, 2_048)).ok_or(BAD)?;
             let decoy = w.get("decoy").and_then(Value::as_bool).ok_or(BAD)?;
             let folder = w.get("folder").and_then(Value::as_bool).ok_or(BAD)?;
             // A decoy read is always sent as a decoy; a decoy is never anyone's declared file.
@@ -180,8 +188,16 @@ pub(super) fn secret_watch(data: &Map) -> Result<Body, &'static str> {
 }
 
 /// The members a product sign-in fact may carry (`spud-agent` `product_login::revalidate`).
-const LOGIN_MEMBERS: [&str; 8] =
-    ["product", "outcome", "pattern", "pattern_confirmed", "account", "source_addr", "source_addr_unreadable", "source_host"];
+const LOGIN_MEMBERS: [&str; 8] = [
+    "product",
+    "outcome",
+    "pattern",
+    "pattern_confirmed",
+    "account",
+    "source_addr",
+    "source_addr_unreadable",
+    "source_host",
+];
 
 /// A `product_login` journal event: verified by the journal helper, with its typed fact.
 pub(super) fn product_login(data: &Map) -> Result<Body, &'static str> {
@@ -227,7 +243,9 @@ pub(super) fn product_login(data: &Map) -> Result<Body, &'static str> {
     if let Some(h) = fact.get("source_host") {
         let host = h
             .as_str()
-            .filter(|h| !h.is_empty() && h.len() <= 253 && h.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._:".contains(&b)))
+            .filter(|h| {
+                !h.is_empty() && h.len() <= 253 && h.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._:".contains(&b))
+            })
             .ok_or(BAD)?;
         out.insert("srchost".into(), Value::from(host));
     }
@@ -367,4 +385,171 @@ pub(super) fn blackbox(data: &Map) -> Result<Body, &'static str> {
         data: Map::from([("blackbox".to_owned(), Value::Object(fact))]),
         syscheck: None,
     })
+}
+
+fn sha256_hex_ok(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn octal_mode_ok(s: &str) -> bool {
+    s.len() == 4 && s.bytes().all(|b| (b'0'..=b'7').contains(&b))
+}
+
+/// Typed validator for `[proc_watch]` alerts (`Source::Audit`, `Route::Alert`).
+pub(super) fn proc_watch(data: &Map) -> Result<Body, &'static str> {
+    const BAD: &str = "proc_watch_shape";
+    let kind = data.get("kind").and_then(Value::as_str).filter(|k| PROC_WATCH_KINDS.contains(k)).ok_or(BAD)?;
+    let mut fact = Map::from([("kind".to_owned(), Value::from(kind))]);
+    match kind {
+        "proc_memfd_exec" | "proc_deleted_exe" | "proc_tmp_exec" => {
+            let pid = uint(data.get("pid")).filter(|&n| (1..=u64::from(u32::MAX)).contains(&n)).ok_or(BAD)?;
+            let exe = data.get("exe").and_then(Value::as_str).filter(|s| !s.is_empty()).ok_or(BAD)?;
+            fact.insert("pid".into(), Value::from(pid));
+            fact.insert("exe".into(), Value::from(socket_text(exe, 256)));
+            if let Some(v) = data.get("comm") {
+                let comm = v.as_str().filter(|s| !s.is_empty()).ok_or(BAD)?;
+                fact.insert("comm".into(), Value::from(socket_text(comm, 64)));
+            }
+            if let Some(v) = data.get("uid") {
+                let uid = uint(Some(v)).filter(|&n| n <= u64::from(u32::MAX)).ok_or(BAD)?;
+                fact.insert("uid".into(), Value::from(uid));
+            }
+        }
+        "proc_ld_preload" => {
+            let state = data
+                .get("state")
+                .and_then(Value::as_str)
+                .filter(|s| matches!(*s, "present" | "symlink" | "oversize" | "unreadable"))
+                .ok_or(BAD)?;
+            fact.insert("state".into(), Value::from(state));
+            if let Some(v) = data.get("sha256") {
+                let h = v.as_str().filter(|s| sha256_hex_ok(s)).ok_or(BAD)?;
+                fact.insert("sha256".into(), Value::from(h));
+            } else if state == "present" {
+                return Err(BAD);
+            }
+            if let Some(v) = data.get("size_bytes") {
+                fact.insert("size_bytes".into(), Value::from(uint(Some(v)).ok_or(BAD)?));
+            }
+            if let Some(v) = data.get("entry_count") {
+                let n = uint(Some(v)).filter(|&n| n <= 16_384).ok_or(BAD)?;
+                fact.insert("entry_count".into(), Value::from(n));
+            }
+        }
+        "proc_kernel_module_new" => {
+            let module = data.get("module").and_then(Value::as_str).filter(|m| label_ok(m, 64)).ok_or(BAD)?;
+            fact.insert("module".into(), Value::from(module));
+        }
+        _ => return Err(BAD),
+    }
+    Ok(Body {
+        location: PROC_WATCH_DECODER.into(),
+        full_log: None,
+        predecoder: None,
+        decoder: (PROC_WATCH_DECODER, false),
+        data: Map::from([("proc_watch".to_owned(), Value::Object(fact))]),
+        syscheck: None,
+    })
+}
+
+/// Typed validator for `[persistence_watch]` alerts (`Source::Fim`, `Route::Alert`).
+pub(super) fn persistence_watch(data: &Map) -> Result<Body, &'static str> {
+    const BAD: &str = "persistence_watch_shape";
+    let kind = data.get("kind").and_then(Value::as_str).filter(|k| PERSISTENCE_WATCH_KINDS.contains(k)).ok_or(BAD)?;
+    let category =
+        data.get("category").and_then(Value::as_str).filter(|c| PERSISTENCE_CATEGORIES.contains(c)).ok_or(BAD)?;
+    let action = data
+        .get("action")
+        .and_then(Value::as_str)
+        .filter(|a| matches!(*a, "added" | "modified" | "removed"))
+        .ok_or(BAD)?;
+    let path = data.get("path").and_then(Value::as_str).filter(|p| p.starts_with('/') && text_ok(p, 256)).ok_or(BAD)?;
+    let entry_type = data
+        .get("entry_type")
+        .and_then(Value::as_str)
+        .filter(|t| matches!(*t, "file" | "symlink" | "oversize_file"))
+        .ok_or(BAD)?;
+    let mut fact = Map::from([
+        ("kind".to_owned(), Value::from(kind)),
+        ("category".to_owned(), Value::from(category)),
+        ("action".to_owned(), Value::from(action)),
+        ("path".to_owned(), Value::from(path)),
+        ("entry_type".to_owned(), Value::from(entry_type)),
+    ]);
+    for hash_key in ["prev_sha256", "new_sha256"] {
+        if let Some(v) = data.get(hash_key) {
+            let h = v.as_str().filter(|s| sha256_hex_ok(s)).ok_or(BAD)?;
+            fact.insert(hash_key.into(), Value::from(h));
+        }
+    }
+    if let Some(v) = data.get("mode") {
+        let mode = v.as_str().filter(|m| octal_mode_ok(m)).ok_or(BAD)?;
+        fact.insert("mode".into(), Value::from(mode));
+    }
+    if let Some(v) = data.get("uid") {
+        let uid = uint(Some(v)).filter(|&n| n <= u64::from(u32::MAX)).ok_or(BAD)?;
+        fact.insert("uid".into(), Value::from(uid));
+    }
+    Ok(Body {
+        location: PERSISTENCE_WATCH_DECODER.into(),
+        full_log: None,
+        predecoder: None,
+        decoder: (PERSISTENCE_WATCH_DECODER, false),
+        data: Map::from([("persistence_watch".to_owned(), Value::Object(fact))]),
+        syscheck: None,
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod proc_persistence_tests {
+    use super::*;
+
+    #[test]
+    fn validates_proc_watch_and_persistence_watch_shapes() {
+        let memfd = Map::from([
+            ("kind".into(), Value::from("proc_memfd_exec")),
+            ("pid".into(), Value::from(4242u64)),
+            ("exe".into(), Value::from("/memfd:stage (deleted)")),
+            ("comm".into(), Value::from("python3")),
+            ("uid".into(), Value::from(1000u64)),
+        ]);
+        let b = proc_watch(&memfd).expect("valid memfd");
+        assert_eq!(b.decoder.0, PROC_WATCH_DECODER);
+
+        let bad_ld =
+            Map::from([("kind".into(), Value::from("proc_ld_preload")), ("state".into(), Value::from("present"))]);
+        assert_eq!(proc_watch(&bad_ld).err(), Some("proc_watch_shape"));
+
+        let good_ld = Map::from([
+            ("kind".into(), Value::from("proc_ld_preload")),
+            ("state".into(), Value::from("present")),
+            ("sha256".into(), Value::from("a".repeat(64))),
+            ("size_bytes".into(), Value::from(16u64)),
+            ("entry_count".into(), Value::from(1u64)),
+        ]);
+        assert!(proc_watch(&good_ld).is_ok());
+
+        let persist = Map::from([
+            ("kind".into(), Value::from("persistence_change")),
+            ("category".into(), Value::from("systemd_generator")),
+            ("action".into(), Value::from("added")),
+            ("path".into(), Value::from("/etc/systemd/system-generators/evil-gen")),
+            ("entry_type".into(), Value::from("file")),
+            ("new_sha256".into(), Value::from("b".repeat(64))),
+            ("mode".into(), Value::from("0755")),
+            ("uid".into(), Value::from(0u64)),
+        ]);
+        let pb = persistence_watch(&persist).expect("valid persistence_change");
+        assert_eq!(pb.decoder.0, PERSISTENCE_WATCH_DECODER);
+
+        let bad_persist = Map::from([
+            ("kind".into(), Value::from("persistence_change")),
+            ("category".into(), Value::from("unknown_cat")),
+            ("action".into(), Value::from("added")),
+            ("path".into(), Value::from("/etc/foo")),
+            ("entry_type".into(), Value::from("file")),
+        ]);
+        assert_eq!(persistence_watch(&bad_persist).err(), Some("persistence_watch_shape"));
+    }
 }

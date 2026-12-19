@@ -505,6 +505,12 @@ pub struct ConfigFile {
     /// `[posture_export]` ([`PostureExportConfig`]): absent or not `enabled` (the default),
     /// nothing runs. Given to the supervisor with [`Supervisor::with_posture_export`].
     pub posture_export: Option<PostureExportConfig>,
+    /// `[proc_watch]` ([`crate::proc_watch`]): absent or not `enabled` (the default), nothing runs.
+    /// Given to the supervisor with [`Supervisor::with_proc_watch`].
+    pub proc_watch: Option<crate::proc_watch::ProcWatchSectionConfig>,
+    /// `[persistence_watch]` ([`crate::persistence_watch`]): absent or not `enabled` (the default),
+    /// nothing runs. Given to the supervisor with [`Supervisor::with_persistence_watch`].
+    pub persistence_watch: Option<crate::persistence_watch::PersistenceWatchSectionConfig>,
 }
 impl ConfigFile {
     /// Read, parse and check the file as [`Config::parse`] does, with its optional sections.
@@ -515,21 +521,29 @@ impl ConfigFile {
             canary: Option<toml::Table>,
             arp_watch: Option<toml::Table>,
             posture_export: Option<toml::Table>,
+            proc_watch: Option<toml::Table>,
+            persistence_watch: Option<toml::Table>,
         }
         let bad = || reject("supervisor_config");
         let (b, h) = spud_store::fs::read_trusted_config(path, 65536)?;
         let text = std::str::from_utf8(&b).map_err(|_| bad())?;
         let sections: Sections = toml::from_str(text).map_err(|_| bad())?;
-        let mut config: Config =
-            if sections.canary.is_none() && sections.arp_watch.is_none() && sections.posture_export.is_none() {
-                toml::from_str(text).map_err(|_| bad())?
-            } else {
-                let mut rest: toml::Table = toml::from_str(text).map_err(|_| bad())?;
-                rest.remove("canary");
-                rest.remove("arp_watch");
-                rest.remove("posture_export");
-                rest.try_into().map_err(|_| bad())?
-            };
+        let mut config: Config = if sections.canary.is_none()
+            && sections.arp_watch.is_none()
+            && sections.posture_export.is_none()
+            && sections.proc_watch.is_none()
+            && sections.persistence_watch.is_none()
+        {
+            toml::from_str(text).map_err(|_| bad())?
+        } else {
+            let mut rest: toml::Table = toml::from_str(text).map_err(|_| bad())?;
+            rest.remove("canary");
+            rest.remove("arp_watch");
+            rest.remove("posture_export");
+            rest.remove("proc_watch");
+            rest.remove("persistence_watch");
+            rest.try_into().map_err(|_| bad())?
+        };
         config.config_sha256 = h;
         config.validate_global()?;
         let canary: Option<crate::canary::CanaryConfig> =
@@ -550,7 +564,20 @@ impl ConfigFile {
         if let Some(p) = &posture_export {
             p.validate(&config.state_dir)?;
         }
-        Ok(Self { config, canary, arp_watch, posture_export })
+        let proc_watch: Option<crate::proc_watch::ProcWatchSectionConfig> =
+            sections.proc_watch.map(toml::Table::try_into).transpose().map_err(|_| reject("proc_watch_config"))?;
+        if let Some(pw) = &proc_watch {
+            pw.validate()?;
+        }
+        let persistence_watch: Option<crate::persistence_watch::PersistenceWatchSectionConfig> = sections
+            .persistence_watch
+            .map(toml::Table::try_into)
+            .transpose()
+            .map_err(|_| reject("persistence_watch_config"))?;
+        if let Some(per) = &persistence_watch {
+            per.validate()?;
+        }
+        Ok(Self { config, canary, arp_watch, posture_export, proc_watch, persistence_watch })
     }
 }
 impl Config {
@@ -612,8 +639,9 @@ impl Config {
             bb.validate()?;
         }
         crate::keep_local::validate(&self.keep_local)?;
-        if self.keep_local.iter().any(|r| r.compare_collector.is_some()
-            && !self.sources.iter().any(|s| crate::keep_local::scoped_source(r, s))) {
+        if self.keep_local.iter().any(|r| {
+            r.compare_collector.is_some() && !self.sources.iter().any(|s| crate::keep_local::scoped_source(r, s))
+        }) {
             return Err(reject("keep_local_collector"));
         }
         spud_wire::ids::DeviceId::parse(&self.device).map_err(|_| reject("supervisor_config"))?;
@@ -644,7 +672,9 @@ impl Config {
             return Err(reject("source_interval_ms"));
         }
         if s.idle_look_ms.is_some_and(|ms| {
-            s.kind != Kind::NetConn || !(1000..=86400000).contains(&ms) || (s.records_connections() && ms < self.tick_ms)
+            s.kind != Kind::NetConn
+                || !(1000..=86400000).contains(&ms)
+                || (s.records_connections() && ms < self.tick_ms)
         }) {
             return Err(reject("source_idle_look_ms"));
         }
@@ -828,6 +858,18 @@ struct PostureExportRunner {
     writes_failed: u64,
 }
 
+struct ProcWatchRunner {
+    collector: crate::proc_watch::ProcWatchCollector,
+    interval_ms: i64,
+    next_ms: i64,
+}
+
+struct PersistenceWatchRunner {
+    collector: crate::persistence_watch::PersistenceWatchCollector,
+    interval_ms: i64,
+    next_ms: i64,
+}
+
 pub struct Supervisor {
     config: Config,
     db: Db,
@@ -845,6 +887,10 @@ pub struct Supervisor {
     arp_watch: Option<ArpWatchRunner>,
     /// Opt-in periodic listener posture snapshot exporter (`[posture_export]`); `None` unless enabled.
     posture_export: Option<PostureExportRunner>,
+    /// Opt-in fileless process, `ld.so.preload`, and kernel module monitor (`[proc_watch]`); `None` unless enabled.
+    proc_watch: Option<ProcWatchRunner>,
+    /// Opt-in Linux persistence baseline & diff monitor (`[persistence_watch]`); `None` unless enabled.
+    persistence_watch: Option<PersistenceWatchRunner>,
     box_spool: crate::spool::BoxSpool,
     box_exec: Option<BoxExecAccounting>,
     last_tick: Option<i64>,
@@ -1032,11 +1078,11 @@ fn load_exec(
         (label, Some(at)) => crate::audit_exec::AuditExecConsumer::load_auto(db, &s.id, label, *at)?,
         (label, None) => crate::audit_exec::AuditExecConsumer::load(db, &s.id, label)?,
     }
-        .with_argv_mode(s.argv_mode)
-        .with_detect(s.detect)
-        .with_coalesce(db, s.coalesce_seconds, now)?
-        .with_secret_watch(db, s.secret_watch.as_ref())?
-        .with_canary(canary, now))
+    .with_argv_mode(s.argv_mode)
+    .with_detect(s.detect)
+    .with_coalesce(db, s.coalesce_seconds, now)?
+    .with_secret_watch(db, s.secret_watch.as_ref())?
+    .with_canary(canary, now))
 }
 
 /// What is left of a turn's records and source bytes.
@@ -1058,11 +1104,20 @@ struct BoxExecAccounting {
 fn loss_sensitive(kind: &Kind) -> bool {
     matches!(
         kind,
-        Kind::Tail | Kind::JournalImport | Kind::Audit | Kind::AuditExec | Kind::NativeJournal | Kind::DpkgLog | Kind::PacmanLog
+        Kind::Tail
+            | Kind::JournalImport
+            | Kind::Audit
+            | Kind::AuditExec
+            | Kind::NativeJournal
+            | Kind::DpkgLog
+            | Kind::PacmanLog
     )
 }
 fn streaming(kind: &Kind) -> bool {
-    matches!(kind, Kind::Tail | Kind::JournalImport | Kind::AuditExec | Kind::NativeJournal | Kind::DpkgLog | Kind::PacmanLog)
+    matches!(
+        kind,
+        Kind::Tail | Kind::JournalImport | Kind::AuditExec | Kind::NativeJournal | Kind::DpkgLog | Kind::PacmanLog
+    )
 }
 impl Supervisor {
     pub fn open(config: Config, now: i64, readers: Readers) -> Result<Self, AgentError> {
@@ -1139,7 +1194,8 @@ impl Supervisor {
             packs.insert(id, pack.with_detect(detect));
         }
         // Take the ring's startup fence before housekeeping or state DB writes.
-        let ring_owner = crate::blackbox::Blackbox::prepare_supervisor_owner(&config.state_dir, config.blackbox.as_ref())?;
+        let ring_owner =
+            crate::blackbox::Blackbox::prepare_supervisor_owner(&config.state_dir, config.blackbox.as_ref())?;
         let mut db = state::open_admitted_state(&config.state_dir, now)?;
         db.execute_batch("CREATE TABLE IF NOT EXISTS endpoint_sources(id TEXT PRIMARY KEY,binding TEXT NOT NULL,next_ms INTEGER NOT NULL DEFAULT 0,backoff_ms INTEGER NOT NULL DEFAULT 1000,status TEXT NOT NULL DEFAULT 'new',progress INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS endpoint_audit(source TEXT NOT NULL,serial TEXT NOT NULL,epoch INTEGER NOT NULL,first_ms INTEGER NOT NULL,records INTEGER NOT NULL,start_offset INTEGER NOT NULL,tainted INTEGER NOT NULL,facts BLOB NOT NULL,PRIMARY KEY(source,serial)) WITHOUT ROWID;
@@ -1336,13 +1392,20 @@ impl Supervisor {
         let mut blackbox = match config.blackbox.as_ref().filter(|bb| bb.enabled) {
             // Pull progress lives beside the spool, so it commits with the copies it admits (B1).
             Some(bb) => {
-                let device = spud_wire::ids::DeviceId::parse(&config.device).map_err(|_| reject("supervisor_config"))?;
-                let policy = spud_proto::Sha256Hex::parse(&config.policy_digest).map_err(|_| reject("supervisor_config"))?;
-                let spool = || crate::spool::SpoolSink::for_proof_root(&spool_db, device, config.epoch, policy.clone(), limits);
-                let supervised =
-                    crate::blackbox::SupervisedOwner { owner: ring_owner, device, recovery_spool: &spool };
+                let device =
+                    spud_wire::ids::DeviceId::parse(&config.device).map_err(|_| reject("supervisor_config"))?;
+                let policy =
+                    spud_proto::Sha256Hex::parse(&config.policy_digest).map_err(|_| reject("supervisor_config"))?;
+                let spool =
+                    || crate::spool::SpoolSink::for_proof_root(&spool_db, device, config.epoch, policy.clone(), limits);
+                let supervised = crate::blackbox::SupervisedOwner { owner: ring_owner, device, recovery_spool: &spool };
                 Some(Box::new(crate::blackbox::Blackbox::open_supervised(
-                    &config.state_dir, bb.clone(), &spool_db, proof_start, supervised, |ring| {
+                    &config.state_dir,
+                    bb.clone(),
+                    &spool_db,
+                    proof_start,
+                    supervised,
+                    |ring| {
                         proof_transport = ring.proof_transport();
                         ring.start_proof(spool, now);
                     },
@@ -1360,8 +1423,8 @@ impl Supervisor {
         let mut box_spool = crate::spool::BoxSpool::load(&spool_db, Some(blackbox.is_some()))?;
         // W6 uses the authenticated uploader's last negotiated record/frame ceilings,
         // also on a streamed source with no local black box. No HELLO_ACK yet: pass through.
-        box_spool.proof_transport = proof_transport.or_else(||
-            config.keep_local.iter().any(|r| r.compare_collector.is_some()).then(Default::default));
+        box_spool.proof_transport = proof_transport
+            .or_else(|| config.keep_local.iter().any(|r| r.compare_collector.is_some()).then(Default::default));
         let origin = std::time::Instant::now();
         let work_clock: Box<dyn Fn() -> u64 + Send> =
             Box::new(move || u64::try_from(origin.elapsed().as_millis()).unwrap_or(u64::MAX));
@@ -1378,6 +1441,8 @@ impl Supervisor {
             canary_config: None,
             arp_watch: None,
             posture_export: None,
+            proc_watch: None,
+            persistence_watch: None,
             box_spool,
             box_exec,
             last_tick: None,
@@ -1531,10 +1596,7 @@ impl Supervisor {
     }
 
     /// Enable the opt-in `[arp_watch]` monitor before the first turn. Off when `None` or `enabled = false`.
-    pub fn with_arp_watch(
-        mut self,
-        cfg: Option<crate::arp_watch::ArpWatchSectionConfig>,
-    ) -> Result<Self, AgentError> {
+    pub fn with_arp_watch(mut self, cfg: Option<crate::arp_watch::ArpWatchSectionConfig>) -> Result<Self, AgentError> {
         if let Some(section) = cfg.filter(crate::arp_watch::ArpWatchSectionConfig::active) {
             let runtime_cfg = section.validate()?;
             self.arp_watch = Some(ArpWatchRunner {
@@ -1569,13 +1631,8 @@ impl Supervisor {
                 0,
                 0,
             ));
-            self.posture_export = Some(PostureExportRunner {
-                cfg: c,
-                collector,
-                next_ms: i64::MIN,
-                writes_ok: 0,
-                writes_failed: 0,
-            });
+            self.posture_export =
+                Some(PostureExportRunner { cfg: c, collector, next_ms: i64::MIN, writes_ok: 0, writes_failed: 0 });
         }
         Ok(self)
     }
@@ -1590,6 +1647,191 @@ impl Supervisor {
     /// `(writes_ok, writes_failed)` for `[posture_export]`.
     pub fn posture_export_counts(&self) -> (u64, u64) {
         self.posture_export.as_ref().map_or((0, 0), |r| (r.writes_ok, r.writes_failed))
+    }
+
+    /// Enable the opt-in `[proc_watch]` fileless / `ld.so.preload` / module monitor before the first turn.
+    pub fn with_proc_watch(
+        mut self,
+        cfg: Option<crate::proc_watch::ProcWatchSectionConfig>,
+    ) -> Result<Self, AgentError> {
+        if let Some(section) = cfg.filter(crate::proc_watch::ProcWatchSectionConfig::active) {
+            let runtime_cfg = section.validate()?;
+            self.proc_watch = Some(ProcWatchRunner {
+                collector: crate::proc_watch::ProcWatchCollector::new(runtime_cfg),
+                interval_ms: section.interval_ms,
+                next_ms: i64::MIN,
+            });
+        }
+        Ok(self)
+    }
+
+    /// Override `/proc` and `/etc/ld.so.preload` paths for `[proc_watch]` (hermetic tests).
+    pub fn set_proc_watch_test_paths(
+        &mut self,
+        proc_root: PathBuf,
+        ld_preload_path: PathBuf,
+    ) -> Result<(), AgentError> {
+        let r = self.proc_watch.as_mut().ok_or_else(|| reject("proc_watch_disabled"))?;
+        r.collector.set_test_paths(proc_root, ld_preload_path);
+        Ok(())
+    }
+
+    /// Cumulative alerts emitted by `[proc_watch]` (0 when disabled).
+    pub fn proc_watch_alerts(&self) -> u64 {
+        self.proc_watch.as_ref().map_or(0, |r| r.collector.alerts_emitted)
+    }
+
+    /// Enable the opt-in `[persistence_watch]` monitor before the first turn.
+    pub fn with_persistence_watch(
+        mut self,
+        cfg: Option<crate::persistence_watch::PersistenceWatchSectionConfig>,
+    ) -> Result<Self, AgentError> {
+        if let Some(section) = cfg.filter(crate::persistence_watch::PersistenceWatchSectionConfig::active) {
+            let runtime_cfg = section.validate()?;
+            self.persistence_watch = Some(PersistenceWatchRunner {
+                collector: crate::persistence_watch::PersistenceWatchCollector::new(runtime_cfg),
+                interval_ms: section.interval_ms,
+                next_ms: i64::MIN,
+            });
+        }
+        Ok(self)
+    }
+
+    /// Override watched targets for `[persistence_watch]` (hermetic tests).
+    pub fn set_persistence_watch_targets(
+        &mut self,
+        targets: Vec<crate::persistence_watch::PersistenceTarget>,
+    ) -> Result<(), AgentError> {
+        let r = self.persistence_watch.as_mut().ok_or_else(|| reject("persistence_watch_disabled"))?;
+        r.collector.set_targets(targets);
+        Ok(())
+    }
+
+    /// Cumulative persistence changes detected by `[persistence_watch]` (0 when disabled).
+    pub fn persistence_watch_changes(&self) -> u64 {
+        self.persistence_watch.as_ref().map_or(0, |r| r.collector.changes_detected)
+    }
+
+    fn serve_proc_watch(
+        &mut self,
+        now: i64,
+        deadline: u64,
+        cancel: &Cancellation,
+        left: &mut Left,
+        runs: &mut Vec<crate::spool::Run>,
+        out: &mut Tick,
+    ) {
+        let Some(mut runner) = self.proc_watch.take() else { return };
+        if !cancel.cancelled() && (now >= runner.next_ms || runner.collector.pending_count() > 0) {
+            if left.records == 0 || left.bytes < MIN_SLICE_BYTES || (self.work_clock)() >= deadline {
+                out.budget_exhausted = true;
+            } else {
+                let first = state::sequence(&self.spool_db, "uplink").ok();
+                match self.spool() {
+                    Ok(mut sink) => {
+                        let work_clock = &self.work_clock;
+                        let res = runner.collector.step_bounded(&mut sink, now, left.records, left.bytes, || {
+                            cancel.cancelled() || work_clock() >= deadline
+                        });
+                        if let (Some(first), Ok(last)) = (first, state::sequence(&self.spool_db, "uplink"))
+                            && last > first
+                        {
+                            let seq = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+                            runs.push(crate::spool::Run {
+                                source: runner.collector.id().to_owned(),
+                                from: seq(first) + 1,
+                                to: seq(last),
+                            });
+                        }
+                        left.records = left.records.saturating_sub(res.accepted);
+                        left.bytes = left.bytes.saturating_sub(res.bytes);
+                        out.records = out.records.saturating_add(res.accepted);
+                        out.bytes = out.bytes.saturating_add(u64::try_from(res.bytes).unwrap_or(u64::MAX));
+                        if res.accepted > 0 {
+                            out.progress = true;
+                        }
+                        if let Some(e) = res.error {
+                            tracing::warn!(code = e.code(), accepted = res.accepted, "proc_watch_step_deferred");
+                            if res.more {
+                                out.budget_exhausted = true;
+                            }
+                            if runner.collector.pending_count() == 0 {
+                                runner.next_ms = now.saturating_add(runner.interval_ms);
+                            }
+                        } else if res.more {
+                            out.budget_exhausted = true;
+                        } else {
+                            runner.next_ms = now.saturating_add(runner.interval_ms);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!(code = e.code(), "proc_watch_spool_deferred");
+                    }
+                }
+            }
+        }
+        self.proc_watch = Some(runner);
+    }
+
+    fn serve_persistence_watch(
+        &mut self,
+        now: i64,
+        deadline: u64,
+        cancel: &Cancellation,
+        left: &mut Left,
+        runs: &mut Vec<crate::spool::Run>,
+        out: &mut Tick,
+    ) {
+        let Some(mut runner) = self.persistence_watch.take() else { return };
+        if !cancel.cancelled() && (now >= runner.next_ms || runner.collector.pending_count() > 0) {
+            if left.records == 0 || left.bytes < MIN_SLICE_BYTES || (self.work_clock)() >= deadline {
+                out.budget_exhausted = true;
+            } else {
+                let first = state::sequence(&self.spool_db, "uplink").ok();
+                match self.spool() {
+                    Ok(mut sink) => {
+                        let work_clock = &self.work_clock;
+                        let res = runner.collector.step_bounded(&mut sink, now, left.records, left.bytes, || {
+                            cancel.cancelled() || work_clock() >= deadline
+                        });
+                        if let (Some(first), Ok(last)) = (first, state::sequence(&self.spool_db, "uplink"))
+                            && last > first
+                        {
+                            let seq = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+                            runs.push(crate::spool::Run {
+                                source: runner.collector.id().to_owned(),
+                                from: seq(first) + 1,
+                                to: seq(last),
+                            });
+                        }
+                        left.records = left.records.saturating_sub(res.accepted);
+                        left.bytes = left.bytes.saturating_sub(res.bytes);
+                        out.records = out.records.saturating_add(res.accepted);
+                        out.bytes = out.bytes.saturating_add(u64::try_from(res.bytes).unwrap_or(u64::MAX));
+                        if res.accepted > 0 {
+                            out.progress = true;
+                        }
+                        if let Some(e) = res.error {
+                            tracing::warn!(code = e.code(), accepted = res.accepted, "persistence_watch_step_deferred");
+                            if res.more {
+                                out.budget_exhausted = true;
+                            }
+                            if runner.collector.pending_count() == 0 {
+                                runner.next_ms = now.saturating_add(runner.interval_ms);
+                            }
+                        } else if res.more {
+                            out.budget_exhausted = true;
+                        } else {
+                            runner.next_ms = now.saturating_add(runner.interval_ms);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::warn!(code = e.code(), "persistence_watch_spool_deferred");
+                    }
+                }
+            }
+        }
+        self.persistence_watch = Some(runner);
     }
 
     fn serve_arp_watch(
@@ -1664,8 +1906,7 @@ impl Supervisor {
                 .export_posture_snapshot(&runner.cfg.host_id, now_secs, runner.cfg.ttl_secs)
                 .and_then(|doc| {
                     let bytes = spud_proto::canonical::to_vec(&doc);
-                    spud_store::fs::write_private_file_atomic(&runner.cfg.output_path, &bytes)
-                        .map_err(AgentError::from)
+                    spud_store::fs::write_private_file_atomic(&runner.cfg.output_path, &bytes).map_err(AgentError::from)
                 });
             match write_res {
                 Ok(()) => runner.writes_ok = runner.writes_ok.saturating_add(1),
@@ -1897,6 +2138,15 @@ impl Supervisor {
             // 1b. Opt-in ARP MAC-flip monitor, after loss-sensitive first slices so ARP bursts
             //     cannot starve security logs, and charged to this turn's record/byte/wall budget.
             self.serve_arp_watch(now, deadline, cancel, &mut turn_left, &mut runs, &mut out);
+            if cancel.cancelled() {
+                break 'phases;
+            }
+            // 1c. Opt-in Linux fileless execution & persistence monitors, also turn-budgeted.
+            self.serve_proc_watch(now, deadline, cancel, &mut turn_left, &mut runs, &mut out);
+            if cancel.cancelled() {
+                break 'phases;
+            }
+            self.serve_persistence_watch(now, deadline, cancel, &mut turn_left, &mut runs, &mut out);
             if cancel.cancelled() {
                 break 'phases;
             }
@@ -2249,7 +2499,14 @@ impl Supervisor {
         let device = spud_wire::ids::DeviceId::parse(&self.config.device).map_err(|_| reject("supervisor_config"))?;
         let policy =
             spud_proto::Sha256Hex::parse(&self.config.policy_digest).map_err(|_| reject("supervisor_config"))?;
-        let mut spool = crate::spool::SpoolSink::with_box_spool(&self.spool_db, device, self.config.epoch, policy, self.limits, self.box_spool.clone())?;
+        let mut spool = crate::spool::SpoolSink::with_box_spool(
+            &self.spool_db,
+            device,
+            self.config.epoch,
+            policy,
+            self.limits,
+            self.box_spool.clone(),
+        )?;
         spool.configure_compare(s, &self.config.keep_local);
         let mut routing;
         let legacy = self.config.keep_local.iter().any(|r| r.compare_collector.is_none());
@@ -2309,7 +2566,8 @@ impl Supervisor {
         if s.kind == Kind::NetConn {
             let collector = self.net_conns.get_mut(&s.id).ok_or_else(|| reject("net_conn_missing"))?;
             // H4: the turn's record and byte allowances hold here too.
-            let step = collector.step_with_clock(sink, now, records.min(cap.max(1)), bytes as u64, &self.recording_clock)?;
+            let step =
+                collector.step_with_clock(sink, now, records.min(cap.max(1)), bytes as u64, &self.recording_clock)?;
             return Ok(Slice {
                 progress: step.admitted > 0,
                 records: step.admitted,
@@ -2332,7 +2590,10 @@ impl Supervisor {
                     crate::fim::metadata_snapshot(path)
                 };
                 match taken {
-                    Err(e) if attempt < FIM_ATTEMPTS && matches!(e.code(), "fim_source_changed" | "fim_source_unavailable") => {
+                    Err(e)
+                        if attempt < FIM_ATTEMPTS
+                            && matches!(e.code(), "fim_source_changed" | "fim_source_unavailable") =>
+                    {
                         state::bump(&self.db, "fim_read_again", 1)?;
                         if e.code() == "fim_source_unavailable" {
                             // Between an unlink and the new file: give the writer a moment.
@@ -2355,8 +2616,7 @@ impl Supervisor {
             if old != root.to_string_lossy() {
                 return Err(reject("fim_root_identity_conflict"));
             }
-            let changed =
-                crate::fim_store::observe_scoped(&self.db, sink, &s.id, Some(&s.root_id), &snapshot, now)?;
+            let changed = crate::fim_store::observe_scoped(&self.db, sink, &s.id, Some(&s.root_id), &snapshot, now)?;
             self.db.execute("UPDATE fim_roots SET last_scan_ms=?2 WHERE root_id=?1", params![s.root_id, now])?;
             return Ok(one(changed));
         }
@@ -2409,7 +2669,9 @@ impl Supervisor {
         let was_absent = s.kind.package_manager().is_some()
             && self
                 .db
-                .query_row("SELECT state='absent' FROM package_log_state WHERE source=?1", [&s.id], |r| r.get::<_, bool>(0))
+                .query_row("SELECT state='absent' FROM package_log_state WHERE source=?1", [&s.id], |r| {
+                    r.get::<_, bool>(0)
+                })
                 .optional()?
                 .unwrap_or(false);
         let at_end = matches!(s.kind, Kind::Tail | Kind::DpkgLog | Kind::PacmanLog) && !s.from_start && !was_absent;
@@ -2583,7 +2845,14 @@ impl Supervisor {
         let device = spud_wire::ids::DeviceId::parse(&self.config.device).map_err(|_| reject("supervisor_config"))?;
         let policy =
             spud_proto::Sha256Hex::parse(&self.config.policy_digest).map_err(|_| reject("supervisor_config"))?;
-        let spool = crate::spool::SpoolSink::with_box_spool(&self.spool_db, device, self.config.epoch, policy, self.limits, self.box_spool.clone())?;
+        let spool = crate::spool::SpoolSink::with_box_spool(
+            &self.spool_db,
+            device,
+            self.config.epoch,
+            policy,
+            self.limits,
+            self.box_spool.clone(),
+        )?;
         // B-4: what the latest session's manager said about box records.
         bb.set_peer(crate::blackbox::peer_supported(&self.spool_db)?);
         // D6: refuse unsigned requests, then check the manager's clear ticket.
@@ -2615,7 +2884,11 @@ impl Supervisor {
         if bb.proof_enabled() {
             let drained = bb.proof_after_critical(matches!(critical, Ok(true)));
             let health_admitted = self.health(now)?;
-            self.blackbox.as_mut().ok_or_else(|| reject("blackbox_state"))?.report_proof(&spool, now, drained && health_admitted);
+            self.blackbox.as_mut().ok_or_else(|| reject("blackbox_state"))?.report_proof(
+                &spool,
+                now,
+                drained && health_admitted,
+            );
             return Ok(());
         }
         self.health(now).map(|_| ())
@@ -2779,11 +3052,8 @@ impl crate::event::EventSink for RoutingSink<'_, '_> {
                 to_blackbox.push(ev.clone());
             }
         }
-        let mut out = if to_spool.is_empty() {
-            crate::event::Admission::default()
-        } else {
-            self.spool.admit(&to_spool)?
-        };
+        let mut out =
+            if to_spool.is_empty() { crate::event::Admission::default() } else { self.spool.admit(&to_spool)? };
         if !to_blackbox.is_empty() {
             if let Some(bb) = self.blackbox.as_deref_mut() {
                 bb.observe_proof_losses();

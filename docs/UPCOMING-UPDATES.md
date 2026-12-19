@@ -1,26 +1,28 @@
 # Upcoming updates
 
-What is still needed after SpudGuard `v1.2.0`. The README keeps a short summary under
-[Still needed (after v1.2.0)](../README.md#still-needed-after-v120).
+What is still needed after SpudGuard `v1.3.0`. The README keeps a short summary under
+[Still needed (after v1.3.0)](../README.md#still-needed-after-v130).
 
 [Documentation index](INDEX.md) · [System state](SYSTEM-STATE.md) · [Roadmap](ROADMAP-TO-RELEASE.md) · [Windows access and coverage](WINDOWS-ACCESS-AND-COVERAGE.md)
 
-This page separates what SpudGuard `v1.2.0` ships today from remaining qualification and planned work. Every planned item still needs testing, review and release approval, and scope or timing can change.
+This page separates what SpudGuard `v1.3.0` ships today from remaining qualification and planned work. Every planned item still needs testing, review and release approval, and scope or timing can change.
 
-## What v1.2.0 covers
+## What v1.3.0 covers
 
+- **Linux fileless & persistence defense (opt-in, off by default).** Adds `#![forbid(unsafe_code)]` `[proc_watch]` (`memfd:` fileless execution, `(deleted)` executables, `/dev/shm`/`/tmp`/`/var/tmp` exec, `/etc/ld.so.preload`, new/reloaded `/proc/modules`) and `[persistence_watch]` (curated systemd units/generators, cron, sudoers, PAM, sshd config, `/etc/profile.d`, `/etc/rc.local`, and explicit `authorized_keys_paths` SHA-256 baseline diff with zero content exfiltration) on `spud-agent`, wired end-to-end into `spud-ingest` and 7 `spudd` rules.
+- **Last-mile manager & feed wiring (opt-in, off by default).** Wires firewall logs in `spud-feedsd`, shell AST evidence (`[detection] enable_shell_ast`), `spud-netsensord` extended sidecar alerts (`extended_path` + `enable_extended_alerts`), loopback OTLP telemetry tailing (`[feeds.otlp]`), and live posture polling (`[intel] posture_report_output` + `posture_poll_seconds`) into `spudd`.
+- **Automated supply-chain scanning & privacy policy.** Adds pinned `osv-scanner` CI dependency advisory checks (`.github/osv-scanner.toml`), weekly Dependabot updates (`.github/dependabot.yml`), and a dedicated [privacy policy](../PRIVACY.md).
 - **Guided signed Linux installer and 14-binary signed bundles.** Ships [`installer/`](../installer/README.md) (`--demo`, `--guided`, `--dry-run`, `--verify-only`, receipt-checked credential-safe uninstall) alongside native 64-bit Linux (`x86_64` and `aarch64`) manager, gateway, console, sensor, flow, netsensor, feeds, CLI, and `spud-execd` programs, with signed self-update (`spudctl update`) and default-off opt-in auto-update (`/updates`).
-- **Opt-in live telemetry collectors.** Wires all four `v1.1.0` library detectors into live runtime daemons (off by default): `spud-agent` `[arp_watch]` (`/proc/net/arp` MAC-flip watch) and `[posture_export]` (atomic `0600` listener snapshots), `spud-feedsd` `[otlp]` loopback `/v1/logs` HTTP/1.1 receiver with `0600` bearer token and secret redaction, and `spud-netsensord` `extended_records` sidecar (TLS JA4 / TLS 1.2 cert-flags, QUIC Initial, passive L2 ARP/DHCP/RA anomalies).
 - **Passkey Admin Mode, OAuth sign-in and inline QR pairing.** Browser WebAuthn ES256 Admin Mode unlock (`/settings/passkey`), opt-in live-quarantine hardware-key guard (`require_hardware_key_for_live_quarantine = true`), OAuth PKCE/Device sign-in across built-in and custom OIDC providers, and zero-JS SVG QR codes for phone pairing and sensor gateway setup.
 - **Hardened quarantine, network visibility and operator CLIs.** Forced-command `spudd repair-door`, Linux `nftables` hardening, VLAN/QinQ `PACKET_AUXDATA` capture, multi-host `[[feeds.netsensors]]`, bidirectional offline `IpIndex`, DoH/DoT & C2 beaconing detectors, cross-source `net_conn`/flow chains, shell AST & AI-agent harness tools (`spudctl agent-hook`), and offline `spudctl case-bundle` and `spudctl rules-test`.
 - **Windows and macOS PCs through the browser and network.** A Windows 10/11 PC or Mac can open the private console over SSH or a private VPN ([Windows access and coverage](WINDOWS-ACCESS-AND-COVERAGE.md)), and router flows/DNS summaries show their network traffic. Keep your existing endpoint protection on those machines until native sensors ship.
 
-## Still needed (after v1.2.0)
+## Still needed (after v1.3.0)
 
 | Area | Still needed |
 | --- | --- |
-| **Live qualification, soak receipts & real-device proof** | Clean-machine install and 7-day sensor soak receipts within the 32 MB / 0.5-core budget (including privileged `CAP_NET_RAW` capture RSS/CPU measurement of `spud-netsensord` extended sidecar); live clean-machine `spudctl update` and automatic-rollback drill; live phone-camera QR pairing and physical USB/NFC YubiKey WebAuthn checks; real-hardware proof of all eight quarantine providers (UniFi, Proxmox VE, OPNsense, pfSense, MikroTik, OpenWrt, Linux `nftables`, signed webhook) plus a failed-release drill |
-| **Richer action playbooks & pending console integrations** | Action playbooks for the scenarios that have only shadow playbooks today (data exfiltration, command-and-control contact, a rogue device, backup tampering); owner-authored action playbooks; an owner **Quarantine now** button; and wiring the brief receipt, full provider picker, pending draft viewer, local-time console controls, live manager posture-pack reading, and handset receipt probes |
+| **Live qualification, soak receipts & real-device proof** | Clean-machine install and 7-day sensor soak receipts within the 32 MB / 0.5-core budget (including privileged `CAP_NET_RAW` capture RSS/CPU measurement of `spud-netsensord` extended sidecar and real-host qualification for `[proc_watch]` + `[persistence_watch]`); live clean-machine `spudctl update` and automatic-rollback drill; live phone-camera QR pairing and physical USB/NFC YubiKey WebAuthn checks; real-hardware proof of all eight quarantine providers (UniFi, Proxmox VE, OPNsense, pfSense, MikroTik, OpenWrt, Linux `nftables`, signed webhook) plus a failed-release drill |
+| **Richer action playbooks & pending console integrations** | Action playbooks for the scenarios that have only shadow playbooks today (data exfiltration, command-and-control contact, a rogue device, backup tampering); owner-authored action playbooks; an owner **Quarantine now** button; and wiring the brief receipt, full provider picker, pending draft viewer, local-time console controls, and handset receipt probes |
 | **Full passkey sign-in & Stage A3/A4 containment** | Browser passkey device sign-in (beyond Admin Mode unlock), short-code sensor enrollment, YubiKey recovery and ceremony helpers, **Stage A3** physical FIDO2 approvals, and **Stage A4** isolated disposable-machine drills for `spud-execd` (`collect_evidence` and `exact_undo_fix` stay held as library code) |
 | **Distribution packages & gateway backups** | Native `.deb` / `.rpm` distribution packages; bundling the `sg-table-load` helper script alongside the 14 ELF binaries; and adding the gateway store to daily backups |
 | **Native Windows & macOS sensors** | `spud-win-agent` and `spud-macos-agent` (see below), each with its own measured resource fit, installer and qualification |

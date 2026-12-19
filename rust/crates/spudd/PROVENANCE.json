@@ -4168,6 +4168,25 @@
       "writer_model_basis": "recorded by the task that wrote the file",
       "exposure": "not recorded",
       "attestation": "not recorded"
+    },
+    {
+      "path": "src/otlp_feed.rs",
+      "adoption_ids": [],
+      "origin": "no adoption recorded (treated as original design)",
+      "specs": [],
+      "design_docs": [],
+      "standards": [],
+      "task": {
+        "name": "Wave 62C: optional spud-feedsd OTLP agent telemetry feed follower in spudd",
+        "basis": "named in the task brief that created the file"
+      },
+      "commit": "9e5626cef6f40f423af8ea0f190f84772b244d66",
+      "commit_date": "2026-12-19",
+      "commit_trailer_model": "none",
+      "writer_model": "Gemini 4 Carbon",
+      "writer_model_basis": "recorded by the task that wrote the file",
+      "exposure": "not recorded",
+      "attestation": "not recorded"
     }
   ]
 }

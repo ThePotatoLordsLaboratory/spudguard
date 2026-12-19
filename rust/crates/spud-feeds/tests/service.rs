@@ -44,7 +44,11 @@ fn config(d: &Dirs, extra: &str) -> Config {
 }
 
 fn unifi_files(d: &Dirs, udp: bool, sources: &str) -> String {
-    let udp = if udp { format!(r#", "udp": {{"bind": "127.0.0.1:0", "stream": "{STREAM_UDP}", "rate_per_second": 1, "burst": 3}}"#) } else { String::new() };
+    let udp = if udp {
+        format!(r#", "udp": {{"bind": "127.0.0.1:0", "stream": "{STREAM_UDP}", "rate_per_second": 1, "burst": 3}}"#)
+    } else {
+        String::new()
+    };
     format!(
         r#""unifi": {{"allowed_sources": [{sources}], "files": [{{"name": "recorded", "path": "{}", "shape": "recorded", "stream": "{STREAM_FILE}"}}]{udp}}}"#,
         d.input.join("unifi.rec").display()
@@ -64,7 +68,11 @@ fn append(path: &Path, lines: &[Vec<u8>]) {
 }
 
 fn recorded(n: usize, class: &str) -> Vec<u8> {
-    record::encode_recorded(&format!("2026-01-01T00:{:02}:{:02}+00:00", (n / 60) % 60, n % 60), "192.0.2.10", &datagram(class, n))
+    record::encode_recorded(
+        &format!("2026-01-01T00:{:02}:{:02}+00:00", (n / 60) % 60, n % 60),
+        "192.0.2.10",
+        &datagram(class, n),
+    )
 }
 
 /// All event lines of an output and its rotated files, oldest first, each validated as the manager would.
@@ -192,7 +200,8 @@ fn restart_in_the_middle_of_a_file_neither_repeats_nor_skips() {
     drain(&mut svc);
     let all = read_events(&d.out, "unifi.jsonl");
     assert_eq!(all.len(), 600);
-    let ids: std::collections::BTreeSet<_> = all.iter().map(|l| l.split("\"event_id\":").nth(1).unwrap().to_owned()).collect();
+    let ids: std::collections::BTreeSet<_> =
+        all.iter().map(|l| l.split("\"event_id\":").nth(1).unwrap().to_owned()).collect();
     assert_eq!(ids.len(), 600);
 
     // A crash after the events were synced but before the place was saved: the same lines are
@@ -236,11 +245,16 @@ fn nas_event(n: u64, name: &str) -> Value {
         ("success", Value::Bool(true)),
         ("service", Value::from("SYSTEM")),
     ]));
-    Value::Object(spud_feeds::nas::project(&Value::from(ENDPOINT), &meta, &Value::from(0), &[ENDPOINT.to_owned()]).unwrap())
+    Value::Object(
+        spud_feeds::nas::project(&Value::from(ENDPOINT), &meta, &Value::from(0), &[ENDPOINT.to_owned()]).unwrap(),
+    )
 }
 
 fn doc_line(at: &str, doc: Value) -> Vec<u8> {
-    spud_proto::canonical::to_vec(&Value::Object(spud_proto::value::map_of([("received_at", Value::from(at)), ("document", doc)])))
+    spud_proto::canonical::to_vec(&Value::Object(spud_proto::value::map_of([
+        ("received_at", Value::from(at)),
+        ("document", doc),
+    ])))
 }
 
 #[test]
@@ -248,7 +262,12 @@ fn storage_and_dns_files_give_events_and_snapshots() {
     let d = dirs();
     let nas_in = d.input.join("nas.rec");
     let dns_in = d.input.join("dns.rec");
-    let admit = |events: Vec<Value>| Value::Object(spud_proto::value::map_of([("operation", Value::from("admit")), ("events", Value::Array(events))]));
+    let admit = |events: Vec<Value>| {
+        Value::Object(spud_proto::value::map_of([
+            ("operation", Value::from("admit")),
+            ("events", Value::Array(events)),
+        ]))
+    };
     let at = "1970-01-01T00:18:20+00:00"; // 1100
     let summary_doc: Value = strict::parse(
         br#"{"operation":"publish","summary":{"schema_version":1,"generated_at":1100,"collection_generated_at":1099,"records":1,"pending_investigations":0,"counters":{},"sources":[],"admission":{"status":"disabled","last_success":null,"accepted_events":0,"errors":0},"response_enabled":false}}"#,
@@ -315,13 +334,31 @@ fn bad_configuration_and_state_are_refused() {
         format!(r#"{{"state_dir": "{}", "output_dir": "{}", {extra}}}"#, d.state.display(), d.out.display())
     };
     for (extra, code) in [
-        (r#""unifi": {"allowed_sources": ["192.0.2.010"], "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#, "config_allowed_source_invalid"),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.010"], "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#,
+            "config_allowed_source_invalid",
+        ),
         (r#""unifi": {"allowed_sources": ["192.0.2.10"]}"#, "config_no_inputs"),
-        (r#""unifi": {"allowed_sources": ["192.0.2.10"], "udp": {"bind": "127.0.0.1:0", "stream": "XX"}}"#, "config_stream_invalid"),
-        (r#""unifi": {"allowed_sources": ["192.0.2.10"], "output": "../x", "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#, "config_output_name_invalid"),
-        (r#""unifi": {"allowed_sources": ["192.0.2.10"], "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}, "bogus": 1"#, "config_invalid"),
-        (r#""unifi": {"allowed_sources": ["192.0.2.10"], "mapping_version": 3, "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#, "config_mapping_version_invalid"),
-        (r#""unifi": {"allowed_sources": ["192.0.2.10"], "mapping_version": 0, "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#, "config_mapping_version_invalid"),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.10"], "udp": {"bind": "127.0.0.1:0", "stream": "XX"}}"#,
+            "config_stream_invalid",
+        ),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.10"], "output": "../x", "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#,
+            "config_output_name_invalid",
+        ),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.10"], "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}, "bogus": 1"#,
+            "config_invalid",
+        ),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.10"], "mapping_version": 3, "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#,
+            "config_mapping_version_invalid",
+        ),
+        (
+            r#""unifi": {"allowed_sources": ["192.0.2.10"], "mapping_version": 0, "udp": {"bind": "127.0.0.1:0", "stream": "22222222222222222222222222222222"}}"#,
+            "config_mapping_version_invalid",
+        ),
     ] {
         assert_eq!(Config::parse(base(extra).as_bytes()).unwrap_err(), code, "{extra}");
     }
@@ -341,10 +378,13 @@ fn gateway_events_are_written_with_mapping_version_2_unless_configured_1() {
         record::encode_recorded("2026-01-01T00:00:01+00:00", "192.0.2.10", raw.as_bytes())
     };
     let parse = |l: &String| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap();
-    for (setting, version) in [("", Some(2)), (r#""mapping_version": 2, "#, Some(2)), (r#""mapping_version": 1, "#, None)] {
+    for (setting, version) in
+        [("", Some(2)), (r#""mapping_version": 2, "#, Some(2)), (r#""mapping_version": 1, "#, None)]
+    {
         let d = dirs();
         append(&d.input.join("unifi.rec"), &[recorded(1, "203"), recorded(2, "544"), details(3)]);
-        let unifi = unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{setting}"#), 1);
+        let unifi =
+            unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{setting}"#), 1);
         let mut svc = Service::open(config(&d, &unifi)).unwrap();
         drain(&mut svc);
         svc.write_health("running").unwrap();
@@ -358,7 +398,10 @@ fn gateway_events_are_written_with_mapping_version_2_unless_configured_1() {
         let file = health(&d).get("inputs").unwrap().get("unifi:recorded").unwrap().clone();
         if version.is_some() {
             assert_eq!(admin.get("category").and_then(Value::as_str), Some("admin_access"));
-            assert_eq!(ips.get("ips").unwrap().get("signature_name").and_then(Value::as_str), Some("ET SCAN Example Probe Seen"));
+            assert_eq!(
+                ips.get("ips").unwrap().get("signature_name").and_then(Value::as_str),
+                Some("ET SCAN Example Probe Seen")
+            );
             assert_eq!(ips.get("ips").unwrap().get("risk"), Some(&Value::Null));
             assert_eq!(file.get("ips_values_dropped").and_then(Value::as_i64), Some(1));
         } else {
@@ -372,7 +415,11 @@ fn gateway_events_are_written_with_mapping_version_2_unless_configured_1() {
 #[test]
 fn gateway_context_marks_late_replies_and_names_unnamed_classes() {
     let raw = |n: usize, text: &str| {
-        record::encode_recorded(&format!("2026-01-01T00:00:{n:02}+00:00"), "192.0.2.10", format!("CEF:0|Ubiquiti|UniFi Network|1|{text}").as_bytes())
+        record::encode_recorded(
+            &format!("2026-01-01T00:00:{n:02}+00:00"),
+            "192.0.2.10",
+            format!("CEF:0|Ubiquiti|UniFi Network|1|{text}").as_bytes(),
+        )
     };
     let lines = [
         // A server's late reply from its service port to a client's high port, both private.
@@ -393,7 +440,8 @@ fn gateway_context_marks_late_replies_and_names_unnamed_classes() {
         let d = dirs();
         append(&d.input.join("unifi.rec"), &lines);
         let extra = if context { r#""context_output": "unifi-context.jsonl", "service_ports": [9443], "# } else { "" };
-        let unifi = unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
+        let unifi =
+            unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
         let mut svc = Service::open(config(&d, &unifi)).unwrap();
         drain(&mut svc);
         svc.write_health("running").unwrap();
@@ -412,7 +460,15 @@ fn gateway_context_marks_late_replies_and_names_unnamed_classes() {
     assert_eq!(records.len(), 6);
     let ids: Vec<String> = events
         .iter()
-        .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap().get("event_id").unwrap().as_str().unwrap().to_owned())
+        .map(|l| {
+            strict::parse(l.as_bytes(), &strict::Limits::EVENT)
+                .unwrap()
+                .get("event_id")
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .collect();
     let direction = |i: usize| {
         let r = records.iter().find(|r| r.event_id == ids[i]).unwrap();
@@ -427,7 +483,10 @@ fn gateway_context_marks_late_replies_and_names_unnamed_classes() {
     assert_eq!(unnamed.class_title.as_deref(), Some("Example Unnamed Event"));
     assert_eq!(unnamed.extension_keys.as_deref(), Some(&["UNIFIcategory".to_owned(), "src".to_owned()][..]));
     let refused = records.iter().find(|r| r.event_id == ids[5]).unwrap();
-    assert_eq!((refused.class_title.as_deref(), refused.extension_keys.as_deref()), (None, Some(&["UNIFIhost".to_owned()][..])));
+    assert_eq!(
+        (refused.class_title.as_deref(), refused.extension_keys.as_deref()),
+        (None, Some(&["UNIFIhost".to_owned()][..]))
+    );
     assert!(records.iter().all(|r| r.event_id != ids[6]));
     // Health counts unnamed classes by number, with or without the context file.
     for h in [&h, &h_plain] {
@@ -469,21 +528,37 @@ fn gateway_context_settings_are_checked() {
         Config::parse(base(&format!(r#""service_ports": [{}],"#, many.join(","))).as_bytes()).unwrap_err(),
         "config_service_ports_invalid"
     );
-    assert!(Config::parse(base(r#""context_output": "unifi-context.jsonl", "service_ports": [9443, 2049],"#).as_bytes()).is_ok());
+    assert!(
+        Config::parse(base(r#""context_output": "unifi-context.jsonl", "service_ports": [9443, 2049],"#).as_bytes())
+            .is_ok()
+    );
 }
 
 #[test]
 fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
     let raw = |n: usize, text: &str| {
-        record::encode_recorded(&format!("2026-01-01T00:00:{n:02}+00:00"), "192.0.2.10", format!("CEF:0|Ubiquiti|UniFi Network|1|{text}").as_bytes())
+        record::encode_recorded(
+            &format!("2026-01-01T00:00:{n:02}+00:00"),
+            "192.0.2.10",
+            format!("CEF:0|Ubiquiti|UniFi Network|1|{text}").as_bytes(),
+        )
     };
     let lines = [
         // A wired client connected: the client, where it is attached now, its network.
-        raw(1, "403|Wired Client Connected|5|src=192.0.2.7 UNIFIclientMac=02:00:00:AA:BB:0C UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=7 UNIFInetworkName=Guests UNIFInetworkVlan=20 UNIFIclientAlias=02:00:00:aa:bb:0c"),
+        raw(
+            1,
+            "403|Wired Client Connected|5|src=192.0.2.7 UNIFIclientMac=02:00:00:AA:BB:0C UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=7 UNIFInetworkName=Guests UNIFInetworkVlan=20 UNIFIclientAlias=02:00:00:aa:bb:0c",
+        ),
         // A wireless client disconnected: where it WAS attached, apart from where it is.
-        raw(2, "401|Wireless Client Disconnected|5|UNIFIclientMac=02:00:00:aa:bb:0d UNIFIlastConnectedToDeviceName=AP-Hall-A UNIFIwifiBand=5GHz UNIFInetworkName=Guest\u{202E}s"),
+        raw(
+            2,
+            "401|Wireless Client Disconnected|5|UNIFIclientMac=02:00:00:aa:bb:0d UNIFIlastConnectedToDeviceName=AP-Hall-A UNIFIwifiBand=5GHz UNIFInetworkName=Guest\u{202E}s",
+        ),
         // A firewall block: the source is the client; the destination and the gateway's own keys are not.
-        raw(3, "203|Blocked by Firewall|5|src=192.0.2.8 dst=198.51.100.2 spt=40001 dpt=22 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:0e UNIFIdstDeviceMac=02:00:00:00:00:b2 UNIFIdeviceMac=02:00:00:00:00:b3"),
+        raw(
+            3,
+            "203|Blocked by Firewall|5|src=192.0.2.8 dst=198.51.100.2 spt=40001 dpt=22 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:0e UNIFIdstDeviceMac=02:00:00:00:00:b2 UNIFIdeviceMac=02:00:00:00:00:b3",
+        ),
         // A firewall block with no client key: mapped, nothing named, no record.
         raw(4, "203|Blocked by Firewall|5|src=192.0.2.9 dst=198.51.100.2 spt=40002 dpt=22 proto=TCP"),
         // A malformed hardware address: refused and counted, no record.
@@ -495,7 +570,8 @@ fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
         let d = dirs();
         append(&d.input.join("unifi.rec"), &lines);
         let extra = if device { r#""device_output": "unifi-device.jsonl", "# } else { "" };
-        let unifi = unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
+        let unifi =
+            unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
         let mut svc = Service::open(config(&d, &unifi)).unwrap();
         drain(&mut svc);
         assert!(svc.settle_device_output(std::time::Duration::from_secs(5)));
@@ -507,7 +583,10 @@ fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
     // The event file is the same bytes with or without the device file, no event carries a device
     // key, and routine client lifecycle classes (403, 401, 400) stay out of `unifi.jsonl`.
     assert_eq!(events, plain);
-    assert_eq!(std::fs::read(d.out.join("unifi.jsonl")).unwrap(), std::fs::read(d_plain.out.join("unifi.jsonl")).unwrap());
+    assert_eq!(
+        std::fs::read(d.out.join("unifi.jsonl")).unwrap(),
+        std::fs::read(d_plain.out.join("unifi.jsonl")).unwrap()
+    );
     assert_eq!(events.len(), 3);
     assert!(events.iter().all(|l| !l.contains("client_mac") && !l.contains("UNIFIclientMac")));
     // Off: no file at all, and no new member in the health record.
@@ -521,45 +600,78 @@ fn gateway_device_records_are_off_by_default_and_never_change_an_event() {
     assert!(h_plain.get("device_output").is_none());
     // On: a record for each of the three messages that named something usable, including the
     // retention-only lifecycle messages (403, 401) and the written firewall block (203).
-    let records: Vec<_> = split(&device.unwrap())
-        .iter()
-        .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap())
-        .collect();
+    let records: Vec<_> =
+        split(&device.unwrap()).iter().map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap()).collect();
     assert_eq!(records.len(), 3);
     let ids: Vec<String> = events
         .iter()
-        .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap().get("event_id").unwrap().as_str().unwrap().to_owned())
+        .map(|l| {
+            strict::parse(l.as_bytes(), &strict::Limits::EVENT)
+                .unwrap()
+                .get("event_id")
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
         .collect();
     let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
     assert_eq!(text(&records[0], "class").as_deref(), Some("403"));
     assert!(text(&records[0], "event_id").is_some_and(|id| id.starts_with("evt-") && !ids.contains(&id)));
     assert_eq!(text(&records[0], "client_mac").as_deref(), Some("02:00:00:aa:bb:0c"));
-    assert_eq!((text(&records[0], "attached_now_name").as_deref(), text(&records[0], "attached_now_port").as_deref()), (Some("Switch-A"), Some("7")));
-    assert_eq!((text(&records[0], "network").as_deref(), text(&records[0], "vlan").as_deref()), (Some("Guests"), Some("20")));
+    assert_eq!(
+        (text(&records[0], "attached_now_name").as_deref(), text(&records[0], "attached_now_port").as_deref()),
+        (Some("Switch-A"), Some("7"))
+    );
+    assert_eq!(
+        (text(&records[0], "network").as_deref(), text(&records[0], "vlan").as_deref()),
+        (Some("Guests"), Some("20"))
+    );
     // The alias (display text) is never carried, and "now" and "was" are never mixed.
     assert!(records[0].get("was_attached_name").is_none() && !canonical_text(&records[0]).contains("UNIFIclientAlias"));
     assert_eq!(text(&records[1], "class").as_deref(), Some("401"));
     assert!(text(&records[1], "event_id").is_some_and(|id| id.starts_with("evt-") && !ids.contains(&id)));
-    assert_eq!((text(&records[1], "was_attached_name").as_deref(), text(&records[1], "was_radio_band").as_deref()), (Some("AP-Hall-A"), Some("5GHz")));
+    assert_eq!(
+        (text(&records[1], "was_attached_name").as_deref(), text(&records[1], "was_radio_band").as_deref()),
+        (Some("AP-Hall-A"), Some("5GHz"))
+    );
     assert!(records[1].get("attached_now_name").is_none());
     assert_eq!(text(&records[1], "network").as_deref(), Some("Guest\u{FFFD}s"));
     assert_eq!(text(&records[2], "event_id"), Some(ids[0].clone()));
     assert_eq!(text(&records[2], "client_mac").as_deref(), Some("02:00:00:aa:bb:0e"));
-    assert!(records[2].get("attached_now_mac").is_none() && !canonical_text(&records[2]).contains("02:00:00:00:00:b2") && !canonical_text(&records[2]).contains("02:00:00:00:00:b3"));
+    assert!(
+        records[2].get("attached_now_mac").is_none()
+            && !canonical_text(&records[2]).contains("02:00:00:00:00:b2")
+            && !canonical_text(&records[2]).contains("02:00:00:00:00:b3")
+    );
     // Health: per key, how often it was present, absent or refused, and the unmapped class.
     let file = h.get("inputs").unwrap().get("unifi:recorded").unwrap();
     let n = |k: &str| file.get(k).and_then(Value::as_i64);
-    assert_eq!((n("device_records"), n("device_values_cleaned"), n("device_class_unmapped")), (Some(3), Some(1), Some(1)));
-    let key = |name: &str, field: &str| file.get("device_keys").unwrap().get(name).unwrap().get(field).and_then(Value::as_i64);
-    assert_eq!((key("UNIFIclientMac", "present"), key("UNIFIclientMac", "refused"), key("UNIFIclientMac", "absent")), (Some(2), Some(1), Some(0)));
+    assert_eq!(
+        (n("device_records"), n("device_values_cleaned"), n("device_class_unmapped")),
+        (Some(3), Some(1), Some(1))
+    );
+    let key = |name: &str, field: &str| {
+        file.get("device_keys").unwrap().get(name).unwrap().get(field).and_then(Value::as_i64)
+    };
+    assert_eq!(
+        (key("UNIFIclientMac", "present"), key("UNIFIclientMac", "refused"), key("UNIFIclientMac", "absent")),
+        (Some(2), Some(1), Some(0))
+    );
     assert_eq!((key("UNIFIsrcClientMac", "present"), key("UNIFIsrcClientMac", "absent")), (Some(1), Some(1)));
     assert_eq!(key("UNIFIconnectedToDevicePort", "present"), Some(1));
     let classes = file.get("device_classes").unwrap();
-    assert_eq!(classes.get("403").unwrap().get("UNIFIconnectedToDevicePort").unwrap().get("present").and_then(Value::as_i64), Some(1));
+    assert_eq!(
+        classes.get("403").unwrap().get("UNIFIconnectedToDevicePort").unwrap().get("present").and_then(Value::as_i64),
+        Some(1)
+    );
     assert!(classes.get("401").unwrap().get("UNIFIconnectedToDevicePort").is_none());
     let out = h.get("device_output").unwrap();
     assert_eq!(out.get("state").and_then(Value::as_str), Some("active"));
-    assert_eq!((out.get("queued").and_then(Value::as_i64), out.get("synced").and_then(Value::as_i64)), (Some(3), Some(3)));
+    assert_eq!(
+        (out.get("queued").and_then(Value::as_i64), out.get("synced").and_then(Value::as_i64)),
+        (Some(3), Some(3))
+    );
     drop((d, d_plain));
 }
 
@@ -593,12 +705,19 @@ fn gateway_device_setting_is_checked_against_every_other_output_name() {
     assert!(Config::parse(base(r#""device_output": "unifi-device.jsonl","#).as_bytes()).is_ok());
     assert!(Config::parse(base(r#""device_output": "unifi.jsonl9","#).as_bytes()).is_ok());
     assert!(Config::parse(base("").as_bytes()).unwrap().unifi.unwrap().device_output.is_none());
-    assert_eq!(Config::parse(base(r#""device_output": "state.json","#).as_bytes()).unwrap_err(), "config_output_name_overlaps");
-    let mut input_conflict: serde_json::Value = serde_json::from_str(&base(r#""device_output": "dev.jsonl","#)).unwrap();
+    assert_eq!(
+        Config::parse(base(r#""device_output": "state.json","#).as_bytes()).unwrap_err(),
+        "config_output_name_overlaps"
+    );
+    let mut input_conflict: serde_json::Value =
+        serde_json::from_str(&base(r#""device_output": "dev.jsonl","#)).unwrap();
     input_conflict["unifi"]["files"] = serde_json::json!([{
         "name": "recorded", "path": d.out.join("dev.jsonl.2"), "shape": "recorded", "stream": STREAM_FILE
     }]);
-    assert_eq!(Config::parse(&serde_json::to_vec(&input_conflict).unwrap()).unwrap_err(), "config_output_name_overlaps");
+    assert_eq!(
+        Config::parse(&serde_json::to_vec(&input_conflict).unwrap()).unwrap_err(),
+        "config_output_name_overlaps"
+    );
 
     // A storage output, in both directions.
     let nas = |extra: &str| {
@@ -609,8 +728,14 @@ fn gateway_device_setting_is_checked_against_every_other_output_name() {
             d.input.join("n.rec").display()
         )
     };
-    assert_eq!(Config::parse(nas(r#""device_output": "nas-a.jsonl.2","#).as_bytes()).unwrap_err(), "config_output_name_overlaps");
-    assert_eq!(Config::parse(nas(r#""device_output": "nas-a.jsonl","#).as_bytes()).unwrap_err(), "config_output_name_repeated");
+    assert_eq!(
+        Config::parse(nas(r#""device_output": "nas-a.jsonl.2","#).as_bytes()).unwrap_err(),
+        "config_output_name_overlaps"
+    );
+    assert_eq!(
+        Config::parse(nas(r#""device_output": "nas-a.jsonl","#).as_bytes()).unwrap_err(),
+        "config_output_name_repeated"
+    );
     let inverse = nas(r#""device_output": "dev.jsonl","#).replace("nas-a.jsonl", "dev.jsonl.2");
     assert_eq!(Config::parse(inverse.as_bytes()).unwrap_err(), "config_output_name_overlaps");
 }
@@ -655,7 +780,11 @@ fn udp_health_says_when_a_datagram_came_and_when_an_event_was_written() {
     let times = |d: &Dirs| {
         let h = health(d);
         let udp = h.get("udp").unwrap().clone();
-        (udp.get("last_datagram_at").and_then(Value::as_i64), udp.get("last_event_written_at").and_then(Value::as_i64), udp)
+        (
+            udp.get("last_datagram_at").and_then(Value::as_i64),
+            udp.get("last_event_written_at").and_then(Value::as_i64),
+            udp,
+        )
     };
 
     // At start: neither member is present (absent, not null).
@@ -750,8 +879,14 @@ fn receiver_health_is_published_with_only_its_own_members() {
     assert_eq!(p.get("version").and_then(Value::as_i64), Some(1));
     assert_eq!(p.get("state").and_then(Value::as_str), Some("running"));
     let private = health(&d);
-    assert_eq!(p.get("written_at_unix").and_then(Value::as_i64), private.get("written_at_unix").and_then(Value::as_i64));
-    assert_eq!(p.get("started_at_unix").and_then(Value::as_i64), private.get("started_at_unix").and_then(Value::as_i64));
+    assert_eq!(
+        p.get("written_at_unix").and_then(Value::as_i64),
+        private.get("written_at_unix").and_then(Value::as_i64)
+    );
+    assert_eq!(
+        p.get("started_at_unix").and_then(Value::as_i64),
+        private.get("started_at_unix").and_then(Value::as_i64)
+    );
     let udp = p.get("udp").unwrap();
     assert_eq!(keys(udp), ["last_datagram_at", "last_event_written_at"]);
     assert_eq!(udp.get("last_datagram_at"), Some(&Value::Null));
@@ -865,11 +1000,16 @@ fn udp_times_survive_a_clean_stop() {
     let p = published(&d);
     assert_eq!(p.get("udp").unwrap().get("last_datagram_at").and_then(Value::as_i64), got);
     assert_eq!(p.get("udp").unwrap().get("last_event_written_at").and_then(Value::as_i64), written);
-    assert!(p.get("started_at_unix").and_then(Value::as_i64).unwrap() > got.unwrap(), "this start is after the datagram");
+    assert!(
+        p.get("started_at_unix").and_then(Value::as_i64).unwrap() > got.unwrap(),
+        "this start is after the datagram"
+    );
     let h = health(&d);
     assert_eq!(udp_member(&h, "last_datagram_at"), got);
     assert_eq!(udp_member(&h, "last_event_written_at"), written);
-    let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(d.state.join("udp-times.json")).unwrap().permissions());
+    let mode = std::os::unix::fs::PermissionsExt::mode(
+        &std::fs::metadata(d.state.join("udp-times.json")).unwrap().permissions(),
+    );
     assert_eq!(mode & 0o777, 0o600);
 }
 
@@ -877,7 +1017,8 @@ fn udp_times_survive_a_clean_stop() {
 #[test]
 fn udp_times_older_state_loads_with_both_unknown() {
     let d = dirs();
-    let old = format!(r#"{{"format":"spudguard.feeds-state","version":1,"inputs":{{}},"reserved":{{"{STREAM_UDP}":1024}}}}"#);
+    let old =
+        format!(r#"{{"format":"spudguard.feeds-state","version":1,"inputs":{{}},"reserved":{{"{STREAM_UDP}":1024}}}}"#);
     std::fs::write(d.state.join("state.json"), old).unwrap();
     std::fs::set_permissions(d.state.join("state.json"), std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
     let mut svc = Service::open(config(&d, &unifi_files(&d, true, r#""127.0.0.1""#))).unwrap();
@@ -898,7 +1039,9 @@ fn udp_times_in_the_future_are_dropped_and_counted() {
     let d = dirs();
     write_times(
         &d,
-        &format!(r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":4102444800,"last_event_written_at":1700000000}}"#),
+        &format!(
+            r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":4102444800,"last_event_written_at":1700000000}}"#
+        ),
     );
     let mut svc = Service::open(config(&d, &unifi_files(&d, true, r#""127.0.0.1""#))).unwrap();
     svc.write_health("running").unwrap();
@@ -911,7 +1054,9 @@ fn udp_times_in_the_future_are_dropped_and_counted() {
 
     write_times(
         &d,
-        &format!(r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":1700000000.5,"last_event_written_at":-3}}"#),
+        &format!(
+            r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":1700000000.5,"last_event_written_at":-3}}"#
+        ),
     );
     let mut svc = Service::open(config(&d, &unifi_files(&d, true, r#""127.0.0.1""#))).unwrap();
     svc.write_health("running").unwrap();
@@ -944,7 +1089,9 @@ fn udp_times_sudden_stop_keeps_the_earlier_saved_value() {
     let d = dirs();
     write_times(
         &d,
-        &format!(r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":1600000000,"last_event_written_at":1700000000}}"#),
+        &format!(
+            r#"{{"format":"spudguard.feeds-udp-times","version":1,"stream":"{STREAM_UDP}","last_datagram_at":1600000000,"last_event_written_at":1700000000}}"#
+        ),
     );
     let cfg = || config(&d, &unifi_files(&d, true, r#""127.0.0.1""#));
     let mut svc = Service::open(cfg()).unwrap();
@@ -977,10 +1124,12 @@ fn with_both_device_settings_absent_every_output_is_the_bytes_an_independent_pro
         "203|Blocked by Firewall|5|src=192.0.2.8 dst=198.51.100.2 spt=40001 dpt=22 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:0e",
         "510|Device Updated|5|UNIFIdeviceMac=02:00:00:00:00:b3 UNIFIdeviceName=AP-Hall-A",
     ];
-    let raws: Vec<Vec<u8>> = bodies.iter().map(|b| format!("CEF:0|Ubiquiti|UniFi Network|1|{b}").into_bytes()).collect();
+    let raws: Vec<Vec<u8>> =
+        bodies.iter().map(|b| format!("CEF:0|Ubiquiti|UniFi Network|1|{b}").into_bytes()).collect();
     let stamps: Vec<String> = (1..=raws.len()).map(|n| format!("2026-01-01T00:00:{n:02}+00:00")).collect();
     let d = dirs();
-    let lines: Vec<Vec<u8>> = raws.iter().zip(&stamps).map(|(r, t)| record::encode_recorded(t, "192.0.2.10", r)).collect();
+    let lines: Vec<Vec<u8>> =
+        raws.iter().zip(&stamps).map(|(r, t)| record::encode_recorded(t, "192.0.2.10", r)).collect();
     append(&d.input.join("unifi.rec"), &lines);
     let mut svc = Service::open(config(&d, &unifi_files(&d, false, r#""192.0.2.10""#))).unwrap();
     drain(&mut svc);
@@ -989,7 +1138,14 @@ fn with_both_device_settings_absent_every_output_is_the_bytes_an_independent_pro
     let site = unifi::Site { stream: STREAM_FILE, allowed_sources: &allowed };
     let mut expected = Vec::new();
     for (i, (raw, at)) in raws.iter().zip(&stamps).enumerate() {
-        let row = unifi::Received { sequence: i as i64 + 1, received_at: at, source_ip: "192.0.2.10", raw, sha256: None, canonical_json: None };
+        let row = unifi::Received {
+            sequence: i as i64 + 1,
+            received_at: at,
+            source_ip: "192.0.2.10",
+            raw,
+            sha256: None,
+            canonical_json: None,
+        };
         let event = unifi::project_as(&row, &site, unifi::Mapping::DEFAULT).unwrap().event;
         if !unifi::retention_only(event.get("signature_id").and_then(Value::as_str).unwrap()) {
             expected.extend(spud_feeds::service::event_line(&event).unwrap());
@@ -997,7 +1153,8 @@ fn with_both_device_settings_absent_every_output_is_the_bytes_an_independent_pro
     }
     assert_eq!(std::fs::read(d.out.join("unifi.jsonl")).unwrap(), expected);
     // No other file is made for the gateway: no device file, no context file (not asked for).
-    let mut names: Vec<String> = std::fs::read_dir(&d.out).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut names: Vec<String> =
+        std::fs::read_dir(&d.out).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     names.sort();
     assert_eq!(names, ["unifi.jsonl"]);
     // And the health record has none of the new members.
@@ -1023,18 +1180,40 @@ fn lifecycle_400_to_404_skip_unifi_jsonl_by_default_and_emit_device_records_whil
         )
     };
     let lines = [
-        raw(1, "400|WiFi Client Connected|5|src=192.0.2.1 UNIFIclientMac=02:00:00:aa:bb:00 UNIFIconnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz"),
-        raw(2, "401|WiFi Client Disconnected|5|src=192.0.2.2 UNIFIclientMac=02:00:00:aa:bb:01 UNIFIlastConnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz"),
-        raw(3, "402|WiFi Client Roamed|5|src=192.0.2.3 UNIFIclientMac=02:00:00:aa:bb:02 UNIFIconnectedToDeviceName=AP-B UNIFIlastConnectedToDeviceName=AP-A UNIFIwifiBand=6GHz UNIFIlastConnectedToWiFiBand=5GHz"),
-        raw(4, "403|Wired Client Connected|5|src=192.0.2.4 UNIFIclientMac=02:00:00:aa:bb:03 UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10"),
-        raw(5, "404|Wired Client Disconnected|5|src=192.0.2.5 UNIFIclientMac=02:00:00:aa:bb:04 UNIFIlastConnectedToDeviceName=Switch-A UNIFIlastConnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10"),
-        raw(6, "200|Threat Detected|7|src=192.0.2.6 dst=198.51.100.2 spt=41000 dpt=443 proto=TCP UNIFIipsSignatureId=2009967 UNIFIsrcClientMac=02:00:00:aa:bb:06"),
-        raw(7, "203|Blocked by Firewall|5|src=192.0.2.7 spt=22 dst=198.51.100.7 dpt=50514 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:07"),
+        raw(
+            1,
+            "400|WiFi Client Connected|5|src=192.0.2.1 UNIFIclientMac=02:00:00:aa:bb:00 UNIFIconnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz",
+        ),
+        raw(
+            2,
+            "401|WiFi Client Disconnected|5|src=192.0.2.2 UNIFIclientMac=02:00:00:aa:bb:01 UNIFIlastConnectedToDeviceName=AP-A UNIFInetworkName=LAN UNIFInetworkVlan=10 UNIFIwifiBand=5GHz",
+        ),
+        raw(
+            3,
+            "402|WiFi Client Roamed|5|src=192.0.2.3 UNIFIclientMac=02:00:00:aa:bb:02 UNIFIconnectedToDeviceName=AP-B UNIFIlastConnectedToDeviceName=AP-A UNIFIwifiBand=6GHz UNIFIlastConnectedToWiFiBand=5GHz",
+        ),
+        raw(
+            4,
+            "403|Wired Client Connected|5|src=192.0.2.4 UNIFIclientMac=02:00:00:aa:bb:03 UNIFIconnectedToDeviceName=Switch-A UNIFIconnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10",
+        ),
+        raw(
+            5,
+            "404|Wired Client Disconnected|5|src=192.0.2.5 UNIFIclientMac=02:00:00:aa:bb:04 UNIFIlastConnectedToDeviceName=Switch-A UNIFIlastConnectedToDevicePort=3 UNIFInetworkName=LAN UNIFInetworkVlan=10",
+        ),
+        raw(
+            6,
+            "200|Threat Detected|7|src=192.0.2.6 dst=198.51.100.2 spt=41000 dpt=443 proto=TCP UNIFIipsSignatureId=2009967 UNIFIsrcClientMac=02:00:00:aa:bb:06",
+        ),
+        raw(
+            7,
+            "203|Blocked by Firewall|5|src=192.0.2.7 spt=22 dst=198.51.100.7 dpt=50514 proto=TCP UNIFIsrcClientMac=02:00:00:aa:bb:07",
+        ),
     ];
     let d = dirs();
     append(&d.input.join("unifi.rec"), &lines);
     let extra = r#""device_output": "unifi-device.jsonl", "context_output": "unifi-context.jsonl", "#;
-    let unifi_cfg = unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
+    let unifi_cfg =
+        unifi_files(&d, false, r#""192.0.2.10""#).replacen(r#""unifi": {"#, &format!(r#""unifi": {{{extra}"#), 1);
     let mut svc = Service::open(config(&d, &unifi_cfg)).unwrap();
     drain(&mut svc);
     assert!(svc.settle_device_output(std::time::Duration::from_secs(5)));
@@ -1045,7 +1224,8 @@ fn lifecycle_400_to_404_skip_unifi_jsonl_by_default_and_emit_device_records_whil
         .iter()
         .map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap())
         .collect();
-    let event_classes: Vec<&str> = events.iter().map(|e| e.get("signature_id").and_then(Value::as_str).unwrap()).collect();
+    let event_classes: Vec<&str> =
+        events.iter().map(|e| e.get("signature_id").and_then(Value::as_str).unwrap()).collect();
     assert_eq!(event_classes, ["200", "203"]);
 
     // Context records are emitted only for written events that carry context (here 203 firewall block).
@@ -1076,7 +1256,10 @@ fn lifecycle_400_to_404_skip_unifi_jsonl_by_default_and_emit_device_records_whil
     assert_eq!(file.get("context_records").and_then(Value::as_i64), Some(1));
     assert_eq!(file.get("device_records").and_then(Value::as_i64), Some(7));
     let side = h.get("device_output").unwrap();
-    assert_eq!((side.get("queued").and_then(Value::as_i64), side.get("synced").and_then(Value::as_i64)), (Some(7), Some(7)));
+    assert_eq!(
+        (side.get("queued").and_then(Value::as_i64), side.get("synced").and_then(Value::as_i64)),
+        (Some(7), Some(7))
+    );
     assert!(h.get("otlp").is_none(), "otlp key must stay absent when otlp is off");
 }
 
@@ -1183,7 +1366,9 @@ fn otlp_clean_shutdown_drains_more_than_one_batch() {
         if i > 0 {
             records.push(',');
         }
-        records.push_str(&format!(r#"{{"severityText":"INFO","attributes":[{{"key":"seq","value":{{"intValue":"{i}"}}}}]}}"#));
+        records.push_str(&format!(
+            r#"{{"severityText":"INFO","attributes":[{{"key":"seq","value":{{"intValue":"{i}"}}}}]}}"#
+        ));
     }
     records.push(']');
     let body = format!(
@@ -1208,4 +1393,65 @@ fn otlp_clean_shutdown_drains_more_than_one_batch() {
 
     let raw = std::fs::read_to_string(d.out.join("otlp.jsonl")).unwrap();
     assert_eq!(raw.lines().count(), 300, "shutdown must drain every queued OTLP batch");
+}
+
+#[test]
+fn firewall_log_input_normalizes_multivendor_drops_pass_by_default_and_refuses_overlap() {
+    let d = dirs();
+    // Empty firewall.files is rejected cleanly.
+    let empty_fw = format!(
+        r#"{{"state_dir": "{}", "output_dir": "{}", "firewall": {{"output": "firewall.jsonl", "files": []}}}}"#,
+        d.state.display(),
+        d.out.display()
+    );
+    assert_eq!(Config::parse(empty_fw.as_bytes()).unwrap_err(), "config_firewall_no_files");
+
+    // Overlapping firewall output with another output's rotation slot is rejected.
+    let overlap_fw = format!(
+        r#"{{"state_dir": "{}", "output_dir": "{}", "unifi": {{"output": "u.jsonl", "allowed_sources": ["192.0.2.1"], "files": [{{"name": "f", "shape": "recorded", "stream": "{STREAM_FILE}", "path": "/nonexistent/u.log"}}]}}, "firewall": {{"output": "u.jsonl.1", "files": [{{"name": "edge", "path": "/nonexistent/fw.log"}}]}}}}"#,
+        d.state.display(),
+        d.out.display()
+    );
+    assert_eq!(Config::parse(overlap_fw.as_bytes()).unwrap_err(), "config_output_name_overlaps");
+
+    let fw_in = d.input.join("edge-fw.log");
+    let sample = concat!(
+        "<134>1 2026-12-17T10:00:00Z gw filterlog 123 - - 42,,,1000000103,igb0,match,block,in,4,0x0,,58,1234,0,DF,6,tcp,60,198.51.100.25,192.0.2.10,54321,22,0,S,1,0,65535,,\n",
+        "44,,,1000000105,igb0,match,reject,in,4,0x0,,58,1236,0,DF,6,tcp,60,198.51.100.27,192.0.2.10,54323,23,0,S,1,0,65535,,\n",
+        "<134>1 2026-12-17T10:00:01Z gw filterlog 123 - - 43,,,1000000104,igb0,match,pass,in,4,0x0,,58,1235,0,DF,6,tcp,60,198.51.100.26,192.0.2.10,54322,443,0,S,1,0,65535,,\n",
+        "firewall,info drop-wan input: in:ether1 out:(unknown 0), src-mac 02:00:00:00:00:01, proto TCP (SYN), 198.51.100.44:49152->192.0.2.1:445, len 60\r\n",
+        "Dec 17 10:01:02 fw kernel: [12345.678] NFT-DROP: IN=eth0 OUT= SRC=203.0.113.9 DST=192.0.2.50 LEN=60 PROTO=TCP SPT=40000 DPT=2222\n",
+        "garbage line that is not a firewall log\n",
+    );
+    std::fs::write(&fw_in, sample).unwrap();
+
+    let fw_cfg = format!(
+        r#""firewall": {{"output": "firewall.jsonl", "vendor": "auto", "files": [{{"name": "edge", "path": "{}"}}]}}"#,
+        fw_in.display()
+    );
+    let mut svc = Service::open(config(&d, &fw_cfg)).unwrap();
+    assert!(svc.step().unwrap());
+    svc.write_health("running").unwrap();
+
+    let raw = std::fs::read_to_string(d.out.join("firewall.jsonl")).unwrap();
+    let lines: Vec<Value> = raw.lines().map(|l| strict::parse(l.as_bytes(), &strict::Limits::EVENT).unwrap()).collect();
+    assert_eq!(lines.len(), 4, "expected 4 block/reject events (pass suppressed by default, garbage refused)");
+    assert_eq!(lines[0].get("schema").and_then(Value::as_str), Some("spudguard.firewall-log.v1"));
+    assert_eq!(lines[0].get("vendor").and_then(Value::as_str), Some("opnsense_pfsense"));
+    assert_eq!(lines[0].get("src_ip").and_then(Value::as_str), Some("198.51.100.25"));
+    assert_eq!(lines[0].get("dst_port").and_then(Value::as_i64), Some(22));
+    assert!(lines[0].get("event_id").and_then(Value::as_str).is_some_and(|s| s.starts_with("fw-")));
+    assert_eq!(lines[1].get("vendor").and_then(Value::as_str), Some("opnsense_pfsense"));
+    assert_eq!(lines[1].get("action").and_then(Value::as_str), Some("reject"));
+    assert_eq!(lines[1].get("dst_port").and_then(Value::as_i64), Some(23));
+    assert_eq!(lines[2].get("vendor").and_then(Value::as_str), Some("mikrotik"));
+    assert_eq!(lines[2].get("dst_port").and_then(Value::as_i64), Some(445));
+    assert_eq!(lines[3].get("vendor").and_then(Value::as_str), Some("linux_netfilter"));
+    assert_eq!(lines[3].get("dst_port").and_then(Value::as_i64), Some(2222));
+
+    let h = health(&d);
+    let edge = h.get("inputs").unwrap().get("firewall:edge").unwrap();
+    assert_eq!(edge.get("events_written").and_then(Value::as_i64), Some(4));
+    assert_eq!(edge.get("retention_only_not_written").and_then(Value::as_i64), Some(1));
+    assert_eq!(edge.get("refused").unwrap().get("firewall_log_unknown_format").and_then(Value::as_i64), Some(1));
 }

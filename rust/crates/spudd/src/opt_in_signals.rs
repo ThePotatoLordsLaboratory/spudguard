@@ -29,7 +29,7 @@
 //! (see [`Finding::signals`]). With any signal but a benign canary's, line 1 never clears the
 //! case; a case that has a signal but no `rules_context` to carry it is not asked at all
 //! ([`rules_item`]), so a signal is never lost quietly. No action reads any of this.
-use crate::opt_in::DetectionSection;
+use crate::opt_in::{DetectionSection, SHELL_AST_RULES};
 use crate::review_gather::KIND_NOT_BUILT;
 use crate::{Error, Result};
 use spud_ai::evidence_v2::signals::{CanarySignal, DefenseSignals, FlowSignal, ReconKind, ReconSignal};
@@ -59,6 +59,7 @@ enum Found {
     Canary,
     Agentic(AgenticRule),
     Chain(ChainRule),
+    ShellAst(&'static str),
 }
 
 /// A finding of the detection the owner turned on, as a case's own event tells it.
@@ -82,6 +83,11 @@ pub(crate) fn finding(
     let (code, words) = (text("signature_id"), text("signature"));
     if detection.enable_internal_canary_alerts && code == CANARY_RULE {
         return Ok(Some(Finding { found: Found::Canary, names: true }));
+    }
+    if detection.enable_shell_ast
+        && let Some(rule) = SHELL_AST_RULES.iter().find(|r| r.code == code)
+    {
+        return Ok(Some(Finding { found: Found::ShellAst(rule.code), names: true }));
     }
     if !detection.enable_agentic_correlation && !detection.enable_cross_source_chains {
         return Ok(None);
@@ -136,6 +142,7 @@ impl Finding {
             Found::Canary => CANARY_RULE,
             Found::Agentic(rule) => rule.code(),
             Found::Chain(rule) => rule.code(),
+            Found::ShellAst(code) => code,
         };
         let label = crate::opt_in::recorded(code, level).filter(|_| self.names)?;
         Some(RuleFacts {
@@ -162,7 +169,7 @@ impl Finding {
     /// whose steps may only claim to be the machine's.
     pub(crate) fn signals(self, canary: Option<Canary>) -> DefenseSignals {
         let recon = match self.found {
-            Found::Canary => None,
+            Found::Canary | Found::ShellAst(_) => None,
             Found::Agentic(rule) => {
                 let (kind, window) = match rule {
                     AgenticRule::ReconBurst => (ReconKind::MultiSurface, BURST_SECONDS),

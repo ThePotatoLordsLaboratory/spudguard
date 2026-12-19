@@ -15,7 +15,7 @@ changes a machine unless you explicitly turn active containment on**.
 
 **Apache-2.0** · **Linux x86_64 & ARM64** · **Read-only by default** · **Optional AI (cloud API or local)**
 
-[Quick start](#quick-start) · [Install v1.2.0](#verified-release-install) · [No GPU / AI options](#optional-ai-no-gpu-required) · [What works & still needed](#what-works-in-v120) · [Docs](#documentation) · [Security](SECURITY.md)
+[Quick start](#quick-start) · [Install v1.3.0](#verified-release-install) · [No GPU / AI options](#optional-ai-no-gpu-required) · [What works & still needed](#what-works-in-v130) · [Docs](#documentation) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
 <p align="center"><a href="docs/assets/screenshots/overview-obsidian-rail.png"><img src="docs/assets/screenshots/overview-obsidian-rail.png" width="860" alt="SpudGuard web dashboard showing sample data: fleet health, open security cases waiting for review, and machine status."></a></p>
 
@@ -26,13 +26,13 @@ changes a machine unless you explicitly turn active containment on**.
 ## Quick start
 
 **What you need:**
-- **To preview the dashboard right now:** any `x86_64` or `aarch64` Linux machine with glibc 2.39+ (Ubuntu 24.04+, Debian 13+) — uses the prebuilt `v1.2.0` binary, no Rust required.
+- **To preview the dashboard right now:** any `x86_64` or `aarch64` Linux machine with glibc 2.39+ (Ubuntu 24.04+, Debian 13+) — uses the prebuilt `v1.3.0` binary, no Rust required.
 - **To monitor your network:** one always-on Linux box (2 cores, 2 GB RAM, 32 GB disk) + Linux machines you want sensors on. Optional router flow export (UniFi, OPNsense, pfSense, MikroTik, OpenWrt) adds network visibility for Windows, macOS, and IoT devices.
 - **No GPU, no AI key, and no cloud account required.**
 
 <a id="verified-release-install"></a>
 
-### 1. Guided signed Linux installer (`v1.2.0`, recommended)
+### 1. Guided signed Linux installer (`v1.3.0`, recommended)
 
 Try the loopback sample web dashboard with no root (verifies the OpenSSH Ed25519 signature and exact SHA-256 before reading anything inside the archive):
 
@@ -49,15 +49,15 @@ bash installer/install-spudguard.sh --guided
 See [installer/README.md](installer/README.md) and [Guided Linux install](docs/public/LINUX-INSTALL.md) for offline verification, root staging, and removal.
 
 <details>
-<summary><strong>Manual download, verify &amp; unpack commands (v1.2.0)</strong></summary>
+<summary><strong>Manual download, verify &amp; unpack commands (v1.3.0)</strong></summary>
 
 Signed `x86_64` and `aarch64` Linux bundles live on the
 [Releases page](https://github.com/ThePotatoLordsLaboratory/spudguard/releases). This block
-downloads `v1.2.0`, verifies the OpenSSH Ed25519 signature and exact SHA-256 checksum, and unpacks
+downloads `v1.3.0`, verifies the OpenSSH Ed25519 signature and exact SHA-256 checksum, and unpacks
 all 14 binaries, example configs, and systemd units:
 
 ```bash
-VER="v1.2.0"
+VER="v1.3.0"
 ARCH="$(uname -m)" # x86_64 or aarch64 (requires glibc 2.39+: Ubuntu 24.04+, Debian 13+)
 ARCHIVE="spudguard-${VER}-${ARCH}-unknown-linux-gnu.tar.gz"
 BASE="https://github.com/ThePotatoLordsLaboratory/spudguard/releases/download/${VER}"
@@ -89,7 +89,7 @@ release notes.
   umask 077 && demo=$(mktemp -d)
   openssl rand -hex 32 > "$demo/token"
   printf 'bind = "127.0.0.1:8611"\ntoken_file = "%s/token"\n' "$demo" > "$demo/console.toml"
-  ./spudguard-v1.2.0-$(uname -m)-unknown-linux-gnu/bin/spud-console --config "$demo/console.toml" --demo
+  ./spudguard-v1.3.0-$(uname -m)-unknown-linux-gnu/bin/spud-console --config "$demo/console.toml" --demo
   ```
   In a second terminal, fetch the sample overview (or follow [Getting started](docs/public/GETTING-STARTED.md) for browser sign-in):
   ```bash
@@ -162,7 +162,7 @@ Our Apache-2.0 synthetic-trained models and quantizations live on [**PotatoLords
 | **Screening (Line 1)** | [**`PotatoLordsLaboratory/kev-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/kev-4b-spudguard) *(recommended)* or [**`PotatoLordsLaboratory/vega-u-4b-spudguard`**](https://huggingface.co/PotatoLordsLaboratory/vega-u-4b-spudguard) *(~15 MB adapter)* | Apache-2.0, 100% synthetic-trained single-pass decision models (`84.9%` / `82.2%` qual73 accuracy) |
 | **Investigation (Line 2)** | [**PrismML ternary 27B GGUF**](https://huggingface.co/prism-ml) (~6–8 GB GGUF) or [**`PotatoLordsLaboratory/Zero-Cool-Mini-LookAtMyQuant-12.8GB`**](https://huggingface.co/PotatoLordsLaboratory/Zero-Cool-Mini-LookAtMyQuant-12.8GB) | Fits on a 16 GB GPU (or use any strong structured-JSON cloud/local model via OpenAI/Gemini/Claude/`Ollama`/`llama.cpp`/`vLLM`) |
 | **Deep review (Line 3)** | **DeepSeek**-class or frontier reasoning model | Local, cloud API, or via optional advisory connector (FXBot, OpenClaw, webhook) |
-| **Cyber specialist (Line 4)** *(planned)* | [**Blackfrost AI**](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) | Post-v1.2.0; provider integration and privacy contract still in progress |
+| **Cyber specialist (Line 4)** *(planned)* | [**Blackfrost AI**](https://blackfrostai.com) API ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)) | Post-v1.3.0; provider integration and privacy contract still in progress |
 
 See [Model and privacy boundaries](docs/AI-LAYERS-ARCHITECTURE-COMPARISON.md) and [Recommended hardware & models](docs/public/RECOMMENDATIONS.md#optional-a-local-ai-model).
 
@@ -208,25 +208,25 @@ See [Hardware and sizing](docs/runbooks/HARDWARE-AND-SIZING.md).
 
 ---
 
-## What works in v1.2.0
+## What works in v1.3.0
 
 | Status | What's included |
 |---|---|
-| **Ready to use** | Guided signed Linux installer (`installer/`, `--demo`, `--guided`, `--dry-run`, receipt-checked uninstall), signed 14-binary Linux releases (`x86_64` & `aarch64`), Linux host sensors, mTLS gateway, local SQLite manager, daily brief & web dashboard, VLAN/QinQ host network sensor (`spud-netsensord`), IPFIX/NetFlow v9 router flow collector (with DoH/DoT/beaconing checks), offline IP scope/port labels + optional local `.mmdb` GeoIP, shell AST & AI-agent hook inspection, daily backups/restore, ntfy phone alerts, signed self-update (`spudctl update` & `/updates`), and offline operator tools (`case-bundle`, `rules-test`, `posture-eval`, `intel-bundle`) |
-| **Opt-in (starts advisory / Trial / off by default)** | Live opt-in telemetry collectors: `spud-agent` `[arp_watch]` (`/proc/net/arp` MAC-flip monitor) & `[posture_export]` (listener posture snapshots), `spud-feedsd` loopback OTLP/HTTP `/v1/logs` receiver with `0600` bearer token & secret redaction, and `spud-netsensord` extended sidecar (TLS JA4 / TLS 1.2 cert-flags, QUIC Initial, passive L2 ARP/DHCP/RA anomaly records); cloud API or local AI review (38-provider catalogue, OAuth PKCE/Device sign-in), passkey Admin Mode & hardware-key quarantine guard, QR phone/sensor pairing, tamper-evident sensor event log, sanitized community case export, and **network host quarantine** across 8 router/hypervisor providers (`allow_quarantine_actions`, starts in Trial dry-run behind an empty allowlist + Emergency stop; [details](docs/NETWORK-HOST-QUARANTINE.md)) |
+| **Ready to use** | Guided signed Linux installer (`installer/`, `--demo`, `--guided`, `--dry-run`, receipt-checked uninstall), signed 14-binary Linux releases (`x86_64` & `aarch64`), Linux host sensors, mTLS gateway, local SQLite manager, daily brief & web dashboard, VLAN/QinQ host network sensor (`spud-netsensord`), IPFIX/NetFlow v9 router flow collector (with DoH/DoT/beaconing checks), offline IP scope/port labels + optional local `.mmdb` GeoIP, shell AST & AI-agent hook inspection, daily backups/restore, ntfy phone alerts, signed self-update (`spudctl update` & `/updates`), automated CI dependency scanning (`osv-scanner` + Dependabot), and offline operator tools (`case-bundle`, `rules-test`, `posture-eval`, `intel-bundle`) |
+| **Opt-in (starts advisory / Trial / off by default)** | **Linux fileless & persistence defense (`spud-agent`):** `[proc_watch]` (`memfd:`, `(deleted)` binaries, `/dev/shm`/`/tmp` exec, `/etc/ld.so.preload`, new/reloaded kernel modules) and `[persistence_watch]` (curated systemd/cron/sudoers/PAM/sshd/profile/`authorized_keys` SHA-256 diff, zero content exfiltration), wired end-to-end into `spud-ingest` and 7 `spudd` rules; **Last-mile wiring:** firewall logs (`spud-feedsd`), shell AST evidence (`[detection] enable_shell_ast`), `spud-netsensord` extended sidecar alerts in `spudd` (L2 ARP/DHCP/RA, TLS JA4, QUIC Initial), `spud-feedsd` loopback OTLP/HTTP `/v1/logs` tailed into `spudd` with secret redaction, live posture polling in `spudd`, plus `[arp_watch]` & `[posture_export]` on sensors; cloud API or local AI review (38-provider catalogue, OAuth PKCE/Device sign-in), passkey Admin Mode & hardware-key quarantine guard, QR phone/sensor pairing, tamper-evident sensor event log, sanitized community case export, and **network host quarantine** across 8 router/hypervisor providers (`allow_quarantine_actions`, starts in Trial dry-run behind an empty allowlist + Emergency stop; [details](docs/NETWORK-HOST-QUARANTINE.md)) |
 | **Windows & macOS** | Full browser access to the dashboard plus network visibility via router flows and DNS summaries. No native endpoint sensor yet ([Windows access & coverage](docs/WINDOWS-ACCESS-AND-COVERAGE.md)) |
 | **Not ready / audit status** | No independent third-party security audit has been completed. Separate privileged containment crate (`spud-execd`) stays off and unqualified pending Stage A3/A4 hardware drills. Browser passkeys unlock Admin Mode only (not full device sign-in yet). See [System state](docs/SYSTEM-STATE.md) |
 
-## Still needed (after v1.2.0)
+## Still needed (after v1.3.0)
 
 SpudGuard is an actively evolving open-source core, not a finished or externally audited product.
 Here is what is **still needed** next ([full roadmap](docs/UPCOMING-UPDATES.md)):
 
 | Area | Still needed |
 |---|---|
-| **Live qualification & real-device proof** | Clean-machine install and 7-day fleet soak receipts (including privileged `CAP_NET_RAW` live capture RSS/CPU measurement for `spud-netsensord` extended sidecar); live `spudctl update` rollback drill; live phone-camera QR and physical YubiKey tests; real-hardware proof of all 8 quarantine providers |
-| **Packages & gateway backups** | Native `.deb` / `.rpm` distribution packages; bundling `sg-table-load` helper alongside the 14 ELF binaries; gateway store included in daily backups |
-| **Richer playbooks & console gaps** | Action playbooks for exfiltration, C2, rogue device, and backup tampering; owner-authored playbooks; **Quarantine now** button; live manager reading of exported posture packs; remaining pending console views |
+| **Live qualification & real-device proof** | Clean-machine install and 7-day fleet soak receipts (including privileged `CAP_NET_RAW` live capture RSS/CPU measurement for `spud-netsensord` extended sidecar and real-endpoint qualification for `[proc_watch]` + `[persistence_watch]`); live `spudctl update` rollback drill; live phone-camera QR and physical YubiKey tests; real-hardware proof of all 8 quarantine providers |
+| **Packages & gateway backups** | Native `.deb` / `.rpm` distribution packages; bundling `sg-table-load` helper alongside the 14 ELF binaries; gateway store included in daily backups; optional application-layer backup bundle encryption |
+| **Richer playbooks & console gaps** | Action playbooks for exfiltration, C2, rogue device, and backup tampering; owner-authored playbooks; **Quarantine now** button; remaining pending console views |
 | **Full passkey sign-in & Stage A3/A4** | Passkey device sign-in beyond Admin Mode, short-code sensor enrollment, and Stage A3/A4 hardware-key containment qualification |
 | **Native Windows & macOS sensors** | Native endpoint sensors (`spud-win-agent`, `spud-macos-agent`) sharing the same mTLS gateway and 32 MB / 0.5-core budget |
 | **Line 4 cyber specialist & companions** | Dedicated cybersecurity model tier via [Blackfrost AI](https://blackfrostai.com) ([`Blackfrost-AI`](https://huggingface.co/Blackfrost-AI)), plus companion tools (Prometheus exporter, TUI, read-only MCP server, syslog bridge, signed threat packs) |
@@ -265,9 +265,9 @@ is listed in FXBot `0.16.0+` under **Plugins → Browse → Listed**.
 | [Approval methods](docs/public/APPROVAL-METHODS.md) · [Passkey preview](docs/public/PASSKEY-SETUP.md) | Password, TOTP, SSH, hardware keys, and WebAuthn passkeys |
 | [Operator field manual](docs/runbooks/README.md) · [Incident runbooks](docs/runbooks/INCIDENT-RUNBOOKS-16-SCENARIOS.md) · [Troubleshooting](docs/runbooks/OPERATIONS-TROUBLESHOOTING.md) | Incident response checklists and troubleshooting |
 | [FXBot integration](docs/FXBOT-INTEGRATION.md) · [AI review](docs/AI-LAYERS-ARCHITECTURE-COMPARISON.md) · [Verdict v2](docs/VERDICT-CONTRACT-V2.md) | External advisory connectors and structured AI verdict contracts |
-| [System state](docs/SYSTEM-STATE.md) · [Operator checks](rust/crates/spudctl/OPERATOR-CHECKS.md) · [Roadmap](docs/ROADMAP-TO-RELEASE.md) · [Upcoming updates](docs/UPCOMING-UPDATES.md) | Current status, offline readiness checks, release history, and post-v1.2.0 roadmap |
+| [System state](docs/SYSTEM-STATE.md) · [Operator checks](rust/crates/spudctl/OPERATOR-CHECKS.md) · [Roadmap](docs/ROADMAP-TO-RELEASE.md) · [Upcoming updates](docs/UPCOMING-UPDATES.md) | Current status, offline readiness checks, release history, and post-v1.3.0 roadmap |
 | [Share sanitized cases](docs/COMMUNITY-CASES.md) · [Community cases](community-cases/README.md) | 100% opt-in sanitized export of cases or false positives to help improve rules |
-| [Contributing](docs/public/CONTRIBUTING.md) · [Security policy](docs/public/SECURITY.md) | How to contribute playbooks/code and report vulnerabilities privately |
+| [Contributing](docs/public/CONTRIBUTING.md) · [Security policy](docs/public/SECURITY.md) · [Privacy policy](PRIVACY.md) | How to contribute playbooks/code, report vulnerabilities privately, and review local/outbound data boundaries |
 
 ### Share playbooks or sanitized cases
 

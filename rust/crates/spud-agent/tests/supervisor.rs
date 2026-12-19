@@ -176,8 +176,10 @@ fn cancel_idle_backoff_and_config_narrowing_are_bounded() {
     assert!(Supervisor::open(c, 10000, Default::default()).is_err());
 }
 fn spooled_event(s: &Supervisor, source: &str) -> spud_proto::Value {
-    let body: Vec<u8> =
-        s.db().query_row("SELECT body FROM spool WHERE source=?1 ORDER BY seq LIMIT 1", [source], |r| r.get(0)).unwrap();
+    let body: Vec<u8> = s
+        .db()
+        .query_row("SELECT body FROM spool WHERE source=?1 ORDER BY seq LIMIT 1", [source], |r| r.get(0))
+        .unwrap();
     let record = spud_proto::strict::parse(&body, &spud_proto::strict::Limits::EVENT).unwrap();
     record.get("body").cloned().unwrap()
 }
@@ -779,7 +781,8 @@ fn a_latched_condition_retires_after_a_day_of_quiet_running() {
     }
     drop(s);
     now += 7 * 86_400_000;
-    let mut s = Supervisor::open(config(dir.path(), vec![source(&t, "t", Kind::Tail)]), now, Default::default()).unwrap();
+    let mut s =
+        Supervisor::open(config(dir.path(), vec![source(&t, "t", Kind::Tail)]), now, Default::default()).unwrap();
     tick(&mut s, now);
     for _ in 0..719 {
         now += 60_000;
@@ -810,14 +813,17 @@ fn a_turn_sends_its_records_in_the_order_they_happened() {
     file(&t, b"one\ntwo\n");
     let j = inputs.path().join("journal");
     let line = |c: &str, us: i64| {
-        format!(r#"{{"__CURSOR":"{c}","_BOOT_ID":"b","__REALTIME_TIMESTAMP":"{us}","_UID":"0","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"x"}}"#)
+        format!(
+            r#"{{"__CURSOR":"{c}","_BOOT_ID":"b","__REALTIME_TIMESTAMP":"{us}","_UID":"0","SYSLOG_IDENTIFIER":"sudo","MESSAGE":"x"}}"#
+        )
     };
     file(&j, format!("{}\n{}\n", line("c1", 1_000_000), line("c2", 2_000_000)).as_bytes());
     let c = config(dir.path(), vec![source(&t, "a", Kind::Tail), source(&j, "journal", Kind::JournalImport)]);
     let mut s = Supervisor::open(c, 5000, Default::default()).unwrap();
     tick(&mut s, 5000);
     let order: Vec<(String, String)> = {
-        let mut st = s.db().prepare("SELECT source,body FROM spool WHERE source IN ('tail','journal') ORDER BY seq").unwrap();
+        let mut st =
+            s.db().prepare("SELECT source,body FROM spool WHERE source IN ('tail','journal') ORDER BY seq").unwrap();
         st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?)))
             .unwrap()
             .map(|r| {
@@ -909,10 +915,19 @@ fn envelope_times_are_when_each_record_happened() {
         )
     };
     let stamp = |ms: i64, serial: u32| format!("audit({}.{:03}:{serial})", ms / 1000, ms % 1000);
-    append(&j, [entry("c1", t - 3_600_000), entry("c2", t - 4_000), entry("c3", t - 1_000), entry("c4", t + 30_000)].concat());
-    append(&a, format!("type=SYSCALL msg={}: pid=7 uid=0\ntype=EOE msg={}:\n", stamp(t - 3_500, 20), stamp(t - 3_500, 20)));
+    append(
+        &j,
+        [entry("c1", t - 3_600_000), entry("c2", t - 4_000), entry("c3", t - 1_000), entry("c4", t + 30_000)].concat(),
+    );
+    append(
+        &a,
+        format!("type=SYSCALL msg={}: pid=7 uid=0\ntype=EOE msg={}:\n", stamp(t - 3_500, 20), stamp(t - 3_500, 20)),
+    );
     let promisc = |ms: i64, serial: u32| {
-        format!("type=ANOM_PROMISCUOUS msg={}: dev=eth0 prom=256 old_prom=0 auid=1000 uid=0 gid=0 ses=3\n", stamp(ms, serial))
+        format!(
+            "type=ANOM_PROMISCUOUS msg={}: dev=eth0 prom=256 old_prom=0 auid=1000 uid=0 gid=0 ses=3\n",
+            stamp(ms, serial)
+        )
     };
     append(&x, [promisc(t - 3_000, 10), promisc(t - 2_500, 11)].concat());
     file(&f, b"after!");
@@ -941,7 +956,8 @@ fn envelope_times_are_when_each_record_happened() {
     assert_eq!(state::counter(s.db(), "collected_old_audit").unwrap(), 0);
     assert_eq!(state::counter(s.db(), "time_clamped_audit").unwrap(), 0);
     // The backlog's age in the health record is still that of its collection.
-    let oldest: i64 = s.db().query_row("SELECT min(admitted_ms) FROM spool WHERE seq>?1", [before], |r| r.get(0)).unwrap();
+    let oldest: i64 =
+        s.db().query_row("SELECT min(admitted_ms) FROM spool WHERE seq>?1", [before], |r| r.get(0)).unwrap();
     assert_eq!(oldest, t);
 }
 
@@ -964,7 +980,8 @@ fn an_audit_group_open_across_turns_keeps_its_own_time() {
     tick(&mut s, t + 60_000);
     assert!(envelopes(&s, 0).is_empty(), "the group is still open");
     assert_eq!(count(&s, "endpoint_audit"), 1, "the group is still open");
-    let saved: i64 = s.db().query_row("SELECT audit_ms FROM endpoint_audit_time WHERE serial='30'", [], |r| r.get(0)).unwrap();
+    let saved: i64 =
+        s.db().query_row("SELECT audit_ms FROM endpoint_audit_time WHERE serial='30'", [], |r| r.get(0)).unwrap();
     assert_eq!(saved, 1_699_999_999_250);
     w.write_all(b"type=EOE msg=audit(1699999999.250:30):\n").unwrap();
     tick(&mut s, t + 61_000);
@@ -976,7 +993,10 @@ fn an_audit_group_open_across_turns_keeps_its_own_time() {
 #[test]
 fn blackbox_delivery_routes_routine_net_conn_locally_until_pulled_while_alerts_stream() {
     use std::net::Ipv4Addr;
-    use std::sync::{Arc, atomic::{AtomicU64, Ordering::Relaxed}};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering::Relaxed},
+    };
     use std::time::Duration;
     let inputs = private();
     let dir = private();
@@ -1042,10 +1062,8 @@ fn blackbox_delivery_routes_routine_net_conn_locally_until_pulled_while_alerts_s
     recorder_tick(&mut s, 3_000);
     let spooled_net = rows(&s, "net");
     assert_eq!(spooled_net.len(), 1, "only the alert-eligible watch_port event goes to spool: {spooled_net:?}");
-    let kinds: Vec<&str> = spooled_net
-        .iter()
-        .filter_map(|d| d.get("kind").and_then(spud_proto::Value::as_str))
-        .collect();
+    let kinds: Vec<&str> =
+        spooled_net.iter().filter_map(|d| d.get("kind").and_then(spud_proto::Value::as_str)).collect();
     assert!(kinds.contains(&"net_watch_port"), "{kinds:?}");
     assert!(!kinds.contains(&"net_conn_new"), "routine conn must stay in blackbox: {kinds:?}");
     assert!(held(&mut s) >= 2);
@@ -1163,8 +1181,9 @@ ttl_secs = 600
    0: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 10001 1 0 0 0\n",
     );
 
-    let ConfigFile { config, canary, arp_watch, posture_export } = ConfigFile::parse(&cfg_path).unwrap();
-    assert!(canary.is_none());
+    let ConfigFile { config, canary, arp_watch, posture_export, proc_watch, persistence_watch } =
+        ConfigFile::parse(&cfg_path).unwrap();
+    assert!(canary.is_none() && proc_watch.is_none() && persistence_watch.is_none());
     assert!(arp_watch.as_ref().is_some_and(|a| a.active()));
     assert!(posture_export.as_ref().is_some_and(|p| p.active()));
 
@@ -1184,8 +1203,8 @@ ttl_secs = 600
     assert_eq!(sup.posture_export_counts(), (1, 0));
     let mode = std::fs::symlink_metadata(&posture_out).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600);
-    let snap = spud_proto::strict::parse(&std::fs::read(&posture_out).unwrap(), &spud_proto::strict::Limits::EVENT)
-        .unwrap();
+    let snap =
+        spud_proto::strict::parse(&std::fs::read(&posture_out).unwrap(), &spud_proto::strict::Limits::EVENT).unwrap();
     assert_eq!(snap.get("schema").and_then(spud_proto::Value::as_str), Some("spudguard.posture-pack.snapshot.v1"));
     assert_eq!(snap.get("host_id").and_then(spud_proto::Value::as_str), Some("sensor-host.example"));
     assert_eq!(snap.get("listeners_complete").and_then(spud_proto::Value::as_bool), Some(true));
@@ -1266,19 +1285,17 @@ interval_ms = 5000
         uid = spud_store::fs::current_uid(),
     );
     file(&pcfg_path, ptoml.as_bytes());
-    let mut base_arp =
-        String::from("IP address       HW type     Flags       HW address            Mask     Device\n");
+    let mut base_arp = String::from("IP address       HW type     Flags       HW address            Mask     Device\n");
     let mut flip_arp = base_arp.clone();
     for i in 1u8..=192 {
-        base_arp.push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:01:{i:02x}     *        eth0\n"));
-        flip_arp.push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:02:{i:02x}     *        eth0\n"));
+        base_arp
+            .push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:01:{i:02x}     *        eth0\n"));
+        flip_arp
+            .push_str(&format!("198.51.100.{i}    0x1         0x2         02:00:00:00:02:{i:02x}     *        eth0\n"));
     }
     file(&pproc.join("arp"), base_arp.as_bytes());
     let ConfigFile { config: pcfg, arp_watch: parp, .. } = ConfigFile::parse(&pcfg_path).unwrap();
-    let mut psup = Supervisor::open(pcfg, 1_800_000_000_000, BTreeMap::new())
-        .unwrap()
-        .with_arp_watch(parp)
-        .unwrap();
+    let mut psup = Supervisor::open(pcfg, 1_800_000_000_000, BTreeMap::new()).unwrap().with_arp_watch(parp).unwrap();
     psup.set_arp_watch_proc_dir(pproc.clone()).unwrap();
     let t1 = psup.tick(1_800_000_000_000, &cancel).unwrap();
     assert_eq!(t1.records, 0);
@@ -1293,7 +1310,11 @@ interval_ms = 5000
     let committed = psup.arp_watch_flips();
     assert!(committed == 64 || committed == 128, "expected partial prefix before spool_full, got {committed}");
     assert_eq!(t2.records as u64, committed + 1, "tail + committed ARP prefix must both be accounted");
-    assert!(t2.bytes >= (flip_arp.len() + tail_line.len()) as u64, "source + admitted bytes must be charged: {}", t2.bytes);
+    assert!(
+        t2.bytes >= (flip_arp.len() + tail_line.len()) as u64,
+        "source + admitted bytes must be charged: {}",
+        t2.bytes
+    );
     assert!(t2.progress, "committed prefix must mark turn progress");
     assert!(t2.budget_exhausted, "remaining pending flips must signal more work");
     assert_eq!(rows(&psup, "net").len() as u64, committed);
@@ -1346,4 +1367,84 @@ interval_ms = 5000
     assert_eq!(deferred.bytes, 0);
     assert!(deferred.more, "snapshot exceeding remaining byte allowance must defer");
     assert!(deferred.error.is_none());
+}
+
+#[test]
+fn opt_in_proc_watch_and_persistence_watch_wire_into_supervisor() {
+    use spud_agent::supervisor::ConfigFile;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    let proc_root = dir.path().join("proc");
+    let ld_preload = dir.path().join("ld.so.preload");
+    let cron_dir = dir.path().join("cron.d");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+    std::fs::create_dir_all(proc_root.join("777")).unwrap();
+    std::fs::create_dir_all(&cron_dir).unwrap();
+    let log = dir.path().join("tail.log");
+    file(&log, b"");
+    symlink("/memfd:stage2 (deleted)", proc_root.join("777/exe")).unwrap();
+    file(&proc_root.join("777/comm"), b"stage2\n");
+    file(&proc_root.join("modules"), b"ext4 1024 1 - Live 0x0\n");
+
+    let cfg_path = dir.path().join("agent.toml");
+    let toml_text = format!(
+        r#"state_dir = "{state}"
+device = "0303030303030303030303030303030303030303030303030303030303030303"
+epoch = 1
+policy_digest = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
+[[sources]]
+id = "t1"
+kind = "tail"
+path = "{log}"
+expected_uid = {uid}
+
+[proc_watch]
+enabled = true
+interval_ms = 5000
+
+[persistence_watch]
+enabled = true
+interval_ms = 5000
+"#,
+        state = state.display(),
+        log = log.display(),
+        uid = spud_store::fs::current_uid(),
+    );
+    file(&cfg_path, toml_text.as_bytes());
+    let ConfigFile { config, proc_watch, persistence_watch, .. } = ConfigFile::parse(&cfg_path).unwrap();
+    let mut sup = Supervisor::open(config, 1_800_000_000_000, BTreeMap::new())
+        .unwrap()
+        .with_proc_watch(proc_watch)
+        .unwrap()
+        .with_persistence_watch(persistence_watch)
+        .unwrap();
+    sup.set_proc_watch_test_paths(proc_root.clone(), ld_preload.clone()).unwrap();
+    sup.set_persistence_watch_targets(vec![spud_agent::persistence_watch::PersistenceTarget {
+        category: "cron",
+        path: cron_dir.clone(),
+        is_dir: true,
+    }])
+    .unwrap();
+
+    let cancel = Cancellation::default();
+    // Tick 1: memfd fires immediately; persistence_watch silently baselines.
+    sup.tick(1_800_000_000_000, &cancel).unwrap();
+    assert_eq!(sup.proc_watch_alerts(), 1);
+    assert_eq!(sup.persistence_watch_changes(), 0);
+    let audit_rows = rows(&sup, "audit");
+    assert_eq!(audit_rows.len(), 1);
+    assert_eq!(audit_rows[0].get("kind").and_then(spud_proto::Value::as_str), Some("proc_memfd_exec"));
+
+    // Tick 2 (+6s): drop a cron persistence file -> Source::Fim alert admitted to spool.
+    file(&cron_dir.join("evil-job"), b"* * * * * root /usr/bin/id\n");
+    sup.tick(1_800_000_006_000, &cancel).unwrap();
+    assert_eq!(sup.persistence_watch_changes(), 1);
+    let fim_rows = rows(&sup, "fim");
+    assert_eq!(fim_rows.len(), 1);
+    assert_eq!(fim_rows[0].get("kind").and_then(spud_proto::Value::as_str), Some("persistence_change"));
+    assert_eq!(fim_rows[0].get("category").and_then(spud_proto::Value::as_str), Some("cron"));
+    assert_eq!(fim_rows[0].get("action").and_then(spud_proto::Value::as_str), Some("added"));
 }

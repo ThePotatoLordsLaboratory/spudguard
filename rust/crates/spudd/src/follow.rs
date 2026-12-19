@@ -580,7 +580,7 @@ impl FollowStore {
         extra: &[(&str, u64)],
         now: f64,
     ) -> Result<()> {
-        self.commit_inner(position, gaps, 0, 0, extra, Some(path), now)
+        self.commit_inner(position, gaps, 0, 0, extra, Some(path), false, now)
     }
 
     /// Saves the position with the gaps and counts that led to it, in one transaction.
@@ -600,7 +600,79 @@ impl FollowStore {
         extra: &[(&str, u64)],
         now: f64,
     ) -> Result<()> {
-        self.commit_inner(position, gaps, lines, oversize_lines, extra, None, now)
+        self.commit_inner(position, gaps, lines, oversize_lines, extra, None, false, now)
+    }
+
+    /// Durably persist or reload a fallback observation timestamp bound to `(dev, ino, offset, line_sha256)`
+    /// for callers (such as `[feeds.otlp]`) that process records lacking an upstream timestamp.
+    /// Survives cursor-commit failures, subsequent appends, and restarts so replay of the identical
+    /// line emits the identical timestamp and deduplicates cleanly, while an unrelated in-place
+    /// rewrite at the same cursor identity receives a fresh timestamp.
+    pub(crate) fn persist_fallback_ts(
+        &mut self,
+        position: &Position,
+        line_sha256: &str,
+        default_ts: i64,
+    ) -> Result<i64> {
+        const FALLBACK_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS follow_pending_fallback(\
+            source TEXT PRIMARY KEY, dev TEXT NOT NULL, ino TEXT NOT NULL, \
+            offset INTEGER NOT NULL, line_sha256 TEXT NOT NULL DEFAULT '', fallback_ts INTEGER NOT NULL);";
+        self.db.conn().execute_batch(FALLBACK_SCHEMA)?;
+        let has_sha_col: bool = self.db.conn().query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('follow_pending_fallback') WHERE name='line_sha256')",
+            [],
+            |r| r.get(0),
+        )?;
+        if !has_sha_col {
+            self.db.conn().execute(
+                "ALTER TABLE follow_pending_fallback ADD COLUMN line_sha256 TEXT NOT NULL DEFAULT ''",
+                [],
+            )?;
+        }
+        let offset = i64::try_from(position.offset).map_err(|_| Error::new("follow_offset_range"))?;
+        let dev = position.dev.to_string();
+        let ino = position.ino.to_string();
+        let source = self.source.as_str();
+        let tx = self.db.immediate()?;
+        let existing: Option<(String, String, i64, String, i64)> = tx
+            .query_row(
+                "SELECT dev,ino,offset,line_sha256,fallback_ts FROM follow_pending_fallback WHERE source=?1",
+                [source],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()?;
+        if let Some((edev, eino, eoff, esha, ets)) = existing
+            && edev == dev
+            && eino == ino
+            && eoff == offset
+            && esha == line_sha256
+        {
+            tx.commit()?;
+            return Ok(ets);
+        }
+        tx.execute(
+            "INSERT INTO follow_pending_fallback(source,dev,ino,offset,line_sha256,fallback_ts) \
+             VALUES(?1,?2,?3,?4,?5,?6) \
+             ON CONFLICT(source) DO UPDATE SET dev=excluded.dev,ino=excluded.ino,\
+             offset=excluded.offset,line_sha256=excluded.line_sha256,fallback_ts=excluded.fallback_ts",
+            params![source, dev, ino, offset, line_sha256, default_ts],
+        )?;
+        tx.commit()?;
+        Ok(default_ts)
+    }
+
+    /// Like [`FollowStore::commit_with`], and atomically clears any persisted pending fallback
+    /// timestamp for this source in the same transaction.
+    pub(crate) fn commit_with_clear_fallback(
+        &mut self,
+        position: &Position,
+        gaps: &[Gap],
+        lines: u64,
+        oversize_lines: u64,
+        extra: &[(&str, u64)],
+        now: f64,
+    ) -> Result<()> {
+        self.commit_inner(position, gaps, lines, oversize_lines, extra, None, true, now)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -612,6 +684,7 @@ impl FollowStore {
         oversize_lines: u64,
         extra: &[(&str, u64)],
         opened: Option<&Path>,
+        clear_fallback: bool,
         now: f64,
     ) -> Result<()> {
         const OWN: [&str; 4] = ["lines", "oversize_lines", "gaps", "gaps_unrecorded"];
@@ -682,6 +755,16 @@ impl FollowStore {
                      ON CONFLICT(source,name) DO UPDATE SET value=value+excluded.value",
                     params![source, name, range(amount)?],
                 )?;
+            }
+        }
+        if clear_fallback {
+            let has_table: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='follow_pending_fallback')",
+                [],
+                |r| r.get(0),
+            )?;
+            if has_table {
+                tx.execute("DELETE FROM follow_pending_fallback WHERE source=?1", [source])?;
             }
         }
         tx.commit()?;

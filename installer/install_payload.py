@@ -31,7 +31,7 @@ SPUDCTL_LINK_REL = "usr/local/sbin/spudctl"
 SPUDCTL_LINK_TARGET = f"/{BIN}/spudctl"
 OFFICIAL_RELEASE_BASE = "https://github.com/ThePotatoLordsLaboratory/spudguard/releases/download"
 OFFICIAL_PRINCIPAL = "spudguard-release"
-DEFAULT_RELEASE = "v1.2.0"
+DEFAULT_RELEASE = "v1.3.0"
 DEFAULT_DEMO_PORT = 8611
 DOCS = ("README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md",
         "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES.txt")

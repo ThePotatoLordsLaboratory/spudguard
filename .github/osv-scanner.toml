@@ -1,0 +1,18 @@
+# Reviewed transitive advisories documented in SECURITY.md (Known dependency advisories).
+# CI runs OSV-Scanner against rust/Cargo.lock on every push and pull request; any NEW advisory
+# outside this explicitly reviewed list fails CI immediately.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+effectiveUntil = 2027-06-30
+reason = "Optional dependency of ssh-key (rsa 0.9.10), feature-gated out and not compiled into any shipped binary."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+effectiveUntil = 2027-06-30
+reason = "curve25519-dalek 4.1.3 AVX-512 backend is opt-in and excluded at compile time on stable Rust; tracking upstream 5.1.0+."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0387"
+effectiveUntil = 2027-06-30
+reason = "crypto-bigint 0.5.5 via p256/ssh-key; shipped binaries use P-256 strictly for public-key signature verification (no private-key signing or secret-scalar derivation)."

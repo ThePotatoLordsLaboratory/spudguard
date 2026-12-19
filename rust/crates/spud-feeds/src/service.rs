@@ -20,18 +20,19 @@
 //! rate-limit table has one entry per configured source, output files rotate at a size limit.
 
 use crate::collect::{CollectConfig, Collector, NetworkConnector, ServerHealth, SharedSink};
+use crate::firewall_log::{self, FirewallAction, MAX_LINE_BYTES as MAX_FIREWALL_LINE};
 use crate::input::{Line, Position, Reader, ReaderCounts};
 use crate::otlp_server::{OtlpConfig, OtlpHealth, OtlpServer};
 use crate::output::{Appender, OutputCounts, write_snapshot};
 use crate::paths::{Owner, Paths};
-use crate::record::{self, Shape};
 use crate::raw_archive::{self, Archive, RawArchiveConfig};
+use crate::record::{self, Shape};
 use crate::sidecar::{DeviceOutputHealth, Sidecar, SinkFactory};
 use crate::state::{RESERVE_BLOCK, State, UdpTimes};
 use crate::udp::{self, Admission, Receiver, UdpCounts, Verdict};
 use crate::{dns, nas, unifi};
 use serde::{Deserialize, Serialize};
-use spud_proto::{Map, Value, canonical, strict};
+use spud_proto::{Map, Value, canonical, digest::sha256_hex, strict};
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
@@ -58,9 +59,8 @@ const MAX_INPUTS_PER_SOURCE: usize = 8;
 /// Distinct unnamed gateway class numbers counted per input in health.
 pub const MAX_COUNTED_CLASSES: usize = 32;
 const MAX_ALLOWED_SOURCES: usize = 16;
-const STATE_FILES: &[&str] = &[
-    "state.json", "health.json", "collector.json", crate::state::TIMES_FILE, crate::nas_extra::STATE_FILE,
-];
+const STATE_FILES: &[&str] =
+    &["state.json", "health.json", "collector.json", crate::state::TIMES_FILE, crate::nas_extra::STATE_FILE];
 
 fn default_max_file() -> u64 {
     crate::output::DEFAULT_MAX_FILE_BYTES
@@ -88,6 +88,9 @@ fn default_nas_snapshot() -> String {
 }
 fn default_dns_snapshot() -> String {
     "dns-context.json".into()
+}
+fn default_firewall_output() -> String {
+    "firewall.jsonl".into()
 }
 fn default_rate() -> u32 {
     50
@@ -117,8 +120,35 @@ pub struct Config {
     /// Optional loopback-only OTLP/HTTP JSON log receiver (`POST /v1/logs`). Off when absent.
     #[serde(default)]
     pub otlp: Option<OtlpConfig>,
+    /// Optional multi-vendor firewall log tailer (OPNsense/pfSense, MikroTik, Linux netfilter). Off when absent.
+    #[serde(default)]
+    pub firewall: Option<FirewallConfig>,
     #[serde(skip)]
     config_path: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirewallVendorMode {
+    #[default]
+    Auto,
+    OpnsensePfsense,
+    Mikrotik,
+    LinuxNetfilter,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FirewallConfig {
+    #[serde(default = "default_firewall_output")]
+    pub output: String,
+    #[serde(default)]
+    pub vendor: FirewallVendorMode,
+    #[serde(default)]
+    pub files: Vec<FileInput>,
+    /// Write `pass` events in addition to `block`/`reject` (off by default to keep noise low).
+    #[serde(default)]
+    pub write_pass_events: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -225,7 +255,9 @@ pub struct DnsConfig {
 }
 
 fn is_name(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 32 && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+    !s.is_empty()
+        && s.len() <= 32
+        && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
 fn is_file_name(s: &str) -> bool {
@@ -261,7 +293,8 @@ impl Config {
         if self.state_dir == self.output_dir {
             return Err("config_state_and_output_dir_same");
         }
-        if !(crate::output::MIN_MAX_FILE_BYTES..=crate::output::MAX_MAX_FILE_BYTES).contains(&self.max_output_file_bytes)
+        if !(crate::output::MIN_MAX_FILE_BYTES..=crate::output::MAX_MAX_FILE_BYTES)
+            .contains(&self.max_output_file_bytes)
             || !(1..=crate::output::MAX_KEEP).contains(&self.keep_rotated_files)
         {
             return Err("config_output_limit_out_of_range");
@@ -373,6 +406,22 @@ impl Config {
             o.validate()?;
             any_input = true;
         }
+        if let Some(fw) = &self.firewall {
+            if fw.files.is_empty() {
+                return Err("config_firewall_no_files");
+            }
+            if fw.files.len() > MAX_INPUTS_PER_SOURCE {
+                return Err("config_too_many_inputs");
+            }
+            let mut seen = Vec::new();
+            for f in &fw.files {
+                names(&mut seen, &f.name)?;
+                if !abs(&f.path) {
+                    return Err("config_path_not_absolute");
+                }
+                any_input = true;
+            }
+        }
         let mut outputs: Vec<_> = self.required_outputs().into_iter().map(|(name, _)| name).collect();
         if !outputs.iter().all(|o| is_file_name(o)) {
             return Err("config_output_name_invalid");
@@ -381,7 +430,7 @@ impl Config {
         if outputs.windows(2).any(|pair| matches!(pair, [a, b] if a == b)) {
             return Err("config_output_name_repeated");
         }
-        if self.otlp.is_some() {
+        if self.otlp.is_some() || self.firewall.is_some() {
             let paths = self.required_paths();
             let req_count = self.required_outputs().len() + STATE_FILES.len();
             for i in 0..req_count {
@@ -425,6 +474,9 @@ impl Config {
         if let Some(o) = &self.otlp {
             paths.extend(o.bearer_token_file.clone());
         }
+        if let Some(fw) = &self.firewall {
+            paths.extend(fw.files.iter().map(|f| f.path.clone()));
+        }
         paths
     }
 
@@ -453,6 +505,7 @@ impl Config {
         }
         outputs.extend(self.dns.as_ref().map(|d| (d.snapshot.as_str(), false)));
         outputs.extend(self.otlp.as_ref().map(|o| (o.output.as_str(), true)));
+        outputs.extend(self.firewall.as_ref().map(|fw| (fw.output.as_str(), true)));
         outputs
     }
 
@@ -508,9 +561,9 @@ impl Config {
             return Err("config_output_name_repeated");
         }
         // Preserve reservations of state basenames in the receiver's output directory.
-        let state_basename = STATE_FILES.iter().any(|base| {
-            name == *base || (1..=crate::output::MAX_KEEP).any(|i| name == format!("{base}.{i}"))
-        });
+        let state_basename = STATE_FILES
+            .iter()
+            .any(|base| name == *base || (1..=crate::output::MAX_KEEP).any(|i| name == format!("{base}.{i}")));
         if state_basename || paths.conflicts_with(Owner::Device) {
             return Err("config_output_name_overlaps");
         }
@@ -531,8 +584,11 @@ impl Config {
         if paths.conflicts_with(Owner::Archive) {
             return Err("config_raw_archive_path_conflict");
         }
-        raw_archive::check_storage(&self.state_dir.join(raw_archive::DIRECTORY),
-            paths.required_paths().chain([self.state_dir.as_path(), self.output_dir.as_path()])).map(Some)
+        raw_archive::check_storage(
+            &self.state_dir.join(raw_archive::DIRECTORY),
+            paths.required_paths().chain([self.state_dir.as_path(), self.output_dir.as_path()]),
+        )
+        .map(Some)
     }
 
     pub fn parse(bytes: &[u8]) -> Result<Self, &'static str> {
@@ -571,7 +627,6 @@ impl Config {
         cfg.validate_fields()?;
         Ok(cfg)
     }
-
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -579,6 +634,7 @@ enum Kind {
     Unifi { shape: Shape },
     Nas,
     Dns,
+    Firewall { vendor: FirewallVendorMode },
 }
 
 /// Counters for one input. Refusal codes are `&'static str` from fixed lists, so the map is bounded.
@@ -674,7 +730,10 @@ struct UdpIn {
 
 impl UdpIn {
     fn times(&self) -> UdpTimes {
-        UdpTimes { last_datagram_at: self.admission.last_accepted_at, last_event_written_at: self.last_event_written_at }
+        UdpTimes {
+            last_datagram_at: self.admission.last_accepted_at,
+            last_event_written_at: self.last_event_written_at,
+        }
     }
 
     /// Save the two times when they changed since the last save. They only ride along with a
@@ -709,6 +768,8 @@ enum Out {
     NasContext,
     /// Scrubbed OTLP/HTTP JSON agent telemetry events (`spudguard.otlp-agent-event.v1`).
     Otlp,
+    /// Multi-vendor normalized firewall log events (`spudguard.firewall-log.v1`).
+    Firewall,
 }
 
 struct Recent {
@@ -965,10 +1026,9 @@ impl Service {
         check_archive: impl FnOnce(&Config, &Paths) -> Result<Option<crate::claims::DirIdentity>, &'static str>,
     ) -> Result<Self, &'static str> {
         cfg.validate_fields()?;
-        let (device_check, archive_check) = cfg.optional_paths().map_or(
-            (Ok(()), Ok(None)),
-            |paths| (cfg.check_device(&paths), check_archive(&cfg, &paths)),
-        );
+        let (device_check, archive_check) = cfg
+            .optional_paths()
+            .map_or((Ok(()), Ok(None)), |paths| (cfg.check_device(&paths), check_archive(&cfg, &paths)));
         spud_store::fs::check_private_dir(&cfg.state_dir).map_err(|_| "state_dir_not_private")?;
         let out_meta = std::fs::symlink_metadata(&cfg.output_dir).map_err(|_| "output_dir_missing")?;
         if !out_meta.is_dir() {
@@ -1011,7 +1071,13 @@ impl Service {
                 outputs.insert(Out::UnifiContext, open_out(c)?);
             }
             for f in &u.files {
-                add(format!("unifi:{}", f.name), &f.path, Kind::Unifi { shape: f.shape }, f.stream.clone(), record::MAX_UNIFI_LINE);
+                add(
+                    format!("unifi:{}", f.name),
+                    &f.path,
+                    Kind::Unifi { shape: f.shape },
+                    f.stream.clone(),
+                    record::MAX_UNIFI_LINE,
+                );
             }
             if let Some(c) = &u.udp {
                 let allowed: Vec<IpAddr> = u.allowed_sources.iter().filter_map(|s| s.parse().ok()).collect();
@@ -1056,6 +1122,18 @@ impl Service {
         if let Some(o) = &cfg.otlp {
             outputs.insert(Out::Otlp, open_out(&o.output)?);
             otlp = Some(OtlpServer::start(o)?);
+        }
+        if let Some(fw) = &cfg.firewall {
+            outputs.insert(Out::Firewall, open_out(&fw.output)?);
+            for f in &fw.files {
+                add(
+                    format!("firewall:{}", f.name),
+                    &f.path,
+                    Kind::Firewall { vendor: fw.vendor },
+                    String::new(),
+                    MAX_FIREWALL_LINE,
+                );
+            }
         }
         let mut collector = None;
         let mut context_out = None;
@@ -1102,7 +1180,9 @@ impl Service {
             }
             let factory = device_sink.unwrap_or_else(|| {
                 let (path, max, keep) = (cfg.output_dir.join(name), cfg.max_output_file_bytes, cfg.keep_rotated_files);
-                Box::new(move || Appender::open_device(&path, max, keep).map(|a| Box::new(a) as Box<dyn crate::sidecar::Sink>))
+                Box::new(move || {
+                    Appender::open_device(&path, max, keep).map(|a| Box::new(a) as Box<dyn crate::sidecar::Sink>)
+                })
             });
             Sidecar::start(name, factory)
         });
@@ -1116,9 +1196,14 @@ impl Service {
                 Err(code) => return Sidecar::off(file, code, Some(bound)),
             };
             let path = cfg.state_dir.join(file);
-            Sidecar::start_archive(file, raw_archive::QUEUE_LINES, bound, Box::new(move || {
-                Archive::open(&path, identity, &archive).map(|a| Box::new(a) as Box<dyn crate::sidecar::Sink>)
-            }))
+            Sidecar::start_archive(
+                file,
+                raw_archive::QUEUE_LINES,
+                bound,
+                Box::new(move || {
+                    Archive::open(&path, identity, &archive).map(|a| Box::new(a) as Box<dyn crate::sidecar::Sink>)
+                }),
+            )
         });
         Ok(Service {
             extras,
@@ -1274,7 +1359,10 @@ impl Service {
                 } else {
                     false
                 };
-                if emit_device && options.device && let Some(line) = Self::gateway_device(counts, &event, &device) {
+                if emit_device
+                    && options.device
+                    && let Some(line) = Self::gateway_device(counts, &event, &device)
+                {
                     outputs.get_mut(&Out::Unifi).ok_or("output_not_configured")?.pending_devices.push(line);
                 }
             }
@@ -1332,6 +1420,41 @@ impl Service {
                         f.counts.snapshots += 1;
                         f.counts.dns_cases_not_bound += p.cases as u64;
                         self.snapshots.insert(d.snapshot.clone(), p.snapshot);
+                    }
+                }
+            }
+            Kind::Firewall { vendor } => {
+                let Some(fw) = &self.cfg.firewall else { return Ok(()) };
+                let raw = text.strip_suffix(b"\r").unwrap_or(&text);
+                let Ok(line_str) = std::str::from_utf8(raw) else {
+                    f.counts.refuse("firewall_log_utf8");
+                    return Ok(());
+                };
+                let parsed = match vendor {
+                    FirewallVendorMode::Auto => firewall_log::parse_firewall_log_line(line_str),
+                    FirewallVendorMode::OpnsensePfsense => firewall_log::parse_filterlog(line_str),
+                    FirewallVendorMode::Mikrotik => firewall_log::parse_mikrotik_firewall(line_str),
+                    FirewallVendorMode::LinuxNetfilter => firewall_log::parse_linux_netfilter(line_str),
+                };
+                match parsed {
+                    Err(e) => f.counts.refuse(e.code()),
+                    Ok(ev) => {
+                        if ev.action == FirewallAction::Pass && !fw.write_pass_events {
+                            f.counts.retention_only_not_written += 1;
+                            return Ok(());
+                        }
+                        if let Value::Object(mut map) = ev.to_value() {
+                            map.insert("input".into(), Value::from(f.key.as_str()));
+                            map.insert("line_number".into(), Value::from(number));
+                            let mut hash_buf = Vec::new();
+                            hash_buf.extend_from_slice(f.key.as_bytes());
+                            hash_buf.push(b'\n');
+                            hash_buf.extend_from_slice(number.to_string().as_bytes());
+                            hash_buf.push(b'\n');
+                            hash_buf.extend_from_slice(&canonical::to_vec(&Value::Object(map.clone())));
+                            map.insert("event_id".into(), Value::from(format!("fw-{}", sha256_hex(&hash_buf))));
+                            Self::queue(&mut self.outputs, Out::Firewall, &map, &mut f.counts)?;
+                        }
                     }
                 }
             }
@@ -1418,7 +1541,9 @@ impl Service {
             let Some((peer, data)) = got else { break };
             any = true;
             let peer = udp::canonical_ip(peer);
-            if let Some(archive) = &self.raw_archive && u.admission.allowed(peer) {
+            if let Some(archive) = &self.raw_archive
+                && u.admission.allowed(peer)
+            {
                 let micros = i64::try_from(unix_now().as_micros()).unwrap_or(i64::MAX);
                 archive.offer(raw_archive::encode(unifi::format_received_at(micros), peer, data));
             }
@@ -1434,7 +1559,10 @@ impl Service {
                 st.save(&self.state_path)?;
                 self.state = st;
                 self.state_saves += 1;
-                let now = UdpTimes { last_datagram_at: u.admission.last_accepted_at, last_event_written_at: u.last_event_written_at };
+                let now = UdpTimes {
+                    last_datagram_at: u.admission.last_accepted_at,
+                    last_event_written_at: u.last_event_written_at,
+                };
                 save_times_to(now, &mut u.saved_times, &mut u.saved_times_write_errors, &u.times_path, &u.stream);
             }
             let sequence = u.next;
@@ -1442,7 +1570,14 @@ impl Service {
             let micros = i64::try_from(unix_now().as_micros()).unwrap_or(i64::MAX);
             let received_at = unifi::format_received_at(micros);
             let source = peer.to_string();
-            let row = unifi::Received { sequence, received_at: &received_at, source_ip: &source, raw: data, sha256: None, canonical_json: None };
+            let row = unifi::Received {
+                sequence,
+                received_at: &received_at,
+                source_ip: &source,
+                raw: data,
+                sha256: None,
+                canonical_json: None,
+            };
             let written_before = u.counts.events_written;
             Self::gateway(&self.cfg, &mut self.outputs, &mut u.counts, &row, &u.stream)?;
             u.event_pending |= u.counts.events_written > written_before;
@@ -1679,7 +1814,9 @@ impl Service {
             }
             self.flush()
         });
-        if result.is_ok() && let Some(u) = self.udp.as_mut() {
+        if result.is_ok()
+            && let Some(u) = self.udp.as_mut()
+        {
             u.save_times();
         }
         self.last_error = result.as_ref().err().copied().or(self.last_error);
@@ -1726,7 +1863,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(1));
         }
         assert!(w.handle.is_none() && !w.join(), "joined once");
-        let health = Mutex::new(BTreeMap::from([("store-a".to_owned(), ServerHealth { state: "ok", ..ServerHealth::default() })]));
+        let health = Mutex::new(BTreeMap::from([(
+            "store-a".to_owned(),
+            ServerHealth { state: "ok", ..ServerHealth::default() },
+        )]));
         mark_collector_failed(&health);
         let h = health.lock().unwrap();
         assert_eq!((h["store-a"].state, h["store-a"].last_error), ("failed", Some("collector_thread_failed")));
@@ -1763,7 +1903,11 @@ mod tests {
                 i % 250,
                 i % 250 + 1
             );
-            data.extend_from_slice(&record::encode_recorded(&format!("2026-01-01T00:00:{:02}+00:00", i % 60), "192.0.2.10", raw.as_bytes()));
+            data.extend_from_slice(&record::encode_recorded(
+                &format!("2026-01-01T00:00:{:02}+00:00", i % 60),
+                "192.0.2.10",
+                raw.as_bytes(),
+            ));
             data.push(b'\n');
         }
         data
@@ -1815,8 +1959,10 @@ mod tests {
             std::os::unix::fs::symlink(&r.out, &alias).unwrap();
             let u = cfg.unifi.as_mut().unwrap();
             u.files.push(UnifiFile {
-                name: "missing".into(), path: alias.join(name).join("feed"),
-                shape: Shape::Recorded, stream: "22222222222222222222222222222222".into(),
+                name: "missing".into(),
+                path: alias.join(name).join("feed"),
+                shape: Shape::Recorded,
+                stream: "22222222222222222222222222222222".into(),
             });
             assert_eq!(cfg.validate(), Err("config_output_name_overlaps"));
             std::fs::write(r.input.join("unifi.rec"), lines(1)).unwrap();
@@ -1834,8 +1980,12 @@ mod tests {
         let r = rig();
         let mut cfg = config(&r, false, 1_048_576);
         let u = cfg.unifi.as_mut().unwrap();
-        u.udp = Some(UdpConfig { bind: "127.0.0.1:0".parse().unwrap(),
-            stream: "22222222222222222222222222222222".into(), rate_per_second: 1, burst: 2 });
+        u.udp = Some(UdpConfig {
+            bind: "127.0.0.1:0".parse().unwrap(),
+            stream: "22222222222222222222222222222222".into(),
+            rate_per_second: 1,
+            burst: 2,
+        });
         u.raw_archive = Some(serde_json::from_str("{}").unwrap());
         let directory = r.state.join(raw_archive::DIRECTORY);
         std::fs::create_dir(&directory).unwrap();
@@ -1856,8 +2006,10 @@ mod tests {
         let mut cfg = config(&r, false, 1_048_576);
         let u = cfg.unifi.as_mut().unwrap();
         u.udp = Some(UdpConfig {
-            bind: "127.0.0.1:0".parse().unwrap(), stream: "22222222222222222222222222222222".into(),
-            rate_per_second: 1, burst: 2,
+            bind: "127.0.0.1:0".parse().unwrap(),
+            stream: "22222222222222222222222222222222".into(),
+            rate_per_second: 1,
+            burst: 2,
         });
         u.raw_archive = Some(serde_json::from_str("{}").unwrap());
         std::fs::write(r.input.join("unifi.rec"), lines(1)).unwrap();
@@ -1880,8 +2032,10 @@ mod tests {
         assert_eq!(cfg.raw_archive_max_retained_bytes(), Some(8 * 1024 * 1024));
         let svc = Service::open(cfg).unwrap();
         let h = svc.health("running").raw_archive.unwrap();
-        assert_eq!((h.state, h.last_error, h.max_retained_bytes),
-            ("off", Some("config_raw_archive_ceiling_exceeded"), Some(8 * 1024 * 1024)));
+        assert_eq!(
+            (h.state, h.last_error, h.max_retained_bytes),
+            ("off", Some("config_raw_archive_ceiling_exceeded"), Some(8 * 1024 * 1024))
+        );
     }
 
     struct Faulty(&'static str);
@@ -1904,7 +2058,12 @@ mod tests {
 
     #[test]
     fn a_device_output_that_cannot_open_append_rotate_or_sync_never_hurts_the_base_path() {
-        for (mode, code) in [("append", "output_write_failed"), ("rotate", "output_rotate_failed"), ("sync", "output_sync_failed"), ("open", "output_open_failed")] {
+        for (mode, code) in [
+            ("append", "output_write_failed"),
+            ("rotate", "output_rotate_failed"),
+            ("sync", "output_sync_failed"),
+            ("open", "output_open_failed"),
+        ] {
             let r = rig();
             std::fs::write(r.input.join("unifi.rec"), lines(30)).unwrap();
             let factory: SinkFactory = if mode == "open" {
@@ -1914,12 +2073,15 @@ mod tests {
             };
             // Startup is not stopped, the base events are written and the reading place committed.
             let mut cfg = config(&r, true, 1_048_576);
-            cfg.truenas = Some(serde_json::from_value(serde_json::json!({
-                "collect": { "servers": [{
-                    "name": "store-a", "address": "192.0.2.20", "sha256": "ab".repeat(32),
-                    "credential_file": r.input.join("missing.json")
-                }]}
-            })).unwrap());
+            cfg.truenas = Some(
+                serde_json::from_value(serde_json::json!({
+                    "collect": { "servers": [{
+                        "name": "store-a", "address": "192.0.2.20", "sha256": "ab".repeat(32),
+                        "credential_file": r.input.join("missing.json")
+                    }]}
+                }))
+                .unwrap(),
+            );
             let mut svc = Service::open_with(cfg, Some(factory)).unwrap();
             drain(&mut svc);
             assert!(svc.settle_device_output(std::time::Duration::from_secs(5)), "{mode}");
@@ -2012,7 +2174,8 @@ mod tests {
         release.send(()).unwrap();
         assert_eq!(svc.run(&AtomicBool::new(true)), Ok(()));
         assert_base_intact(&r, 10);
-        let h: serde_json::Value = serde_json::from_slice(&std::fs::read(r.state.join("health.json")).unwrap()).unwrap();
+        let h: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(r.state.join("health.json")).unwrap()).unwrap();
         assert_eq!(h["state"], "stopped");
         assert_eq!(h["device_output"]["state"], "off");
         assert_eq!(h["device_output"]["last_error"], "side_output_thread_panicked");
@@ -2046,7 +2209,9 @@ mod tests {
         let (entered, appending) = std::sync::mpsc::channel();
         let (release, waiting) = std::sync::mpsc::channel();
         let mut sink = Some(Stalls { entered, release: waiting });
-        let mut svc = Service::open_with(config(&r, true, 1_048_576), Some(Box::new(move || Ok(Box::new(sink.take().unwrap()))))).unwrap();
+        let mut svc =
+            Service::open_with(config(&r, true, 1_048_576), Some(Box::new(move || Ok(Box::new(sink.take().unwrap())))))
+                .unwrap();
         let started = Instant::now();
         drain(&mut svc);
         appending.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -2071,7 +2236,8 @@ mod tests {
         }
         assert_eq!(shutdown.join().unwrap(), Ok(()));
         assert_base_intact(&r, 40);
-        let h: serde_json::Value = serde_json::from_slice(&std::fs::read(r.state.join("health.json")).unwrap()).unwrap();
+        let h: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(r.state.join("health.json")).unwrap()).unwrap();
         assert_eq!(h["device_output"]["state"], "off");
         assert_eq!(h["device_output"]["last_error"], "side_output_shutdown_timeout");
         assert_eq!(h["device_output"]["dropped_shutdown"], 40);
@@ -2100,7 +2266,12 @@ mod tests {
             let u = cfg.unifi.as_mut().unwrap();
             u.files.clear();
             u.allowed_sources = vec!["127.0.0.1".into()];
-            u.udp = Some(UdpConfig { bind: "127.0.0.1:0".parse().unwrap(), stream: STREAM.to_owned(), rate_per_second: 1, burst: 2 });
+            u.udp = Some(UdpConfig {
+                bind: "127.0.0.1:0".parse().unwrap(),
+                stream: STREAM.to_owned(),
+                rate_per_second: 1,
+                burst: 2,
+            });
             u.raw_archive = Some(serde_json::from_str("{}").unwrap());
             let dir = r.state.join(raw_archive::DIRECTORY);
             if blocked {
@@ -2111,7 +2282,8 @@ mod tests {
             }
             // This fixture exercises UDP and the writer in the sandbox's temporary filesystem.
             // The independent startup fixture uses the real storage qualification check.
-            let identity = crate::claims::DirIdentity::of(&std::fs::metadata(if blocked { &r.input } else { &dir }).unwrap());
+            let identity =
+                crate::claims::DirIdentity::of(&std::fs::metadata(if blocked { &r.input } else { &dir }).unwrap());
             let mut svc = Service::open_with_archive_check(cfg, None, |_, _| Ok(Some(identity))).unwrap();
             let addr = svc.udp.as_ref().unwrap().receiver.local_addr().unwrap();
             let tx = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -2133,16 +2305,23 @@ mod tests {
                 assert_eq!(std::fs::read_dir(&r.input).unwrap().count(), 0);
             } else {
                 assert_eq!((archive.state, archive.queued, archive.synced), ("active", 3, 3));
-                assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&dir).unwrap().permissions()) & 0o7777, 0o700);
+                assert_eq!(
+                    std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&dir).unwrap().permissions()) & 0o7777,
+                    0o700
+                );
                 let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
                 let bytes = std::fs::read(file).unwrap();
-                let raw: Vec<_> = bytes.split(|&b| b == b'\n').filter(|l| !l.is_empty()).map(|line| {
-                    let row: serde_json::Value = serde_json::from_slice(line).unwrap();
-                    assert_eq!(row["source_ip"], "127.0.0.1");
-                    assert_eq!(row["truncated"], false);
-                    assert!(unifi::received_time(row["received_at"].as_str().unwrap()).is_ok());
-                    record::decode_raw(row["raw_b64"].as_str().unwrap()).unwrap()
-                }).collect();
+                let raw: Vec<_> = bytes
+                    .split(|&b| b == b'\n')
+                    .filter(|l| !l.is_empty())
+                    .map(|line| {
+                        let row: serde_json::Value = serde_json::from_slice(line).unwrap();
+                        assert_eq!(row["source_ip"], "127.0.0.1");
+                        assert_eq!(row["truncated"], false);
+                        assert!(unifi::received_time(row["received_at"].as_str().unwrap()).is_ok());
+                        record::decode_raw(row["raw_b64"].as_str().unwrap()).unwrap()
+                    })
+                    .collect();
                 assert_eq!(raw, [malformed.as_slice(), valid.as_slice(), b"rate limited"]);
             }
         }
@@ -2215,11 +2394,20 @@ mod tests {
 
         for (path, expected) in [
             (r.out.join("unifi.jsonl"), &include_bytes!("../tests/golden/default_off/unifi.jsonl")[..]),
-            (r.out.join("receiver-health.json"), &include_bytes!("../tests/golden/default_off/receiver-health.json")[..]),
+            (
+                r.out.join("receiver-health.json"),
+                &include_bytes!("../tests/golden/default_off/receiver-health.json")[..],
+            ),
             (r.state.join("health.json"), &include_bytes!("../tests/golden/default_off/health.json")[..]),
         ] {
             let actual = std::fs::read(&path).unwrap();
-            assert!(actual == expected, "{} differs\nactual: {}\nexpected: {}", path.display(), String::from_utf8_lossy(&actual), String::from_utf8_lossy(expected));
+            assert!(
+                actual == expected,
+                "{} differs\nactual: {}\nexpected: {}",
+                path.display(),
+                String::from_utf8_lossy(&actual),
+                String::from_utf8_lossy(expected)
+            );
         }
     }
 
@@ -2291,7 +2479,12 @@ mod tests {
         cfg.poll_interval_ms = 1000;
         let u = cfg.unifi.as_mut().unwrap();
         u.files.clear();
-        u.udp = Some(UdpConfig { bind: "127.0.0.1:0".parse().unwrap(), stream: STREAM.to_owned(), rate_per_second: 1, burst: 2 });
+        u.udp = Some(UdpConfig {
+            bind: "127.0.0.1:0".parse().unwrap(),
+            stream: STREAM.to_owned(),
+            rate_per_second: 1,
+            burst: 2,
+        });
         let mut svc = Service::open(cfg).unwrap();
         let addr = svc.udp.as_ref().unwrap().receiver.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));

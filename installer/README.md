@@ -15,7 +15,7 @@ Verify and stage a signed SpudGuard GNU/Linux release (`x86_64` or `aarch64`, gl
 | [`verify_release_tarball.sh`](verify_release_tarball.sh) | Standalone offline OpenSSH signature + SHA-256 verifier |
 | [`install_payload.py`](install_payload.py) | Python 3.10+ stdlib payload validator, unit adapter, and stager |
 | [`allowed_signers`](allowed_signers) | Pinned official SpudGuard release public key (`SHA256:uqQuaZpOU9Es7+fbj4szjeHa8EI5xEqocFLH1wDvLO4`) |
-| [`VERSION`](VERSION) | Default release version tag (`v1.2.0`) |
+| [`VERSION`](VERSION) | Default release version tag (`v1.3.0`) |
 
 Cross-check the key fingerprint in `allowed_signers` before running:
 
@@ -29,7 +29,7 @@ awk '{print $3, $4}' installer/allowed_signers | ssh-keygen -lf -
 Downloads the signed release for your CPU architecture (`uname -m`) into a private temporary folder, verifies the Ed25519 signature and SHA-256 checksum, and runs the loopback-only sample dashboard (`127.0.0.1:8611`). Press `Ctrl+C` to stop and wipe the temporary folder.
 
 ```bash
-bash installer/install-spudguard.sh --demo --release v1.2.0
+bash installer/install-spudguard.sh --demo --release v1.3.0
 ```
 
 Or use `--guided` for a short interactive walkthrough:
@@ -46,7 +46,7 @@ Pick the role for this machine:
 - `console` — offline snapshot dashboard (`spud-console`)
 
 ```bash
-bash installer/install-spudguard.sh --dry-run --role manager-gateway --release v1.2.0 --link-spudctl
+bash installer/install-spudguard.sh --dry-run --role manager-gateway --release v1.3.0 --link-spudctl
 ```
 
 Optional flags for `manager-gateway`:
@@ -58,7 +58,7 @@ To verify a local download offline without touching the network:
 
 ```bash
 bash installer/install-spudguard.sh --verify-only \
-  --archive "$PWD/downloads/spudguard-v1.2.0-$(uname -m)-unknown-linux-gnu.tar.gz" \
+  --archive "$PWD/downloads/spudguard-v1.3.0-$(uname -m)-unknown-linux-gnu.tar.gz" \
   --allowed-signers "$PWD/installer/allowed_signers"
 ```
 
@@ -81,7 +81,7 @@ sudo install -o root -g root -m 0600 \
 
 sudo bash "$kit/install-spudguard.sh" \
   --role manager-gateway \
-  --release v1.2.0 \
+  --release v1.3.0 \
   --link-spudctl \
   --with-fleet-sensor
 ```

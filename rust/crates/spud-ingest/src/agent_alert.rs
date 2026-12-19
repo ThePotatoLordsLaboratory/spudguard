@@ -84,7 +84,7 @@ pub const AUDIT_LOCATION: &str = "/var/log/audit/audit.log";
 /// `location` of a projected file change.
 pub const SYSCHECK_LOCATION: &str = "syscheck";
 /// The `decoder.name` values a projected record can carry.
-pub const DECODERS: [&str; 18] = [
+pub const DECODERS: [&str; 20] = [
     "sshd",
     "pam",
     "sudo",
@@ -102,10 +102,12 @@ pub const DECODERS: [&str; 18] = [
     typed::PRODUCT_LOGIN_DECODER,
     typed::NET_WATCH_DECODER,
     typed::BLACKBOX_DECODER,
+    typed::PROC_WATCH_DECODER,
+    typed::PERSISTENCE_WATCH_DECODER,
     canary::DECODER,
 ];
 /// Every [`Projection::EvidenceOnly`] code.
-pub const EVIDENCE_CODES: [&str; 41] = [
+pub const EVIDENCE_CODES: [&str; 43] = [
     "health",
     "canary",
     "gap",
@@ -147,6 +149,8 @@ pub const EVIDENCE_CODES: [&str; 41] = [
     "blackbox_report",
     "canary_shape",
     "canary_benign_excluded",
+    "proc_watch_shape",
+    "persistence_watch_shape",
 ];
 
 /// The longest text (message or line) decoded; the agent's own budgets are smaller.
@@ -199,10 +203,14 @@ pub fn project(asset: &Asset<'_>, event: &Value) -> Result<Projection, Rejected>
         "tail" => tail(data),
         "audit" => match data.get("kind").and_then(Value::as_str) {
             Some(kind) if typed::SECRET_KINDS.contains(&kind) => typed::secret_watch(data),
+            Some(kind) if typed::PROC_WATCH_KINDS.contains(&kind) => typed::proc_watch(data),
             Some("secret_path_reads") => return Ok(Projection::EvidenceOnly("secret_path_reads")),
             _ => audit_body(data, observed),
         },
-        "fim" => fim(data),
+        "fim" => match data.get("kind").and_then(Value::as_str) {
+            Some(kind) if typed::PERSISTENCE_WATCH_KINDS.contains(&kind) => typed::persistence_watch(data),
+            _ => fim(data),
+        },
         "net" => typed::net_watch(data),
         "blackbox" => typed::blackbox(data),
         "canary" => canary::canary(data, route),
@@ -227,7 +235,14 @@ fn audit_body(data: &Map, observed: i64) -> Result<Body, &'static str> {
     if let Some(sa) = data.get("sockaddr").and_then(Value::as_object) {
         audit_sockaddr(data, sa, &mut out);
     }
-    Ok(Body { location: AUDIT_LOCATION.into(), full_log, predecoder: None, decoder: ("auditd", true), data: out, syscheck: None })
+    Ok(Body {
+        location: AUDIT_LOCATION.into(),
+        full_log,
+        predecoder: None,
+        decoder: ("auditd", true),
+        data: out,
+        syscheck: None,
+    })
 }
 
 /// Keep only the fields the agent decodes for this family. An incomplete component must
@@ -409,7 +424,11 @@ fn bytes_text<'a>(field: Option<&'a Value>, missing: &'static str) -> Result<(Co
 /// `fields` as a `data` map; for cut text, values that reach the cut are dropped (never the
 /// `sudo_ambiguous` marker, which is this module's own text).
 fn data_of(fields: Vec<(&'static str, String)>, text: &str, complete: bool) -> Map {
-    fields.into_iter().filter(|(k, v)| complete || *k == "sudo_ambiguous" || !text.ends_with(v.as_str())).map(|(k, v)| (k.to_owned(), Value::from(v))).collect()
+    fields
+        .into_iter()
+        .filter(|(k, v)| complete || *k == "sudo_ambiguous" || !text.ends_with(v.as_str()))
+        .map(|(k, v)| (k.to_owned(), Value::from(v)))
+        .collect()
 }
 
 /// An integer JSON number (never a float) as `i64`.
@@ -467,7 +486,9 @@ fn journal<'a>(data: &'a Map) -> Result<Body, &'static str> {
     }
     let pid = match member(trusted, "_PID") {
         None => None,
-        Some(Value::String(p)) if (1..=10).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()) => Some(p.as_str()),
+        Some(Value::String(p)) if (1..=10).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()) => {
+            Some(p.as_str())
+        }
         Some(_) => return Err("journal_shape"),
     };
     let realtime = data.get("realtime_us").and_then(integer).ok_or("journal_shape")?;

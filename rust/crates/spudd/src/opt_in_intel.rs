@@ -98,6 +98,15 @@ pub struct IntelSection {
     /// The observed host snapshot the pack is compared with ([`crate::opt_in_posture`]).
     #[serde(default)]
     pub posture_snapshot: Option<PathBuf>,
+    /// Optional opt-in output path (`0600` atomic canonical JSON) for periodic live posture
+    /// evaluation in `spudd` ([`crate::opt_in_posture::LivePosture`]). Requires both
+    /// `posture_pack` and `posture_snapshot`. Off when absent.
+    #[serde(default)]
+    pub posture_report_output: Option<PathBuf>,
+    /// Optional evaluation cadence (seconds, 60..=86400, default 300) when
+    /// `posture_report_output` is configured.
+    #[serde(default)]
+    pub posture_poll_seconds: Option<u64>,
     /// Primary offline signed/reviewed IP/CIDR list manifest (`ip_list_v1`), checked
     /// bidirectionally (inbound + outbound) against events and network context.
     #[serde(default)]
@@ -124,6 +133,11 @@ impl IntelSection {
     /// Either posture path is set.
     pub fn posture_configured(&self) -> bool {
         self.posture_pack.is_some() || self.posture_snapshot.is_some()
+    }
+
+    /// Live periodic posture evaluation is enabled (`posture_report_output` set).
+    pub fn live_posture_configured(&self) -> bool {
+        self.posture_report_output.is_some()
     }
 
     /// The form of the paths; the files themselves are checked when they are read. An error names
@@ -159,6 +173,29 @@ impl IntelSection {
         }
         if self.posture_pack.is_some() && self.posture_pack == self.posture_snapshot {
             return Err("intel.posture_snapshot: same_file".to_owned());
+        }
+        if let Some(secs) = self.posture_poll_seconds {
+            if self.posture_report_output.is_none() {
+                return Err("intel.posture_poll_seconds: requires_posture_report_output".to_owned());
+            }
+            if !(crate::opt_in_posture::MIN_POSTURE_POLL_SECONDS..=crate::opt_in_posture::MAX_POSTURE_POLL_SECONDS)
+                .contains(&secs)
+            {
+                return Err("intel.posture_poll_seconds: out_of_range".to_owned());
+            }
+        }
+        if let Some(out) = &self.posture_report_output {
+            path_form(out).map_err(|reason| format!("intel.posture_report_output: {reason}"))?;
+            if self.posture_pack.is_none() || self.posture_snapshot.is_none() {
+                return Err("intel.posture_report_output: requires_pack_and_snapshot".to_owned());
+            }
+            if self.posture_pack.as_deref() == Some(out.as_path())
+                || self.posture_snapshot.as_deref() == Some(out.as_path())
+                || self.paths().iter().any(|(_, p)| *p == out.as_path())
+                || bodies.iter().any(|b| b.as_path() == out.as_path())
+            {
+                return Err("intel.posture_report_output: same_file".to_owned());
+            }
         }
         Ok(())
     }

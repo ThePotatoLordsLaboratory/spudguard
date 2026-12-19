@@ -45,7 +45,9 @@
 //! still say the line could not be read), and a record without a shape takes this one, since
 //! only it makes a case.
 use crate::{Error, Result};
-use spud_detect::{Level, NativeFinding, NativeRecord, UnreadableLineFinding, UnreadableLineLimiter, UnreadableLineRecord};
+use spud_detect::{
+    Level, NativeFinding, NativeRecord, UnreadableLineFinding, UnreadableLineLimiter, UnreadableLineRecord,
+};
 use spud_proto::{Map, Value};
 
 /// The second opinion beside the typed rules: a finding of the native pack, or a line that
@@ -74,7 +76,7 @@ pub(crate) struct SensorFinding {
 }
 
 /// Every sensor finding, by code.
-pub(crate) const SENSOR_FINDINGS: [SensorFinding; 13] = [
+pub(crate) const SENSOR_FINDINGS: [SensorFinding; 20] = [
     SensorFinding {
         code: crate::playbook::SECRET_DECOY_RULE,
         level: 13,
@@ -153,6 +155,48 @@ pub(crate) const SENSOR_FINDINGS: [SensorFinding; 13] = [
         description: "Black-box data went missing with no clear to explain it.",
         groups: &["blackbox", "evidence_removed"],
     },
+    SensorFinding {
+        code: crate::playbook::PROC_MEMFD_EXEC_RULE,
+        level: 13,
+        description: "A process is executing directly from an in-memory memfd file.",
+        groups: &["process", "fileless"],
+    },
+    SensorFinding {
+        code: crate::playbook::PROC_DELETED_EXE_RULE,
+        level: 10,
+        description: "A running process is backed by a deleted executable.",
+        groups: &["process", "fileless"],
+    },
+    SensorFinding {
+        code: crate::playbook::PROC_TMP_EXEC_RULE,
+        level: 8,
+        description: "A process is executing from a world-writable temporary directory.",
+        groups: &["process", "tmp_exec"],
+    },
+    SensorFinding {
+        code: crate::playbook::PROC_LD_PRELOAD_RULE,
+        level: 13,
+        description: "The dynamic linker preload file (/etc/ld.so.preload) is present or changed.",
+        groups: &["process", "persistence", "ld_preload"],
+    },
+    SensorFinding {
+        code: crate::playbook::PROC_KERNEL_MODULE_NEW_RULE,
+        level: 10,
+        description: "A new kernel module was loaded after the host baseline.",
+        groups: &["kernel", "module"],
+    },
+    SensorFinding {
+        code: crate::playbook::PERSISTENCE_HIGH_RULE,
+        level: 10,
+        description: "A high-impact Linux persistence target was added, modified, or removed.",
+        groups: &["persistence", "file_change"],
+    },
+    SensorFinding {
+        code: crate::playbook::PERSISTENCE_MEDIUM_RULE,
+        level: 8,
+        description: "A Linux scheduled task or shell startup file was added, modified, or removed.",
+        groups: &["persistence", "file_change"],
+    },
 ];
 
 /// The finding for a projected record of the sensor's typed facts, or `None` for any other.
@@ -192,6 +236,21 @@ pub(crate) fn sensor_finding(record: &Map) -> Option<SensorFinding> {
         typed::BLACKBOX_DECODER => match data.get("blackbox")?.get("alarm")?.as_str()? {
             "local_clear" => crate::playbook::BLACKBOX_LOCAL_CLEAR_RULE,
             "loss" => crate::playbook::BLACKBOX_LOSS_RULE,
+            _ => return None,
+        },
+        typed::PROC_WATCH_DECODER => match data.get("proc_watch")?.get("kind")?.as_str()? {
+            "proc_memfd_exec" => crate::playbook::PROC_MEMFD_EXEC_RULE,
+            "proc_deleted_exe" => crate::playbook::PROC_DELETED_EXE_RULE,
+            "proc_tmp_exec" => crate::playbook::PROC_TMP_EXEC_RULE,
+            "proc_ld_preload" => crate::playbook::PROC_LD_PRELOAD_RULE,
+            "proc_kernel_module_new" => crate::playbook::PROC_KERNEL_MODULE_NEW_RULE,
+            _ => return None,
+        },
+        typed::PERSISTENCE_WATCH_DECODER => match data.get("persistence_watch")?.get("category")?.as_str()? {
+            "systemd_generator" | "systemd_unit" | "sudoers" | "pam" | "ssh_config" | "authorized_keys" => {
+                crate::playbook::PERSISTENCE_HIGH_RULE
+            }
+            "cron" | "shell_profile" => crate::playbook::PERSISTENCE_MEDIUM_RULE,
             _ => return None,
         },
         _ => return None,
@@ -447,7 +506,10 @@ mod tests {
         assert!(origin_flags_verified("audit", &value(r#"{"native_origin_verified":true}"#)));
         assert!(!origin_flags_verified("audit", &value(r#"{"native_origin_verified":false}"#)));
         // A free field that says "verified" in a source without origin flags verifies nothing.
-        assert!(!origin_flags_verified("fim", &value(r#"{"native_reader_origin":true,"native_origin_verified":true}"#)));
+        assert!(!origin_flags_verified(
+            "fim",
+            &value(r#"{"native_reader_origin":true,"native_origin_verified":true}"#)
+        ));
         assert!(!origin_flags_verified("tail", &value(r#"{"kind":"fim_extended","native_origin_verified":true}"#)));
     }
 
@@ -473,9 +535,15 @@ mod tests {
             .unwrap()
             .map(|f| (f.code, level(f.level)))
         };
-        for (group, root) in [("authorized_keys", "root-ssh"), ("sudoers", "sudoers"), ("pam", "pam-d"), ("loader", "ld-preload")] {
+        for (group, root) in
+            [("authorized_keys", "root-ssh"), ("sudoers", "sudoers"), ("pam", "pam-d"), ("loader", "ld-preload")]
+        {
             for reader in [false, true] {
-                assert_eq!(judge(&fim(group, root, false, reader)), Some(("sg-trust-change-v1", 10)), "{group} {reader}");
+                assert_eq!(
+                    judge(&fim(group, root, false, reader)),
+                    Some(("sg-trust-change-v1", 10)),
+                    "{group} {reader}"
+                );
                 assert_eq!(judge(&fim(group, root, true, reader)), None, "a first read: {group} {reader}");
             }
         }
@@ -483,14 +551,19 @@ mod tests {
         assert_eq!(judge(&fim("custom", "x-0123456789abcdef", false, false)), None);
         // An older kind of file record is not verified.
         assert!(!origin_flags_verified("fim", &value(r#"{"kind":"fim","group":"sudoers"}"#)));
-        let why = |group: &str, root: &str| raised_why("sg-trust-change-v1", None, "fim", Some(&fim(group, root, false, true)));
+        let why = |group: &str, root: &str| {
+            raised_why("sg-trust-change-v1", None, "fim", Some(&fim(group, root, false, true)))
+        };
         assert_eq!(why("authorized_keys", "root-ssh"), "Trust file changed: root's SSH keys.");
         assert_eq!(why("authorized_keys", "user0-ssh"), "Trust file changed: an approved account's SSH keys.");
         assert_eq!(why("pam", "pam-d"), "Trust file changed: the sign-in rules (PAM).");
         assert_eq!(why("loader", "ld-preload"), "Trust file changed: the loader's preload file.");
         assert_eq!(why("cron", "cron-d"), "Startup file changed: scheduled tasks.");
         // Text the record carries is never shown: an unknown group gets the rule's own label.
-        assert_eq!(why("<b>evil</b>", "root-ssh"), spud_detect::native_label(spud_detect::Rule::TrustChange).description);
+        assert_eq!(
+            why("<b>evil</b>", "root-ssh"),
+            spud_detect::native_label(spud_detect::Rule::TrustChange).description
+        );
     }
 
     #[test]
@@ -500,7 +573,9 @@ mod tests {
         assert_eq!(case_level(Some("typed"), Some(7), None), Some(7));
         assert_eq!(case_level(Some("native"), Some(3), Some(5)), Some(5));
         assert_eq!(case_level(None, Some(7), Some(10)), Some(7));
-        let mut record = value(r#"{"rule":{"id":"550","level":7,"description":"A watched file was changed on disk.","groups":["fim"]}}"#);
+        let mut record = value(
+            r#"{"rule":{"id":"550","level":7,"description":"A watched file was changed on disk.","groups":["fim"]}}"#,
+        );
         assert!(!raise(&mut record, 7, 7, "Trust file changed: root's SSH keys.").unwrap());
         assert!(raise(&mut record, 7, 10, "Trust file changed: root's SSH keys.").unwrap());
         assert_eq!(
@@ -561,7 +636,9 @@ mod tests {
             "audit",
             r#"{"record_types":["SYSCALL","EXECVE"],"serial":"7","syscall":"59","success":true,"exe":"/usr/bin/cat","ids":{"uid":0}}"#,
         );
-        if let Ok(spud_ingest::agent_alert::Projection::Candidate(m)) = spud_ingest::agent_alert::project(&asset, &plain) {
+        if let Ok(spud_ingest::agent_alert::Projection::Candidate(m)) =
+            spud_ingest::agent_alert::project(&asset, &plain)
+        {
             assert_eq!(sensor_finding(&m), None);
         }
         // H2: the socket watcher's alerts get the manager's own finding and level; a routine or
@@ -573,9 +650,13 @@ mod tests {
         );
         let found = sensor_finding(&project(&watch)).unwrap();
         assert_eq!((found.code, found.level), (crate::playbook::NET_WATCH_PORT_RULE, 10));
-        let listener = event("net", r#"{"kind":"net_listener_new","proto":"tcp","local_ip":"0.0.0.0","local_port":8080,"uid":0}"#);
+        let listener =
+            event("net", r#"{"kind":"net_listener_new","proto":"tcp","local_ip":"0.0.0.0","local_port":8080,"uid":0}"#);
         assert_eq!(code(&listener), Some(crate::playbook::NET_LISTENER_NEW_RULE));
-        let burst = event("net", r#"{"kind":"net_scan_burst","proto":"tcp","remote_ip":"192.0.2.10","distinct_ports":40,"distinct_hosts":3}"#);
+        let burst = event(
+            "net",
+            r#"{"kind":"net_scan_burst","proto":"tcp","remote_ip":"192.0.2.10","distinct_ports":40,"distinct_hosts":3}"#,
+        );
         assert_eq!(code(&burst), Some(crate::playbook::NET_SCAN_BURST_RULE));
         let arp_gw = event(
             "net",
@@ -598,14 +679,80 @@ mod tests {
             r#"{"kind":"net_conn_new","proto":"tcp","direction":"outbound","remote_ip":"198.51.100.20","remote_port":443}"#
         ));
         assert_eq!(evidence(&routine), "retain_only_route");
-        let pulled = event("pull", r#"{"kind":"blackbox_pull_copy","original_source":"net","original":{"kind":"net_watch_port"}}"#);
+        let pulled = event(
+            "pull",
+            r#"{"kind":"blackbox_pull_copy","original_source":"net","original":{"kind":"net_watch_port"}}"#,
+        );
         assert_eq!(evidence(&pulled), "pull_copy");
-        assert_eq!(evidence(&event("net", r#"{"kind":"net_conn_new"}"#)), "net_shape", "an unknown alert kind is no case");
+        assert_eq!(
+            evidence(&event("net", r#"{"kind":"net_conn_new"}"#)),
+            "net_shape",
+            "an unknown alert kind is no case"
+        );
         // E6: a local clear and a loss are alarms; any other box report is evidence only.
-        let local = event("blackbox", r#"{"kind":"blackbox_local_clear","status":"completed","from_segment":1,"through_segment":2}"#);
+        let local = event(
+            "blackbox",
+            r#"{"kind":"blackbox_local_clear","status":"completed","from_segment":1,"through_segment":2}"#,
+        );
         assert_eq!(code(&local), Some(crate::playbook::BLACKBOX_LOCAL_CLEAR_RULE));
-        let loss = event("blackbox", r#"{"kind":"blackbox_loss","status":"loss","from_segment":3,"through_segment":3}"#);
+        let loss =
+            event("blackbox", r#"{"kind":"blackbox_loss","status":"loss","from_segment":3,"through_segment":3}"#);
         assert_eq!(code(&loss), Some(crate::playbook::BLACKBOX_LOSS_RULE));
         assert_eq!(evidence(&event("blackbox", r#"{"kind":"blackbox_heartbeat","status":"x"}"#)), "blackbox_report");
+
+        // Wave 63: [proc_watch] (Source::Audit) and [persistence_watch] (Source::Fim) findings.
+        let memfd = event(
+            "audit",
+            r#"{"kind":"proc_memfd_exec","pid":4242,"exe":"/memfd:stage (deleted)","comm":"python3","uid":1000}"#,
+        );
+        let memfd_found = sensor_finding(&project(&memfd)).unwrap();
+        assert_eq!((memfd_found.code, memfd_found.level), (crate::playbook::PROC_MEMFD_EXEC_RULE, 13));
+
+        let deleted = event("audit", r#"{"kind":"proc_deleted_exe","pid":500,"exe":"/tmp/bin (deleted)"}"#);
+        assert_eq!(code(&deleted), Some(crate::playbook::PROC_DELETED_EXE_RULE));
+
+        let tmp_exec = event("audit", r#"{"kind":"proc_tmp_exec","pid":501,"exe":"/dev/shm/drop"}"#);
+        assert_eq!(code(&tmp_exec), Some(crate::playbook::PROC_TMP_EXEC_RULE));
+
+        let ld_preload = event(
+            "audit",
+            &format!(
+                r#"{{"kind":"proc_ld_preload","state":"present","sha256":"{}","size_bytes":16,"entry_count":1}}"#,
+                "a".repeat(64)
+            ),
+        );
+        let ld_found = sensor_finding(&project(&ld_preload)).unwrap();
+        assert_eq!((ld_found.code, ld_found.level), (crate::playbook::PROC_LD_PRELOAD_RULE, 13));
+
+        let lkm = event("audit", r#"{"kind":"proc_kernel_module_new","module":"evil_lkm"}"#);
+        assert_eq!(code(&lkm), Some(crate::playbook::PROC_KERNEL_MODULE_NEW_RULE));
+        assert_eq!(
+            evidence(&event("audit", r#"{"kind":"proc_kernel_module_new","module":"../bad"}"#)),
+            "proc_watch_shape"
+        );
+
+        let p_high = event(
+            "fim",
+            &format!(
+                r#"{{"kind":"persistence_change","category":"systemd_generator","action":"added","path":"/etc/systemd/system-generators/evil","entry_type":"file","new_sha256":"{}","mode":"0755","uid":0}}"#,
+                "b".repeat(64)
+            ),
+        );
+        let ph_found = sensor_finding(&project(&p_high)).unwrap();
+        assert_eq!((ph_found.code, ph_found.level), (crate::playbook::PERSISTENCE_HIGH_RULE, 10));
+
+        let p_med = event(
+            "fim",
+            r#"{"kind":"persistence_change","category":"cron","action":"removed","path":"/etc/cron.d/job","entry_type":"file"}"#,
+        );
+        let pm_found = sensor_finding(&project(&p_med)).unwrap();
+        assert_eq!((pm_found.code, pm_found.level), (crate::playbook::PERSISTENCE_MEDIUM_RULE, 8));
+        assert_eq!(
+            evidence(&event(
+                "fim",
+                r#"{"kind":"persistence_change","category":"bad","action":"added","path":"/etc/x","entry_type":"file"}"#
+            )),
+            "persistence_watch_shape"
+        );
     }
 }

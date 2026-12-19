@@ -329,11 +329,12 @@ fn the_opt_in_detection_is_listed_only_when_on() {
         let found = s.groups.iter().flat_map(|g| &g.settings).filter(|x| x.key.starts_with("[detection]"));
         found.map(|x| (x.key.clone(), x.id.clone())).collect()
     };
-    const FLAGS: [(&str, &str); 4] = [
+    const FLAGS: [(&str, &str); 5] = [
         ("enable_agentic_correlation", "cases.detection.agentic"),
         ("enable_internal_canary_alerts", "cases.detection.canary"),
         ("enable_cross_source_chains", "cases.detection.chains"),
         ("enable_ingest_burst_rollup", "cases.detection.rollup"),
+        ("enable_shell_ast", "cases.detection.shell_ast"),
     ];
     let entry = |(flag, id): (&str, &str)| (format!("[detection] {flag}"), id.to_owned());
     // Off, by absence or by word: every setting is what it was, but the site file's own digest.

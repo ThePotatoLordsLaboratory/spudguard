@@ -879,6 +879,31 @@ pub fn coded_rule_description(code: &str) -> Option<&'static str> {
         "netsensor_scan_burst" => Some("One host sent a sudden burst of unanswered network probes."),
         "netsensor_dns_nxdomain_spike" => Some("One host triggered an unusual burst of failed DNS lookups."),
         "netsensor_http_connect_tunnel" => Some("A host opened an HTTP proxy tunnel on the network."),
+        "netsensor_l2_arp_spoof" => Some("A local network address changed hardware device unexpectedly on the wire."),
+        "netsensor_l2_rogue_dhcp" => Some("An unauthorized DHCP server answered on the local network."),
+        "netsensor_l2_rogue_ra" => Some("An unauthorized IPv6 router advertisement appeared on the local network."),
+        "netsensor_tls_cert_anomaly" => Some("A TLS connection presented a self-issued or suspicious certificate."),
+        "netsensor_quic_unpadded_initial" => Some("An under-padded QUIC Initial packet was seen on the wire."),
+        "sg-shell-ast-critical-v1" => Some("A structured shell command matched a critical attack pipeline."),
+        "sg-shell-ast-high-v1" => Some("A structured shell command matched a high-risk obfuscated pipeline."),
+        "sg-shell-ast-medium-v1" => Some("A structured shell command matched a suspicious multi-stage pattern."),
+        "otlp_agent_secret_redacted" => {
+            Some("Local AI agent telemetry contained a secret-like value that was scrubbed.")
+        }
+        "otlp_agent_policy_block" => Some("A local AI agent tool or policy action was blocked or denied."),
+        "otlp_agent_error" => Some("A local AI agent reported an error or fatal runtime event."),
+        "posture_pack_violation" => Some("Host posture drifted from the declared baseline pack."),
+        "sg-proc-memfd-exec-v1" => Some("A process is executing directly from memory without a file on disk."),
+        "sg-proc-deleted-exe-v1" => Some("A running process is executing from a deleted binary."),
+        "sg-proc-tmp-exec-v1" => Some("A process is executing from a temporary scratch directory."),
+        "sg-proc-ld-preload-v1" => {
+            Some("The Linux dynamic linker preload file (/etc/ld.so.preload) is present or changed.")
+        }
+        "sg-proc-kernel-module-v1" => Some("A new Linux kernel module was loaded after baseline."),
+        "sg-persistence-change-high-v1" => {
+            Some("A high-impact Linux startup, sudo, PAM, or SSH persistence file changed.")
+        }
+        "sg-persistence-change-v1" => Some("A Linux scheduled task or shell startup file changed."),
         "arp_mac_flip" => Some("A local network address changed hardware device unexpectedly."),
         "l2_arp_spoof" => Some("A local network address appears to belong to a different device."),
         "l2_rogue_dhcp" => Some("An unexpected DHCP server answered on the local network."),

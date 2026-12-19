@@ -124,8 +124,14 @@ fn main() -> std::process::ExitCode {
             }
             // Agent-wide checks only; each source is checked by `collectors::check` (here)
             // or by start, which runs the sources that pass and reports the others.
-            let spud_agent::supervisor::ConfigFile { config, canary, arp_watch, posture_export } =
-                spud_agent::supervisor::ConfigFile::parse(&args.config)?;
+            let spud_agent::supervisor::ConfigFile {
+                config,
+                canary,
+                arp_watch,
+                posture_export,
+                proc_watch,
+                persistence_watch,
+            } = spud_agent::supervisor::ConfigFile::parse(&args.config)?;
             if args.state && !args.check {
                 return Err(spud_agent::error::reject("explicit_mode_required"));
             }
@@ -136,7 +142,7 @@ fn main() -> std::process::ExitCode {
                 return spud_agent::collectors::check(&config);
             }
             if args.service {
-                return run_service(config, canary, arp_watch, posture_export);
+                return run_service(config, canary, arp_watch, posture_export, proc_watch, persistence_watch);
             }
             let ticks = args
                 .ticks
@@ -147,7 +153,9 @@ fn main() -> std::process::ExitCode {
             let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?
                 .with_canary(canary, now)?
                 .with_arp_watch(arp_watch)?
-                .with_posture_export(posture_export)?;
+                .with_posture_export(posture_export)?
+                .with_proc_watch(proc_watch)?
+                .with_persistence_watch(persistence_watch)?;
             let worker = supervisor.start_upload_worker()?;
             return run_supervisor(&mut supervisor, worker, ticks, now);
         }
@@ -197,13 +205,17 @@ fn run_service(
     canary: Option<spud_agent::canary::CanaryConfig>,
     arp_watch: Option<spud_agent::arp_watch::ArpWatchSectionConfig>,
     posture_export: Option<spud_agent::supervisor::PostureExportConfig>,
+    proc_watch: Option<spud_agent::proc_watch::ProcWatchSectionConfig>,
+    persistence_watch: Option<spud_agent::persistence_watch::PersistenceWatchSectionConfig>,
 ) -> Result<(), spud_agent::AgentError> {
     spud_agent::service::check_enrollment(&config.state_dir, &config.device, config.epoch)?;
     let now = millis()?;
     let mut supervisor = spud_agent::collectors::open_supervisor(config, now)?
         .with_canary(canary, now)?
         .with_arp_watch(arp_watch)?
-        .with_posture_export(posture_export)?;
+        .with_posture_export(posture_export)?
+        .with_proc_watch(proc_watch)?
+        .with_persistence_watch(persistence_watch)?;
     let worker = supervisor.start_upload_worker()?;
     let rt = tokio::runtime::Builder::new_current_thread().max_blocking_threads(2).enable_all().build()?;
     let report = rt.block_on(async {

@@ -167,7 +167,7 @@ fn looks_like_raw_filterlog(line: &str) -> bool {
     if rule.is_empty() || !rule.bytes().all(|b| b.is_ascii_digit()) {
         return false;
     }
-    parts.nth(5).is_some_and(|act| matches!(act, "block" | "pass" | "rdr" | "match"))
+    parts.nth(5).is_some_and(|act| matches!(act, "block" | "pass" | "reject" | "rdr" | "match"))
 }
 
 /// Parse an OPNsense / pfSense `filterlog` CSV syslog line (IPv4 and IPv6, BSD or RFC 5424).

@@ -2024,9 +2024,17 @@ impl<'a> Decider<'a> {
                 facts.announced = true;
             }
         }
+        let step = match &self.opt_in {
+            Some(o) => o.with_projected_step(step, &candidate),
+            None => step,
+        };
         let value = Value::Object(candidate);
         // A planted canary was touched, for the detection the owner turned on.
         if let Some(found) = self.opt_in.as_mut().and_then(|o| o.canary(&asset_id, &value, observed, now_s)) {
+            native = add_opinion(&mut decision, native, found);
+        }
+        // Structured shell pipeline inspection, when `[detection] enable_shell_ast = true`.
+        if let Some(found) = self.opt_in.as_mut().and_then(|o| o.shell_ast(&value)) {
             native = add_opinion(&mut decision, native, found);
         }
         let token = u64::try_from(record).unwrap_or(0);

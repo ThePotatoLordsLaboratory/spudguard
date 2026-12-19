@@ -148,17 +148,28 @@ pub struct NetInput {
     /// HTTP `CONNECT` tunneling) into triaged cases.
     #[serde(default)]
     pub enable_alerts: bool,
+    /// Optional opt-in path to `spud-netsensord`'s `extended.jsonl` sidecar
+    /// (`spudguard.netsensor-extended.v1`). Off when absent.
+    #[serde(default)]
+    pub extended_path: Option<PathBuf>,
+    /// Opt-in (default `false`): promote high-signal extended sidecar anomalies (L2 ARP spoof,
+    /// rogue DHCP/IPv6 RA, TLS certificate anomalies with JA4, under-padded QUIC Initials)
+    /// into triaged cases. Requires `extended_path`.
+    #[serde(default)]
+    pub enable_extended_alerts: bool,
+}
+
+fn plain_abs_path(path: &Path) -> bool {
+    path.is_absolute()
+        && path.as_os_str().len() <= 4096
+        && path.file_name().is_some()
+        && !path.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::CurDir))
 }
 
 impl NetInput {
     /// Strict check against the agents input, which must name the machine.
     pub fn validate(&self, agents: Option<&crate::agent_feed::AgentInput>) -> Result<()> {
-        let path = &self.path;
-        let plain = path.is_absolute()
-            && path.as_os_str().len() <= 4096
-            && path.file_name().is_some()
-            && !path.components().any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::CurDir));
-        if !plain {
+        if !plain_abs_path(&self.path) {
             return Err(Error::new("feed_absolute_path_required"));
         }
         let named = agents.is_some_and(|a| a.devices.values().any(|d| d.agent_id == self.agent_id));
@@ -169,6 +180,17 @@ impl NetInput {
             && (self.path == agents.path || self.path == agents.ack)
         {
             return Err(Error::new("feed_netsensor_path"));
+        }
+        if self.enable_extended_alerts && self.extended_path.is_none() {
+            return Err(Error::new("feed_netsensor_extended_path_required"));
+        }
+        if let Some(ext) = &self.extended_path {
+            if !plain_abs_path(ext) {
+                return Err(Error::new("feed_absolute_path_required"));
+            }
+            if ext == &self.path || agents.is_some_and(|a| ext == &a.path || ext == &a.ack) {
+                return Err(Error::new("feed_netsensor_extended_path"));
+            }
         }
         if self.max_records.is_some_and(|n| !(1..=MAX_MAX_RECORDS).contains(&n))
             || self.max_bytes.is_some_and(|n| !(MIN_MAX_BYTES..=MAX_MAX_BYTES).contains(&n))
@@ -256,8 +278,7 @@ fn counters(conn: &Connection) -> Result<BTreeMap<String, u64>> {
 }
 
 fn has_any_agent_counters(conn: &Connection) -> Result<bool> {
-    let exists: bool =
-        conn.query_row("SELECT EXISTS(SELECT 1 FROM net_agent_counters LIMIT 1)", [], |r| r.get(0))?;
+    let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM net_agent_counters LIMIT 1)", [], |r| r.get(0))?;
     Ok(exists)
 }
 
@@ -270,7 +291,11 @@ fn has_any_secondary_cursors(conn: &Connection) -> Result<bool> {
     if !table_exists {
         return Ok(false);
     }
-    let has_rows: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM net_cursors LIMIT 1)", [], |r| r.get(0))?;
+    let has_rows: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM net_cursors WHERE agent NOT LIKE '%:extended' LIMIT 1)",
+        [],
+        |r| r.get(0),
+    )?;
     Ok(has_rows)
 }
 
@@ -484,10 +509,7 @@ impl NetAnomalyDetector {
             self.dropped_overflow = self.dropped_overflow.saturating_add(1);
             return None;
         }
-        if self.cooldowns.len() >= NET_ANOMALY_MAX_TRACKED {
-            self.cooldowns.retain(|_, t| (at - *t).abs() < NET_ANOMALY_COOLDOWN_SECS);
-        }
-        self.cooldowns.insert(cd_key, at);
+        self.insert_cooldown(cd_key, at);
         let mut data = spud_proto::Map::new();
         data.insert("srcip".into(), Value::from(orig_h));
         data.insert("dstip".into(), Value::from(resp_h));
@@ -521,6 +543,187 @@ impl NetAnomalyDetector {
         Some(code)
     }
 
+    fn insert_cooldown(&mut self, key: (&'static str, String), at: f64) {
+        if !self.cooldowns.contains_key(&key) && self.cooldowns.len() >= NET_ANOMALY_MAX_TRACKED {
+            self.cooldowns.retain(|_, t| (at - *t).abs() < NET_ANOMALY_COOLDOWN_SECS);
+            if self.cooldowns.len() >= NET_ANOMALY_MAX_TRACKED
+                && let Some(oldest) = self
+                    .cooldowns
+                    .iter()
+                    .min_by(|a, b| a.1.total_cmp(b.1).then_with(|| a.0.cmp(b.0)))
+                    .map(|(k, _)| k.clone())
+            {
+                self.cooldowns.remove(&oldest);
+            }
+        }
+        self.cooldowns.insert(key, at);
+    }
+
+    /// Inspect one schema-validated `spudguard.netsensor-extended.v1` sidecar record (`l2_arp_spoof`,
+    /// `l2_rogue_dhcp`, `l2_rogue_ra`, `tls_meta`, `quic_initial`) using its validated integer
+    /// observation timestamp (`ts_secs`) and return a prepared alert without mutating cooldown state.
+    /// Call [`Self::confirm_extended_cooldown`] only after manager admission and cursor commit succeed.
+    pub(crate) fn prepare_extended_alert(
+        &self,
+        agent_id: &str,
+        record: &Value,
+        ts_secs: u64,
+    ) -> Option<PreparedExtendedAlert> {
+        let obj = record.as_object()?;
+        if obj.get("schema").and_then(Value::as_str) != Some(spud_netsensor::flow::EXTENDED_SCHEMA) {
+            return None;
+        }
+        let kind = obj.get("kind").and_then(Value::as_str)?;
+        let at = ts_secs as f64;
+        let at_secs = i64::try_from(ts_secs).ok()?;
+
+        let mut data = spud_proto::Map::new();
+        data.insert("netsensor_kind".into(), Value::from(kind));
+
+        let (code, level, desc, key_id): (&'static str, i64, &'static str, String) = match kind {
+            "l2_arp_spoof" => {
+                let ip = obj.get("ip").and_then(Value::as_str).filter(|s| canonical_ipv4_ok(s))?;
+                let is_gw = obj.get("is_gateway").and_then(Value::as_bool)?;
+                data.insert("srcip".into(), Value::from(ip));
+                if let Some(mac) = obj.get("src_mac").and_then(Value::as_str).filter(|m| canonical_mac_ok(m)) {
+                    data.insert("src_mac".into(), Value::from(mac));
+                }
+                if let Some(prev) = obj.get("prev_mac").and_then(Value::as_str).filter(|m| canonical_mac_ok(m)) {
+                    data.insert("prev_mac".into(), Value::from(prev));
+                }
+                if let Some(vlan) = obj.get("vlan_id").and_then(Value::as_u64).filter(|&v| v <= 4095) {
+                    data.insert("vlan_id".into(), Value::from(vlan.to_string()));
+                }
+                data.insert("is_gateway".into(), Value::from(if is_gw { "true" } else { "false" }));
+                let (lvl, msg) = if is_gw {
+                    (11, "Gateway ARP spoofing or MAC address flip detected on L2 wire")
+                } else {
+                    (9, "ARP spoofing or unexpected IP-to-MAC flip detected on L2 wire")
+                };
+                ("netsensor_l2_arp_spoof", lvl, msg, ip.to_owned())
+            }
+            "l2_rogue_dhcp" => {
+                let ip = obj.get("ip").and_then(Value::as_str).filter(|s| canonical_ipv4_ok(s))?;
+                data.insert("srcip".into(), Value::from(ip));
+                if let Some(mac) = obj.get("src_mac").and_then(Value::as_str).filter(|m| canonical_mac_ok(m)) {
+                    data.insert("src_mac".into(), Value::from(mac));
+                }
+                if let Some(vlan) = obj.get("vlan_id").and_then(Value::as_u64).filter(|&v| v <= 4095) {
+                    data.insert("vlan_id".into(), Value::from(vlan.to_string()));
+                }
+                (
+                    "netsensor_l2_rogue_dhcp",
+                    10,
+                    "Unauthorized DHCP server offer or acknowledgement detected on L2 wire",
+                    ip.to_owned(),
+                )
+            }
+            "l2_rogue_ra" => {
+                let ip = obj.get("ip").and_then(Value::as_str).filter(|s| canonical_ipv6_ok(s))?;
+                data.insert("srcip".into(), Value::from(ip));
+                if let Some(mac) = obj.get("src_mac").and_then(Value::as_str).filter(|m| canonical_mac_ok(m)) {
+                    data.insert("src_mac".into(), Value::from(mac));
+                }
+                if let Some(vlan) = obj.get("vlan_id").and_then(Value::as_u64).filter(|&v| v <= 4095) {
+                    data.insert("vlan_id".into(), Value::from(vlan.to_string()));
+                }
+                (
+                    "netsensor_l2_rogue_ra",
+                    10,
+                    "Unauthorized IPv6 Router Advertisement detected on L2 wire",
+                    ip.to_owned(),
+                )
+            }
+            "tls_meta" => {
+                let orig_h = obj.get("orig_h").and_then(Value::as_str).filter(|s| canonical_ip_ok(s))?;
+                let resp_h = obj.get("resp_h").and_then(Value::as_str).filter(|s| canonical_ip_ok(s))?;
+                let resp_p = obj.get("resp_p").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok())?;
+                let ver_hex = obj.get("version_hex").and_then(Value::as_str).unwrap_or_default();
+                let deprecated = matches!(ver_hex, "0x0300" | "0x0301" | "0x0302");
+                let cert = obj.get("cert_flags").and_then(Value::as_object);
+                let self_issued = cert.and_then(|c| c.get("self_issued")).and_then(Value::as_bool).unwrap_or(false);
+                let excessive =
+                    cert.and_then(|c| c.get("excessive_validity")).and_then(Value::as_bool).unwrap_or(false);
+                if !(deprecated || self_issued || excessive) {
+                    return None;
+                }
+                data.insert("srcip".into(), Value::from(orig_h));
+                data.insert("dstip".into(), Value::from(resp_h));
+                data.insert("dstport".into(), Value::from(resp_p.to_string()));
+                if let Some(ja4) = obj.get("ja4").and_then(Value::as_str).filter(|s| ja4_ok(s)) {
+                    data.insert("ja4".into(), Value::from(ja4));
+                }
+                if self_issued {
+                    data.insert("cert_self_issued".into(), Value::from("true"));
+                }
+                if excessive {
+                    data.insert("cert_excessive_validity".into(), Value::from("true"));
+                }
+                (
+                    "netsensor_tls_cert_anomaly",
+                    8,
+                    "Suspicious TLS certificate flag or deprecated TLS version in extended wire metadata",
+                    format!("{orig_h}->{resp_h}:{resp_p}"),
+                )
+            }
+            "quic_initial" => {
+                let orig_h = obj.get("orig_h").and_then(Value::as_str).filter(|s| canonical_ip_ok(s))?;
+                let resp_h = obj.get("resp_h").and_then(Value::as_str).filter(|s| canonical_ip_ok(s))?;
+                let resp_p = obj.get("resp_p").and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok())?;
+                let padded = obj.get("padded_to_min_mtu").and_then(Value::as_bool)?;
+                if padded {
+                    return None;
+                }
+                data.insert("srcip".into(), Value::from(orig_h));
+                data.insert("dstip".into(), Value::from(resp_h));
+                data.insert("dstport".into(), Value::from(resp_p.to_string()));
+                if let Some(ver) = obj.get("version").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 32) {
+                    data.insert("quic_version".into(), Value::from(ver));
+                }
+                (
+                    "netsensor_quic_unpadded_initial",
+                    7,
+                    "Under-padded QUIC Initial packet (RFC 9000 violation) detected on the wire",
+                    format!("{orig_h}->{resp_h}:{resp_p}"),
+                )
+            }
+            _ => return None,
+        };
+
+        let cd_key = (code, key_id.clone());
+        if self.cooldowns.get(&cd_key).is_some_and(|t| (at - *t).abs() < NET_ANOMALY_COOLDOWN_SECS) {
+            return None;
+        }
+
+        let id = spud_proto::digest::sha256_hex(format!("{code}:{agent_id}:{key_id}:{at_secs}").as_bytes());
+        let id_short = id.as_str().get(..24).unwrap_or(id.as_str());
+        let mut rec = spud_proto::Map::new();
+        rec.insert("id".into(), Value::from(format!("nse-{id_short}")));
+        rec.insert("timestamp".into(), Value::from(at_secs));
+        rec.insert("location".into(), Value::from("spud-netsensor"));
+        rec.insert(
+            "agent".into(),
+            Value::Object(crate::object([("id", Value::from(agent_id)), ("name", Value::from(agent_id))])),
+        );
+        rec.insert("decoder".into(), Value::Object(crate::object([("name", Value::from("spud-netsensor"))])));
+        rec.insert("data".into(), Value::Object(data));
+        rec.insert(
+            "rule".into(),
+            Value::Object(crate::object([
+                ("id", Value::from(code)),
+                ("level", Value::from(level)),
+                ("description", Value::from(desc)),
+                ("groups", Value::Array(vec![Value::from("network"), Value::from("netsensor_extended")])),
+            ])),
+        );
+        Some(PreparedExtendedAlert { cd_key, at, event: Value::Object(rec) })
+    }
+
+    /// Record an extended alert's cooldown under the hard [`NET_ANOMALY_MAX_TRACKED`] ceiling.
+    pub(crate) fn confirm_extended_cooldown(&mut self, key: (&'static str, String), at: f64) {
+        self.insert_cooldown(key, at);
+    }
+
     /// Drain queued alerts for admission into the manager.
     pub fn take_alerts(&mut self) -> Vec<Value> {
         self.pending.drain(..).collect()
@@ -530,6 +733,13 @@ impl NetAnomalyDetector {
     pub fn dropped_overflow(&self) -> u64 {
         self.dropped_overflow
     }
+}
+
+/// Prepared extended sidecar alert awaiting manager admission before cursor/cooldown commit.
+pub(crate) struct PreparedExtendedAlert {
+    pub(crate) cd_key: (&'static str, String),
+    pub(crate) at: f64,
+    pub(crate) event: Value,
 }
 
 /// Gaps are counted by reason (`gap_<reason>`) and in all (`gaps`), both globally and per agent.
@@ -703,6 +913,15 @@ pub(crate) struct NetFeed {
     alerts_admitted: u64,
     alerts_refused: u64,
     last_alert_error: Option<&'static str>,
+    ext_follower: Option<Follower>,
+    ext_state: &'static str,
+    ext_pause: Option<&'static str>,
+    ext_error: Option<&'static str>,
+    ext_unclear: Option<(u64, u64, u64, u8)>,
+    ext_lines: u64,
+    ext_accepted: u64,
+    ext_rejected: u64,
+    ext_alerts: u64,
 }
 
 /// This input's side tables in the evidence store, created when absent. Also run by the upgrade
@@ -730,7 +949,7 @@ impl NetFeed {
         use_agent_cursor: bool,
     ) -> Result<Self> {
         input.validate(Some(agents))?;
-        if input.path.starts_with(state) {
+        if input.path.starts_with(state) || input.extended_path.as_ref().is_some_and(|p| p.starts_with(state)) {
             return Err(Error::new("feed_netsensor_in_state"));
         }
         let path = state.join(crate::agent_feed::EVIDENCE_DB);
@@ -742,7 +961,7 @@ impl NetFeed {
         let mut db = open_rw(&DbPath::new(&path)?, &opts)?;
         crate::count_commits(db.conn_mut())?;
         create_tables(db.conn())?;
-        if use_agent_cursor {
+        if use_agent_cursor || input.extended_path.is_some() {
             db.conn().execute_batch(MULTI_CURSOR_TABLE)?;
         }
         let address = agents.devices.values().find(|d| d.agent_id == input.agent_id).and_then(|d| d.address.clone());
@@ -760,6 +979,15 @@ impl NetFeed {
             alerts_admitted: 0,
             alerts_refused: 0,
             last_alert_error: None,
+            ext_follower: None,
+            ext_state: "waiting_for_file",
+            ext_pause: None,
+            ext_error: None,
+            ext_unclear: None,
+            ext_lines: 0,
+            ext_accepted: 0,
+            ext_rejected: 0,
+            ext_alerts: 0,
         })
     }
 
@@ -796,6 +1024,231 @@ impl NetFeed {
             // Read again from the saved position.
             self.follower = None;
         }
+    }
+
+    /// Poll the optional `extended.jsonl` sidecar with durable per-line admission retry:
+    /// cursor advancement and cooldown registration commit ONLY after manager admission succeeds
+    /// (or a record is permanently rejected). Applies identically to primary and secondary sensors.
+    pub(crate) fn poll_extended(&mut self, manager: &mut crate::runtime::Manager, now: Timestamp) {
+        if self.input.extended_path.is_none() {
+            return;
+        }
+        self.ext_pause = None;
+        self.ext_error = None;
+        if let Err(e) = self.poll_extended_inner(manager, now) {
+            self.ext_error = Some(e.code());
+            self.ext_state = "error";
+            self.ext_follower = None;
+        }
+    }
+
+    fn ext_cursor_key(&self) -> String {
+        format!("{}:extended", self.input.agent_id)
+    }
+
+    fn poll_extended_inner(&mut self, manager: &mut crate::runtime::Manager, now: Timestamp) -> Result<()> {
+        const MAX_EXT_LINES_PER_POLL: usize = 256;
+        let Some(ext_path) = self.input.extended_path.clone() else { return Ok(()) };
+        if self.ext_follower.is_none() && !self.open_ext_follower(&ext_path, now.as_f64())? {
+            return Ok(());
+        }
+        self.ext_state = "following";
+        for _ in 0..MAX_EXT_LINES_PER_POLL {
+            if !self.one_ext_line(&ext_path, manager, now)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    fn open_ext_follower(&mut self, ext_path: &Path, now: f64) -> Result<bool> {
+        let Some(files) = chain(ext_path, MAX_ROTATED)? else { return Ok(false) };
+        let Some(oldest) = files.iter().max_by_key(|f| f.index).cloned() else {
+            self.ext_state = "waiting_for_file";
+            return Ok(false);
+        };
+        let key = self.ext_cursor_key();
+        let saved = agent_cursor(self.db.conn(), &key)?;
+        let (target, resume) = match &saved {
+            None => (oldest, None),
+            Some(p) => match files.iter().find(|f| f.dev == p.dev && f.ino == p.ino) {
+                Some(found) => (found.clone(), Some(p.clone())),
+                None => (oldest, None),
+            },
+        };
+        let (follower, _gaps) = Follower::open(&target.path, resume.as_ref(), Start::Beginning)?;
+        let position = follower.position();
+        if position.dev != target.dev || position.ino != target.ino {
+            return Ok(false);
+        }
+        if saved.as_ref() != Some(&position) {
+            let tx = self.db.immediate()?;
+            put_agent_cursor(&tx, &key, &position, now)?;
+            tx.commit()?;
+        }
+        self.ext_follower = Some(follower);
+        Ok(true)
+    }
+
+    fn move_on_ext(&mut self, ext_path: &Path, now: f64) -> Result<bool> {
+        let Some(follower) = self.ext_follower.as_mut() else { return Ok(false) };
+        let here = follower.position();
+        match std::fs::symlink_metadata(ext_path) {
+            Ok(meta)
+                if std::os::unix::fs::MetadataExt::dev(&meta) == here.dev
+                    && std::os::unix::fs::MetadataExt::ino(&meta) == here.ino =>
+            {
+                return Ok(false);
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(Error::new("follow_source_unavailable")),
+        }
+        let again = follower.poll_limited(1)?;
+        if !(again.switched() || again.is_idle()) {
+            return Ok(true);
+        }
+        drop(again);
+        let Some(files) = chain(ext_path, MAX_ROTATED)? else { return Ok(false) };
+        let next: Option<&ChainFile> = match files.iter().find(|f| f.dev == here.dev && f.ino == here.ino) {
+            Some(mine) if mine.index == 0 => return Ok(false),
+            Some(mine) => files.iter().find(|f| f.index + 1 == mine.index),
+            None => files.iter().max_by_key(|f| f.index),
+        };
+        let Some(next) = next.cloned() else { return Ok(false) };
+        let (opened, _) = Follower::open(&next.path, None, Start::Beginning)?;
+        let position = opened.position();
+        if position.dev != next.dev || position.ino != next.ino {
+            return Ok(false);
+        }
+        let key = self.ext_cursor_key();
+        let tx = self.db.immediate()?;
+        put_agent_cursor(&tx, &key, &position, now)?;
+        tx.commit()?;
+        self.ext_follower = Some(opened);
+        Ok(true)
+    }
+
+    fn one_ext_line(&mut self, ext_path: &Path, manager: &mut crate::runtime::Manager, now: Timestamp) -> Result<bool> {
+        const MAX_EXT_UNCLEAR_RETRIES: u8 = 3;
+        let now_f = now.as_f64();
+        let (batch, cur_pos) = {
+            let Some(follower) = self.ext_follower.as_mut() else { return Ok(false) };
+            let pos = follower.position();
+            let batch = follower.poll_limited(1)?;
+            (batch, pos)
+        };
+        if batch.switched() || batch.is_idle() {
+            return self.move_on_ext(ext_path, now_f);
+        }
+        let oversize = u64::from(batch.oversize_lines);
+        let mut accepted_delta = 0u64;
+        let mut rejected_delta = oversize;
+        let mut alert_generated = false;
+        let mut alert_admitted = 0u64;
+        let mut alert_refused = 0u64;
+        let mut alert_err: Option<&'static str> = None;
+        let mut cooldown_to_commit: Option<((&'static str, String), f64)> = None;
+
+        if let Some(line) = batch.lines.first() {
+            match check_extended_line(line, now_f) {
+                Ok((parsed, ts_secs)) => {
+                    if self.input.enable_extended_alerts
+                        && let Some(prepared) =
+                            self.anomalies.prepare_extended_alert(&self.input.agent_id, &parsed, ts_secs)
+                    {
+                        let hot: i64 = manager.hot_usage()?.0.values().sum();
+                        let queue = &manager.queue.0;
+                        if hot >= i64::from(queue.max_events) || queue.used_bytes()? >= queue.capacity_bytes() {
+                            self.ext_pause = Some("queue_capacity_no_events_accepted");
+                            self.ext_state = "paused";
+                            self.record_alert_admission(0, 1, Some("queue_capacity_no_events_accepted"));
+                            return Ok(false);
+                        }
+                        match crate::pipeline::admit_from(
+                            manager,
+                            "spud-netsensor",
+                            Some("netsensor"),
+                            prepared.event,
+                            now,
+                        ) {
+                            Ok(ack) => {
+                                accepted_delta = 1;
+                                alert_generated = true;
+                                alert_admitted = u64::from(ack.accepted > 0);
+                                cooldown_to_commit = Some((prepared.cd_key, prepared.at));
+                                self.ext_unclear = None;
+                            }
+                            Err(e) => match crate::live::refusal(e.code()) {
+                                crate::live::Refusal::Full | crate::live::Refusal::Wait => {
+                                    self.ext_pause = Some(e.code());
+                                    self.ext_state = "paused";
+                                    self.record_alert_admission(0, 1, Some(e.code()));
+                                    return Ok(false);
+                                }
+                                crate::live::Refusal::Record => {
+                                    rejected_delta = rejected_delta.saturating_add(1);
+                                    alert_refused = 1;
+                                    alert_err = Some(e.code());
+                                    self.ext_unclear = None;
+                                }
+                                crate::live::Refusal::Unclear => {
+                                    let next_retries = match self.ext_unclear {
+                                        Some((d, i, o, n))
+                                            if d == cur_pos.dev && i == cur_pos.ino && o == cur_pos.offset =>
+                                        {
+                                            n.saturating_add(1)
+                                        }
+                                        _ => 1,
+                                    };
+                                    if next_retries < MAX_EXT_UNCLEAR_RETRIES {
+                                        self.ext_unclear = Some((cur_pos.dev, cur_pos.ino, cur_pos.offset, next_retries));
+                                        self.ext_pause = Some(e.code());
+                                        self.ext_state = "paused";
+                                        self.record_alert_admission(0, 1, Some(e.code()));
+                                        return Ok(false);
+                                    }
+                                    self.ext_unclear = None;
+                                    rejected_delta = rejected_delta.saturating_add(1);
+                                    alert_refused = 1;
+                                    alert_err = Some(e.code());
+                                }
+                            },
+                        }
+                    } else {
+                        accepted_delta = 1;
+                        self.ext_unclear = None;
+                    }
+                }
+                Err(_) => {
+                    rejected_delta = rejected_delta.saturating_add(1);
+                    self.ext_unclear = None;
+                }
+            }
+        }
+
+        let position = {
+            let Some(follower) = self.ext_follower.as_mut() else { return Ok(false) };
+            follower.advance(batch)?
+        };
+        let key = self.ext_cursor_key();
+        let tx = self.db.immediate()?;
+        put_agent_cursor(&tx, &key, &position, now_f)?;
+        tx.commit()?;
+
+        if let Some((cd_key, at)) = cooldown_to_commit {
+            self.anomalies.confirm_extended_cooldown(cd_key, at);
+        }
+        self.ext_lines = self.ext_lines.saturating_add(accepted_delta.saturating_add(rejected_delta));
+        self.ext_accepted = self.ext_accepted.saturating_add(accepted_delta);
+        self.ext_rejected = self.ext_rejected.saturating_add(rejected_delta);
+        if alert_generated {
+            self.ext_alerts = self.ext_alerts.saturating_add(1);
+        }
+        if alert_admitted > 0 || alert_refused > 0 {
+            self.record_alert_admission(alert_admitted, alert_refused, alert_err);
+        }
+        Ok(true)
     }
 
     fn poll_inner(&mut self, now: f64) -> Result<()> {
@@ -1150,13 +1603,33 @@ impl NetFeed {
             // The sensor's own status record beside its records (spud-netsensor 3d8e3e3).
             "sensor_status": sensor_status(&self.input.path, now.as_f64()),
         });
-        if self.input.enable_alerts
+        if (self.input.enable_alerts || self.input.enable_extended_alerts)
             && let Some(obj) = out.as_object_mut()
         {
             obj.insert("alerts_admitted".into(), self.alerts_admitted.into());
             obj.insert("alerts_refused".into(), self.alerts_refused.into());
             obj.insert("alerts_dropped_overflow".into(), self.anomalies.dropped_overflow().into());
             obj.insert("last_alert_error".into(), self.last_alert_error.into());
+        }
+        if let Some(ext_path) = &self.input.extended_path
+            && let Some(obj) = out.as_object_mut()
+        {
+            let ext_offset = agent_cursor(conn, &self.ext_cursor_key())?.map(|p| p.offset).unwrap_or(0);
+            obj.insert(
+                "extended".into(),
+                serde_json::json!({
+                    "path": ext_path,
+                    "state": self.ext_state,
+                    "pause": self.ext_pause,
+                    "offset": ext_offset,
+                    "lines_read": self.ext_lines,
+                    "accepted": self.ext_accepted,
+                    "rejected": self.ext_rejected,
+                    "alerts_generated": self.ext_alerts,
+                    "enable_alerts": self.input.enable_extended_alerts,
+                    "last_error": self.ext_error,
+                }),
+            );
         }
         crate::feeds::mark_staleness(
             &mut out,
@@ -1168,6 +1641,298 @@ impl NetFeed {
         );
         Ok(out)
     }
+}
+
+fn canonical_ip_ok(s: &str) -> bool {
+    s.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.to_string() == s)
+}
+
+fn canonical_ipv4_ok(s: &str) -> bool {
+    s.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.to_string() == s)
+}
+
+fn canonical_ipv6_ok(s: &str) -> bool {
+    s.parse::<std::net::Ipv6Addr>().is_ok_and(|ip| ip.to_string() == s)
+}
+
+fn canonical_mac_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 17
+        && b.iter().enumerate().all(|(i, &c)| {
+            if i % 3 == 2 {
+                c == b':'
+            } else {
+                c.is_ascii_digit() || (b'a'..=b'f').contains(&c)
+            }
+        })
+}
+
+fn is_lower_hex_prefixed(s: &str, digits: usize) -> bool {
+    s.len() == 2 + digits
+        && s.starts_with("0x")
+        && s.as_bytes()
+            .get(2..)
+            .is_some_and(|rest| rest.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c)))
+}
+
+fn ascii_token_ok(s: &str, max_len: usize) -> bool {
+    !s.is_empty()
+        && s.len() <= max_len
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':' | b'.'))
+}
+
+/// Exact FoxIO JA4 format produced by `spud-netsensor`: `{t|q|d}{ver2}{d|i}{cc2}{ec2}{alpn2}_{12hex}_{12hex}`.
+fn ja4_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 36
+        && b.first().is_some_and(|c| matches!(c, b't' | b'q' | b'd'))
+        && s.get(1..3).is_some_and(|v| matches!(v, "13" | "12" | "11" | "10" | "s3" | "s2" | "d1" | "d2" | "d3" | "00"))
+        && b.get(3).is_some_and(|c| matches!(c, b'd' | b'i'))
+        && b.get(4..8).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(8..10).is_some_and(|a| a.iter().all(u8::is_ascii_alphanumeric))
+        && b.get(10) == Some(&b'_')
+        && b.get(11..23).is_some_and(|h| h.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c)))
+        && b.get(23) == Some(&b'_')
+        && b.get(24..36).is_some_and(|h| h.iter().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(c)))
+}
+
+fn quic_varint_len(v: u64) -> Option<u64> {
+    if v < (1u64 << 6) {
+        Some(1)
+    } else if v < (1u64 << 14) {
+        Some(2)
+    } else if v < (1u64 << 30) {
+        Some(4)
+    } else if v < (1u64 << 62) {
+        Some(8)
+    } else {
+        None
+    }
+}
+
+fn parse_u32_lower_hex_prefixed(s: &str) -> Option<u32> {
+    if !is_lower_hex_prefixed(s, 8) {
+        return None;
+    }
+    u32::from_str_radix(s.get(2..)?, 16).ok()
+}
+
+fn check_allowed_keys(obj: &spud_proto::Map, allowed: &[&str]) -> std::result::Result<(), &'static str> {
+    if obj.keys().any(|k| !allowed.contains(&k.as_str())) {
+        return Err("record_unknown_key");
+    }
+    Ok(())
+}
+
+fn check_opt_vlan(obj: &spud_proto::Map, key: &str) -> std::result::Result<(), &'static str> {
+    if let Some(v) = obj.get(key)
+        && !v.as_u64().is_some_and(|n| n <= 4095)
+    {
+        return Err("record_vlan");
+    }
+    Ok(())
+}
+
+fn check_port(obj: &spud_proto::Map, key: &str) -> std::result::Result<u16, &'static str> {
+    obj.get(key).and_then(Value::as_u64).and_then(|p| u16::try_from(p).ok()).ok_or("record_port")
+}
+
+fn check_same_family_ips(obj: &spud_proto::Map) -> std::result::Result<(), &'static str> {
+    let orig = obj.get("orig_h").and_then(Value::as_str).ok_or("record_ip")?;
+    let resp = obj.get("resp_h").and_then(Value::as_str).ok_or("record_ip")?;
+    let orig_ip: std::net::IpAddr = orig.parse().map_err(|_| "record_ip")?;
+    let resp_ip: std::net::IpAddr = resp.parse().map_err(|_| "record_ip")?;
+    if orig_ip.to_string() != orig || resp_ip.to_string() != resp || orig_ip.is_ipv4() != resp_ip.is_ipv4() {
+        return Err("record_ip");
+    }
+    Ok(())
+}
+
+/// Strict full-schema check of one canonical `spudguard.netsensor-extended.v1` sidecar line.
+/// Validates the producer's integer Unix timestamp (`ts`), closed allowed key set, address
+/// families, port/VLAN ranges, FoxIO JA4 format, `cert_flags`, and QUIC Initial metadata.
+fn check_extended_line(line: &[u8], now: f64) -> std::result::Result<(Value, u64), &'static str> {
+    const MAX_UNIX_SECS: u64 = 4_102_444_800; // 2100-01-01T00:00:00Z
+    let value = spud_proto::strict::parse(line, &spud_proto::strict::Limits::EVENT).map_err(|_| "record_json")?;
+    if spud_proto::canonical::to_vec(&value) != line {
+        return Err("record_not_canonical");
+    }
+    let obj = value.as_object().ok_or("record_schema")?;
+    if obj.get("schema").and_then(Value::as_str) != Some(spud_netsensor::flow::EXTENDED_SCHEMA) {
+        return Err("record_schema");
+    }
+    let kind = obj.get("kind").and_then(Value::as_str).ok_or("record_schema")?;
+    let ts_secs = obj.get("ts").and_then(Value::as_u64).filter(|&t| t <= MAX_UNIX_SECS).ok_or("record_ts")?;
+    if (ts_secs as f64) > now + MAX_AHEAD_SECONDS {
+        return Err("record_future");
+    }
+    match kind {
+        "l2_arp_spoof" | "l2_rogue_dhcp" | "l2_rogue_ra" => {
+            let allowed: &[&str] = if kind == "l2_arp_spoof" {
+                &["schema", "kind", "reason", "ts", "vlan_id", "inner_vlan_id", "src_mac", "prev_mac", "ip", "is_gateway", "detail"]
+            } else {
+                &["schema", "kind", "reason", "ts", "vlan_id", "inner_vlan_id", "src_mac", "ip", "is_gateway", "detail"]
+            };
+            check_allowed_keys(obj, allowed)?;
+            if !obj.get("reason").and_then(Value::as_str).is_some_and(|s| ascii_token_ok(s, 64)) {
+                return Err("record_reason");
+            }
+            check_opt_vlan(obj, "vlan_id")?;
+            check_opt_vlan(obj, "inner_vlan_id")?;
+            if !obj.get("src_mac").and_then(Value::as_str).is_some_and(canonical_mac_ok) {
+                return Err("record_mac");
+            }
+            if let Some(prev) = obj.get("prev_mac")
+                && !prev.as_str().is_some_and(canonical_mac_ok)
+            {
+                return Err("record_mac");
+            }
+            let ip = obj.get("ip").and_then(Value::as_str).ok_or("record_ip")?;
+            let ip_ok = if kind == "l2_rogue_ra" { canonical_ipv6_ok(ip) } else { canonical_ipv4_ok(ip) };
+            if !ip_ok {
+                return Err("record_ip");
+            }
+            if obj.get("is_gateway").and_then(Value::as_bool).is_none() {
+                return Err("record_schema");
+            }
+            if let Some(detail) = obj.get("detail")
+                && !detail.as_str().is_some_and(|s| ascii_token_ok(s, 64))
+            {
+                return Err("record_detail");
+            }
+        }
+        "tls_meta" => {
+            check_allowed_keys(
+                obj,
+                &[
+                    "schema",
+                    "kind",
+                    "ts",
+                    "uid",
+                    "orig_h",
+                    "orig_p",
+                    "resp_h",
+                    "resp_p",
+                    "established",
+                    "version_hex",
+                    "ja4",
+                    "cert_flags",
+                ],
+            )?;
+            if !obj.get("uid").and_then(Value::as_str).is_some_and(|s| ascii_token_ok(s, 64)) {
+                return Err("record_uid");
+            }
+            check_same_family_ips(obj)?;
+            let _ = check_port(obj, "orig_p")?;
+            let _ = check_port(obj, "resp_p")?;
+            if obj.get("established").and_then(Value::as_bool).is_none() {
+                return Err("record_schema");
+            }
+            if let Some(ver) = obj.get("version_hex")
+                && !ver.as_str().is_some_and(|s| is_lower_hex_prefixed(s, 4))
+            {
+                return Err("record_version");
+            }
+            if let Some(ja4) = obj.get("ja4")
+                && !ja4.as_str().is_some_and(ja4_ok)
+            {
+                return Err("record_ja4");
+            }
+            if let Some(cf_val) = obj.get("cert_flags") {
+                let cf = cf_val.as_object().ok_or("record_cert_flags")?;
+                check_allowed_keys(
+                    cf,
+                    &["cert_count", "leaf_der_len", "self_issued", "validity_days", "short_lived", "excessive_validity"],
+                )?;
+                if !cf.get("cert_count").and_then(Value::as_u64).is_some_and(|n| n <= 255) {
+                    return Err("record_cert_flags");
+                }
+                if !cf.get("leaf_der_len").and_then(Value::as_u64).is_some_and(|n| n <= u64::from(u32::MAX)) {
+                    return Err("record_cert_flags");
+                }
+                if cf.get("self_issued").and_then(Value::as_bool).is_none()
+                    || cf.get("short_lived").and_then(Value::as_bool).is_none()
+                    || cf.get("excessive_validity").and_then(Value::as_bool).is_none()
+                {
+                    return Err("record_cert_flags");
+                }
+                if let Some(days) = cf.get("validity_days")
+                    && !days.as_u64().is_some_and(|n| n <= u64::from(u32::MAX))
+                {
+                    return Err("record_cert_flags");
+                }
+            }
+            if obj.get("ja4").is_none() && obj.get("cert_flags").is_none() {
+                return Err("record_schema");
+            }
+        }
+        "quic_initial" => {
+            check_allowed_keys(
+                obj,
+                &[
+                    "schema",
+                    "kind",
+                    "ts",
+                    "uid",
+                    "orig_h",
+                    "orig_p",
+                    "resp_h",
+                    "resp_p",
+                    "version",
+                    "version_hex",
+                    "dcid_len",
+                    "scid_len",
+                    "token_len",
+                    "payload_len",
+                    "datagram_len",
+                    "padded_to_min_mtu",
+                ],
+            )?;
+            if !obj.get("uid").and_then(Value::as_str).is_some_and(|s| ascii_token_ok(s, 64)) {
+                return Err("record_uid");
+            }
+            check_same_family_ips(obj)?;
+            let _ = check_port(obj, "orig_p")?;
+            let _ = check_port(obj, "resp_p")?;
+            let version_str = obj.get("version").and_then(Value::as_str).ok_or("record_version")?;
+            let version_hex = obj.get("version_hex").and_then(Value::as_str).ok_or("record_version")?;
+            let version_raw = parse_u32_lower_hex_prefixed(version_hex).ok_or("record_version")?;
+            let quic_ver = spud_netsensor::quic::QuicVersion::from_u32(version_raw);
+            if quic_ver == spud_netsensor::quic::QuicVersion::VersionNegotiation || version_str != quic_ver.label() {
+                return Err("record_version");
+            }
+            let dcid_len = obj.get("dcid_len").and_then(Value::as_u64).filter(|&n| n <= 255).ok_or("record_schema")?;
+            let scid_len = obj.get("scid_len").and_then(Value::as_u64).filter(|&n| n <= 255).ok_or("record_schema")?;
+            if matches!(quic_ver, spud_netsensor::quic::QuicVersion::V1 | spud_netsensor::quic::QuicVersion::V2)
+                && (dcid_len > 20 || scid_len > 20)
+            {
+                return Err("record_schema");
+            }
+            let token_len = obj.get("token_len").and_then(Value::as_u64).ok_or("record_schema")?;
+            let payload_len = obj.get("payload_len").and_then(Value::as_u64).ok_or("record_schema")?;
+            let datagram_len = obj.get("datagram_len").and_then(Value::as_u64).ok_or("record_schema")?;
+            let padded = obj.get("padded_to_min_mtu").and_then(Value::as_bool).ok_or("record_schema")?;
+            let token_vi = quic_varint_len(token_len).ok_or("record_schema")?;
+            let payload_vi = quic_varint_len(payload_len).ok_or("record_schema")?;
+            let min_datagram = 7u64
+                .checked_add(dcid_len)
+                .and_then(|v| v.checked_add(scid_len))
+                .and_then(|v| v.checked_add(token_vi))
+                .and_then(|v| v.checked_add(token_len))
+                .and_then(|v| v.checked_add(payload_vi))
+                .and_then(|v| v.checked_add(payload_len))
+                .ok_or("record_schema")?;
+            if payload_len < 17
+                || datagram_len < min_datagram
+                || datagram_len > spud_netsensor::source::MAX_FRAME_BYTES as u64
+                || padded != (datagram_len >= spud_netsensor::quic::QUIC_MIN_INITIAL_DATAGRAM as u64)
+            {
+                return Err("record_schema");
+            }
+        }
+        _ => return Err("record_kind"),
+    }
+    Ok((value, ts_secs))
 }
 
 /// Whether the side tables exist in this store.
@@ -1974,6 +2739,8 @@ mod status_tests {
             max_bytes: None,
             stale_after_seconds: None,
             enable_alerts: false,
+            extended_path: None,
+            enable_extended_alerts: false,
         };
         let in2 = NetInput {
             path: p2,
@@ -1982,6 +2749,8 @@ mod status_tests {
             max_bytes: None,
             stale_after_seconds: None,
             enable_alerts: false,
+            extended_path: None,
+            enable_extended_alerts: false,
         };
 
         let mut f1 = NetFeed::open(&in1, &agents, &state).unwrap();
@@ -2001,5 +2770,224 @@ mod status_tests {
         assert_eq!(h1["dropped_by_bound"], 0, "primary must have 0 bound drops: {h1}");
         assert_eq!(h2["dropped_by_bound"], 2, "secondary must have 2 bound drops: {h2}");
         check_copy(f1.db.conn()).expect("global verify-backup counters must remain exact");
+    }
+
+    #[test]
+    fn extended_sidecar_tails_and_emits_l2_tls_quic_alerts_while_preserving_backup_check() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let state = dir.path().join("offline-manager-extended");
+        std::fs::create_dir(&state).unwrap();
+        std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let mut manager = crate::runtime::Manager::open(&state).unwrap();
+
+        let primary = dir.path().join("records.jsonl");
+        let extended = dir.path().join("extended.jsonl");
+        std::fs::write(&primary, "").unwrap();
+
+        let l2 = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "l2_arp_spoof",
+            "reason": "ip_mac_flip",
+            "ts": 1_700_000_100u64,
+            "src_mac": "02:00:00:00:00:99",
+            "prev_mac": "02:00:00:00:00:01",
+            "ip": "192.0.2.1",
+            "is_gateway": true
+        }))
+        .unwrap();
+        let tls = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "tls_meta",
+            "ts": 1_700_000_101u64,
+            "uid": "C1",
+            "orig_h": "192.0.2.10",
+            "orig_p": 50000u64,
+            "resp_h": "198.51.100.77",
+            "resp_p": 443u64,
+            "established": true,
+            "ja4": "t13d1516h2_8daaf6152771_b0da82dd1658",
+            "cert_flags": {
+                "cert_count": 1u64,
+                "leaf_der_len": 512u64,
+                "self_issued": true,
+                "short_lived": false,
+                "excessive_validity": false
+            }
+        }))
+        .unwrap();
+        let quic = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "quic_initial",
+            "ts": 1_700_000_102u64,
+            "uid": "Q1",
+            "orig_h": "192.0.2.10",
+            "orig_p": 51000u64,
+            "resp_h": "198.51.100.88",
+            "resp_p": 443u64,
+            "version": "quic-v1",
+            "version_hex": "0x00000001",
+            "dcid_len": 8u64,
+            "scid_len": 0u64,
+            "token_len": 0u64,
+            "payload_len": 200u64,
+            "datagram_len": 300u64,
+            "padded_to_min_mtu": false
+        }))
+        .unwrap();
+        let bad_ja4 = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "tls_meta",
+            "ts": 1_700_000_103u64,
+            "uid": "C2",
+            "orig_h": "192.0.2.10",
+            "orig_p": 50001u64,
+            "resp_h": "198.51.100.77",
+            "resp_p": 443u64,
+            "established": true,
+            "ja4": "short_bad"
+        }))
+        .unwrap();
+        let bad_ra_v4 = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "l2_rogue_ra",
+            "reason": "unauthorized_ipv6_router_advertisement",
+            "ts": 1_700_000_104u64,
+            "src_mac": "02:00:00:00:00:99",
+            "ip": "192.0.2.1",
+            "is_gateway": false
+        }))
+        .unwrap();
+        let bad_quic_inconsistent = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "quic_initial",
+            "ts": 1_700_000_105u64,
+            "uid": "Q2",
+            "orig_h": "192.0.2.10",
+            "orig_p": 51001u64,
+            "resp_h": "198.51.100.88",
+            "resp_p": 443u64,
+            "version": "quic-v2",
+            "version_hex": "0x00000001",
+            "dcid_len": 8u64,
+            "scid_len": 0u64,
+            "token_len": 0u64,
+            "payload_len": 200u64,
+            "datagram_len": 300u64,
+            "padded_to_min_mtu": false
+        }))
+        .unwrap();
+        let bad_quic_pad = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "quic_initial",
+            "ts": 1_700_000_106u64,
+            "uid": "Q3",
+            "orig_h": "192.0.2.10",
+            "orig_p": 51002u64,
+            "resp_h": "198.51.100.88",
+            "resp_p": 443u64,
+            "version": "quic-v1",
+            "version_hex": "0x00000001",
+            "dcid_len": 8u64,
+            "scid_len": 0u64,
+            "token_len": 0u64,
+            "payload_len": 200u64,
+            "datagram_len": 1200u64,
+            "padded_to_min_mtu": false
+        }))
+        .unwrap();
+        let bad_quic_oversize = spud_proto::to_value(&serde_json::json!({
+            "schema": "spudguard.netsensor-extended.v1",
+            "kind": "quic_initial",
+            "ts": 1_700_000_107u64,
+            "uid": "Q4",
+            "orig_h": "192.0.2.10",
+            "orig_p": 51003u64,
+            "resp_h": "198.51.100.88",
+            "resp_p": 443u64,
+            "version": "quic-v1",
+            "version_hex": "0x00000001",
+            "dcid_len": 8u64,
+            "scid_len": 0u64,
+            "token_len": 0u64,
+            "payload_len": 200u64,
+            "datagram_len": (spud_netsensor::source::MAX_FRAME_BYTES as u64) + 1,
+            "padded_to_min_mtu": true
+        }))
+        .unwrap();
+        let mut buf = Vec::new();
+        for v in [&l2, &tls, &quic, &bad_ja4, &bad_ra_v4, &bad_quic_inconsistent, &bad_quic_pad, &bad_quic_oversize] {
+            buf.extend_from_slice(&spud_proto::canonical::to_vec(v));
+            buf.push(b'\n');
+        }
+        buf.extend_from_slice(b"{\"schema\":\"bad\"}\n");
+        std::fs::write(&extended, &buf).unwrap();
+
+        let agents: crate::agent_feed::AgentInput = toml::from_str(&format!(
+            "path = \"{}\"\nack = \"{}\"\n[devices.{}]\nagent_id = \"018\"\nname = \"primary\"\n",
+            dir.path().join("agent.jsonl").display(),
+            dir.path().join("agent.ack").display(),
+            "a".repeat(64),
+        ))
+        .unwrap();
+
+        // Requiring extended_path when enable_extended_alerts = true.
+        let bad_in = NetInput {
+            path: primary.clone(),
+            agent_id: "018".into(),
+            max_records: None,
+            max_bytes: None,
+            stale_after_seconds: None,
+            enable_alerts: false,
+            extended_path: None,
+            enable_extended_alerts: true,
+        };
+        assert_eq!(bad_in.validate(Some(&agents)).unwrap_err().code(), "feed_netsensor_extended_path_required");
+
+        let ok_in = NetInput {
+            path: primary,
+            agent_id: "018".into(),
+            max_records: None,
+            max_bytes: None,
+            stale_after_seconds: None,
+            enable_alerts: false,
+            extended_path: Some(extended),
+            enable_extended_alerts: true,
+        };
+        let mut feed = NetFeed::open(&ok_in, &agents, &state).unwrap();
+        let now = Timestamp::from_secs_f64(1_700_000_200.0).unwrap();
+
+        // Simulate full manager queue: extended follower MUST pause without advancing cursor or recording cooldown!
+        let saved_max_events = manager.queue.0.max_events;
+        manager.queue.0.max_events = 0;
+        feed.poll(now);
+        feed.poll_extended(&mut manager, now);
+        let h_paused = feed.health(now).unwrap();
+        assert_eq!(h_paused["extended"]["state"], "paused");
+        assert_eq!(h_paused["extended"]["pause"], "queue_capacity_no_events_accepted");
+        assert_eq!(h_paused["extended"]["offset"], 0, "cursor must not advance while queue is full");
+        assert_eq!(h_paused["extended"]["accepted"], 0);
+        assert_eq!(h_paused["extended"]["alerts_generated"], 0);
+
+        // Free queue capacity and poll again: all 3 valid extended alerts admit durably, 3 malformed lines reject.
+        manager.queue.0.max_events = saved_max_events;
+        feed.poll_extended(&mut manager, now);
+        let h = feed.health(now).unwrap();
+        assert_eq!(h["extended"]["state"], "following");
+        assert!(h["extended"]["pause"].is_null());
+        assert_eq!(h["extended"]["accepted"], 3);
+        assert_eq!(h["extended"]["rejected"], 6, "bad JA4 + IPv4 RA + mismatched/oversize QUIC + bad schema must reject");
+        assert_eq!(h["extended"]["alerts_generated"], 3);
+        assert_eq!(h["alerts_admitted"], 3);
+        assert_eq!(manager.hot_usage().unwrap().0.values().sum::<i64>(), 3);
+        check_copy(feed.db.conn()).expect("verify-backup counters remain exact with extended sidecar");
+
+        // Verify hard cooldown ceiling (`NET_ANOMALY_MAX_TRACKED = 512`) holds even with 600 fresh active keys.
+        let mut det = NetAnomalyDetector::default();
+        for i in 0..600u32 {
+            let ip = format!("192.0.{}.{}", i / 256, i % 256);
+            det.confirm_extended_cooldown(("netsensor_l2_arp_spoof", ip), 1_700_000_000.0 + f64::from(i) * 0.1);
+        }
+        assert!(det.cooldowns.len() <= NET_ANOMALY_MAX_TRACKED);
     }
 }

@@ -34,7 +34,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.2.0"
+version = "1.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -49,11 +49,11 @@ all = "warn"
 
 [workspace.dependencies]
 # --- internal ---------------------------------------------------------------
-spud-proto = { path = "crates/spud-proto", version = "1.2.0" }
-spud-store = { path = "crates/spud-store", version = "1.2.0" }
+spud-proto = { path = "crates/spud-proto", version = "1.3.0" }
+spud-store = { path = "crates/spud-store", version = "1.3.0" }
 # Executor-safe by default: the `desk` feature (SQLite, tokio, serde_json) is opt-in.
-spud-response = { path = "crates/spud-response", version = "1.2.0", default-features = false }
-spud-wire = { path = "crates/spud-wire", version = "1.2.0" }
+spud-response = { path = "crates/spud-response", version = "1.3.0", default-features = false }
+spud-wire = { path = "crates/spud-wire", version = "1.3.0" }
 
 # --- serialization / errors ---------------------------------------------------
 serde = { version = "1.0.228", features = ["derive"] }

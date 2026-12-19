@@ -57,6 +57,7 @@ mod fxbot;
 pub mod model_digest;
 pub mod live_action;
 pub mod net_context;
+pub mod otlp_feed;
 pub mod console_changes;
 pub mod owner_checks;
 pub mod owner_facts;

@@ -2226,6 +2226,44 @@
    "writer_model_basis": "recorded by the task that wrote the file",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/proc_watch.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 63A: opt-in Linux fileless execution, ld.so.preload, and kernel module collector",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "9e5626cef6f40f423af8ea0f190f84772b244d66",
+   "commit_date": "2026-12-19",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Carbon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
+  },
+  {
+   "path": "src/persistence_watch.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [],
+   "standards": [],
+   "task": {
+    "name": "Wave 63B: opt-in Linux persistence baseline and diff collector",
+    "basis": "named in the task brief given to the writing session"
+   },
+   "commit": "9e5626cef6f40f423af8ea0f190f84772b244d66",
+   "commit_date": "2026-12-19",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Carbon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

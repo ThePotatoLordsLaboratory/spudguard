@@ -961,6 +961,19 @@ fn cases(site: &crate::site::SiteConfig) -> Vec<Setting> {
                 .done(),
         );
     }
+    if detection.enable_shell_ast {
+        out.push(
+            S::new(
+                "cases.detection.shell_ast",
+                "[detection] enable_shell_ast",
+                "Structured shell pipeline inspection",
+                "Inspects structured sudo and audit execve commands for obfuscated or multi-stage attack pipelines. Evidence only: nothing is blocked.",
+            )
+            .value(words("on"), words("off"))
+            .allowed("true or false")
+            .done(),
+        );
+    }
     // Offline threat briefs and posture files, the same: whether one is named, never where it is kept.
     let briefs = [
         (

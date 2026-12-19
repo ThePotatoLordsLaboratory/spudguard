@@ -20,7 +20,7 @@ log in as root and have no `sudo` installed.
 
 ## Authenticate first
 
-The installer toolkit lives directly in [`installer/`](../../installer/README.md) starting in `v1.2.0`: `install-spudguard.sh`, `uninstall-spudguard.sh`, `verify_release_tarball.sh`, `install_payload.py`, `allowed_signers`, and `VERSION`. It supports `--demo` (no-root loopback sample dashboard), `--guided` (interactive walkthrough), `--release v1.2.0`, `--dry-run`, `--link-spudctl`, `--with-fleet-sensor`, and `--with-update-check`. You can also follow the manual verified install from [Verified release install](../../README.md#verified-release-install) and [Getting started](GETTING-STARTED.md#a-use-the-release-glibc-239-or-newer). Get release archives and trust keys only through independently authenticated channels.
+The installer toolkit lives directly in [`installer/`](../../installer/README.md) starting in `v1.2.0`: `install-spudguard.sh`, `uninstall-spudguard.sh`, `verify_release_tarball.sh`, `install_payload.py`, `allowed_signers`, and `VERSION`. It supports `--demo` (no-root loopback sample dashboard), `--guided` (interactive walkthrough), `--release v1.3.0`, `--dry-run`, `--link-spudctl`, `--with-fleet-sensor`, and `--with-update-check`. You can also follow the manual verified install from [Verified release install](../../README.md#verified-release-install) and [Getting started](GETTING-STARTED.md#a-use-the-release-glibc-239-or-newer). Get release archives and trust keys only through independently authenticated channels.
 Check the publisher's release key fingerprint **and** principal through a second channel. Put just
 that one authorized principal and public key in an OpenSSH allowed-signers file named
 `allowed_signers`. Keep it outside the download directory. Never import a trust key from the
@@ -31,7 +31,7 @@ Keep the archive, `SHA256SUMS` and `SHA256SUMS.sig` together under `downloads/`.
 
 ```bash
 role=manager-gateway
-archive="$PWD/downloads/spudguard-v1.2.0-$(uname -m)-unknown-linux-gnu.tar.gz"
+archive="$PWD/downloads/spudguard-v1.3.0-$(uname -m)-unknown-linux-gnu.tar.gz"
 trust="$PWD/installer/allowed_signers"
 bash installer/install-spudguard.sh --verify-only --archive "$archive" --allowed-signers "$trust"
 bash installer/install-spudguard.sh --dry-run --role "$role" --archive "$archive" --allowed-signers "$trust"
