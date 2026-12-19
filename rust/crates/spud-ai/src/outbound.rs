@@ -151,6 +151,8 @@ pub(crate) fn trust_roots(mut roots: rustls::RootCertStore, ca_file: Option<&Pat
 /// machine: the caller sees to that.
 pub(crate) fn client(roots: rustls::RootCertStore, reach: Reach, total: Duration) -> AiResult<reqwest::Client> {
     let failed = || AiError::rejected("outbound_client_failed");
+    // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+    #[allow(deprecated)]
     let tls =
         rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13])

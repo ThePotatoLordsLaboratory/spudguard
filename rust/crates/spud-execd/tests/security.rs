@@ -105,10 +105,10 @@ fn independent_unsigned_preimage_vectors() {
 #[test]
 fn p256_crypto_and_authenticated_flags_are_checked() {
     spud_response::denylist::enable_test_site();
-    use signature::Signer;
+    use p256::ecdsa::signature::Signer as _;
     use spud_execd::sshsig::*;
     let key = p256::ecdsa::SigningKey::from_slice(&[9; 32]).unwrap();
-    let point = key.verifying_key().to_encoded_point(false);
+    let point = key.verifying_key().to_sec1_point(false);
     let public_key =
         SkPublicKey::EcdsaP256 { point: point.as_bytes().try_into().unwrap(), application: b"ssh:".to_vec() };
     let message = b"synthetic-fixture";

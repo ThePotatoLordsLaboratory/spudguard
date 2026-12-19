@@ -71,10 +71,8 @@ Keep both manager and gateway backups outside the running system. SQLite stores 
 
 ## Known dependency advisories
 
-CI runs `osv-scanner` automatically against `rust/Cargo.lock` using `.github/osv-scanner.toml` on every push and pull request (and Dependabot checks weekly for Rust and GitHub Actions updates), so any new unreviewed advisory fails CI immediately. Automated lockfile scanners report three reviewed transitive upstream advisories in `rust/Cargo.lock`. Each has been verified against the compiled release binaries for both Linux targets (`x86_64` and `aarch64`):
+CI runs `osv-scanner` automatically against `rust/Cargo.lock` using `.github/osv-scanner.toml` on every push and pull request (and Dependabot checks weekly for Rust and GitHub Actions updates), so any new unreviewed advisory fails CI immediately. Automated lockfile scanners report one reviewed transitive upstream advisory in `rust/Cargo.lock`, verified against both Linux release targets (`x86_64` and `aarch64`):
 
-- **`RUSTSEC-2023-0071` (`rsa 0.9.10`):** Listed in `Cargo.lock` as an optional dependency of `ssh-key`, but feature-gated out and not compiled into any shipped binary.
-- **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking upstream migration to `5.1.0+`.
-- **`RUSTSEC-2026-0387` (`crypto-bigint 0.5.5`):** Pulled in via `p256 0.13.2` and `ssh-key 0.6.7`. Shipped binaries use P-256 only for public-key signature verification (no production P-256 private-key signing or secret-scalar derivation). Tracking upstream migration to `p256 0.14` / `crypto-bigint 0.7.6+`.
+- **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3` via `ed25519-dalek 2.2`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking workspace migration to `ed25519-dalek 3.x` (`curve25519-dalek 5.1.0+`). *(Prior `RUSTSEC-2023-0071` and `RUSTSEC-2026-0387` advisories were resolved by upgrading `ssh-key` to `0.7.0` and `p256` to `0.14.0`.)*
 
 Read the [README](../../README.md) for setup and current limits. The [Apache License 2.0](../../LICENSE) includes the warranty disclaimer.

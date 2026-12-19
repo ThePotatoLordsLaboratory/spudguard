@@ -66,6 +66,8 @@ impl CustomEndpoint {
     fn client(&self, connect: Duration, total: Duration) -> AiResult<reqwest::Client> {
         let failed = || AiError::rejected("inference_transport_failed");
         let roots = if self.url.scheme() == "https" { system_roots()? } else { rustls::RootCertStore::empty() };
+        // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+        #[allow(deprecated)]
         let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|_| failed())?

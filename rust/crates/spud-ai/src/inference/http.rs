@@ -155,6 +155,8 @@ impl LocalModel {
             }
             None => None,
         };
+        // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+        #[allow(deprecated)]
         let tls =
             rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
                 .with_protocol_versions(&[&rustls::version::TLS13])
@@ -998,6 +1000,8 @@ impl ChatPoster {
         ensure(tokio::runtime::Handle::try_current().is_err(), "blocking_inference_in_async_runtime")?;
         let mut url = endpoint(endpoint_text, false)?;
         url.set_path("/v1/chat/completions");
+        // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+        #[allow(deprecated)]
         let tls =
             rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
                 .with_protocol_versions(&[&rustls::version::TLS13])

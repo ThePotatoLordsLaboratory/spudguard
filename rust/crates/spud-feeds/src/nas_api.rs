@@ -92,6 +92,7 @@ pub const CODES: &[&str] = &[
     "query_answer_invalid",
 ];
 
+#[allow(deprecated)] // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
 pub fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

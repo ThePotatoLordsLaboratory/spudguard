@@ -180,6 +180,8 @@ fn load_roots(ca_file: Option<&Path>) -> Result<rustls::RootCertStore> {
 
 fn build_http_client(ca_file: Option<&Path>, allow_private: bool, timeout: Duration) -> Result<reqwest::Client> {
     let roots = load_roots(ca_file)?;
+    // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+    #[allow(deprecated)]
     let tls = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
         .map_err(|_| rej("update_tls_init_failed"))?

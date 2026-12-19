@@ -8,6 +8,7 @@ use crate::error::WireError;
 use crate::limits::{BACKOFF_MAX_MS, BACKOFF_MIN_MS};
 
 /// Fill `buf` from the ring system RNG.
+#[allow(deprecated)] // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
 pub fn secure_fill(buf: &mut [u8]) -> Result<(), WireError> {
     rustls::crypto::ring::default_provider().secure_random.fill(buf).map_err(|_| WireError::Crypto("rng"))
 }

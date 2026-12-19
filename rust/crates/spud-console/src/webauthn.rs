@@ -287,7 +287,7 @@ impl PasskeyConfig {
                     id: c.id.clone(),
                     label: c.label.clone(),
                     credential_id: B64.encode(&c.credential_id),
-                    public_key: B64.encode(c.public_key.to_encoded_point(false).as_bytes()),
+                    public_key: B64.encode(c.public_key.to_sec1_point(false).as_bytes()),
                     kind: c.kind,
                 })
                 .collect(),
@@ -686,7 +686,7 @@ pub(crate) mod tests {
     use p256::ecdsa::{SigningKey, signature::Signer as _};
 
     pub(crate) fn test_signing_key(seed: u8) -> SigningKey {
-        SigningKey::from_bytes((&[seed; 32]).into()).unwrap()
+        SigningKey::from_slice(&[seed; 32]).unwrap()
     }
 
     pub(crate) fn build_assertion(
@@ -731,7 +731,7 @@ pub(crate) mod tests {
         flags: u8,
     ) -> Vec<u8> {
         let vk = sk.verifying_key();
-        let point = vk.to_encoded_point(false);
+        let point = vk.to_sec1_point(false);
         let x = point.x().unwrap().as_slice().to_vec();
         let y = point.y().unwrap().as_slice().to_vec();
 

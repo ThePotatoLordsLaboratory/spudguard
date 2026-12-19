@@ -58,6 +58,8 @@ impl HttpPublisher {
         if count == 0 {
             return Err(NotifyError::Transport("notify_ca_invalid"));
         }
+        // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+        #[allow(deprecated)]
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13])
             .map_err(|_| NotifyError::Transport("notify_tls"))?

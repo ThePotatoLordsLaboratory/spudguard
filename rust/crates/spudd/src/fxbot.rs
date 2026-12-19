@@ -387,6 +387,10 @@ mod tests {
         let health = worker.health(None);
         assert_eq!((health["status"].as_str(), health["last_exit"].as_str()), (Some("worker_error"), Some("worker_error")));
         let pid = std::fs::read_to_string(&pid_file).unwrap().trim().to_owned();
+        let began = Instant::now();
+        while !gone(&pid) && began.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
         assert!(gone(&pid));
         // The manager stops while a hung worker runs with a long limit: done in seconds, worker gone.
         std::fs::remove_file(&pid_file).unwrap();

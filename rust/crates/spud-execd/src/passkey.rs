@@ -147,7 +147,7 @@ impl SignatureVerifier for Passkey<'_> {
         let mut message = auth.clone(); message.extend_from_slice(&Sha256::digest(&client));
         pin.public.verify(&message, &sig).map_err(|_| Rejected::new("signature_invalid"))?;
         let counter = u32::from_be_bytes(auth.get(33..37).ok_or_else(refuse)?.try_into().map_err(|_| refuse())?);
-        let identity: [u8;32] = Sha256::digest(pin.public.to_encoded_point(false).as_bytes()).into();
+        let identity: [u8;32] = Sha256::digest(pin.public.to_sec1_point(false).as_bytes()).into();
         let encoded = spud_proto::canonical(&spud_proto::to_value(e).map_err(|_| refuse())?).map_err(|_| refuse())?;
         counter_record(self.root, &identity, counter, encoded.as_bytes(), self.lock)?;
         Ok(VerifiedSignature { key_id: pin.id.clone(), key_identity: identity, class: KeyClass::Act, user_presence: true, user_verification: true })
@@ -327,7 +327,7 @@ mod tests {
     use p256::ecdsa::{SigningKey, signature::Signer as _};
     use std::os::unix::fs::PermissionsExt;
     fn config(key: &SigningKey, mode: &str) -> Config {
-        Config::parse(format!(r#"{{"mode":"{mode}","rp_id":"example.test","origin":"https://example.test","credentials":[{{"id":"primary","credential_id":"AQ","public_key":"{}"}}]}}"#,B64.encode(key.verifying_key().to_encoded_point(false).as_bytes())).as_bytes()).unwrap()
+        Config::parse(format!(r#"{{"mode":"{mode}","rp_id":"example.test","origin":"https://example.test","credentials":[{{"id":"primary","credential_id":"AQ","public_key":"{}"}}]}}"#,B64.encode(key.verifying_key().to_sec1_point(false).as_bytes())).as_bytes()).unwrap()
     }
     fn assertion(key: &SigningKey, ns: &str, flags: u8, counter: u32, client: Option<String>) -> SignatureEnvelope {
         let mut auth = Sha256::digest(b"example.test").to_vec(); auth.push(flags); auth.extend_from_slice(&counter.to_be_bytes());
@@ -338,7 +338,7 @@ mod tests {
     }
     #[test]
     fn browser_extra_client_data_keys_are_tolerated_but_embedding_refuses() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::from_slice(&[11; 32]).unwrap();
         let root = tempfile::tempdir().unwrap(); std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let lock = crate::recovery::WriterLock::acquire(&root.path().join("writer.lock")).unwrap();
         let config = config(&key,"device");
@@ -354,7 +354,7 @@ mod tests {
     }
     #[test]
     fn software_authenticator_refusals_and_domains() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::from_slice(&[12; 32]).unwrap();
         let root = tempfile::tempdir().unwrap(); std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let lock = crate::recovery::WriterLock::acquire(&root.path().join("writer.lock")).unwrap();
         let config = config(&key,"device");
@@ -375,7 +375,7 @@ mod tests {
                 1 => bad.signature = "%%%".into(),
                 2 => bad.authenticator_data = Some(B64.encode([0;37])),
                 3 => bad.client_data_json = Some("=".into()),
-                _ => { let wrong = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng); bad = assertion(&wrong,ns,5,0,None); }
+                _ => { let wrong = SigningKey::from_slice(&[13; 32]).unwrap(); bad = assertion(&wrong,ns,5,0,None); }
             }
             assert!(verify(&bad).is_err());
         }
@@ -401,7 +401,7 @@ mod tests {
     }
     #[test]
     fn synced_is_explicit_and_never_falls_back() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let key = SigningKey::from_slice(&[14; 32]).unwrap();
         let root = tempfile::tempdir().unwrap(); std::fs::set_permissions(root.path(),std::fs::Permissions::from_mode(0o700)).unwrap();
         let lock = crate::recovery::WriterLock::acquire(&root.path().join("writer.lock")).unwrap();
         let config = config(&key,"synced"); let v = Passkey { config:&config,root:root.path(),lock:&lock };
@@ -418,8 +418,8 @@ mod tests {
     }
     #[test]
     fn none_registration_and_malformed_cbor() {
-        let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
-        let point = key.verifying_key().to_encoded_point(false);
+        let key = SigningKey::from_slice(&[15; 32]).unwrap();
+        let point = key.verifying_key().to_sec1_point(false);
         let point = point.as_bytes();
         let challenge = B64.encode([7;32]);
         let client = format!(r#"{{"type":"webauthn.create","challenge":"{challenge}","origin":"https://example.test"}}"#);

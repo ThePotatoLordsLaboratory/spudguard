@@ -340,6 +340,8 @@ fn system_roots() -> rustls::RootCertStore {
 
 fn tls_config(pin: Option<[u8; 32]>, https: bool) -> Result<rustls::ClientConfig, String> {
     let failed = || "tls_setup_failed".to_owned();
+    // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let algorithms = provider.signature_verification_algorithms;
     let builder = rustls::ClientConfig::builder_with_provider(provider)

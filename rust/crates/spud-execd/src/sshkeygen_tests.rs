@@ -37,21 +37,22 @@ fn fixture_message(
     counter: u32,
     message: Vec<u8>,
 ) -> (Envelope, Vec<u8>) {
-    use signature::Signer;
     let t = signed_data(namespace.as_bytes(), hash_alg, &hash_alg.digest(&message));
     let a = authenticator_payload(SK_APPLICATION, flags, counter, &t);
     let (public_key, signature) = if p256 {
+        use p256::ecdsa::signature::Signer as _;
         let sk = p256::ecdsa::SigningKey::from_slice(&[17; 32]).unwrap();
         let sig: p256::ecdsa::Signature = sk.sign(&a);
         let (r, s) = sig.split_bytes();
         (
             SkPublicKey::EcdsaP256 {
-                point: sk.verifying_key().to_encoded_point(false).as_bytes().try_into().unwrap(),
+                point: sk.verifying_key().to_sec1_point(false).as_bytes().try_into().unwrap(),
                 application: SK_APPLICATION.into(),
             },
             SkSignature::EcdsaP256 { r: r.into(), s: s.into(), flags, counter },
         )
     } else {
+        use signature::Signer as _;
         let sk = ed25519_dalek::SigningKey::from_bytes(&[13; 32]);
         (
             SkPublicKey::Ed25519 { key: sk.verifying_key().to_bytes(), application: SK_APPLICATION.into() },

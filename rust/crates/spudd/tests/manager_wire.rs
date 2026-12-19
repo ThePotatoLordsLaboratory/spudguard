@@ -544,7 +544,11 @@ async fn wrong_ca_pin_unenrolled_peer_and_alpn_fail_real_handshake() {
         let cfg = if kind == "no_certificate" {
             let mut roots = rustls::RootCertStore::empty();
             roots.add(p.ca.clone()).unwrap();
-            let mut config = rustls::ClientConfig::builder().with_root_certificates(roots).with_no_client_auth();
+            let mut config = rustls::ClientConfig::builder_with_provider(tls::provider())
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_root_certificates(roots)
+                .with_no_client_auth();
             config.alpn_protocols = vec![ALPN_WIRE.to_vec()];
             Arc::new(config)
         } else { cfg };

@@ -145,6 +145,8 @@ pub fn row(ts: i64, event: &str, success: bool, service: &str, audit_id: Option<
 
 /// Start a fake server presenting `pki`'s leaf, on loopback.
 pub fn start(pki: &Pki) -> Fake {
+    // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let cfg = rustls::ServerConfig::builder_with_provider(provider)
         .with_protocol_versions(&[&rustls::version::TLS13])

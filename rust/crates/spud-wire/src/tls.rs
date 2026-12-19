@@ -177,6 +177,7 @@ impl ManagerPins {
 }
 
 /// The ring crypto provider (the only provider SpudGuard uses).
+#[allow(deprecated)] // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
 pub fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }

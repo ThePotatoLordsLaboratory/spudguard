@@ -989,8 +989,8 @@ fn passkey_exact_lease_and_durable_replay() {
         let path = dir.path().join(name); std::fs::create_dir(&path).unwrap();
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
-    let key = P256Key::random(&mut p256::elliptic_curve::rand_core::OsRng);
-    let pin = format!(r#"{{"mode":"device","rp_id":"example.test","origin":"https://example.test","credentials":[{{"id":"primary","credential_id":"AQ","public_key":"{}"}}]}}"#, B64.encode(key.verifying_key().to_encoded_point(false).as_bytes()));
+    let key = P256Key::from_slice(&[21; 32]).unwrap();
+    let pin = format!(r#"{{"mode":"device","rp_id":"example.test","origin":"https://example.test","credentials":[{{"id":"primary","credential_id":"AQ","public_key":"{}"}}]}}"#, B64.encode(key.verifying_key().to_sec1_point(false).as_bytes()));
     let pins = spud_execd::passkey::Config::parse(pin.as_bytes()).unwrap();
     let lock = spud_execd::recovery::WriterLock::acquire(&dir.path().join("writer.lock")).unwrap();
     let verifier = spud_execd::passkey::Passkey {config:&pins,root:dir.path(),lock:&lock};
@@ -1035,8 +1035,8 @@ fn passkey_frontend_worker() {
     use std::{io::{Read,Write}, os::unix::net::UnixListener, path::Path};
     assert_eq!(nix::unistd::geteuid().as_raw(),123);
     spud_response::denylist::enable_test_site();
-    let key = P256Key::random(&mut p256::elliptic_curve::rand_core::OsRng);
-    let point = key.verifying_key().to_encoded_point(false);
+    let key = P256Key::from_slice(&[22; 32]).unwrap();
+    let point = key.verifying_key().to_sec1_point(false);
     let challenge = B64.encode([37;32]);
     let client = format!(r#"{{"type":"webauthn.create","origin":"https://example.test","challenge":"{challenge}"}}"#);
     fn bytes(out: &mut Vec<u8>, b: &[u8]) {
@@ -1109,8 +1109,8 @@ fn two_code_public_only_admission_and_durable_replay() {
         let path = dir.path().join(name); std::fs::create_dir(&path).unwrap();
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
     }
-    let key = SigningKey::generate(&mut p256::elliptic_curve::rand_core::OsRng);
-    let admin = SigningKey::generate(&mut p256::elliptic_curve::rand_core::OsRng);
+    let key = SigningKey::from_bytes(&[23; 32]);
+    let admin = SigningKey::from_bytes(&[24; 32]);
     let verifier = spud_response::two_codes::PublicPins::new(key.verifying_key().to_bytes(), admin.verifying_key().to_bytes()).unwrap();
     let lock = spud_execd::recovery::WriterLock::acquire(&dir.path().join("writer.lock")).unwrap();
     let m = manifest(ManifestKind::Activate, LeaseMode::Lease, 1000, CaseId::new_v4(), None);

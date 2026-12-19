@@ -46,6 +46,8 @@ struct Controller {
 impl Controller {
     fn start(names: &[&str]) -> Self {
         let pki = self_signed(names);
+        // rustls 0.23.48 deprecated ring for PQ; ring stays pinned for offline reproducible builds without aws-lc-rs/CMake.
+        #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let cfg = rustls::ServerConfig::builder_with_provider(provider)
             .with_protocol_versions(&[&rustls::version::TLS13])
