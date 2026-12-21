@@ -89,7 +89,7 @@ p256 = { version = "0.14.0", features = ["ecdsa"] }
 signature = "2.2"
 ssh-key = { version = "0.7.0", default-features = false, features = ["std", "alloc", "ed25519", "p256"] }
 rand = "0.8.5"
-getrandom = "0.2.16"
+getrandom = "0.4.4"
 zeroize = { version = "1.8", features = ["derive"] }
 
 # --- time / ids -------------------------------------------------------------------------
