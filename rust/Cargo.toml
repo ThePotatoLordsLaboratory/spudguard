@@ -86,7 +86,7 @@ hmac = "0.12.1"
 subtle = "2.6"
 ed25519-dalek = { version = "2.2", features = ["std", "rand_core", "zeroize"] }
 p256 = { version = "0.14.0", features = ["ecdsa"] }
-signature = "2.2"
+signature = "3.0"
 ssh-key = { version = "0.7.0", default-features = false, features = ["std", "alloc", "ed25519", "p256"] }
 rand = "0.8.5"
 getrandom = "0.2.16"
