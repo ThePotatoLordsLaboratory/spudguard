@@ -1,7 +1,7 @@
 SpudGuard third-party license texts and attributions
 ====================================================
 
-Cargo.lock SHA-256  fa3b5f728752604d835e0967e1dda6fb173fc72e18e75a85ae41ad4f3a05bcc7
+Cargo.lock SHA-256  4a8e83e59e31efc57b2d441eb9680a2a1dfd633cd0c88685987490d9f518d9a5
 352 registry packages. Each reference points to a text below.
 Byte-identical texts share one number. Inline notices are excerpts.
 Supplemental texts identify their source package. Common terms alone

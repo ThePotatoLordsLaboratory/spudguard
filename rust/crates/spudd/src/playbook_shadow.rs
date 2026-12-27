@@ -106,6 +106,8 @@ pub(crate) struct Step {
     flow_summary: Option<std::path::PathBuf>,
     /// Offline IP geolocation/ASN tables (`[geoip]`) for `Outcome::Now` Threat Alert Summaries.
     geoip: std::sync::Arc<crate::site::GeoIp>,
+    /// Optional `[unifi_block]` config (dry-run receipt recording on external gateway escalations).
+    unifi_block: Option<(crate::unifi_block::UnifiBlockConfig, u32)>,
 }
 
 impl Step {
@@ -142,6 +144,7 @@ impl Step {
                 .unwrap_or_default(),
             flow_summary: feeds.flow_summary.as_ref().map(|f| f.path.clone()),
             geoip: site.geoip(),
+            unifi_block: site.unifi_block().map(|(c, ttl)| (c.clone(), ttl)),
         }
     }
 
@@ -566,6 +569,40 @@ fn record(conn: &Connection, step: &Step, event: &Map, ending: Ending, away: (An
         && crate::escalation_alert::record_escalation(conn, &esc)?
     {
         bump(conn, today, "escalation_alerts", 1)?;
+    }
+    if verdict.outcome == Outcome::Now
+        && case.source == pb::Source::Gateway
+        && let Some(src_ip) = case.src
+        && let Some((ub_cfg, ttl_secs)) = &step.unifi_block
+        && ub_cfg.mode == crate::unifi_block::ExecutionMode::DryRun
+    {
+        let reason_code: String = format!("pb_{}", verdict.playbook)
+            .chars()
+            .map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '_' | '-') { c } else { '_' })
+            .take(64)
+            .collect();
+        let req = crate::unifi_block::ExternalTargetRequest {
+            target: src_ip.to_string(),
+            ttl_secs: *ttl_secs,
+            reason_code,
+        };
+        match crate::unifi_block::plan_dry_run_block(ub_cfg, &req, now.as_secs_floor()) {
+            Ok(rcpt) => {
+                if crate::unifi_block::record_dry_run_receipt(
+                    conn,
+                    case.id,
+                    &verdict.playbook,
+                    &rcpt,
+                    now.as_f64(),
+                    today,
+                )? {
+                    bump(conn, today, "unifi_block_dry_run", 1)?;
+                }
+            }
+            Err(_) => {
+                bump(conn, today, "unifi_block_refused", 1)?;
+            }
+        }
     }
     let unknown: BTreeSet<&str> =
         verdict.answers.iter().filter(|a| a.answer == Answer::Unknown).map(|a| a.check.code()).collect();

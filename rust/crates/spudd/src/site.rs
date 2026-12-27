@@ -169,6 +169,10 @@ struct SiteFile {
     /// IANA RIR and port tables alone. An older build refuses a site file that has it.
     #[serde(default)]
     geoip: Option<GeoIpSection>,
+    /// Opt-in UniFi Local API external blocklist adapter (`[unifi_block]`, disabled and
+    /// dry-run by default).
+    #[serde(default)]
+    unifi_block: crate::unifi_block::UnifiBlockSection,
 }
 
 /// `[geoip]`: a local folder of MaxMind-format databases (`.mmdb`) read once, read-only, to
@@ -378,6 +382,8 @@ pub struct SiteConfig {
     ai_layers: crate::opt_in_line1_guard::AiLayersSection,
     /// `[geoip]`, validated.
     geoip: GeoIpSection,
+    /// `[unifi_block]`, validated when enabled.
+    unifi_block: Option<(crate::unifi_block::UnifiBlockConfig, u32)>,
     /// The agent ids of the `[[host]]` entries.
     host_ids: Vec<String>,
     /// `[[host]]` entries given.
@@ -443,6 +449,7 @@ impl SiteConfig {
         file.intel.validate().map_err(|e| bad(&e))?;
         let geoip = file.geoip.unwrap_or_default();
         geoip.validate().map_err(|e| bad(&e))?;
+        let unifi_block = file.unifi_block.to_config().map_err(|e| bad(&e.code()))?;
         // The coordinator's inbox is never the owner's, nor the console's change inbox: a check
         // can never be read as the other kind of person's.
         if let Some(inbox) = &file.checks.coordinator_inbox
@@ -480,6 +487,7 @@ impl SiteConfig {
             intel: file.intel,
             ai_layers: file.ai_layers,
             geoip,
+            unifi_block,
             host_ids: file.host.iter().map(|h| h.agent_id.clone()).collect(),
             host_count: file.host.len(),
             source_sha256: Some(spud_proto::digest::sha256_hex(text.as_bytes()).as_str().to_owned()),
@@ -618,6 +626,11 @@ impl SiteConfig {
     /// the built-in tables alone without it. Never fails, never looks anything up on a network.
     pub fn geoip(&self) -> std::sync::Arc<GeoIp> {
         geoip_cached(self.geoip_dir(), self.site_nets())
+    }
+
+    /// Opt-in `[unifi_block]` config and default TTL, when enabled.
+    pub fn unifi_block(&self) -> Option<(&crate::unifi_block::UnifiBlockConfig, u32)> {
+        self.unifi_block.as_ref().map(|(cfg, ttl)| (cfg, *ttl))
     }
 
     /// What actions in shadow know about the site (`[actions]`).

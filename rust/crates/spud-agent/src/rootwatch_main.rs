@@ -16,6 +16,9 @@ mod rootwatch;
 #[allow(dead_code)]
 #[path = "rootwatch_format.rs"]
 mod rootwatch_format;
+#[allow(dead_code)]
+#[path = "rootwatch_proc.rs"]
+mod rootwatch_proc;
 
 use std::process::ExitCode;
 
@@ -43,6 +46,11 @@ fn main() -> ExitCode {
             // One line, counts and codes only; `side=not_saved` when the side file could not be
             // written (the state was still published).
             eprintln!("{}", rootwatch::summary_with(&state, &report));
+            // Best-effort bounded `/proc/<pid>/exe` pass into sibling `proc.v1`; never breaks FIM.
+            match rootwatch_proc::scan_and_write(&cfg.out_dir, std::path::Path::new("/proc"), now_ms, cfg.owner) {
+                Ok(ps) => eprintln!("{}", rootwatch_proc::summary(&ps)),
+                Err(code) => eprintln!("spud-rootwatch-proc: skipped {code}"),
+            }
             ExitCode::SUCCESS
         }
         Err(code) => {

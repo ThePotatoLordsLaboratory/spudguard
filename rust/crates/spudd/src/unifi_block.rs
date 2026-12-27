@@ -48,8 +48,221 @@ use zeroize::Zeroizing;
 /// Maximum firewall address-group members managed by SpudGuard on the UniFi controller.
 pub const MAX_GROUP_MEMBERS: usize = MAX_BLOCK_BATCH;
 
+/// Default timed block lease duration when `[unifi_block]` omits `default_ttl_secs` (1 hour).
+pub const DEFAULT_DRY_RUN_TTL_SECS: u32 = 3_600;
+
+/// Maximum dry-run receipt rows retained in `manager_unifi_block_receipts`.
+pub const MAX_UNIFI_RECEIPT_ROWS: i64 = 512;
+
 /// Maximum API key file size read (`4 KiB`).
 const MAX_API_KEY_BYTES: u64 = 4096;
+
+/// Bounded additive SQLite schema for auditable `[unifi_block]` dry-run receipts.
+/// Created lazily only when `[unifi_block]` actually records a receipt so default site stores
+/// stay byte-identical when `[unifi_block]` is absent or disabled.
+pub const RECEIPT_SCHEMA: &str = "\
+CREATE TABLE IF NOT EXISTS manager_unifi_block_receipts (
+    case_id TEXT PRIMARY KEY,
+    at REAL NOT NULL,
+    day INTEGER NOT NULL,
+    playbook TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    target TEXT NOT NULL,
+    dry_run INTEGER NOT NULL,
+    executed INTEGER NOT NULL,
+    endpoint TEXT NOT NULL,
+    expires_at_unix INTEGER,
+    detail TEXT NOT NULL,
+    receipt_json TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS manager_unifi_block_receipts_day_idx
+    ON manager_unifi_block_receipts(day, at DESC);
+";
+
+fn default_ttl_secs() -> u32 {
+    DEFAULT_DRY_RUN_TTL_SECS
+}
+
+/// Opt-in `[unifi_block]` section of `site.toml`. Disabled (`enabled = false`) and
+/// [`ExecutionMode::DryRun`] by default; absent sections parse cleanly with zero side effects.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnifiBlockSection {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_ttl_secs")]
+    pub default_ttl_secs: u32,
+    #[serde(default)]
+    pub base_url: Option<String>,
+    #[serde(default)]
+    pub tls_pin_sha256: Option<String>,
+    #[serde(default)]
+    pub site: Option<String>,
+    #[serde(default)]
+    pub managed_group_id: Option<String>,
+    #[serde(default)]
+    pub managed_group_name: Option<String>,
+    #[serde(default)]
+    pub api_key_file: Option<PathBuf>,
+    #[serde(default)]
+    pub api_key_sha256: Option<String>,
+    #[serde(default)]
+    pub protected_ips: Vec<IpAddr>,
+    #[serde(default)]
+    pub game_forward: Option<GameForwardRuleConfig>,
+    #[serde(default)]
+    pub mode: ExecutionMode,
+}
+
+impl Default for UnifiBlockSection {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            default_ttl_secs: DEFAULT_DRY_RUN_TTL_SECS,
+            base_url: None,
+            tls_pin_sha256: None,
+            site: None,
+            managed_group_id: None,
+            managed_group_name: None,
+            api_key_file: None,
+            api_key_sha256: None,
+            protected_ips: Vec::new(),
+            game_forward: None,
+            mode: ExecutionMode::DryRun,
+        }
+    }
+}
+
+impl UnifiBlockSection {
+    /// Validate and resolve into `(UnifiBlockConfig, default_ttl_secs)` when `enabled == true`.
+    pub fn to_config(&self) -> Result<Option<(UnifiBlockConfig, u32)>> {
+        if !self.enabled {
+            return Ok(None);
+        }
+        if !(MIN_BLOCK_TTL_SECS..=MAX_BLOCK_TTL_SECS).contains(&self.default_ttl_secs) {
+            return Err(Error::new("unifi_block_ttl_out_of_range"));
+        }
+        let cfg = UnifiBlockConfig {
+            base_url: self.base_url.clone().ok_or_else(|| Error::new("unifi_base_url_missing"))?,
+            tls_pin_sha256: self.tls_pin_sha256.clone(),
+            site: self.site.clone().unwrap_or_else(|| "default".to_owned()),
+            managed_group_id: self
+                .managed_group_id
+                .clone()
+                .ok_or_else(|| Error::new("unifi_managed_group_id_missing"))?,
+            managed_group_name: self
+                .managed_group_name
+                .clone()
+                .ok_or_else(|| Error::new("unifi_managed_group_name_missing"))?,
+            api_key_file: self.api_key_file.clone(),
+            api_key_sha256: self.api_key_sha256.clone(),
+            protected_ips: self.protected_ips.clone(),
+            game_forward: self.game_forward.clone(),
+            mode: self.mode,
+        };
+        cfg.validate()?;
+        Ok(Some((cfg, self.default_ttl_secs)))
+    }
+}
+
+/// Read-only verification snapshot of the managed UniFi firewall address group.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ManagedGroupCheck {
+    pub group_id: String,
+    pub name: String,
+    pub group_type: String,
+    pub member_count: usize,
+}
+
+/// Pure-offline synchronous dry-run planner for `[unifi_block]` playbook escalations.
+/// Refuses non-`DryRun` configs fail-closed, checks [`CompositionGate`], global routability,
+/// prefix breadth, `protected_ips`, and TTL, and produces an auditable [`UnifiActionReceipt`]
+/// with zero network calls and zero router writes.
+pub fn plan_dry_run_block(
+    config: &UnifiBlockConfig,
+    req: &ExternalTargetRequest,
+    now_unix: i64,
+) -> Result<UnifiActionReceipt> {
+    config.validate()?;
+    if config.mode != ExecutionMode::DryRun {
+        return Err(Error::new("unifi_dry_run_mode_required"));
+    }
+    let gate = CompositionGate::default();
+    let step = StepSpec::declared_and_observed("unifi_block_external_ip_dry_run", [ActionCapability::ExternalIo]);
+    let decision = gate.evaluate_step(&step).map_err(|e| Error::new(e.code()))?;
+    if !decision.allowed {
+        return Err(Error::new("unifi_composition_gate_refused"));
+    }
+    let member = validate_external_request(req, &config.protected_ips)?;
+    let expires_at = now_unix.saturating_add(i64::from(req.ttl_secs));
+    let endpoint = format!(
+        "PUT {}/proxy/network/api/s/{}/rest/firewallgroup/{}",
+        config.base_trimmed(),
+        config.site,
+        config.managed_group_id
+    );
+    Ok(UnifiActionReceipt {
+        operation: "block_external_ip",
+        target: member,
+        dry_run: true,
+        executed: false,
+        endpoint,
+        expires_at_unix: Some(expires_at),
+        detail: format!(
+            "dry-run: validated external target for managed group '{}' (ttl={}s, reason={})",
+            config.managed_group_name, req.ttl_secs, req.reason_code
+        ),
+    })
+}
+
+/// Persist an auditable dry-run [`UnifiActionReceipt`] into `manager_unifi_block_receipts`
+/// (bounded to [`MAX_UNIFI_RECEIPT_ROWS`], deduplicated by `case_id`). Returns `true` when
+/// inserted, `false` when already recorded.
+pub fn record_dry_run_receipt(
+    conn: &spud_store::rusqlite::Connection,
+    case_id: &str,
+    playbook: &str,
+    receipt: &UnifiActionReceipt,
+    now_unix: f64,
+    day: i64,
+) -> Result<bool> {
+    if !receipt.dry_run || receipt.executed {
+        return Err(Error::new("unifi_dry_run_receipt_required"));
+    }
+    conn.execute_batch(RECEIPT_SCHEMA)?;
+    let receipt_json = serde_json::to_string(receipt).map_err(|_| Error::new("unifi_receipt_encode_failed"))?;
+    let inserted = conn.execute(
+        "INSERT OR IGNORE INTO manager_unifi_block_receipts\
+         (case_id,at,day,playbook,operation,target,dry_run,executed,endpoint,expires_at_unix,detail,receipt_json)\
+         VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+        spud_store::rusqlite::params![
+            case_id,
+            now_unix,
+            day,
+            playbook,
+            receipt.operation,
+            receipt.target,
+            i64::from(receipt.dry_run),
+            i64::from(receipt.executed),
+            receipt.endpoint,
+            receipt.expires_at_unix,
+            receipt.detail,
+            receipt_json,
+        ],
+    )?;
+    if inserted == 0 {
+        return Ok(false);
+    }
+    let last = conn.last_insert_rowid();
+    crate::queue_budget::trim_rows(
+        conn,
+        "manager_unifi_block_receipts",
+        "unifi_block_receipts",
+        last,
+        MAX_UNIFI_RECEIPT_ROWS,
+    )?;
+    Ok(true)
+}
 
 /// Execution mode for [`UnifiGatewayAdapter`]. Always defaults to [`ExecutionMode::DryRun`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,9 +329,13 @@ pub struct UnifiBlockConfig {
     /// Exact expected `name` of the managed firewall group (checked live before every write).
     pub managed_group_name: String,
     /// Owner-only (`0400`/`0600`) file holding the UniFi Local API key (`X-API-KEY`).
-    pub api_key_file: PathBuf,
+    /// Required in [`ExecutionMode::Live`] and for live/read-only API queries; optional in
+    /// pure-offline [`ExecutionMode::DryRun`] so no router credential is required on disk.
+    #[serde(default)]
+    pub api_key_file: Option<PathBuf>,
     /// Lowercase 64-hex SHA-256 digest of the trimmed API key file bytes.
-    pub api_key_sha256: String,
+    #[serde(default)]
+    pub api_key_sha256: Option<String>,
     /// Protected addresses that can never be blocked (manager, gateway, DNS, owner WAN IP, etc.).
     pub protected_ips: Vec<IpAddr>,
     /// Optional single declared game port-forward rule that may be paused/resumed on approval.
@@ -151,8 +368,18 @@ impl UnifiBlockConfig {
         {
             return Err(Error::new("unifi_group_config_invalid"));
         }
-        if !self.api_key_file.is_absolute() || !is_hex64(&self.api_key_sha256) {
-            return Err(Error::new("unifi_secret_pin_invalid"));
+        match (&self.api_key_file, &self.api_key_sha256) {
+            (Some(path), Some(digest)) => {
+                if !path.is_absolute() || !is_hex64(digest) {
+                    return Err(Error::new("unifi_secret_pin_invalid"));
+                }
+            }
+            (None, None) => {
+                if self.mode != ExecutionMode::DryRun {
+                    return Err(Error::new("unifi_secret_pin_required_for_live"));
+                }
+            }
+            _ => return Err(Error::new("unifi_secret_pin_invalid")),
         }
         if let Some(gf) = &self.game_forward {
             gf.validate()?;
@@ -329,6 +556,27 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
     pub fn new(config: UnifiBlockConfig, transport: T) -> Result<Self> {
         config.validate()?;
         Ok(Self { config, transport, gate: CompositionGate::default() })
+    }
+
+    /// Strictly read-only `GET` check confirming `managed_group_id` exists on the UniFi controller,
+    /// matches `managed_group_name`, and has an expected address-group type. Never calls `PUT`.
+    pub async fn verify_managed_group_readonly(&self) -> Result<ManagedGroupCheck> {
+        self.check_composition("unifi_verify_managed_group_readonly")?;
+        let api_key = self.load_verified_api_key()?;
+        let path = self.firewall_group_path();
+        let current = self
+            .transport
+            .get_json(self.config.base_trimmed(), &path, &api_key, self.config.tls_pin_sha256.as_deref())
+            .await?;
+        let group = extract_and_verify_group(&current, &self.config.managed_group_name)?;
+        let members = extract_group_members(&group)?;
+        let group_type = group.get("group_type").and_then(Json::as_str).unwrap_or_default().to_owned();
+        Ok(ManagedGroupCheck {
+            group_id: self.config.managed_group_id.clone(),
+            name: self.config.managed_group_name.clone(),
+            group_type,
+            member_count: members.len(),
+        })
     }
 
     /// Block an external IP or narrow CIDR for `req.ttl_secs` (`60..=86400s`), updating `leases`.
@@ -540,14 +788,17 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
     }
 
     fn load_verified_api_key(&self) -> Result<Zeroizing<String>> {
-        let raw = read_private_file_bounded(&self.config.api_key_file, MAX_API_KEY_BYTES, ModeRule::OwnerOnly)
+        let key_file = self.config.api_key_file.as_deref().ok_or_else(|| Error::new("unifi_api_key_file_missing"))?;
+        let key_sha256 =
+            self.config.api_key_sha256.as_deref().ok_or_else(|| Error::new("unifi_api_key_sha256_missing"))?;
+        let raw = read_private_file_bounded(key_file, MAX_API_KEY_BYTES, ModeRule::OwnerOnly)
             .map_err(|e| Error::new(e.code()))?;
         let text = String::from_utf8(raw).map_err(|_| Error::new("unifi_api_key_not_utf8"))?;
         let trimmed = Zeroizing::new(text.trim().to_owned());
         if trimmed.is_empty() {
             return Err(Error::new("unifi_api_key_empty"));
         }
-        if sha256_hex(trimmed.as_bytes()).as_str() != self.config.api_key_sha256 {
+        if sha256_hex(trimmed.as_bytes()).as_str() != key_sha256 {
             return Err(Error::new("unifi_api_key_digest_mismatch"));
         }
         Ok(trimmed)
@@ -838,8 +1089,8 @@ mod tests {
             site: "default".into(),
             managed_group_id: "grp01".into(),
             managed_group_name: "spudguard-extblock".into(),
-            api_key_file,
-            api_key_sha256,
+            api_key_file: Some(api_key_file),
+            api_key_sha256: Some(api_key_sha256),
             protected_ips: vec!["198.51.100.1".parse().unwrap()],
             game_forward: Some(GameForwardRuleConfig {
                 rule_id: "pf01".into(),
@@ -935,5 +1186,69 @@ mod tests {
         let bad_pf = UnifiGatewayAdapter::new(sample_config(dir.path(), ExecutionMode::Live), wrong_pf).unwrap();
         let err = bad_pf.set_game_forward_enabled(false).await.unwrap_err();
         assert_eq!(err.code(), "unifi_port_forward_target_mismatch");
+    }
+
+    #[tokio::test]
+    async fn readonly_group_check_and_sqlite_dry_run_receipt_perform_zero_puts() {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(UnifiBlockSection::default().to_config().unwrap(), None);
+
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
+        let cfg = sample_config(dir.path(), ExecutionMode::DryRun);
+        let adapter = UnifiGatewayAdapter::new(cfg.clone(), MockUnifi::new()).unwrap();
+
+        let check = adapter.verify_managed_group_readonly().await.unwrap();
+        assert_eq!(check.name, "spudguard-extblock");
+        assert_eq!(check.group_type, "address-group");
+        assert_eq!(check.member_count, 0);
+        assert!(adapter.transport.puts.lock().unwrap().is_empty());
+
+        let req = ExternalTargetRequest {
+            target: "198.51.100.62".into(),
+            ttl_secs: 3_600,
+            reason_code: "pb_listed_inbound_touch".into(),
+        };
+        let rcpt = plan_dry_run_block(&cfg, &req, 1_798_360_000).unwrap();
+        assert!(rcpt.dry_run && !rcpt.executed);
+        assert_eq!(rcpt.target, "198.51.100.62");
+
+        let db_path = spud_store::DbPath::new(dir.path().join("q.sqlite")).unwrap();
+        let conn = spud_store::open_rw(&db_path, &spud_store::OpenOptions::rust_owned()).unwrap();
+        assert!(
+            record_dry_run_receipt(&conn, "evt-unifi-1", "listed_inbound_touch", &rcpt, 1_798_360_000.0, 20814)
+                .unwrap()
+        );
+        assert!(
+            !record_dry_run_receipt(&conn, "evt-unifi-1", "listed_inbound_touch", &rcpt, 1_798_360_005.0, 20814)
+                .unwrap()
+        );
+        let (dry, exec, target): (i64, i64, String) = conn
+            .query_row(
+                "SELECT dry_run, executed, target FROM manager_unifi_block_receipts WHERE case_id='evt-unifi-1'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!((dry, exec, target.as_str()), (1, 0, "198.51.100.62"));
+
+        // Keyless offline dry-run succeeds cleanly without storing any router credential on disk;
+        // Live mode and half-specified secret pins still fail closed.
+        let keyless_section = UnifiBlockSection {
+            enabled: true,
+            base_url: Some("https://192.0.2.1".into()),
+            managed_group_id: Some("grp01".into()),
+            managed_group_name: Some("spudguard-extblock".into()),
+            ..UnifiBlockSection::default()
+        };
+        let (keyless_cfg, _) = keyless_section.to_config().unwrap().unwrap();
+        assert!(plan_dry_run_block(&keyless_cfg, &req, 1_798_360_000).unwrap().dry_run);
+
+        let mut live_keyless = keyless_section.clone();
+        live_keyless.mode = ExecutionMode::Live;
+        assert_eq!(live_keyless.to_config().unwrap_err().code(), "unifi_secret_pin_required_for_live");
+
+        let mut half_pin = keyless_section;
+        half_pin.api_key_file = Some(PathBuf::from("/etc/spudguard/unifi.key"));
+        assert_eq!(half_pin.to_config().unwrap_err().code(), "unifi_secret_pin_invalid");
     }
 }

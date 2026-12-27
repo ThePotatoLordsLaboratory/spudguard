@@ -48,6 +48,7 @@ pub mod product_login;
 pub mod recovery;
 pub mod rootwatch;
 pub mod rootwatch_format;
+pub mod rootwatch_proc;
 pub mod runtime;
 pub mod secret_watch;
 pub mod self_load;

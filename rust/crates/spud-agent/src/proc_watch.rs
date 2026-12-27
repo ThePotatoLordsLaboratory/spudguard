@@ -117,6 +117,10 @@ pub struct ProcWatchSectionConfig {
     pub watch_ld_preload: bool,
     #[serde(default = "default_true")]
     pub watch_kernel_modules: bool,
+    /// Opt-in: read cross-user `/proc/<pid>/exe` findings published by `spud-rootwatch`
+    /// (`/run/spud-rootwatch/proc.v1`) while keeping `spud-agent` under `ProtectProc=invisible`.
+    #[serde(default)]
+    pub use_rootwatch_proc: bool,
 }
 
 impl ProcWatchSectionConfig {
@@ -149,6 +153,10 @@ impl ProcWatchSectionConfig {
             watch_tmp_exec: self.watch_tmp_exec,
             watch_ld_preload: self.watch_ld_preload,
             watch_kernel_modules: self.watch_kernel_modules,
+            rootwatch_proc_dir: self
+                .use_rootwatch_proc
+                .then(|| PathBuf::from(crate::fim_reader::READER_DIR)),
+            rootwatch_owner: 0,
         })
     }
 }
@@ -165,6 +173,10 @@ pub struct ProcWatchConfig {
     pub watch_tmp_exec: bool,
     pub watch_ld_preload: bool,
     pub watch_kernel_modules: bool,
+    /// Optional runtime directory holding `spud-rootwatch`'s `proc.v1` file.
+    pub rootwatch_proc_dir: Option<PathBuf>,
+    /// Required file/directory owner UID for `proc.v1` (0 = root in production).
+    pub rootwatch_owner: u32,
 }
 
 impl ProcWatchConfig {
@@ -179,6 +191,8 @@ impl ProcWatchConfig {
             watch_tmp_exec: true,
             watch_ld_preload: true,
             watch_kernel_modules: true,
+            rootwatch_proc_dir: None,
+            rootwatch_owner: 0,
         }
     }
 }
@@ -225,6 +239,7 @@ struct PendingAlert {
 enum SweepStage {
     #[default]
     Pids,
+    RootwatchProc,
     LdPreload,
     Modules,
 }
@@ -304,6 +319,7 @@ pub struct ProcWatchCollector {
     cooldowns: BTreeMap<String, i64>,
     pending: VecDeque<PendingAlert>,
     sweep: SweepCursor,
+    last_rootwatch_ident: Option<crate::rootwatch_proc::FileIdent>,
     next_observation_seq: u64,
     pub alerts_emitted: u64,
     /// Number of times sweep queuing paused because `pending` reached `MAX_PENDING_ALERTS`.
@@ -322,6 +338,7 @@ impl ProcWatchCollector {
             cooldowns: BTreeMap::new(),
             pending: VecDeque::new(),
             sweep: SweepCursor::default(),
+            last_rootwatch_ident: None,
             next_observation_seq: 1,
             alerts_emitted: 0,
             overflow_count: 0,
@@ -498,6 +515,22 @@ impl ProcWatchCollector {
             match self.step_pids_stage(now_ms, max_bytes, &mut total, &should_stop) {
                 StageProgress::Done => {
                     self.sweep.pids = None;
+                    self.sweep.stage = SweepStage::RootwatchProc;
+                }
+                StageProgress::Paused => {
+                    sweep_more = true;
+                }
+                StageProgress::Error(e) => {
+                    total.error = Some(e);
+                    return total;
+                }
+            }
+        }
+
+        // Stage 1b: Optional root-reader `/run/spud-rootwatch/proc.v1` cross-user findings.
+        if !sweep_more && self.sweep.stage == SweepStage::RootwatchProc {
+            match self.step_rootwatch_proc_stage(now_ms) {
+                StageProgress::Done => {
                     self.sweep.stage = SweepStage::LdPreload;
                 }
                 StageProgress::Paused => {
@@ -1002,6 +1035,74 @@ impl ProcWatchCollector {
                 Err(e) => return StageProgress::Error(e),
             }
         }
+        StageProgress::Done
+    }
+
+    fn step_rootwatch_proc_stage(&mut self, now_ms: i64) -> StageProgress {
+        let Some(dir) = self.cfg.rootwatch_proc_dir.clone() else {
+            return StageProgress::Done;
+        };
+        let owner = self.cfg.rootwatch_owner;
+        let Ok(Some(ident)) = crate::rootwatch_proc::stat_trusted_proc(&dir, owner) else {
+            return StageProgress::Done;
+        };
+        if self.last_rootwatch_ident == Some(ident) {
+            return StageProgress::Done;
+        }
+        let Ok(Some((state, actual_ident))) = crate::rootwatch_proc::read_trusted_proc(&dir, owner) else {
+            return StageProgress::Done;
+        };
+        let age = now_ms.saturating_sub(state.written_ms);
+        if !(-crate::fim_reader::AHEAD_MS..=crate::fim_reader::STALE_MS).contains(&age) {
+            return StageProgress::Done;
+        }
+        for finding in state.findings {
+            if (finding.kind == "proc_deleted_exe" && !self.cfg.watch_deleted_exe)
+                || (finding.kind == "proc_tmp_exec" && !self.cfg.watch_tmp_exec)
+            {
+                continue;
+            }
+            let exe_clean = sanitize_path_text(&finding.exe, MAX_EXE_LEN);
+            let cd_key = format!("{}:{}:{exe_clean}", finding.kind, finding.pid);
+            if self.in_cooldown(&cd_key, now_ms) || self.has_pending_cd(&cd_key) {
+                continue;
+            }
+            if self.pending.len() >= MAX_PENDING_ALERTS {
+                self.overflow_count = self.overflow_count.saturating_add(1);
+                return StageProgress::Paused;
+            }
+            let obs_seq = self.next_observation_seq;
+            self.next_observation_seq = self.next_observation_seq.saturating_add(1);
+            let mut data = Map::from([
+                ("collector_id".into(), Value::from(self.cfg.id.as_str())),
+                ("kind".into(), Value::from(finding.kind)),
+                ("pid".into(), Value::from(u64::from(finding.pid))),
+                ("exe".into(), Value::from(exe_clean)),
+                ("observed_ms".into(), Value::from(state.written_ms)),
+                ("observation_seq".into(), Value::from(obs_seq)),
+                ("source_origin".into(), Value::from("rootwatch")),
+            ]);
+            if let Some(c) = finding.comm {
+                data.insert("comm".into(), Value::from(c));
+            }
+            if let Some(u) = finding.uid {
+                data.insert("uid".into(), Value::from(u64::from(u)));
+            }
+            if let Some(ppid) = finding.ppid {
+                data.insert("ppid".into(), Value::from(u64::from(ppid)));
+            }
+            match AgentEvent::build(Source::Audit, Route::Alert, state.written_ms, data) {
+                Ok(event) => {
+                    self.pending.push_back(PendingAlert {
+                        action: CommitAction::Cooldown(cd_key),
+                        observed_ms: state.written_ms,
+                        event,
+                    });
+                }
+                Err(e) => return StageProgress::Error(e),
+            }
+        }
+        self.last_rootwatch_ident = Some(actual_ident);
         StageProgress::Done
     }
 }
@@ -1864,5 +1965,66 @@ mod tests {
         std::fs::write(proc3.join("modules"), "base_0000 4096 0 - Live 0x0\norphan_lkm 4096 0 - Live 0x0\n").unwrap();
         assert_eq!(col3.step(&mut sink3, 3_030_000).unwrap(), 1);
         assert_eq!(parse_data(&sink3.events[0]).get("module").and_then(Value::as_str), Some("orphan_lkm"));
+    }
+
+    #[test]
+    fn rootwatch_proc_handoff_ingests_deduplicates_and_refuses_stale_or_untrusted() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o750)).tempdir().unwrap();
+        let empty_proc = dir.path().join("proc");
+        let run_dir = dir.path().join("run");
+        std::fs::create_dir_all(&empty_proc).unwrap();
+        std::fs::create_dir_all(&run_dir).unwrap();
+        std::fs::set_permissions(&run_dir, std::fs::Permissions::from_mode(0o750)).unwrap();
+
+        let uid = nix::unistd::geteuid().as_raw();
+        let st = crate::rootwatch_proc::ProcState {
+            written_ms: 5_000_000,
+            run_us: 250,
+            scanned: 12,
+            unreadable: 0,
+            omitted: 0,
+            findings: vec![crate::rootwatch_proc::ProcFinding {
+                pid: 4242,
+                ppid: Some(1),
+                uid: Some(0),
+                kind: "proc_memfd_exec",
+                comm: Some("stealth".into()),
+                exe: "/memfd:stealth (deleted)".into(),
+            }],
+        };
+        crate::rootwatch_proc::write_proc_state(&run_dir, &st, uid).unwrap();
+
+        let mut cfg = ProcWatchConfig::production("proc_watch");
+        cfg.proc_root = empty_proc;
+        cfg.ld_preload_path = dir.path().join("ld.so.preload");
+        cfg.watch_ld_preload = false;
+        cfg.watch_kernel_modules = false;
+        cfg.rootwatch_proc_dir = Some(run_dir.clone());
+        cfg.rootwatch_owner = uid;
+
+        let mut col = ProcWatchCollector::new(cfg.clone());
+        let mut sink = MemSink::default();
+
+        // Stale snapshot (> 15 min old) must be ignored cleanly.
+        assert_eq!(col.step(&mut sink, 5_000_000 + crate::fim_reader::STALE_MS + 1).unwrap(), 0);
+
+        // Fresh snapshot emits the cross-user finding with source_origin="rootwatch".
+        assert_eq!(col.step(&mut sink, 5_005_000).unwrap(), 1);
+        let d = parse_data(&sink.events[0]);
+        assert_eq!(d.get("kind").and_then(Value::as_str), Some("proc_memfd_exec"));
+        assert_eq!(d.get("pid").and_then(Value::as_u64), Some(4242));
+        assert_eq!(d.get("uid").and_then(Value::as_u64), Some(0));
+        assert_eq!(d.get("ppid").and_then(Value::as_u64), Some(1));
+        assert_eq!(d.get("source_origin").and_then(Value::as_str), Some("rootwatch"));
+
+        // Second step on identical stat ident emits 0 (stat-cached & cooldown deduplicated).
+        sink.events.clear();
+        assert_eq!(col.step(&mut sink, 5_010_000).unwrap(), 0);
+
+        // Group-writable run dir must be refused fail-closed on a fresh collector.
+        std::fs::set_permissions(&run_dir, std::fs::Permissions::from_mode(0o770)).unwrap();
+        let mut col2 = ProcWatchCollector::new(cfg);
+        assert_eq!(col2.step(&mut sink, 5_005_000).unwrap(), 0);
     }
 }

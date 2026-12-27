@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.1 - 2026-12-27
+
+Hardening and maintenance release adding opt-in cross-user fileless execution detection via `spud-rootwatch` while keeping `spud-agent` strictly under `ProtectProc=invisible`, wiring opt-in keyless dry-run `[unifi_block]` receipt recording into manager playbooks, and absorbing Rust/CI dependency updates. All new watchers and adapters remain **off or dry-run by default**.
+
+### Cross-user fileless detection & dry-run gateway containment (`spud-agent`, `spudd`)
+
+- **Opt-in `spud-rootwatch` cross-user `/proc/<pid>/exe` scanning (`spud-agent::rootwatch_proc`, `spud-rootwatch-proc.conf`):** Adds bounded zero-unsafe cross-user `/proc/<pid>/exe` scanning (`memfd:`, `(deleted)`, `/dev/shm/`, `/tmp/`, `/var/tmp/`) to `spud-rootwatch`, writing SHA-256-sealed `/run/spud-rootwatch/proc.v1` (`<= 64 KiB`, `0640`, never reading `environ`, `cmdline`, or `mem`). Ships opt-in systemd drop-in `units/spud-rootwatch-proc.conf` (`ProtectProc=default` + `CAP_SYS_PTRACE` with seccomp blocking `@debug`, `ptrace`, `process_vm_*`, and cross-process signals) and opt-in `[proc_watch] use_rootwatch_proc = true` stat-cached custody-checked ingestion in `spud-agent`, keeping `spud-agent.service` strictly isolated under `ProtectProc=invisible`.
+- **Opt-in dry-run `[unifi_block]` manager wiring (`spudd::unifi_block`, `site`, `playbook_shadow`):** Wires `[unifi_block]` (`enabled = false`, `mode = "dry_run"` default) into `SiteConfig` and `playbook_shadow::record`, adds `GET`-only `verify_managed_group_readonly` and pure-offline `plan_dry_run_block` persisting auditable `dry_run=1, executed=0` receipts into a lazily created bounded `manager_unifi_block_receipts` table (cap 512 rows, zero schema impact when disabled). Offline `dry_run` mode requires no API key file on disk, while `live` mode and live/read-only API calls continue to fail closed without a pinned owner-only API key.
+
+### Dependencies & CI hygiene
+
+- Upgrades `rusqlite` to `0.44.0`, `rand` to `0.10.5`, `tokio` to `1.55.0`, `ssh-key` to `0.7.1`, `uuid` to `1.30.0`, `libc` to `0.2.192`, `thiserror` to `2.0.24`, and `google/osv-scanner-action` to `2.8.1`, reducing `Cargo.lock` by 8 duplicate/transitive crates (`360` -> `352`) with updated third-party license notices.
+
 ## 1.4.0 - 2026-12-26
 
 Feature and reliability release connecting flow conversation summaries into manager playbooks and Line 2 review evidence, adding high-priority playbook escalation alerts with offline Threat Alert Summary cards, adding clean-room defensive algorithm libraries across five crates, adding a dry-run-by-default UniFi Local API containment adapter, and updating Rust dependencies (`getrandom 0.4.4`, `tower-http 0.7.1`, `ssh-key 0.7.0`, `p256 0.14.0`, `nix 0.32.0`). All new collectors, adapters, and response features remain **off or dry-run by default**.
