@@ -278,10 +278,11 @@ mod tests {
     use super::*;
     use crate::playbook::{Answered, Check};
     use spud_store::{OpenOptions, open_rw};
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn builds_and_persists_high_priority_escalation_card_on_outcome_now() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::Builder::new().permissions(std::fs::Permissions::from_mode(0o700)).tempdir().unwrap();
         let db_path = spud_store::DbPath::new(dir.path().join("q.sqlite")).unwrap();
         let db = open_rw(&db_path, &OpenOptions::rust_owned()).unwrap();
         db.execute_batch(SCHEMA).unwrap();
