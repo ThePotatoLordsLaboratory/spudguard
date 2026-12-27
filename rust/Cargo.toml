@@ -75,7 +75,7 @@ tracing-subscriber = { version = "0.3.20", features = ["env-filter", "json"] }
 clap = { version = "4.5", features = ["derive"] }
 
 # --- storage ------------------------------------------------------------------------
-rusqlite = { version = "0.41", features = ["bundled", "backup", "hooks", "limits"] }
+rusqlite = { version = "0.44", features = ["bundled", "backup", "hooks", "limits"] }
 
 # --- crypto (RustCrypto stack kept coherent with ssh-key 0.7; see CONVENTIONS.md) ----------
 sha2 = "0.10.9"
