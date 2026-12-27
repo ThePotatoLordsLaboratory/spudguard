@@ -751,7 +751,9 @@ mod tests {
 
     #[test]
     fn adhash_is_order_independent_invertible_and_detects_single_bit_flip() {
-        assert!(!AdHash256::IS_COLLISION_RESISTANT_UNKEYED);
+        const {
+            assert!(!AdHash256::IS_COLLISION_RESISTANT_UNKEYED);
+        }
 
         let d1 = AdHash256::record_digest(b"rec", b"alpha");
         let d2 = AdHash256::record_digest(b"rec", b"beta");
