@@ -2,9 +2,9 @@
 
 This inventory covers every registry package in the workspace lockfile, including build, test and target-specific dependencies. The final column reproduces the licence expression declared in the matching package manifest. A row does not imply that a given binary includes that package.
 
-The full texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). It was collected offline from the original `.crate` archives, each checked against its `Cargo.lock` checksum, and it names the SHA-256 of the lockfile it was made from. Its package index lists all 360 packages with the same declared licences as this table, and points each one at the licence files, inline notices and identified supplemental terms found in its archive. Byte-identical texts are stored once.
+The full texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). It was collected offline from the original `.crate` archives, each checked against its `Cargo.lock` checksum, and it names the SHA-256 of the lockfile it was made from. Its package index lists all 352 packages with the same declared licences as this table, and points each one at the licence files, inline notices and identified supplemental terms found in its archive. Byte-identical texts are stored once.
 
-All 360 of 360 crates resolve to verbatim notices, with 0 unresolved entries. Ten crates whose crates.io archives omit a standalone licence file, `asn1-rs-impl` 0.2.0, `etherparse` 0.21.2, `jni` 0.22.5, `jni-macros` 0.22.5, `jni-sys-macros` 0.4.1, `maud` 0.27.0, `maud_macros` 0.27.0, `rsqlite-vfs` 0.2.0, `rustls-platform-verifier-android` 0.2.0 and `valuable` 0.1.1, were resolved from the exact upstream VCS revision each archive names in its `.cargo_vcs_info.json`. The section "Texts from upstream revisions" lists each repository, commit, file and text SHA-256.
+All 352 of 352 crates resolve to verbatim notices, with 0 unresolved entries. Ten crates whose crates.io archives omit a standalone licence file, `asn1-rs-impl` 0.2.0, `etherparse` 0.21.2, `jni` 0.22.5, `jni-macros` 0.22.5, `jni-sys-macros` 0.4.1, `maud` 0.27.0, `maud_macros` 0.27.0, `rsqlite-vfs` 0.2.0, `rustls-platform-verifier-android` 0.2.0 and `valuable` 0.1.1, were resolved from the exact upstream VCS revision each archive names in its `.cargo_vcs_info.json`. The section "Texts from upstream revisions" lists each repository, commit, file and text SHA-256.
 
 For redistribution, identify what the target actually links, including bundled native code, and ship the applicable texts with the binaries. A row in this table does not mean a binary includes that package. See [Cargo.lock](rust/Cargo.lock) for checksums and [LICENSE](LICENSE) for SpudGuard itself.
 
@@ -159,11 +159,10 @@ For redistribution, identify what the target actually links, including bundled n
 | js-sys | 0.3.107 | MIT OR Apache-2.0 |
 | keccak | 0.2.4 | Apache-2.0 OR MIT |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
-| libc | 0.2.191 | MIT OR Apache-2.0 |
-| libsqlite3-sys | 0.39.1 | MIT |
+| libc | 0.2.192 | MIT OR Apache-2.0 |
+| libsqlite3-sys | 0.41.0 | MIT |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
-| lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.35 | MIT OR Apache-2.0 |
 | matchers | 0.2.0 | MIT |
 | matchit | 0.8.4 | MIT AND BSD-3-Clause |
@@ -188,8 +187,6 @@ For redistribution, identify what the target actually links, including bundled n
 | once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 |
 | p256 | 0.14.0 | Apache-2.0 OR MIT |
-| parking_lot | 0.12.5 | MIT OR Apache-2.0 |
-| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 |
 | pem | 4.0.1 | MIT |
 | pem-rfc7468 | 1.0.0 | Apache-2.0 OR MIT |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
@@ -201,7 +198,6 @@ For redistribution, identify what the target actually links, including bundled n
 | polyval | 0.7.3 | Apache-2.0 OR MIT |
 | potential_utf | 0.1.6 | Unicode-3.0 |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 |
-| ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 |
 | primefield | 0.14.0 | Apache-2.0 OR MIT |
 | primeorder | 0.14.0 | Apache-2.0 OR MIT |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 |
@@ -212,13 +208,10 @@ For redistribution, identify what the target actually links, including bundled n
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rand | 0.10.5 | MIT OR Apache-2.0 |
-| rand | 0.8.8 | MIT OR Apache-2.0 |
-| rand_chacha | 0.3.1 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
 | rand_core | 0.6.4 | MIT OR Apache-2.0 |
 | rand_xorshift | 0.5.0 | MIT OR Apache-2.0 |
 | rcgen | 0.14.12 | MIT OR Apache-2.0 |
-| redox_syscall | 0.5.18 | MIT |
 | regex | 1.13.2 | MIT OR Apache-2.0 |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
@@ -226,7 +219,7 @@ For redistribution, identify what the target actually links, including bundled n
 | rfc6979 | 0.6.0 | Apache-2.0 OR MIT |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
 | rsqlite-vfs | 0.2.0 | MIT |
-| rusqlite | 0.41.1 | MIT |
+| rusqlite | 0.44.0 | MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | rusticata-macros | 4.1.0 | MIT/Apache-2.0 |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
@@ -241,7 +234,6 @@ For redistribution, identify what the target actually links, including bundled n
 | ruzstd | 0.9.1 | MIT |
 | ryu | 1.0.23 | Apache-2.0 OR BSL-1.0 |
 | schannel | 0.1.31 | MIT |
-| scopeguard | 1.2.0 | MIT OR Apache-2.0 |
 | sec1 | 0.8.1 | Apache-2.0 OR MIT |
 | security-framework | 3.7.0 | MIT OR Apache-2.0 |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
@@ -272,11 +264,11 @@ For redistribution, identify what the target actually links, including bundled n
 | spki | 0.7.3 | Apache-2.0 OR MIT |
 | spki | 0.8.1 | Apache-2.0 OR MIT |
 | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 |
-| sqlite-wasm-rs | 0.6.3 | MIT |
+| sqlite-wasm-rs | 0.7.1 | MIT |
 | ssh-cipher | 0.4.0 | Apache-2.0 OR MIT |
 | ssh-derive | 0.4.2 | Apache-2.0 OR MIT |
 | ssh-encoding | 0.4.2 | Apache-2.0 OR MIT |
-| ssh-key | 0.7.0 | Apache-2.0 OR MIT |
+| ssh-key | 0.7.1 | Apache-2.0 OR MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | strsim | 0.11.1 | MIT |
 | subtle | 2.6.1 | BSD-3-Clause |
@@ -286,14 +278,14 @@ For redistribution, identify what the target actually links, including bundled n
 | synstructure | 0.13.2 | MIT |
 | synstructure | 0.14.0 | MIT |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 |
-| thiserror | 2.0.21 | MIT OR Apache-2.0 |
-| thiserror-impl | 2.0.21 | MIT OR Apache-2.0 |
+| thiserror | 2.0.24 | MIT OR Apache-2.0 |
+| thiserror-impl | 2.0.24 | MIT OR Apache-2.0 |
 | thread_local | 1.1.10 | MIT OR Apache-2.0 |
 | time | 0.3.55 | MIT OR Apache-2.0 |
 | time-core | 0.1.9 | MIT OR Apache-2.0 |
 | time-macros | 0.2.32 | MIT OR Apache-2.0 |
 | tinystr | 0.8.5 | Unicode-3.0 |
-| tokio | 1.54.2 | MIT |
+| tokio | 1.55.0 | MIT |
 | tokio-macros | 2.7.2 | MIT |
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 |
 | tokio-util | 0.7.20 | MIT |
@@ -323,7 +315,7 @@ For redistribution, identify what the target actually links, including bundled n
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT |
 | utf8parse | 0.2.2 | Apache-2.0 OR MIT |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT |
-| uuid | 1.29.3 | Apache-2.0 OR MIT |
+| uuid | 1.30.0 | Apache-2.0 OR MIT |
 | valuable | 0.1.1 | MIT |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | version_check | 0.9.5 | MIT/Apache-2.0 |

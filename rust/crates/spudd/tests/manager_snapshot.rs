@@ -326,7 +326,7 @@ fn r2_dedicated_mutable_api_installs_backend_interrupt_without_data_writes() {
         .unwrap_err();
     match error {
         spud_store::rusqlite::Error::SqliteFailure(code, _) => {
-            assert_eq!(code.extended_code, spud_store::rusqlite::ffi::SQLITE_INTERRUPT)
+            assert_eq!(code.extended_code.get(), spud_store::rusqlite::ffi::SQLITE_INTERRUPT)
         }
         other => panic!("unexpected SQL result: {other:?}"),
     }

@@ -2230,7 +2230,7 @@ fn gather_ids(ids: &mut Db, source: &Db) -> Result<()> {
         let mut select = source.prepare("SELECT id FROM events").map_err(failed)?;
         let mut rows = select.query([]).map_err(failed)?;
         while let Some(row) = rows.next().map_err(failed)? {
-            let id = rusqlite::types::ToSqlOutput::Borrowed(row.get_ref(0).map_err(failed)?);
+            let id = row.get_ref(0).map_err(failed)?;
             insert.execute([id]).map_err(failed)?;
         }
     }

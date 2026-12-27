@@ -114,8 +114,8 @@ mod tests {
     }
     #[test]
     fn public_only_verification_separates_keys_roles_domains_and_digests() {
-        let approve = SigningKey::generate(&mut rand::rngs::OsRng);
-        let admin = SigningKey::generate(&mut rand::rngs::OsRng);
+        let approve = SigningKey::from_bytes(&[11; 32]);
+        let admin = SigningKey::from_bytes(&[12; 32]);
         let pins = PublicPins::new(approve.verifying_key().to_bytes(), admin.verifying_key().to_bytes()).unwrap();
         let digest = Sha256Hex::zero();
         let action = envelope(&approve, "approve", crate::namespace::MANIFEST, &digest);
@@ -136,7 +136,7 @@ mod tests {
         for (key, role, from, to) in [(&approve, "approve", DOCUMENTS, crate::namespace::MANIFEST), (&admin, "admin", crate::namespace::MANIFEST, DOCUMENTS)] {
             assert!(pins.verify(to, &digest, &envelope(key, role, from, &digest)).is_err());
         }
-        let other = SigningKey::generate(&mut rand::rngs::OsRng);
+        let other = SigningKey::from_bytes(&[13; 32]);
         let wrong = PublicPins::new(other.verifying_key().to_bytes(), admin.verifying_key().to_bytes()).unwrap();
         assert!(wrong.verify(crate::namespace::MANIFEST, &digest, &action).is_err());
         assert!(pins.verify(crate::namespace::MANIFEST, &spud_proto::digest::sha256_hex(b"different"), &action).is_err());
@@ -218,7 +218,7 @@ mod tests {
             fn verify(&self, _: &str, _: &Sha256Hex, _: &SignatureEnvelope) -> Result<VerifiedSignature, Rejected> { Err(Rejected::new("selected_refused")) }
         }
         assert_eq!(ApprovalMethod::from_config(Some("two-codes")).unwrap(), ApprovalMethod::TwoCodes);
-        let key = SigningKey::generate(&mut rand::rngs::OsRng);
+        let key = SigningKey::from_bytes(&[14; 32]);
         let digest = Sha256Hex::zero();
         let env = envelope(&key, "approve", crate::namespace::MANIFEST, &digest);
         assert_eq!(SelectedVerifier { method: ApprovalMethod::TwoCodes, verifier: &Refuse }.verify(crate::namespace::MANIFEST, &digest, &env).unwrap_err().code(), "selected_refused");

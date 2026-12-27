@@ -22,7 +22,9 @@ updates:
       # Blocked on upstream ed25519-dalek 3.x (currently implements signature 2.2).
       - dependency-name: "signature"
         update-types: ["version-update:semver-major"]
-      # Blocked on unified digest 0.11 stack across sha1 and ed25519-dalek.
+      # Blocked on unified digest 0.11 stack across sha1, sha2, hmac, and ed25519-dalek.
+      - dependency-name: "sha1"
+        update-types: ["version-update:semver-minor"]
       - dependency-name: "sha2"
         update-types: ["version-update:semver-minor"]
       - dependency-name: "hmac"
