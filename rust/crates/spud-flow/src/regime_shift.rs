@@ -139,10 +139,7 @@ impl ShiftConfig {
         if !self.lp_fast_alpha.is_finite() || self.lp_fast_alpha <= 0.0 || self.lp_fast_alpha > 1.0 {
             return Err(ShiftError::InvalidConfig("lp_fast_alpha"));
         }
-        if !self.lp_slow_alpha.is_finite()
-            || self.lp_slow_alpha <= 0.0
-            || self.lp_slow_alpha >= self.lp_fast_alpha
-        {
+        if !self.lp_slow_alpha.is_finite() || self.lp_slow_alpha <= 0.0 || self.lp_slow_alpha >= self.lp_fast_alpha {
             return Err(ShiftError::InvalidConfig("lp_slow_alpha"));
         }
         if self.max_channels == 0 {
@@ -400,11 +397,7 @@ impl RegimeShiftDetector {
 
             if ph_pos > cfg.theta_shift || ph_neg > cfg.theta_shift {
                 regime_shift = true;
-                direction = if ph_pos >= ph_neg {
-                    ShiftDirection::Upward
-                } else {
-                    ShiftDirection::Downward
-                };
+                direction = if ph_pos >= ph_neg { ShiftDirection::Upward } else { ShiftDirection::Downward };
                 st.shift_count = st.shift_count.saturating_add(1);
                 st.base_prior = (p_hat + momentum).clamp(0.0, 1.0);
                 st.regime_steps = 0;

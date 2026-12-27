@@ -197,8 +197,38 @@ impl AdHash256 {
     /// Construct from a 32-byte big-endian unsigned integer.
     pub const fn from_be_bytes(bytes: [u8; 32]) -> Self {
         let [
-            b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18,
-            b19, b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31,
+            b0,
+            b1,
+            b2,
+            b3,
+            b4,
+            b5,
+            b6,
+            b7,
+            b8,
+            b9,
+            b10,
+            b11,
+            b12,
+            b13,
+            b14,
+            b15,
+            b16,
+            b17,
+            b18,
+            b19,
+            b20,
+            b21,
+            b22,
+            b23,
+            b24,
+            b25,
+            b26,
+            b27,
+            b28,
+            b29,
+            b30,
+            b31,
         ] = bytes;
         let w0 = u64::from_be_bytes([b0, b1, b2, b3, b4, b5, b6, b7]);
         let w1 = u64::from_be_bytes([b8, b9, b10, b11, b12, b13, b14, b15]);
@@ -215,8 +245,8 @@ impl AdHash256 {
         let [c0, c1, c2, c3, c4, c5, c6, c7] = w2.to_be_bytes();
         let [d0, d1, d2, d3, d4, d5, d6, d7] = w3.to_be_bytes();
         [
-            a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7, c0, c1, c2, c3, c4, c5,
-            c6, c7, d0, d1, d2, d3, d4, d5, d6, d7,
+            a0, a1, a2, a3, a4, a5, a6, a7, b0, b1, b2, b3, b4, b5, b6, b7, c0, c1, c2, c3, c4, c5, c6, c7, d0, d1, d2,
+            d3, d4, d5, d6, d7,
         ]
     }
 
@@ -390,11 +420,7 @@ impl AtomicRedoPublisher {
             sync_dir(&self.root)?;
 
             // Commit point crossed: finish applying members and clear .pending-redo.
-            let journal = ParsedJournal {
-                generation: generation.to_owned(),
-                adhash: acc,
-                members: parsed_members,
-            };
+            let journal = ParsedJournal { generation: generation.to_owned(), adhash: acc, members: parsed_members };
             self.apply_and_clear_locked(&journal, false)
         })();
         let _ = lock.unlock();
@@ -480,9 +506,7 @@ impl SignalMaskGuard {
         mask.add(Signal::SIGINT);
         let sfd = SignalFd::with_flags(&mask, SfdFlags::SFD_NONBLOCK | SfdFlags::SFD_CLOEXEC)
             .map_err(|_| RedoError::SignalMask)?;
-        let previous = mask
-            .thread_swap_mask(SigmaskHow::SIG_BLOCK)
-            .map_err(|_| RedoError::SignalMask)?;
+        let previous = mask.thread_swap_mask(SigmaskHow::SIG_BLOCK).map_err(|_| RedoError::SignalMask)?;
         Ok(Self { previous, sfd })
     }
 
@@ -552,9 +576,7 @@ fn encode_journal(
     body.extend_from_slice(format!("adhash={}\n", adhash.to_hex()).as_bytes());
     body.extend_from_slice(format!("count={}\n", members.len()).as_bytes());
     for (rel, (digest, data)) in members {
-        body.extend_from_slice(
-            format!("member={rel} {} {}\n", hex::encode(digest), data.len()).as_bytes(),
-        );
+        body.extend_from_slice(format!("member={rel} {} {}\n", hex::encode(digest), data.len()).as_bytes());
         body.extend_from_slice(data);
         body.push(b'\n');
     }
@@ -576,9 +598,7 @@ fn decode_journal(raw: &[u8]) -> Result<ParsedJournal, RedoError> {
         return Err(RedoError::CorruptJournal("trailer_format"));
     }
     let claimed_hex = std::str::from_utf8(
-        trailer
-            .get(trailer_prefix.len()..trailer.len() - 1)
-            .ok_or(RedoError::CorruptJournal("trailer_hex"))?,
+        trailer.get(trailer_prefix.len()..trailer.len() - 1).ok_or(RedoError::CorruptJournal("trailer_hex"))?,
     )
     .map_err(|_| RedoError::CorruptJournal("trailer_utf8"))?;
     let actual_hex = hex::encode(sha256_bytes(body));
@@ -592,29 +612,20 @@ fn decode_journal(raw: &[u8]) -> Result<ParsedJournal, RedoError> {
     let mut pos = JOURNAL_MAGIC.len();
     let take_line = |buf: &[u8], cursor: &mut usize| -> Result<String, RedoError> {
         let rest = buf.get(*cursor..).ok_or(RedoError::CorruptJournal("eof"))?;
-        let nl = rest
-            .iter()
-            .position(|&b| b == b'\n')
-            .ok_or(RedoError::CorruptJournal("missing_newline"))?;
+        let nl = rest.iter().position(|&b| b == b'\n').ok_or(RedoError::CorruptJournal("missing_newline"))?;
         let line_bytes = rest.get(..nl).ok_or(RedoError::CorruptJournal("line_slice"))?;
-        let line = std::str::from_utf8(line_bytes)
-            .map_err(|_| RedoError::CorruptJournal("header_utf8"))?
-            .to_owned();
+        let line = std::str::from_utf8(line_bytes).map_err(|_| RedoError::CorruptJournal("header_utf8"))?.to_owned();
         *cursor = cursor.saturating_add(nl + 1);
         Ok(line)
     };
 
     let gen_line = take_line(body, &mut pos)?;
-    let generation = gen_line
-        .strip_prefix("generation=")
-        .ok_or(RedoError::CorruptJournal("missing_generation"))?
-        .to_owned();
+    let generation =
+        gen_line.strip_prefix("generation=").ok_or(RedoError::CorruptJournal("missing_generation"))?.to_owned();
     validate_generation(&generation)?;
 
     let ad_line = take_line(body, &mut pos)?;
-    let ad_hex = ad_line
-        .strip_prefix("adhash=")
-        .ok_or(RedoError::CorruptJournal("missing_adhash"))?;
+    let ad_hex = ad_line.strip_prefix("adhash=").ok_or(RedoError::CorruptJournal("missing_adhash"))?;
     let expected_adhash = AdHash256::from_hex(ad_hex)?;
 
     let count_line = take_line(body, &mut pos)?;
@@ -631,9 +642,7 @@ fn decode_journal(raw: &[u8]) -> Result<ParsedJournal, RedoError> {
     let mut computed_adhash = AdHash256::ZERO;
     for _ in 0..count {
         let m_line = take_line(body, &mut pos)?;
-        let rest = m_line
-            .strip_prefix("member=")
-            .ok_or(RedoError::CorruptJournal("missing_member"))?;
+        let rest = m_line.strip_prefix("member=").ok_or(RedoError::CorruptJournal("missing_member"))?;
         let mut parts = rest.split(' ');
         let rel = parts.next().ok_or(RedoError::CorruptJournal("member_path"))?;
         let sha_hex = parts.next().ok_or(RedoError::CorruptJournal("member_sha"))?;
@@ -646,18 +655,11 @@ fn decode_journal(raw: &[u8]) -> Result<ParsedJournal, RedoError> {
             return Err(RedoError::CorruptJournal("bad_member_sha"));
         }
         let claimed_sha_vec = hex::decode(sha_hex).map_err(|_| RedoError::CorruptJournal("hex"))?;
-        let claimed_sha: [u8; 32] = claimed_sha_vec
-            .try_into()
-            .map_err(|_| RedoError::CorruptJournal("sha_len"))?;
-        let byte_len: usize = len_str
-            .parse()
-            .map_err(|_| RedoError::CorruptJournal("bad_member_len"))?;
+        let claimed_sha: [u8; 32] = claimed_sha_vec.try_into().map_err(|_| RedoError::CorruptJournal("sha_len"))?;
+        let byte_len: usize = len_str.parse().map_err(|_| RedoError::CorruptJournal("bad_member_len"))?;
 
         let end = pos.checked_add(byte_len).ok_or(RedoError::CorruptJournal("len_overflow"))?;
-        let data = body
-            .get(pos..end)
-            .ok_or(RedoError::CorruptJournal("truncated_member"))?
-            .to_vec();
+        let data = body.get(pos..end).ok_or(RedoError::CorruptJournal("truncated_member"))?.to_vec();
         if body.get(end) != Some(&b'\n') {
             return Err(RedoError::CorruptJournal("missing_member_terminator"));
         }
@@ -693,9 +695,7 @@ fn sha256_bytes(data: &[u8]) -> [u8; 32] {
 fn validate_generation(generation: &str) -> Result<(), RedoError> {
     if generation.is_empty()
         || generation.len() > MAX_GENERATION_BYTES
-        || !generation
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        || !generation.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
     {
         return Err(RedoError::InvalidGenerationId);
     }
@@ -708,9 +708,7 @@ fn validate_member_path(rel: &str) -> Result<(), RedoError> {
         || rel.starts_with('/')
         || rel.ends_with('/')
         || rel.contains("//")
-        || !rel
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'/'))
+        || !rel.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'/'))
     {
         return Err(RedoError::InvalidMemberPath);
     }

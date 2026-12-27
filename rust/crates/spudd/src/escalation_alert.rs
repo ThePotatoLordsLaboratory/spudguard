@@ -18,8 +18,8 @@ use crate::playbook::{Answer, Case, Outcome, Verdict, Zone};
 use crate::site::GeoIp;
 use crate::{Error, Result};
 use spud_intel::alert_summary::{
-    AlertSummaryInput, EnforcementState, ExposureClass, OfflineGeoAsn, ReplyEvidence,
-    ThreatAlertSummary, TrafficDirection,
+    AlertSummaryInput, EnforcementState, ExposureClass, OfflineGeoAsn, ReplyEvidence, ThreatAlertSummary,
+    TrafficDirection,
 };
 use spud_proto::{Map, Value, types::Timestamp};
 use spud_store::rusqlite::{Connection, params};
@@ -27,8 +27,7 @@ use std::net::{IpAddr, Ipv4Addr};
 
 /// Additive table in the hot queue holding `Outcome::Now` escalation alerts and offline
 /// Threat Alert Summary cards for console and FXBot proactive notification bridges.
-pub(crate) const SCHEMA: &str =
-    "CREATE TABLE IF NOT EXISTS manager_playbook_escalations(\
+pub(crate) const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS manager_playbook_escalations(\
      case_id TEXT PRIMARY KEY, \
      at REAL NOT NULL, \
      day INTEGER NOT NULL, \
@@ -102,16 +101,12 @@ pub(crate) fn build_escalation(input: EscalationInput<'_>) -> Option<EscalationR
         _ => ReplyEvidence::Unknown,
     };
 
-    let exposure = match verdict
-        .answers
-        .iter()
-        .find(|a| a.check == crate::playbook::Check::OpenServicePort)
-        .map(|a| a.answer)
-    {
-        Some(Answer::Yes) => ExposureClass::PublicServiceDmz,
-        Some(Answer::No) => ExposureClass::InternalOnly,
-        _ => ExposureClass::Unknown,
-    };
+    let exposure =
+        match verdict.answers.iter().find(|a| a.check == crate::playbook::Check::OpenServicePort).map(|a| a.answer) {
+            Some(Answer::Yes) => ExposureClass::PublicServiceDmz,
+            Some(Answer::No) => ExposureClass::InternalOnly,
+            _ => ExposureClass::Unknown,
+        };
 
     let direction = match case.zone {
         Some(Zone::Inbound) => TrafficDirection::Incoming,
@@ -122,10 +117,7 @@ pub(crate) fn build_escalation(input: EscalationInput<'_>) -> Option<EscalationR
 
     let source_ip = case.src.unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
     let destination_ip = case.dst.unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED));
-    let source_port = event
-        .get("src_port")
-        .and_then(Value::as_i64)
-        .and_then(|p| u16::try_from(p).ok());
+    let source_port = event.get("src_port").and_then(Value::as_i64).and_then(|p| u16::try_from(p).ok());
 
     let ips_obj = event.get("ips").and_then(Value::as_object);
     let raw_sig = ips_obj
@@ -139,13 +131,8 @@ pub(crate) fn build_escalation(input: EscalationInput<'_>) -> Option<EscalationR
         .or_else(|| event.get("signature_id").and_then(Value::as_str))
         .map(|s| sanitize_summary_text(s, "unknown"));
 
-    let protocol = event
-        .get("transport")
-        .and_then(Value::as_str)
-        .map(|t| sanitize_summary_text(t, "unknown"));
-    let destination_host = case
-        .machine
-        .map(|m| sanitize_summary_text(m, "host"));
+    let protocol = event.get("transport").and_then(Value::as_str).map(|t| sanitize_summary_text(t, "unknown"));
+    let destination_host = case.machine.map(|m| sanitize_summary_text(m, "host"));
 
     let geo_asn = case.src.and_then(|ip| offline_geo_for(geoip, ip));
     let observed_at_unix = case.at.unwrap_or(now.as_f64()).floor() as i64;
@@ -260,11 +247,7 @@ fn offline_geo_for(geoip: &GeoIp, ip: IpAddr) -> Option<OfflineGeoAsn> {
     let intel = geoip.resolve(ip);
     let location = intel.geo.as_ref().and_then(|g| g.place_label()).map(|s| sanitize_summary_text(&s, "unknown"));
     let asn = intel.asn.as_ref().map(|a| a.asn);
-    let isp_owner = intel
-        .asn
-        .as_ref()
-        .and_then(|a| a.org.as_deref())
-        .map(|s| sanitize_summary_text(s, "unknown"));
+    let isp_owner = intel.asn.as_ref().and_then(|a| a.org.as_deref()).map(|s| sanitize_summary_text(s, "unknown"));
     if location.is_none() && asn.is_none() && isp_owner.is_none() {
         return None;
     }
@@ -358,7 +341,7 @@ mod tests {
             day: 20_813,
             now,
         })
-            .expect("Outcome::Now must produce escalation record");
+        .expect("Outcome::Now must produce escalation record");
         assert_eq!(rec.severity, "high");
         assert_eq!(rec.enforcement, "detected_only_not_blocked");
         assert_eq!(rec.reply_evidence, "reply_observed");

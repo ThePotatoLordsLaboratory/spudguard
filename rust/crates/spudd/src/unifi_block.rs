@@ -34,8 +34,8 @@ use spud_ai::quarantine_http::{
 use spud_proto::digest::sha256_hex;
 use spud_response::composition_gate::{ActionCapability, CompositionGate, StepSpec};
 use spud_response::gateway_block::{
-    MAX_BLOCK_BATCH, MAX_BLOCK_TTL_SECS, MIN_BLOCK_PREFIX_V4, MIN_BLOCK_PREFIX_V6,
-    MIN_BLOCK_TTL_SECS, is_globally_routable_v4, is_globally_routable_v6,
+    MAX_BLOCK_BATCH, MAX_BLOCK_TTL_SECS, MIN_BLOCK_PREFIX_V4, MIN_BLOCK_PREFIX_V6, MIN_BLOCK_TTL_SECS,
+    is_globally_routable_v4, is_globally_routable_v6,
 };
 use spud_store::fs::{ModeRule, read_private_file_bounded};
 use std::collections::BTreeMap;
@@ -147,10 +147,7 @@ impl UnifiBlockConfig {
             || !is_safe_id(&self.managed_group_id)
             || self.managed_group_name.is_empty()
             || self.managed_group_name.len() > 64
-            || !self
-                .managed_group_name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b' '))
+            || !self.managed_group_name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b' '))
         {
             return Err(Error::new("unifi_group_config_invalid"));
         }
@@ -188,10 +185,7 @@ pub struct ExternalLeaseTable {
 impl ExternalLeaseTable {
     /// Record or extend a lease for `member`.
     pub fn upsert(&mut self, member: String, expires_at_unix: i64, reason_code: String) {
-        self.leases.insert(
-            member.clone(),
-            ExternalBlockLease { member, expires_at_unix, reason_code },
-        );
+        self.leases.insert(member.clone(), ExternalBlockLease { member, expires_at_unix, reason_code });
     }
 
     /// Remove a lease for `member`, returning it if present.
@@ -201,11 +195,7 @@ impl ExternalLeaseTable {
 
     /// Return all leases whose `expires_at_unix <= now_unix` (without removing them yet).
     pub fn due_for_expiry(&self, now_unix: i64) -> Vec<ExternalBlockLease> {
-        self.leases
-            .values()
-            .filter(|l| l.expires_at_unix <= now_unix)
-            .cloned()
-            .collect()
+        self.leases.values().filter(|l| l.expires_at_unix <= now_unix).cloned().collect()
     }
 
     /// Number of active leases.
@@ -287,9 +277,7 @@ impl UnifiTransport for QuarantineHttpUnifiTransport {
                 timeout_secs: DEFAULT_NETWORK_HOST_TIMEOUT_SECS,
                 tls_pin_sha256: tls_pin_sha256.map(str::to_owned),
             };
-            let resp = send_network_host_http(&req)
-                .await
-                .map_err(|_| Error::new("unifi_http_request_failed"))?;
+            let resp = send_network_host_http(&req).await.map_err(|_| Error::new("unifi_http_request_failed"))?;
             if !(200..300).contains(&resp.status) {
                 return Err(Error::new("unifi_http_status_rejected"));
             }
@@ -320,9 +308,7 @@ impl UnifiTransport for QuarantineHttpUnifiTransport {
                 timeout_secs: DEFAULT_NETWORK_HOST_TIMEOUT_SECS,
                 tls_pin_sha256: tls_pin_sha256.map(str::to_owned),
             };
-            let resp = send_network_host_http(&req)
-                .await
-                .map_err(|_| Error::new("unifi_http_request_failed"))?;
+            let resp = send_network_host_http(&req).await.map_err(|_| Error::new("unifi_http_request_failed"))?;
             if !(200..300).contains(&resp.status) {
                 return Err(Error::new("unifi_http_status_rejected"));
             }
@@ -433,10 +419,7 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
                 executed: false,
                 endpoint,
                 expires_at_unix: None,
-                detail: format!(
-                    "dry-run: planned removal from managed group '{}'",
-                    self.config.managed_group_name
-                ),
+                detail: format!("dry-run: planned removal from managed group '{}'", self.config.managed_group_name),
             });
         }
 
@@ -476,11 +459,7 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
     }
 
     /// Expire every lease in `leases` whose `expires_at_unix <= now_unix`.
-    pub async fn expire_due(
-        &self,
-        now_unix: i64,
-        leases: &mut ExternalLeaseTable,
-    ) -> Result<Vec<UnifiActionReceipt>> {
+    pub async fn expire_due(&self, now_unix: i64, leases: &mut ExternalLeaseTable) -> Result<Vec<UnifiActionReceipt>> {
         let due = leases.due_for_expiry(now_unix);
         let mut receipts = Vec::with_capacity(due.len());
         for lease in due {
@@ -494,11 +473,7 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
     pub async fn set_game_forward_enabled(&self, enable: bool) -> Result<UnifiActionReceipt> {
         let op = if enable { "resume_game_forward" } else { "pause_game_forward" };
         self.check_composition(op)?;
-        let gf = self
-            .config
-            .game_forward
-            .as_ref()
-            .ok_or_else(|| Error::new("unifi_game_forward_not_configured"))?;
+        let gf = self.config.game_forward.as_ref().ok_or_else(|| Error::new("unifi_game_forward_not_configured"))?;
         let path = self.port_forward_path(&gf.rule_id);
         let endpoint = format!("PUT {}{path}", self.config.base_trimmed());
         let target = format!(
@@ -548,10 +523,7 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
     }
 
     fn firewall_group_path(&self) -> String {
-        format!(
-            "/proxy/network/api/s/{}/rest/firewallgroup/{}",
-            self.config.site, self.config.managed_group_id
-        )
+        format!("/proxy/network/api/s/{}/rest/firewallgroup/{}", self.config.site, self.config.managed_group_id)
     }
 
     fn port_forward_path(&self, rule_id: &str) -> String {
@@ -560,10 +532,7 @@ impl<T: UnifiTransport> UnifiGatewayAdapter<T> {
 
     fn check_composition(&self, step_id: &str) -> Result<()> {
         let step = StepSpec::declared_and_observed(step_id, [ActionCapability::ExternalIo]);
-        let decision = self
-            .gate
-            .evaluate_step(&step)
-            .map_err(|e| Error::new(e.code()))?;
+        let decision = self.gate.evaluate_step(&step).map_err(|e| Error::new(e.code()))?;
         if !decision.allowed {
             return Err(Error::new("unifi_composition_gate_refused"));
         }
@@ -685,19 +654,14 @@ fn is_safe_reason(s: &str) -> bool {
     let b = s.as_bytes();
     (3..=64).contains(&b.len())
         && b.first().is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        && b.iter()
-            .skip(1)
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
+        && b.iter().skip(1).all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'-'))
 }
 
 fn is_hex64(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-fn extract_and_verify_group(
-    resp: &Json,
-    expected_name: &str,
-) -> Result<serde_json::Map<String, Json>> {
+fn extract_and_verify_group(resp: &Json, expected_name: &str) -> Result<serde_json::Map<String, Json>> {
     ensure_rc_ok(resp)?;
     let obj = resp
         .get("data")
@@ -717,15 +681,11 @@ fn extract_and_verify_group(
 }
 
 fn extract_group_members(group: &serde_json::Map<String, Json>) -> Result<Vec<String>> {
-    let arr = group
-        .get("group_members")
-        .and_then(Json::as_array)
-        .ok_or_else(|| Error::new("unifi_group_members_missing"))?;
+    let arr =
+        group.get("group_members").and_then(Json::as_array).ok_or_else(|| Error::new("unifi_group_members_missing"))?;
     let mut out = Vec::with_capacity(arr.len());
     for item in arr {
-        let s = item
-            .as_str()
-            .ok_or_else(|| Error::new("unifi_group_member_not_string"))?;
+        let s = item.as_str().ok_or_else(|| Error::new("unifi_group_member_not_string"))?;
         out.push(s.to_owned());
     }
     Ok(out)
@@ -742,10 +702,7 @@ fn extract_and_verify_port_forward(
         .and_then(|arr| arr.first())
         .and_then(Json::as_object)
         .ok_or_else(|| Error::new("unifi_port_forward_missing"))?;
-    let fwd = obj
-        .get("fwd")
-        .and_then(Json::as_str)
-        .and_then(|s| s.parse::<IpAddr>().ok());
+    let fwd = obj.get("fwd").and_then(Json::as_str).and_then(|s| s.parse::<IpAddr>().ok());
     let dst_port = obj
         .get("dst_port")
         .and_then(Json::as_str)
@@ -758,11 +715,7 @@ fn extract_and_verify_port_forward(
 }
 
 fn ensure_rc_ok(resp: &Json) -> Result<()> {
-    let ok = resp
-        .get("meta")
-        .and_then(|m| m.get("rc"))
-        .and_then(Json::as_str)
-        == Some("ok");
+    let ok = resp.get("meta").and_then(|m| m.get("rc")).and_then(Json::as_str) == Some("ok");
     if !ok {
         return Err(Error::new("unifi_api_rc_not_ok"));
     }
@@ -770,10 +723,7 @@ fn ensure_rc_ok(resp: &Json) -> Result<()> {
 }
 
 fn is_safe_id(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 64
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 #[cfg(test)]
@@ -918,27 +868,18 @@ mod tests {
         assert!(adapter.block_external_ip(&rfc1918, 1_000, &mut leases).await.is_err());
 
         // Protected external IP (e.g. owner WAN IP) refused fail-closed.
-        let protected = ExternalTargetRequest {
-            target: "198.51.100.1".into(),
-            ttl_secs: 300,
-            reason_code: "cins_scanner".into(),
-        };
+        let protected =
+            ExternalTargetRequest { target: "198.51.100.1".into(), ttl_secs: 300, reason_code: "cins_scanner".into() };
         assert!(adapter.block_external_ip(&protected, 1_000, &mut leases).await.is_err());
 
         // Broad prefix (< /24) refused fail-closed.
-        let broad = ExternalTargetRequest {
-            target: "198.51.0.0/16".into(),
-            ttl_secs: 300,
-            reason_code: "cins_scanner".into(),
-        };
+        let broad =
+            ExternalTargetRequest { target: "198.51.0.0/16".into(), ttl_secs: 300, reason_code: "cins_scanner".into() };
         assert!(adapter.block_external_ip(&broad, 1_000, &mut leases).await.is_err());
 
         // Valid external global IP succeeds in dry-run with zero router PUTs.
-        let ok = ExternalTargetRequest {
-            target: "198.51.100.62".into(),
-            ttl_secs: 600,
-            reason_code: "cins_scanner".into(),
-        };
+        let ok =
+            ExternalTargetRequest { target: "198.51.100.62".into(), ttl_secs: 600, reason_code: "cins_scanner".into() };
         let rcpt = adapter.block_external_ip(&ok, 1_000, &mut leases).await.unwrap();
         assert!(rcpt.dry_run && !rcpt.executed);
         assert_eq!(rcpt.expires_at_unix, Some(1_600));

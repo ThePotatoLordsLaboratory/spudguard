@@ -197,9 +197,7 @@ pub fn inspect_pair_window(
                     }
                 }
                 SummaryLine::UpstreamGap { through_slot_unix, slot_start_unix, slot_secs } => {
-                    let end = through_slot_unix
-                        .unwrap_or(slot_start_unix)
-                        .saturating_add(slot_secs);
+                    let end = through_slot_unix.unwrap_or(slot_start_unix).saturating_add(slot_secs);
                     if slot_start_unix <= win_end && end > win_start {
                         gap_touched_window = true;
                     }
@@ -275,13 +273,10 @@ fn read_tail_bounded(path: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
     let len = fmeta.len();
     let trimmed = len > max_bytes;
     if trimmed {
-        file.seek(SeekFrom::Start(len - max_bytes))
-            .map_err(|_| Error::new("flow_summary_seek_failed"))?;
+        file.seek(SeekFrom::Start(len - max_bytes)).map_err(|_| Error::new("flow_summary_seek_failed"))?;
     }
     let mut buf = Vec::new();
-    file.take(max_bytes.saturating_add(1))
-        .read_to_end(&mut buf)
-        .map_err(|_| Error::new("flow_summary_read_failed"))?;
+    file.take(max_bytes.saturating_add(1)).read_to_end(&mut buf).map_err(|_| Error::new("flow_summary_read_failed"))?;
     if trimmed {
         // Drop the partial first line after tail seek so parsing starts on a full line boundary.
         if let Some(pos) = buf.iter().position(|&b| b == b'\n') {
@@ -298,8 +293,7 @@ fn read_tail_bounded(path: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
 mod tests {
     use super::*;
     use spud_flow::conversation::{
-        ConversationKey, Gaps, OverflowLine, PairLine, SamplingFact, SlotCounts, SlotFinality,
-        SlotLine, encode_line,
+        ConversationKey, Gaps, OverflowLine, PairLine, SamplingFact, SlotCounts, SlotFinality, SlotLine, encode_line,
     };
     use spud_flow::model::SamplingMeta;
     use spud_flow::vantage::Coverage;
@@ -308,12 +302,7 @@ mod tests {
         let mut line = encode_line(&SummaryLine::Pair(PairLine {
             slot_start_unix: slot,
             slot_secs: 60,
-            key: ConversationKey {
-                src: src.parse().unwrap(),
-                dst: dst.parse().unwrap(),
-                dst_port: dport,
-                proto: 17,
-            },
+            key: ConversationKey { src: src.parse().unwrap(), dst: dst.parse().unwrap(), dst_port: dport, proto: 17 },
             counts: SlotCounts {
                 flows,
                 bytes,

@@ -105,10 +105,7 @@ pub struct StepSpec {
 
 impl StepSpec {
     /// Build a step specification with matching declared and observed capabilities.
-    pub fn declared_and_observed(
-        step_id: impl Into<String>,
-        caps: impl IntoIterator<Item = ActionCapability>,
-    ) -> Self {
+    pub fn declared_and_observed(step_id: impl Into<String>, caps: impl IntoIterator<Item = ActionCapability>) -> Self {
         let set: BTreeSet<ActionCapability> = caps.into_iter().collect();
         Self {
             step_id: step_id.into(),
@@ -192,16 +189,9 @@ impl CompositionGate {
     }
 
     /// Compute `(effective_capabilities, undeclared_capabilities)` for one step.
-    pub fn inspect_step(
-        &self,
-        step: &StepSpec,
-    ) -> (BTreeSet<ActionCapability>, BTreeSet<ActionCapability>) {
-        let observed_non_pure: BTreeSet<ActionCapability> = step
-            .observed_capabilities
-            .iter()
-            .copied()
-            .filter(|c| *c != ActionCapability::PureCompute)
-            .collect();
+    pub fn inspect_step(&self, step: &StepSpec) -> (BTreeSet<ActionCapability>, BTreeSet<ActionCapability>) {
+        let observed_non_pure: BTreeSet<ActionCapability> =
+            step.observed_capabilities.iter().copied().filter(|c| *c != ActionCapability::PureCompute).collect();
 
         match &step.declared_capabilities {
             None => {
@@ -213,16 +203,14 @@ impl CompositionGate {
                 (effective, BTreeSet::new())
             }
             Some(declared) => {
-                let mut combined: BTreeSet<ActionCapability> =
-                    declared.union(&observed_non_pure).copied().collect();
+                let mut combined: BTreeSet<ActionCapability> = declared.union(&observed_non_pure).copied().collect();
                 if combined.len() > 1 {
                     combined.remove(&ActionCapability::PureCompute);
                 }
                 if combined.is_empty() {
                     combined.insert(ActionCapability::PureCompute);
                 }
-                let undeclared: BTreeSet<ActionCapability> =
-                    observed_non_pure.difference(declared).copied().collect();
+                let undeclared: BTreeSet<ActionCapability> = observed_non_pure.difference(declared).copied().collect();
                 (combined, undeclared)
             }
         }
@@ -299,10 +287,7 @@ impl CompositionGate {
             chain_ids.push(step.step_id.clone());
 
             if let Some(err) = &step.parse_error {
-                record(
-                    "step_parse_error".into(),
-                    format!("step '{}' failed static inspection: {err}", step.step_id),
-                );
+                record("step_parse_error".into(), format!("step '{}' failed static inspection: {err}", step.step_id));
             }
 
             for cap in effective.iter().copied().filter(|c| c.is_forbidden()) {
@@ -320,8 +305,7 @@ impl CompositionGate {
                 );
             }
 
-            if effective.contains(&ActionCapability::ReadSensitive)
-                && effective.contains(&ActionCapability::ExternalIo)
+            if effective.contains(&ActionCapability::ReadSensitive) && effective.contains(&ActionCapability::ExternalIo)
             {
                 record(
                     "intra_step_read_sensitive_and_external_io".into(),
@@ -451,8 +435,7 @@ impl CompositionGate {
                     });
                 }
 
-                if src_caps.contains(&ActionCapability::ExternalIo)
-                    && dst_caps.contains(&ActionCapability::WriteState)
+                if src_caps.contains(&ActionCapability::ExternalIo) && dst_caps.contains(&ActionCapability::WriteState)
                 {
                     edges.push(CompositionRiskEdge {
                         source_step_id: src.step_id.clone(),
@@ -498,9 +481,7 @@ impl CompositionGate {
 fn validate_step_id(id: &str) -> Result<(), CompositionError> {
     if id.is_empty()
         || id.len() > 128
-        || !id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b':'))
+        || !id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b':'))
     {
         return Err(CompositionError::InvalidStepId);
     }
@@ -541,10 +522,7 @@ mod tests {
         );
         let d_exfil = gate.evaluate_step(&exfil).unwrap();
         assert!(!d_exfil.allowed);
-        assert!(d_exfil
-            .violation_codes
-            .iter()
-            .any(|c| c == "intra_step_read_sensitive_and_external_io"));
+        assert!(d_exfil.violation_codes.iter().any(|c| c == "intra_step_read_sensitive_and_external_io"));
     }
 
     #[test]
@@ -562,22 +540,15 @@ mod tests {
 
         // Confidentiality exfiltration ReadSensitive -> PureCompute -> ExternalIo ALWAYS blocked,
         // even when approved and separated by verifier boundaries.
-        let exfil_chain = gate
-            .evaluate_chain(&[read_s.clone(), pure_s.clone(), send_s.clone()], &[0, 1], true)
-            .unwrap();
+        let exfil_chain =
+            gate.evaluate_chain(&[read_s.clone(), pure_s.clone(), send_s.clone()], &[0, 1], true).unwrap();
         assert!(!exfil_chain.allowed);
-        assert!(exfil_chain
-            .violation_codes
-            .iter()
-            .any(|c| c == "read_sensitive_to_external_io"));
+        assert!(exfil_chain.violation_codes.iter().any(|c| c == "read_sensitive_to_external_io"));
 
         // Integrity escalation ExternalIo -> WriteState blocked without boundary, allowed with boundary.
         let unverified = gate.evaluate_chain(&[send_s.clone(), write_s.clone()], &[], true).unwrap();
         assert!(!unverified.allowed);
-        assert!(unverified
-            .violation_codes
-            .iter()
-            .any(|c| c == "external_io_to_write_state_unverified"));
+        assert!(unverified.violation_codes.iter().any(|c| c == "external_io_to_write_state_unverified"));
 
         let verified = gate.evaluate_chain(&[send_s, write_s], &[0], true).unwrap();
         assert!(verified.allowed);

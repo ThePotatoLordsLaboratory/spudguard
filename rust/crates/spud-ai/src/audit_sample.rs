@@ -127,14 +127,7 @@ impl BernoulliAuditMonitor {
     /// Construct a deterministic monitor with an explicit seed (useful for reproducible audits/tests).
     pub fn new(p_audit: f64, delta: f64, seed: u64) -> Result<Self, AuditSampleError> {
         validate_params(p_audit, delta)?;
-        Ok(Self {
-            p_audit,
-            delta,
-            rng_state: seed,
-            total_steps: 0,
-            audited_steps: 0,
-            audited_error_sum: 0.0,
-        })
+        Ok(Self { p_audit, delta, rng_state: seed, total_steps: 0, audited_steps: 0, audited_error_sum: 0.0 })
     }
 
     /// Construct a monitor seeded from OS CSPRNG entropy (`getrandom`).

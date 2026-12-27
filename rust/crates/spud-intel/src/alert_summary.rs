@@ -266,9 +266,7 @@ impl ThreatAlertSummary {
     pub fn build(input: AlertSummaryInput) -> Result<Self> {
         let dt = OffsetDateTime::from_unix_timestamp(input.observed_at_unix)
             .map_err(|_| IntelError::rejected(codes::BAD_OBSERVATION))?;
-        let observed_at_utc = dt
-            .format(&Rfc3339)
-            .map_err(|_| IntelError::rejected(codes::BAD_OBSERVATION))?;
+        let observed_at_utc = dt.format(&Rfc3339).map_err(|_| IntelError::rejected(codes::BAD_OBSERVATION))?;
 
         check_text(&input.signature)?;
         check_opt_text(input.signature_id.as_deref())?;
@@ -309,8 +307,8 @@ impl ThreatAlertSummary {
             })
             .collect();
 
-        let has_reputation_hit = !feed_hits.is_empty()
-            || input.reputation.as_ref().is_some_and(|r| r.confidence_pct >= 70);
+        let has_reputation_hit =
+            !feed_hits.is_empty() || input.reputation.as_ref().is_some_and(|r| r.confidence_pct >= 70);
 
         let assessment = build_assessment(
             has_reputation_hit,
@@ -389,30 +387,18 @@ impl ThreatAlertSummary {
         };
         match &self.destination_mac {
             Some(mac) => {
-                let _ = writeln!(
-                    out,
-                    "Destination:    {dst_host} ({}{dst_port_part} | MAC: {mac})",
-                    self.destination_ip
-                );
+                let _ =
+                    writeln!(out, "Destination:    {dst_host} ({}{dst_port_part} | MAC: {mac})", self.destination_ip);
             }
             None => {
                 let _ = writeln!(out, "Destination:    {dst_host} ({}{dst_port_part})", self.destination_ip);
             }
         }
-        let _ = writeln!(
-            out,
-            "Enforcement:    {} | Reply: {}",
-            self.enforcement.label(),
-            self.reply_evidence.label()
-        );
+        let _ = writeln!(out, "Enforcement:    {} | Reply: {}", self.enforcement.label(), self.reply_evidence.label());
         let _ = writeln!(out);
         let _ = writeln!(out, "IP Intelligence (Offline)");
 
-        let location = self
-            .geo_asn
-            .as_ref()
-            .and_then(|g| g.location.as_deref())
-            .unwrap_or("unknown");
+        let location = self.geo_asn.as_ref().and_then(|g| g.location.as_deref()).unwrap_or("unknown");
         let _ = writeln!(out, "- Location:     {location}");
 
         let isp_line = match &self.geo_asn {
@@ -434,11 +420,7 @@ impl ThreatAlertSummary {
             .unwrap_or_else(|| "unknown".into());
         let _ = writeln!(out, "- Network:      {network}");
 
-        let usage = self
-            .geo_asn
-            .as_ref()
-            .and_then(|g| g.usage_type.as_deref())
-            .unwrap_or("unknown");
+        let usage = self.geo_asn.as_ref().and_then(|g| g.usage_type.as_deref()).unwrap_or("unknown");
         let _ = writeln!(out, "- Usage Type:   {usage}");
 
         match &self.reputation {
@@ -448,11 +430,7 @@ impl ThreatAlertSummary {
                     (Some(r), None) => format!(" ({r} reports)"),
                     _ => String::new(),
                 };
-                let _ = writeln!(
-                    out,
-                    "- Reputation:   {}% on {}{counts}",
-                    rep.confidence_pct, rep.source_label
-                );
+                let _ = writeln!(out, "- Reputation:   {}% on {}{counts}", rep.confidence_pct, rep.source_label);
                 if !rep.activities.is_empty() {
                     let _ = writeln!(out, "- Activity:     {}", rep.activities.join(", "));
                 }
@@ -562,13 +540,7 @@ fn is_mac_text(s: &str) -> bool {
     if bytes.len() != 17 {
         return false;
     }
-    bytes.iter().enumerate().all(|(i, &b)| {
-        if i % 3 == 2 {
-            b == b':'
-        } else {
-            b.is_ascii_hexdigit()
-        }
-    })
+    bytes.iter().enumerate().all(|(i, &b)| if i % 3 == 2 { b == b':' } else { b.is_ascii_hexdigit() })
 }
 
 #[cfg(test)]
