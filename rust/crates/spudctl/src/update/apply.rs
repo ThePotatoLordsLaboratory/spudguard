@@ -324,7 +324,7 @@ impl ServiceOps for SystemdOps {
         // privileges to the state directory's owner so spudd's private-dir custody checks pass.
         let (out, cleanup_dir) = if nix::unistd::geteuid().is_root() && state_meta.uid() != 0 {
             let mut nonce = [0u8; 12];
-            getrandom::getrandom(&mut nonce).map_err(|_| rej("update_random_failed"))?;
+            getrandom::fill(&mut nonce).map_err(|_| rej("update_random_failed"))?;
             let run_root = std::env::temp_dir().join(format!("spudctl-rehearse-{}", hex::encode(nonce)));
             let sub_scratch = run_root.join("scratch");
             let spudd_copy = run_root.join("spudd");
@@ -504,7 +504,7 @@ pub fn write_status_snapshot(path: &Path, status: &UpdateStatus) -> Result<()> {
     }
     let fname = path.file_name().and_then(|n| n.to_str()).ok_or_else(|| rej("update_dest_invalid"))?;
     let mut nonce = [0u8; 8];
-    getrandom::getrandom(&mut nonce).map_err(|_| rej("update_random_failed"))?;
+    getrandom::fill(&mut nonce).map_err(|_| rej("update_random_failed"))?;
     let tmp = parent.join(format!(".{fname}.tmp-{}", hex::encode(nonce)));
     let res = (|| -> Result<()> {
         let mut file = OpenOptions::new()
@@ -660,7 +660,7 @@ pub fn apply_update<S: ReleaseSource, O: ServiceOps>(
     // Download, cryptographically verify, and extract into a unique private staging folder.
     let assets = source.download_assets(&chosen, opts.target_triple)?;
     let mut tx_nonce = [0u8; 6];
-    getrandom::getrandom(&mut tx_nonce).map_err(|_| rej("update_random_failed"))?;
+    getrandom::fill(&mut tx_nonce).map_err(|_| rej("update_random_failed"))?;
     let tx_id = hex::encode(tx_nonce);
     let run_dir = cfg.staging_dir.join(format!("stage-{}-{}-{tx_id}", chosen.tag(), opts.now_unix));
     fs::DirBuilder::new().mode(0o700).create(&run_dir)?;
@@ -1082,7 +1082,7 @@ fn copy_atomic_rename_only(src: &Path, dest: &Path, mode: u32) -> Result<()> {
     let parent = dest.parent().ok_or_else(|| rej("update_dest_invalid"))?;
     let fname = dest.file_name().and_then(|n| n.to_str()).ok_or_else(|| rej("update_dest_invalid"))?;
     let mut nonce = [0u8; 6];
-    getrandom::getrandom(&mut nonce).map_err(|_| rej("update_random_failed"))?;
+    getrandom::fill(&mut nonce).map_err(|_| rej("update_random_failed"))?;
     let tmp = parent.join(format!(".{fname}.tmp-{}-{}", std::process::id(), hex::encode(nonce)));
     let data = fs::read(src)?;
     let mut out = OpenOptions::new()

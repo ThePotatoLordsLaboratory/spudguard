@@ -131,7 +131,7 @@ pub fn token_hash(token: &str) -> Result<String> {
 /// Python `secrets.token_urlsafe(32)`.
 pub fn new_token() -> Result<String> {
     let mut raw = [0u8; 32];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(raw);
     raw.zeroize();
     Ok(token)
@@ -156,7 +156,7 @@ pub fn is_session_id(id: &str) -> bool {
 /// A fresh public id for a session.
 fn new_session_id() -> Result<String> {
     let mut raw = [0u8; SESSION_ID_CHARS / 2];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     Ok(hex::encode(raw))
 }
 

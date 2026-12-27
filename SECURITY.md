@@ -1,6 +1,6 @@
 # SpudGuard security policy
 
-This policy covers the 1.3.0 source and its release packages. SpudGuard has had no independent security audit.
+This policy covers the 1.4.0 source and its release packages. SpudGuard has had no independent security audit.
 Keep it on networks you administer and retain your other defenses.
 
 ## Report privately
@@ -73,6 +73,6 @@ Keep both manager and gateway backups outside the running system. SQLite stores 
 
 CI runs `osv-scanner` automatically against `rust/Cargo.lock` using `.github/osv-scanner.toml` on every push and pull request (and Dependabot checks weekly for Rust and GitHub Actions updates), so any new unreviewed advisory fails CI immediately. Automated lockfile scanners report one reviewed transitive upstream advisory in `rust/Cargo.lock`, verified against both Linux release targets (`x86_64` and `aarch64`):
 
-- **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3` via `ed25519-dalek 2.2`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking workspace migration to `ed25519-dalek 3.x` (`curve25519-dalek 5.1.0+`). *(Prior `RUSTSEC-2023-0071` and `RUSTSEC-2026-0387` advisories were resolved by upgrading `ssh-key` to `0.7.0` and `p256` to `0.14.0`.)*
+- **`RUSTSEC-2026-0620` (`curve25519-dalek 4.1.3` via `ed25519-dalek 2.2`):** Affects only the opt-in AVX-512 backend, which is excluded at compile time on stable Rust (`x86_64` uses AVX2/serial; `aarch64` uses serial). Tracking workspace migration to `ed25519-dalek 3.x` (`curve25519-dalek 5.1.0+`). *(Prior `RUSTSEC-2023-0071`, `RUSTSEC-2026-0387`, `RUSTSEC-2026-0720`, and `RUSTSEC-2026-0721` advisories were resolved by upgrading `ssh-key` to `0.7.0`, `p256` to `0.14.0`, and `etherparse` to `0.21.2`.)*
 
 Read the [README](README.md) for setup and current limits. The [Apache License 2.0](LICENSE) includes the warranty disclaimer.

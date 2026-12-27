@@ -129,7 +129,7 @@ pub fn str_or_int(value: &Value) -> Option<String> {
 /// pseudonyms). `no_randomness` when the system gives none; never a fixed or reused value.
 pub fn fresh_salt() -> AiResult<[u8; 32]> {
     let mut salt = [0_u8; 32];
-    getrandom::getrandom(&mut salt).map_err(|_| AiError::rejected("no_randomness"))?;
+    getrandom::fill(&mut salt).map_err(|_| AiError::rejected("no_randomness"))?;
     Ok(salt)
 }
 

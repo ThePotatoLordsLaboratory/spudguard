@@ -145,7 +145,7 @@ fn write(path: &Path, data: &[u8]) -> Result<()> {
 
 fn random_serial() -> Result<rcgen::SerialNumber> {
     let mut b = [0u8; 16];
-    getrandom::getrandom(&mut b).map_err(|_| rej("pki_random"))?;
+    getrandom::fill(&mut b).map_err(|_| rej("pki_random"))?;
     if let Some(first) = b.first_mut() {
         *first &= 0x7f;
         *first |= 0x01;

@@ -46,6 +46,7 @@ pub mod allowlist;
 pub mod approval;
 pub mod auto;
 pub mod caps;
+pub mod composition_gate;
 pub mod containment;
 pub mod deadline;
 pub mod denylist;

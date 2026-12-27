@@ -1114,7 +1114,21 @@ fn day_counts_one(conn: &Connection, day: i64, name: &str) -> Result<u64> {
 /// ([`candidates`]: cases from agent records first, highest level, newest). Behind line 1
 /// (`behind_front`) only the cases [`classify`] has taken. Left out, as today: cases asked about
 /// already, would-be cases the closing step has already decided, rows older than a day.
+#[cfg(test)]
 pub(crate) fn advice_candidates(conn: &Connection, now: f64, limit: usize, behind_front: bool) -> Result<Vec<Candidate>> {
+    advice_candidates_with_settle(conn, now, limit, behind_front, 0)
+}
+
+/// Like [`advice_candidates`], optionally holding medium/low non-agent (gateway/flow) cases for
+/// `gateway_settle_seconds` so `spud-flowd` can flush its covering conversation slot before Line 2
+/// gathers evidence. High/critical (`level >= 10`) and endpoint-sensor cases are never delayed.
+pub(crate) fn advice_candidates_with_settle(
+    conn: &Connection,
+    now: f64,
+    limit: usize,
+    behind_front: bool,
+    gateway_settle_seconds: u32,
+) -> Result<Vec<Candidate>> {
     let limit = i64::try_from(limit).unwrap_or(64);
     let ledger: bool = conn.query_row("SELECT count(*)>0 FROM pragma_database_list WHERE name='closings'", [], |r| r.get(0))?;
     let decided = if ledger {
@@ -1123,6 +1137,12 @@ pub(crate) fn advice_candidates(conn: &Connection, now: f64, limit: usize, behin
         ""
     };
     let via = if behind_front { "AND a.via IS NOT NULL" } else { "" };
+    let settle_cutoff = now - f64::from(gateway_settle_seconds);
+    let settle = if gateway_settle_seconds > 0 {
+        "AND (a.agent = 1 OR a.level >= 10 OR a.observed <= ?3 OR a.offered <= ?3)"
+    } else {
+        ""
+    };
     let front_table = table_exists(conn, "manager_front_answers")?;
     // Behind line 1 (docs/MODEL-LINES.md): line 1's calibrated `suspicious` probability may raise
     // a case's place in line 2's queue, never lower it. A stealth low/medium alert with
@@ -1141,20 +1161,37 @@ pub(crate) fn advice_candidates(conn: &Connection, now: f64, limit: usize, behin
     };
     let mut statement = conn.prepare(&format!(
         "SELECT case_id, source, agent, level, at, observed FROM manager_review_advice a WHERE offered>=?1 {via} \
-         AND NOT EXISTS (SELECT 1 FROM manager_reviews r WHERE r.case_id=a.case_id) {decided} \
+         AND NOT EXISTS (SELECT 1 FROM manager_reviews r WHERE r.case_id=a.case_id) {decided} {settle} \
          {order} LIMIT ?2"
     ))?;
-    let rows = statement.query_map(params![now - TOO_OLD_SECONDS, limit], |r| {
-        Ok(Candidate {
-            case_id: r.get(0)?,
-            source: Source::Advice { would_be: r.get::<_, String>(1)? == "would_be" },
-            agent: r.get(2)?,
-            level: r.get(3)?,
-            at: r.get(4)?,
-            observed: r.get(5)?,
-        })
-    })?;
-    Ok(rows.collect::<std::result::Result<_, _>>()?)
+    let rows = if gateway_settle_seconds > 0 {
+        statement
+            .query_map(params![now - TOO_OLD_SECONDS, limit, settle_cutoff], |r| {
+                Ok(Candidate {
+                    case_id: r.get(0)?,
+                    source: Source::Advice { would_be: r.get::<_, String>(1)? == "would_be" },
+                    agent: r.get(2)?,
+                    level: r.get(3)?,
+                    at: r.get(4)?,
+                    observed: r.get(5)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?
+    } else {
+        statement
+            .query_map(params![now - TOO_OLD_SECONDS, limit], |r| {
+                Ok(Candidate {
+                    case_id: r.get(0)?,
+                    source: Source::Advice { would_be: r.get::<_, String>(1)? == "would_be" },
+                    agent: r.get(2)?,
+                    level: r.get(3)?,
+                    at: r.get(4)?,
+                    observed: r.get(5)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?
+    };
+    Ok(rows)
 }
 
 /// An ended case taken to be asked about in advice mode.
@@ -1405,5 +1442,37 @@ mod advice_tests {
 
         let ordered: Vec<String> = advice_candidates(&conn, T + 60.0, 10, true).unwrap().into_iter().map(|c| c.case_id).collect();
         assert_eq!(ordered, ["crit_unboosted", "high_real", "stealth_low", "high_noise"]);
+    }
+
+    #[test]
+    fn gateway_settle_seconds_holds_medium_gateway_cases_only() {
+        let conn = store();
+        let insert = |id: &str, agent: i64, level: i64, at: f64| {
+            conn.execute(
+                "INSERT INTO manager_review_advice(case_id,source,agent,level,at,observed,opened,offered,body,facts,via) \
+                 VALUES(?1,'queue',?2,?3,?4,?4,?4,?4,'{}','','passed_on')",
+                params![id, agent, level, at],
+            )
+            .unwrap();
+        };
+        insert("gw_medium", 0, 7, T);
+        insert("gw_high", 0, 10, T);
+        insert("agent_medium", 1, 7, T);
+
+        // At T + 40s with 75s settle: agent_medium & gw_high proceed immediately; gw_medium waits.
+        let early: Vec<String> = advice_candidates_with_settle(&conn, T + 40.0, 10, true, 75)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.case_id)
+            .collect();
+        assert_eq!(early, ["agent_medium", "gw_high"]);
+
+        // At T + 80s (past 75s settle): gw_medium is now eligible too.
+        let settled: Vec<String> = advice_candidates_with_settle(&conn, T + 80.0, 10, true, 75)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.case_id)
+            .collect();
+        assert_eq!(settled, ["agent_medium", "gw_high", "gw_medium"]);
     }
 }

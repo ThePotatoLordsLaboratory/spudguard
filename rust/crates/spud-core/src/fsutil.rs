@@ -186,7 +186,7 @@ const NAME_CHARS: &[u8; 37] = b"abcdefghijklmnopqrstuvwxyz0123456789_";
 /// `n` random characters from Python's temporary-name alphabet.
 pub fn random_name(n: usize) -> CoreResult<String> {
     let mut raw = vec![0u8; n];
-    getrandom::getrandom(&mut raw).map_err(|_| CoreError::Io(std::io::Error::other("getrandom")))?;
+    getrandom::fill(&mut raw).map_err(|_| CoreError::Io(std::io::Error::other("getrandom")))?;
     Ok(raw
         .iter()
         .map(|b| char::from(NAME_CHARS.get(usize::from(*b) % NAME_CHARS.len()).copied().unwrap_or(b'a')))

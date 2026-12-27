@@ -118,7 +118,10 @@ use spud_ai::{
 use spud_console::model_control::Selection;
 use spud_proto::{Map, Value, types::ContractVersion, types::Timestamp};
 use spud_store::rusqlite::{OptionalExtension, params};
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 mod checks;
 mod playbook;
@@ -460,6 +463,11 @@ pub(crate) struct MachineFacts {
     /// The offline IP knowledge (`[geoip]`, built-in tables without it), for the defender
     /// lines' network peers (Wave 39D).
     geoip: std::sync::Arc<crate::site::GeoIp>,
+    /// Optional `spud-flowd` conversation summary path (`[feeds.flow_summary]`).
+    flow_summary: Option<PathBuf>,
+    /// Optional delay (seconds) before Line 2 reviews medium/low gateway or flow alerts so
+    /// `spud-flowd` can flush its covering slot first.
+    gateway_settle_seconds: u32,
 }
 
 impl MachineFacts {
@@ -508,7 +516,17 @@ impl MachineFacts {
             detection: site.detection(),
             actions: site.actions().clone(),
             geoip: site.geoip(),
+            flow_summary: site.feeds().flow_summary.as_ref().map(|f| f.path.clone()),
+            gateway_settle_seconds: site.feeds().flow_summary.as_ref().map_or(0, |f| f.settle_seconds),
         }
+    }
+    /// Optional `spud-flowd` conversation summary path (`[feeds.flow_summary]`).
+    pub(crate) fn flow_summary(&self) -> Option<&Path> {
+        self.flow_summary.as_deref()
+    }
+    /// Settle delay (seconds) before Line 2 reviews medium/low gateway or flow alerts.
+    pub(crate) fn gateway_settle_seconds(&self) -> u32 {
+        self.gateway_settle_seconds
     }
     /// The offline IP knowledge (Wave 39D).
     pub(crate) fn geoip(&self) -> &crate::site::GeoIp {
@@ -1521,7 +1539,13 @@ impl Reviewer {
                 let ranked = if checked {
                     Vec::new()
                 } else {
-                    review_store::advice_candidates(manager.queue.0.db(), t, HOLD_MAX as usize + 1, self.settings.behind_front)?
+                    review_store::advice_candidates_with_settle(
+                        manager.queue.0.db(),
+                        t,
+                        HOLD_MAX as usize + 1,
+                        self.settings.behind_front,
+                        self.settings.machines.gateway_settle_seconds(),
+                    )?
                 };
                 let mut skip = if checked { None } else { Some("nothing_to_review") };
                 if !checked && self.playbook_job.is_none() && (!self.prefer_advice || ranked.is_empty()) && let Some(client) = &self.playbook {

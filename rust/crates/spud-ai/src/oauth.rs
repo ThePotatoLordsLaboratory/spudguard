@@ -1207,7 +1207,7 @@ fn open_to_wipe(path: &Path, before: &std::fs::Metadata) -> AiResult<std::fs::Fi
 
 fn random_text<const N: usize>() -> AiResult<Zeroizing<String>> {
     let mut bytes = Zeroizing::new([0_u8; N]);
-    getrandom::getrandom(bytes.as_mut_slice()).map_err(|_| AiError::rejected("oauth_no_randomness"))?;
+    getrandom::fill(bytes.as_mut_slice()).map_err(|_| AiError::rejected("oauth_no_randomness"))?;
     Ok(Zeroizing::new(BASE64_URL_SAFE_NO_PAD.encode(bytes.as_slice())))
 }
 

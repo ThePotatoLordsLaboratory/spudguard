@@ -18,6 +18,18 @@ updates:
     labels:
       - "dependencies"
       - "rust"
+    ignore:
+      # Blocked on upstream ed25519-dalek 3.x (currently implements signature 2.2).
+      - dependency-name: "signature"
+        update-types: ["version-update:semver-major"]
+      # Blocked on unified digest 0.11 stack across sha1 and ed25519-dalek.
+      - dependency-name: "sha2"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "hmac"
+        update-types: ["version-update:semver-minor"]
+      # Deferred cosmetic Markup -> Html migration across console templates.
+      - dependency-name: "maud"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -29,4 +41,4 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "ci"
+      - "github-actions"

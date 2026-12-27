@@ -28,6 +28,7 @@ fn catalogue(toml_text: &str) -> Result<Catalogue, String> {
 struct Fake {
     first: Option<Answer>,
     repeats: BTreeMap<(RepeatKey, String), (u64, bool)>,
+    flow_obs: Option<crate::flow_reply::FlowPairObservation>,
 }
 
 impl Store for Fake {
@@ -36,6 +37,15 @@ impl Store for Fake {
     }
     fn repeats(&mut self, _: &str, by: RepeatKey, key: &str, _: f64, _: u32) -> crate::Result<(u64, bool)> {
         Ok(self.repeats.get(&(by, key.to_owned())).copied().unwrap_or((1, true)))
+    }
+    fn flow_pair_window(
+        &mut self,
+        _: std::net::IpAddr,
+        _: std::net::IpAddr,
+        _: f64,
+        _: u32,
+    ) -> crate::Result<Option<crate::flow_reply::FlowPairObservation>> {
+        Ok(self.flow_obs)
     }
 }
 
@@ -1217,4 +1227,73 @@ fn a_case_on_a_protected_machine_proposes_protecting_the_backups_from_before_its
     let elsewhere = alert("5715", "low", Some("192.0.2.10"), "002");
     let case = Case::of(&elsewhere, &inside(), Kept::NotAgent, None, NOW).unwrap();
     assert_eq!(start_proposal(&case, &protected, &c, NOW), None);
+}
+
+#[test]
+fn listed_inbound_touch_escalates_on_flow_reply_and_closes_only_on_complete_no_reply() {
+    let c = catalogue(
+        "[playbooks]\nopen_services = [\"192.0.2.10:8211/udp\"]\ngame_service = \"192.0.2.10:8211/udp\"\n\
+         one_tap = [\"pause_game_forward\"]\n",
+    )
+    .unwrap();
+    let mut touch = gateway(Some("2403496"), "198.51.100.62", "192.0.2.10", 53_643, 8_211, T);
+    touch.insert("transport".into(), "udp".into());
+
+    // 1. Flow summaries show the host actually replied (and 2 inbound touches) -> escalates to Now
+    //    and proposes pausing the declared game port forward.
+    let mut replied = Fake {
+        first: Some(Answer::No),
+        flow_obs: Some(crate::flow_reply::FlowPairObservation {
+            inbound_flows: 2,
+            reply_flows: 2,
+            reply_packets: 2,
+            reply_bytes: 100,
+            covering_slots: 2,
+            complete_coverage: true,
+        }),
+        ..Fake::default()
+    };
+    let v = decide(&c, &touch, Kept::NotAgent, None, &mut replied).unwrap();
+    assert_eq!((v.playbook.as_str(), v.outcome), ("listed_inbound_touch", Outcome::Now));
+    assert_eq!(answer_of(&v, "no_reply_seen"), (Answer::No, "flow_reply_seen"));
+    assert_eq!(answer_of(&v, "inbound_single_touch"), (Answer::No, "flow_multiple_touches"));
+    let case = Case::of(&touch, &inside(), Kept::NotAgent, None, NOW).unwrap();
+    let p = edge_proposal(c.find(&case).unwrap(), &case, v.outcome, &c).unwrap();
+    assert_eq!((p.kind, p.target.as_str(), p.approval), ("pause_game_forward", "service:192.0.2.10:8211/udp", "one_tap"));
+
+    // 2. Complete, non-overflowed flow slot confirms single inbound touch and zero reply -> routine close.
+    let mut clean = Fake {
+        first: Some(Answer::No),
+        flow_obs: Some(crate::flow_reply::FlowPairObservation {
+            inbound_flows: 1,
+            reply_flows: 0,
+            reply_packets: 0,
+            reply_bytes: 0,
+            covering_slots: 1,
+            complete_coverage: true,
+        }),
+        ..Fake::default()
+    };
+    let v = decide(&c, &touch, Kept::NotAgent, None, &mut clean).unwrap();
+    assert_eq!((v.playbook.as_str(), v.outcome), ("listed_inbound_touch", Outcome::CloseRoutine));
+    assert_eq!(answer_of(&v, "no_reply_seen"), (Answer::Yes, "flow_no_reply_verified"));
+    assert_eq!(answer_of(&v, "inbound_single_touch"), (Answer::Yes, "flow_single_touch_verified"));
+
+    // 3. Incomplete flow slot with zero reply stays fail-closed Daily (never falsely closes routine).
+    let mut incomplete = Fake {
+        first: Some(Answer::No),
+        flow_obs: Some(crate::flow_reply::FlowPairObservation {
+            inbound_flows: 1,
+            reply_flows: 0,
+            reply_packets: 0,
+            reply_bytes: 0,
+            covering_slots: 1,
+            complete_coverage: false,
+        }),
+        ..Fake::default()
+    };
+    let v = decide(&c, &touch, Kept::NotAgent, None, &mut incomplete).unwrap();
+    assert_eq!((v.playbook.as_str(), v.outcome), ("listed_inbound_touch", Outcome::Daily));
+    assert_eq!(answer_of(&v, "no_reply_seen"), (Answer::Unknown, "flow_coverage_incomplete"));
+    assert_eq!(answer_of(&v, "inbound_single_touch"), (Answer::Unknown, "flow_coverage_incomplete"));
 }

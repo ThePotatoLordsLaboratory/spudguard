@@ -276,6 +276,29 @@
    "writer_model_basis": "model of the task that created the file, per the sprint task registry",
    "exposure": "not recorded",
    "attestation": "not recorded"
+  },
+  {
+   "path": "src/atomic_redo.rs",
+   "adoption_ids": [],
+   "origin": "no adoption recorded (treated as original design)",
+   "specs": [],
+   "design_docs": [
+    "docs/PROJECT-ADDITIONS.md"
+   ],
+   "standards": [
+    "RFC 2104"
+   ],
+   "task": {
+    "name": "Wave 64: AdHash mod 2^256 integrity accumulator and signal-fenced atomic REDO publication",
+    "basis": "owner-approved clean-room Rust implementation"
+   },
+   "commit": "958e14e8",
+   "commit_date": "2026-12-26",
+   "commit_trailer_model": "none",
+   "writer_model": "Gemini 4 Neon",
+   "writer_model_basis": "recorded by the task that wrote the file",
+   "exposure": "not recorded",
+   "attestation": "not recorded"
   }
  ]
 }

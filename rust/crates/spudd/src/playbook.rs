@@ -523,6 +523,9 @@ pub enum Check {
 }
 
 /// The window `inbound_single_touch` looks for a second touch in.
+/// Window (seconds) inspected in flow conversation summaries for inbound host replies.
+pub const REPLY_CHECK_WINDOW: u32 = 300;
+/// Window (seconds) for `inbound_single_touch`.
 pub const SINGLE_TOUCH_WINDOW: u32 = 3_600;
 
 impl Check {
@@ -2300,6 +2303,17 @@ pub trait Store {
     fn seen_before(&mut self, _key: &str, _case_id: &str) -> crate::Result<Answer> {
         Ok(Answer::Unknown)
     }
+    /// Inspect `spud-flowd` conversation summaries for an inbound `(src -> dst)` pair around `at`.
+    /// Returns `Ok(None)` when flow summaries are not configured or unavailable.
+    fn flow_pair_window(
+        &mut self,
+        _src: IpAddr,
+        _dst: IpAddr,
+        _at: f64,
+        _window_seconds: u32,
+    ) -> crate::Result<Option<crate::flow_reply::FlowPairObservation>> {
+        Ok(None)
+    }
 }
 
 /// The key a sign-in's source is noted under: its machine, rule, product (when the record
@@ -2318,7 +2332,7 @@ pub struct Answered {
 }
 
 /// Every reason code and its words.
-pub const WHY: [(&str, &str); 84] = [
+pub const WHY: [(&str, &str); 89] = [
     ("map_not_built", "the map of normal traffic is not built yet"),
     ("inside_schedule", "a declared schedule covers its endpoints, service and time"),
     ("no_schedule_declared", "no schedule is declared"),
@@ -2347,6 +2361,11 @@ pub const WHY: [(&str, &str); 84] = [
     ("touched_again", "another case from the same source to the same address within the hour"),
     ("zone_unknown", "the site's own networks do not tell the direction"),
     ("no_flow_summaries", "flow summaries that would show a session back are not read yet"),
+    ("flow_reply_seen", "flow summaries showed return traffic from the destination back to the source"),
+    ("flow_no_reply_verified", "complete flow summaries showed no return traffic from the destination"),
+    ("flow_multiple_touches", "flow summaries showed repeated inbound traffic from the same source"),
+    ("flow_single_touch_verified", "complete flow summaries showed a single inbound touch with no reply"),
+    ("flow_coverage_incomplete", "flow summaries exist but did not completely cover this alert window"),
     ("own_unit", "a unit name under the project's own prefixes"),
     ("other_unit", "a unit name outside the project's own prefixes"),
     ("not_a_unit_file", "the changed file is not a unit file"),
@@ -2709,7 +2728,19 @@ pub fn answer(check: Check, entry: &Entry, case: &Case<'_>, catalogue: &Catalogu
             Some(Zone::Inbound) => match (case.repeat_key(RepeatKey::Pair), case.at) {
                 (Some(key), Some(at)) => match store.repeats(&entry.id, RepeatKey::Pair, &key, at, SINGLE_TOUCH_WINDOW) {
                     Ok((n, _)) if n >= 2 => (Answer::No, "touched_again"),
-                    Ok(_) => (Answer::Unknown, "no_flow_summaries"),
+                    Ok(_) => match (case.src, case.dst) {
+                        (Some(src), Some(dst)) => match store.flow_pair_window(src, dst, at, SINGLE_TOUCH_WINDOW) {
+                            Ok(Some(obs)) if obs.inbound_flows >= 2 => (Answer::No, "flow_multiple_touches"),
+                            Ok(Some(obs)) if obs.reply_flows > 0 => (Answer::No, "flow_reply_seen"),
+                            Ok(Some(obs)) if obs.inbound_flows <= 1 && obs.complete_coverage => {
+                                (Answer::Yes, "flow_single_touch_verified")
+                            }
+                            Ok(Some(_)) => (Answer::Unknown, "flow_coverage_incomplete"),
+                            Ok(None) => (Answer::Unknown, "no_flow_summaries"),
+                            Err(_) => (Answer::Unknown, "store_failed"),
+                        },
+                        _ => (Answer::Unknown, "no_destination"),
+                    },
                     Err(_) => (Answer::Unknown, "store_failed"),
                 },
                 (None, _) => (Answer::Unknown, "no_destination"),
@@ -2737,7 +2768,18 @@ pub fn answer(check: Check, entry: &Entry, case: &Case<'_>, catalogue: &Catalogu
         Check::NoReplySeen => match case.zone {
             None => (Answer::Unknown, "zone_unknown"),
             Some(Zone::Internal | Zone::Outbound) => (Answer::No, "not_inbound"),
-            Some(Zone::Inbound) => (Answer::Unknown, "no_flow_summaries"),
+            Some(Zone::Inbound) => match (case.src, case.dst, case.at) {
+                (Some(src), Some(dst), Some(at)) => match store.flow_pair_window(src, dst, at, REPLY_CHECK_WINDOW) {
+                    Ok(Some(obs)) if obs.reply_flows > 0 => (Answer::No, "flow_reply_seen"),
+                    Ok(Some(obs)) if obs.complete_coverage => (Answer::Yes, "flow_no_reply_verified"),
+                    Ok(Some(_)) => (Answer::Unknown, "flow_coverage_incomplete"),
+                    Ok(None) => (Answer::Unknown, "no_flow_summaries"),
+                    Err(_) => (Answer::Unknown, "store_failed"),
+                },
+                (None, _, _) => (Answer::Unknown, "no_source"),
+                (_, None, _) => (Answer::Unknown, "no_destination"),
+                (_, _, None) => (Answer::Unknown, "no_time"),
+            },
         },
         Check::SourceOutside => match source_role(case) {
             Ok(SourceRole::Outside) => (Answer::Yes, "source_outside"),

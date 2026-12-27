@@ -1042,7 +1042,7 @@ fn build_batch(bridge: &dyn crate::bridges::CaseExportUiBridge, request: &Commun
 /// A fresh job token: 16 bytes from the system's random source, as 32 lowercase hex characters.
 fn batch_job_token() -> Option<String> {
     let mut raw = [0u8; 16];
-    getrandom::getrandom(&mut raw).ok()?;
+    getrandom::fill(&mut raw).ok()?;
     Some(hex::encode(raw))
 }
 

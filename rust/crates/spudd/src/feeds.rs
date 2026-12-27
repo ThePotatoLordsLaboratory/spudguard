@@ -68,6 +68,10 @@ pub struct Config {
     /// Optional `spud-feedsd` loopback OTLP agent telemetry log (`otlp.jsonl`); off when absent.
     #[serde(default)]
     pub otlp: Option<Input>,
+    /// Optional `spud-flowd` conversation summary file (`conversations.jsonl`) for inbound
+    /// reply and single-touch playbook verification; off when absent.
+    #[serde(default)]
+    pub flow_summary: Option<crate::flow_reply::FlowSummaryInput>,
 }
 /// Smallest and largest optional `stale_after_seconds` accepted on a projected file feed
 /// (one minute to seven days).
@@ -327,6 +331,9 @@ impl Config {
         }
         for (_, input) in crate::event_context::inputs(self) {
             input.validate()?;
+        }
+        if let Some(flow_summary) = &self.flow_summary {
+            flow_summary.validate()?;
         }
         Ok(())
     }

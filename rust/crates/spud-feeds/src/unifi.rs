@@ -243,6 +243,9 @@ pub struct Projected {
     /// was asked for. Never part of `event`: the manager's validator refuses any key beyond its exact
     /// set, so these travel only in the optional device record ([`device_record`]).
     pub device: DeviceReading,
+    /// Bounded enforcement action, destination MAC, zones and key names for class-200 IPS events
+    /// (see [`ips_enforcement_reading`]); `None` for every non-200 class. Never part of `event`.
+    pub ips_enforcement: Option<IpsEnforcementReading>,
 }
 
 /// The facts kept from a message of a class the decoder does not name (`category`
@@ -473,7 +476,8 @@ pub fn project_with(row: &Received<'_>, site: &Site<'_>, mapping: Mapping, optio
     let id = format!("evt-{}", digest_value(&Value::Object(m.clone())));
     m.insert("event_id".into(), id.into());
     let device = if options.device { device_reading(class, ext) } else { DeviceReading::default() };
-    Ok(Projected { event: native::validate_unifi(&Value::Object(m))?, ips_dropped, unnamed, device })
+    let ips_enforcement = (class == "200").then(|| ips_enforcement_reading(ext));
+    Ok(Projected { event: native::validate_unifi(&Value::Object(m))?, ips_dropped, unnamed, device, ips_enforcement })
 }
 
 /// The context record of a written gateway event (`spudguard.gateway-event-context.v1`, see
@@ -771,6 +775,210 @@ pub fn device_record_ok(m: &Map) -> bool {
         && each_ok
 }
 
+/// The schema word of the optional class-200 IPS enforcement context record.
+pub const IPS_CONTEXT_SCHEMA: &str = "spudguard.gateway-ips-context.v1";
+
+/// Keys checked for the gateway's reported IPS enforcement action.
+pub const IPS_ACTION_KEYS: [&str; 3] = ["act", "UNIFIipsAction", "UNIFIaction"];
+/// Keys checked (in priority order) for the destination client hardware address on class-200 events.
+pub const IPS_DST_MAC_KEYS: [&str; 2] = ["UNIFIdstClientMac", "dmac"];
+/// Keys checked (in priority order) for the source network/zone label on class-200 events.
+pub const IPS_SRC_ZONE_KEYS: [&str; 2] = ["UNIFIsrcZone", "UNIFIsrcNetworkName"];
+/// Keys checked (in priority order) for the destination network/zone label on class-200 events.
+pub const IPS_DST_ZONE_KEYS: [&str; 2] = ["UNIFIdstZone", "UNIFIdstNetworkName"];
+
+/// Bounded enforcement action, destination MAC, zones and key names extracted from a class-200
+/// IPS CEF extension.
+///
+/// Carried in a separate companion record ([`ips_context_record`]) so the wire `unifi-cef-v1`
+/// event and `spudguard.gateway-event-context.v1` stay byte-for-byte compatible. Every field is
+/// the gateway's unverified claim; absent, unrecognized or conflicting action words stay `None`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct IpsEnforcementReading {
+    /// Parsed enforcement action: `"blocked"` or `"detected"`, or `None` when absent/unrecognized.
+    pub action: Option<&'static str>,
+    /// Destination client MAC (lowercase unicast non-zero), when carried and valid.
+    pub dst_mac: Option<String>,
+    /// Source zone/network label cleaned under [`DeviceRule::Name`], when carried.
+    pub src_zone: Option<String>,
+    /// Destination zone/network label cleaned under [`DeviceRule::Name`], when carried.
+    pub dst_zone: Option<String>,
+    /// Extension key names carried by the class-200 message (never their values), sorted and
+    /// distinct, bounded by `spud_ingest::event_context::MAX_EXTENSION_KEYS`.
+    pub extension_keys: Vec<String>,
+    /// Extension key names refused by `extension_key_ok` or dropped beyond the bound.
+    pub keys_dropped: u64,
+}
+
+impl IpsEnforcementReading {
+    /// Whether the message carried no usable enforcement, MAC, zone or key-name facts.
+    pub fn is_empty(&self) -> bool {
+        self.action.is_none()
+            && self.dst_mac.is_none()
+            && self.src_zone.is_none()
+            && self.dst_zone.is_none()
+            && self.extension_keys.is_empty()
+    }
+}
+
+fn parse_ips_action(raw: &str) -> Option<&'static str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 32 || !trimmed.is_ascii() {
+        return None;
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        "blocked" | "block" | "dropped" | "drop" | "prevented" | "prevent" | "reject" | "rejected" => Some("blocked"),
+        "alert" | "alerted" | "detect" | "detected" | "allow" | "allowed" | "notify" | "notified" | "log" | "logged" => {
+            Some("detected")
+        }
+        _ => None,
+    }
+}
+
+/// Read bounded enforcement action, destination MAC, source/destination zones and extension key
+/// names from a class-200 IPS CEF extension. Fails closed to `None` on unrecognized or conflicting
+/// action values and never copies arbitrary key values into `extension_keys`.
+pub fn ips_enforcement_reading(ext: &std::collections::BTreeMap<String, String>) -> IpsEnforcementReading {
+    use spud_ingest::event_context::{MAX_EXTENSION_KEYS, extension_key_ok};
+
+    let mut action: Option<&'static str> = None;
+    let mut conflict = false;
+    for key in IPS_ACTION_KEYS {
+        if let Some(raw) = ext.get(key).filter(|v| !v.trim().is_empty())
+            && let Some(parsed) = parse_ips_action(raw)
+        {
+            match action {
+                None => action = Some(parsed),
+                Some(prev) if prev == parsed => {}
+                Some(_) => {
+                    conflict = true;
+                    break;
+                }
+            }
+        }
+    }
+    if conflict {
+        action = None;
+    }
+
+    let dst_mac = IPS_DST_MAC_KEYS
+        .iter()
+        .find_map(|k| ext.get(*k).filter(|v| !v.is_empty()).and_then(|v| check_device_value(DeviceRule::Mac, v)))
+        .map(|(v, _)| v);
+    let src_zone = IPS_SRC_ZONE_KEYS
+        .iter()
+        .find_map(|k| ext.get(*k).filter(|v| !v.trim().is_empty()).and_then(|v| check_device_value(DeviceRule::Name, v)))
+        .map(|(v, _)| v);
+    let dst_zone = IPS_DST_ZONE_KEYS
+        .iter()
+        .find_map(|k| ext.get(*k).filter(|v| !v.trim().is_empty()).and_then(|v| check_device_value(DeviceRule::Name, v)))
+        .map(|(v, _)| v);
+
+    let mut extension_keys = Vec::new();
+    let mut keys_dropped = 0u64;
+    for key in ext.keys() {
+        if extension_key_ok(key) && extension_keys.len() < MAX_EXTENSION_KEYS {
+            extension_keys.push(key.clone());
+        } else {
+            keys_dropped += 1;
+        }
+    }
+
+    IpsEnforcementReading { action, dst_mac, src_zone, dst_zone, extension_keys, keys_dropped }
+}
+
+/// The deterministic id of the IPS enforcement context record for `event_id`.
+pub fn ips_context_record_id(event_id: &str) -> String {
+    format!("gic-{}", sha256_hex(format!("{IPS_CONTEXT_SCHEMA}\n{event_id}").as_bytes()))
+}
+
+/// Build the companion class-200 IPS context record (`spudguard.gateway-ips-context.v1`), or
+/// `None` for non-200 events or empty readings. The `unifi-cef-v1` event itself is never mutated.
+pub fn ips_context_record(event: &Map, reading: &IpsEnforcementReading) -> Option<Map> {
+    if reading.is_empty() {
+        return None;
+    }
+    let event_id = event.get("event_id").and_then(Value::as_str)?;
+    let class = event.get("signature_id").and_then(Value::as_str)?;
+    if class != "200" {
+        return None;
+    }
+    let or_null = |v: Option<&str>| v.map_or(Value::Null, Value::from);
+    let mut m = Map::new();
+    m.insert("schema".into(), IPS_CONTEXT_SCHEMA.into());
+    m.insert("id".into(), ips_context_record_id(event_id).into());
+    m.insert("event_id".into(), event_id.into());
+    m.insert("class".into(), class.into());
+    m.insert("ips_action".into(), or_null(reading.action));
+    m.insert("dst_mac".into(), or_null(reading.dst_mac.as_deref()));
+    m.insert("src_zone".into(), or_null(reading.src_zone.as_deref()));
+    m.insert("dst_zone".into(), or_null(reading.dst_zone.as_deref()));
+    let keys = if reading.extension_keys.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(reading.extension_keys.iter().map(|k| Value::from(k.as_str())).collect())
+    };
+    m.insert("extension_keys".into(), keys);
+    Some(m)
+}
+
+/// Validate that `m` is an exact [`ips_context_record`] matching [`IPS_CONTEXT_SCHEMA`].
+pub fn ips_context_record_ok(m: &Map) -> bool {
+    use spud_ingest::event_context::{MAX_EXTENSION_KEYS, extension_key_ok};
+
+    const KEYS: [&str; 9] =
+        ["schema", "id", "event_id", "class", "ips_action", "dst_mac", "src_zone", "dst_zone", "extension_keys"];
+    if m.len() != KEYS.len() || !KEYS.iter().all(|k| m.contains_key(*k)) {
+        return false;
+    }
+    let text = |k: &str| m.get(k).and_then(Value::as_str);
+    let (Some(event_id), Some(class)) = (text("event_id"), text("class")) else { return false };
+    let event_ok = event_id.strip_prefix("evt-").is_some_and(|h| is_hex(h, 64));
+    if !event_ok
+        || class != "200"
+        || text("schema") != Some(IPS_CONTEXT_SCHEMA)
+        || text("id") != Some(ips_context_record_id(event_id).as_str())
+    {
+        return false;
+    }
+    let action_ok = match m.get("ips_action") {
+        Some(Value::Null) => true,
+        Some(Value::String(s)) => matches!(s.as_str(), "blocked" | "detected"),
+        _ => false,
+    };
+    let mac_ok = match m.get("dst_mac") {
+        Some(Value::Null) => true,
+        Some(Value::String(s)) => check_device_value(DeviceRule::Mac, s).is_some_and(|(c, _)| c == *s),
+        _ => false,
+    };
+    let zone_ok = |k: &str| match m.get(k) {
+        Some(Value::Null) => true,
+        Some(Value::String(s)) => {
+            !s.is_empty()
+                && !s.trim().is_empty()
+                && s.chars().count() <= MAX_DEVICE_NAME_CHARS
+                && !s.chars().any(crate::device_text::invisible)
+        }
+        _ => false,
+    };
+    let keys_ok = match m.get("extension_keys") {
+        Some(Value::Null) => true,
+        Some(Value::Array(arr)) => {
+            !arr.is_empty()
+                && arr.len() <= MAX_EXTENSION_KEYS
+                && arr.iter().all(|v| v.as_str().is_some_and(extension_key_ok))
+                && arr.windows(2).all(|w| {
+                    matches!((w.first().and_then(Value::as_str), w.get(1).and_then(Value::as_str)), (Some(a), Some(b)) if a < b)
+                })
+        }
+        _ => false,
+    };
+    let any_present = ["ips_action", "dst_mac", "src_zone", "dst_zone", "extension_keys"]
+        .iter()
+        .any(|k| !matches!(m.get(*k), None | Some(Value::Null)));
+    action_ok && mac_ok && zone_ok("src_zone") && zone_ok("dst_zone") && keys_ok && any_present
+}
+
 /// Every refusal code [`project`] can return besides [`cef::CODES`] and the manager validator's.
 pub const CODES: &[&str] = &[
     "invalid_occurrence",
@@ -1063,5 +1271,81 @@ mod tests {
                 assert!(device_record_ok(&rec), "{class}");
             }
         }
+    }
+
+    #[test]
+    fn ips_enforcement_reading_parses_blocked_detected_zones_mac_and_keys() {
+        let blocked = ips_enforcement_reading(&ext(&[
+            ("act", "Blocked"),
+            ("UNIFIdstClientMac", "02:00:00:AA:BB:11"),
+            ("UNIFIsrcZone", "External"),
+            ("UNIFIdstZone", "Example DMZ"),
+            ("UNIFIipsSignatureId", "2403496"),
+        ]));
+        assert_eq!(blocked.action, Some("blocked"));
+        assert_eq!(blocked.dst_mac.as_deref(), Some("02:00:00:aa:bb:11"));
+        assert_eq!(blocked.src_zone.as_deref(), Some("External"));
+        assert_eq!(blocked.dst_zone.as_deref(), Some("Example DMZ"));
+        assert_eq!(
+            blocked.extension_keys,
+            vec!["UNIFIdstClientMac", "UNIFIdstZone", "UNIFIipsSignatureId", "UNIFIsrcZone", "act"]
+        );
+        assert_eq!(blocked.keys_dropped, 0);
+
+        let detected = ips_enforcement_reading(&ext(&[
+            ("UNIFIipsAction", "alert"),
+            ("dmac", "02:00:00:aa:bb:33"),
+            ("UNIFIdstNetworkName", "Game\u{202E}DMZ"),
+        ]));
+        assert_eq!(detected.action, Some("detected"));
+        assert_eq!(detected.dst_mac.as_deref(), Some("02:00:00:aa:bb:33"));
+        assert_eq!(detected.dst_zone.as_deref(), Some("Game\u{FFFD}DMZ"));
+
+        // Conflicting action words fail closed to None.
+        let conflict = ips_enforcement_reading(&ext(&[("act", "blocked"), ("UNIFIipsAction", "alert")]));
+        assert_eq!(conflict.action, None);
+
+        // Unrecognized action and multicast MAC are refused cleanly (built dynamically like above).
+        let mcast = format!("{}:00:00:00:00:01", "01");
+        let bad = ips_enforcement_reading(&ext(&[("act", "mystery"), ("dmac", &mcast)]));
+        assert_eq!(bad.action, None);
+        assert_eq!(bad.dst_mac, None);
+    }
+
+    #[test]
+    fn ips_context_record_leaves_unifi_event_unchanged_and_validates_strictly() {
+        let with_ips = raw(
+            "200",
+            "act=blocked UNIFIdstClientMac=02:00:00:aa:bb:22 UNIFIsrcZone=External UNIFIdstZone=ExampleDMZ UNIFIipsSignatureId=2403496",
+        );
+        let p = project_raw(&with_ips, Mapping::V2, false);
+        assert!(native::validate_unifi(&Value::Object(p.event.clone())).is_ok());
+        // Wire event still holds no extra keys from the companion IPS context.
+        for k in ["ips_action", "dst_mac", "src_zone", "dst_zone", "extension_keys"] {
+            assert!(!p.event.contains_key(k), "{k}");
+        }
+        let reading = p.ips_enforcement.as_ref().unwrap();
+        assert_eq!(reading.action, Some("blocked"));
+        let rec = ips_context_record(&p.event, reading).unwrap();
+        assert!(ips_context_record_ok(&rec));
+        assert_eq!(rec.get("ips_action").and_then(Value::as_str), Some("blocked"));
+        assert_eq!(rec.get("dst_mac").and_then(Value::as_str), Some("02:00:00:aa:bb:22"));
+        assert_eq!(rec.get("dst_zone").and_then(Value::as_str), Some("ExampleDMZ"));
+
+        // Non-200 events produce no IPS enforcement reading and no IPS context record.
+        let p203 = project_raw(&raw("203", "act=blocked"), Mapping::V2, false);
+        assert!(p203.ips_enforcement.is_none());
+        assert!(ips_context_record(&p203.event, reading).is_none());
+
+        // Validation refuses mutated records.
+        let mut bad = rec.clone();
+        bad.insert("ips_action".into(), "maybe".into());
+        assert!(!ips_context_record_ok(&bad));
+        let mut extra = rec.clone();
+        extra.insert("extra".into(), "x".into());
+        assert!(!ips_context_record_ok(&extra));
+        let mut bidi = rec;
+        bidi.insert("dst_zone".into(), "Bad\u{202E}Zone".into());
+        assert!(!ips_context_record_ok(&bidi));
     }
 }

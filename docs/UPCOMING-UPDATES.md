@@ -1,13 +1,16 @@
 # Upcoming updates
 
-What is still needed after SpudGuard `v1.3.0`. The README keeps a short summary under
-[Still needed (after v1.3.0)](../README.md#still-needed-after-v130).
+What is still needed after SpudGuard `v1.4.0`. The README keeps a short summary under
+[Still needed (after v1.4.0)](../README.md#still-needed-after-v140).
 
 [Documentation index](INDEX.md) · [System state](SYSTEM-STATE.md) · [Roadmap](ROADMAP-TO-RELEASE.md) · [Windows access and coverage](WINDOWS-ACCESS-AND-COVERAGE.md)
 
-This page separates what SpudGuard `v1.3.0` ships today from remaining qualification and planned work. Every planned item still needs testing, review and release approval, and scope or timing can change.
+This page separates what SpudGuard `v1.4.0` ships today from remaining qualification and planned work. Every planned item still needs testing, review and release approval, and scope or timing can change.
 
-## What v1.3.0 covers
+## What v1.4.0 covers
+
+- **Flow-confirmed inbound escalation, settle delay & escalation cards (`spudd`, `spud-flow`, `spud-feeds`, `spud-intel`).** Adds `[feeds.flow_summary]` (`path` + `settle_seconds`) with `2750`/`0640` `SharedOutputDir` custody in `spud-flowd`, escalates listed inbound probes drawing host replies into `manager_playbook_escalations` (`high`/`critical` offline Threat Alert Summary cards), injects flow reply counts into Line 2 `network_context`, extracts class-200 UniFi IPS enforcement/zone context, and ships the dry-run-by-default `spudd::unifi_block` Local API adapter.
+- **Clean-room defense algorithm libraries.** Adds `spud-flow::regime_shift` (two-sided Page–Hinkley/CUSUM + surprise-momentum), `spud-store::atomic_redo` (`AdHash256` + signal-fenced `.pending-redo` publisher), `spud-ai::audit_sample` (`BernoulliAuditMonitor`), and `spud-response::composition_gate` (static capability lattice and transitive taint-flow blocker).
 
 - **Linux fileless & persistence defense (opt-in, off by default).** Adds `#![forbid(unsafe_code)]` `[proc_watch]` (`memfd:` fileless execution, `(deleted)` executables, `/dev/shm`/`/tmp`/`/var/tmp` exec, `/etc/ld.so.preload`, new/reloaded `/proc/modules`) and `[persistence_watch]` (curated systemd units/generators, cron, sudoers, PAM, sshd config, `/etc/profile.d`, `/etc/rc.local`, and explicit `authorized_keys_paths` SHA-256 baseline diff with zero content exfiltration) on `spud-agent`, wired end-to-end into `spud-ingest` and 7 `spudd` rules.
 - **Last-mile manager & feed wiring (opt-in, off by default).** Wires firewall logs in `spud-feedsd`, shell AST evidence (`[detection] enable_shell_ast`), `spud-netsensord` extended sidecar alerts (`extended_path` + `enable_extended_alerts`), loopback OTLP telemetry tailing (`[feeds.otlp]`), and live posture polling (`[intel] posture_report_output` + `posture_poll_seconds`) into `spudd`.
@@ -17,7 +20,7 @@ This page separates what SpudGuard `v1.3.0` ships today from remaining qualifica
 - **Hardened quarantine, network visibility and operator CLIs.** Forced-command `spudd repair-door`, Linux `nftables` hardening, VLAN/QinQ `PACKET_AUXDATA` capture, multi-host `[[feeds.netsensors]]`, bidirectional offline `IpIndex`, DoH/DoT & C2 beaconing detectors, cross-source `net_conn`/flow chains, shell AST & AI-agent harness tools (`spudctl agent-hook`), and offline `spudctl case-bundle` and `spudctl rules-test`.
 - **Windows and macOS PCs through the browser and network.** A Windows 10/11 PC or Mac can open the private console over SSH or a private VPN ([Windows access and coverage](WINDOWS-ACCESS-AND-COVERAGE.md)), and router flows/DNS summaries show their network traffic. Keep your existing endpoint protection on those machines until native sensors ship.
 
-## Still needed (after v1.3.0)
+## Still needed (after v1.4.0)
 
 | Area | Still needed |
 | --- | --- |

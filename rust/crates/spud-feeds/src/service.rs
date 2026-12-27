@@ -1347,7 +1347,7 @@ impl Service {
         let options = unifi::Options { device: u.device_output.is_some() };
         match unifi::project_with(row, &site, mapping, options) {
             Err(e) => counts.refuse(e.code()),
-            Ok(unifi::Projected { event, ips_dropped, unnamed, device }) => {
+            Ok(unifi::Projected { event, ips_dropped, unnamed, device, ips_enforcement: _ }) => {
                 counts.ips_values_dropped += ips_dropped.count();
                 let sid = event.get("signature_id").and_then(Value::as_str).unwrap_or("");
                 let emit_device = if unifi::retention_only(sid) && !u.write_retention_only {

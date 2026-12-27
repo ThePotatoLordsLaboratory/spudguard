@@ -1375,7 +1375,7 @@ pub trait BlockSink {
 pub struct WholeLineFile {
     path: PathBuf,
     max_bytes: u64,
-    parent: crate::paths::PrivateParent,
+    parent: crate::paths::SummaryParent,
     rotated_path: PathBuf,
     rotated_inode: Option<(u64, u64)>,
     rotation_pending: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
@@ -1396,7 +1396,8 @@ pub fn read_tail(path: &Path) -> Result<(TailState, Option<u64>), &'static str> 
         Err(_) => return Err("summary_open_failed"),
         Ok(_) => {}
     }
-    let mut f = crate::paths::open_optional_file(path, false).map_err(|_| "summary_open_failed")?;
+    let parent = crate::paths::SummaryParent::capture(path).map_err(|_| "summary_open_failed")?;
+    let mut f = parent.open_file(path, false).map_err(|_| "summary_open_failed")?;
     let len = f.metadata().map_err(|_| "summary_open_failed")?.len();
     if len == 0 {
         return Ok((TailState::NewFile, None));
@@ -1427,10 +1428,10 @@ impl WholeLineFile {
         if !(MIN_MAX_RECORD_FILE_BYTES..=MAX_MAX_RECORD_FILE_BYTES).contains(&max_bytes) {
             return Err("file_limit_out_of_range");
         }
-        let parent = crate::paths::PrivateParent::capture(path).map_err(|_| "open_failed")?;
+        let parent = crate::paths::SummaryParent::capture(path).map_err(|_| "open_failed")?;
         let rotated_path = crate::paths::rotated(path, 1).ok_or("open_failed")?;
         let inspect = |p: &Path| {
-            let entry = crate::paths::mutable_file(p).map_err(|_| "unsafe_output_name")?;
+            let entry = parent.mutable_file(p).map_err(|_| "unsafe_output_name")?;
             if entry.is_some_and(|(_, _, bytes)| bytes > max_bytes) {
                 return Err("existing_optional_file_exceeds_cap");
             }
@@ -1438,7 +1439,7 @@ impl WholeLineFile {
         };
         let rotated_inode = inspect(&rotated_path)?.map(|(dev, ino, _)| (dev, ino));
         inspect(path)?;
-        let file = crate::paths::open_optional_file(path, true).map_err(|_| "open_failed")?;
+        let file = parent.open_file(path, true).map_err(|_| "open_failed")?;
         let bytes = file.metadata().map_err(|_| "open_failed")?.len();
         Ok(WholeLineFile {
             path: path.to_path_buf(),
@@ -1477,8 +1478,8 @@ impl WholeLineFile {
         use std::os::unix::fs::MetadataExt;
         self.parent.check().map_err(|_| "summary_rotate_failed")?;
         let dir = self.path.parent().ok_or("summary_rotate_failed")?;
-        let active = crate::paths::mutable_file(&self.path).map_err(|_| "summary_rotate_failed")?;
-        let rotated = crate::paths::mutable_file(&self.rotated_path).map_err(|_| "summary_rotate_failed")?;
+        let active = self.parent.mutable_file(&self.path).map_err(|_| "summary_rotate_failed")?;
+        let rotated = self.parent.mutable_file(&self.rotated_path).map_err(|_| "summary_rotate_failed")?;
         let opened = self.file.as_ref().ok_or("summary_rotate_failed")?
             .metadata().map_err(|_| "summary_rotate_failed")?;
         if active.map(|(dev, ino, _)| (dev, ino)) != Some((opened.dev(), opened.ino()))
@@ -1493,7 +1494,7 @@ impl WholeLineFile {
         std::fs::rename(&self.path, &self.rotated_path).map_err(|_| "summary_rotate_failed")?;
         self.rotated_inode = Some((opened.dev(), opened.ino()));
         sync(dir).map_err(|_| "summary_rotate_failed")?;
-        self.file = Some(crate::paths::open_optional_file(&self.path, true).map_err(|_| "summary_reopen_failed")?);
+        self.file = Some(self.parent.open_file(&self.path, true).map_err(|_| "summary_reopen_failed")?);
         if let Some(rotating) = &self.rotation_pending {
             rotating.store(false, std::sync::atomic::Ordering::Release);
         }
@@ -2829,6 +2830,56 @@ mod tests {
         let lines = parse_block(&summary.sink().unwrap().data);
         assert!(matches!(lines.as_slice(), [SummaryLine::Slot(first), SummaryLine::ClockGap { slot_start_unix: T0, slot_secs: 300 }, SummaryLine::Slot(second)]
             if first.complete && second.gaps.contains(Gaps::CLOCK_STEP_BACKWARD)));
+    }
+
+    #[test]
+    fn shared_2750_dir_writes_0640_summary_and_rotates_while_refusing_looser_modes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let shared = dir.path().join("summary-shared");
+        std::fs::create_dir(&shared).unwrap();
+        std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(0o2750)).unwrap();
+        assert_eq!(std::fs::metadata(&shared).unwrap().permissions().mode() & 0o7777, 0o2750);
+
+        let path = shared.join("conversations.jsonl");
+        let cfg = SummaryConfig {
+            path: path.clone(),
+            slot_secs: 300,
+            max_keys_per_slot: 16,
+            max_file_bytes: MIN_MAX_RECORD_FILE_BYTES,
+        };
+        let mut s = ConversationSummary::start(&cfg, vantage(), at(T0));
+        assert!(s.is_on(), "shared 2750 dir must start cleanly: {:?}", s.facts());
+        s.observe(&rec("192.0.2.1", "198.51.100.1", 443, T0, 1));
+        s.tick(at(T0 + 305));
+        s.finish(0, 0);
+        let facts = s.facts();
+        assert_eq!((facts.state, facts.last_error, facts.slots_written), ("writing", None, 2));
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777, 0o640);
+
+        // Re-opening and tail reading an existing 0640 file inside a 2750 dir succeeds and rotates cleanly.
+        assert_eq!(read_tail(&path).unwrap(), (TailState::AfterTrailer, Some(T0 + 300)));
+        let mut sink = WholeLineFile::open(&path, MIN_MAX_RECORD_FILE_BYTES, false).unwrap();
+        sink.rotate().unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777, 0o640);
+        let rotated = shared.join("conversations.jsonl.1");
+        assert_eq!(std::fs::metadata(&rotated).unwrap().permissions().mode() & 0o7777, 0o640);
+
+        // Looser directory modes (0750 without setgid, 0755, 2770) are still refused.
+        for bad_mode in [0o750, 0o755, 0o2770] {
+            let bad = dir.path().join(format!("bad-{bad_mode:o}"));
+            std::fs::create_dir(&bad).unwrap();
+            std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(bad_mode)).unwrap();
+            let bad_cfg = SummaryConfig {
+                path: bad.join("conversations.jsonl"),
+                slot_secs: 300,
+                max_keys_per_slot: 16,
+                max_file_bytes: MIN_MAX_RECORD_FILE_BYTES,
+            };
+            let bad_s = ConversationSummary::start(&bad_cfg, vantage(), at(T0));
+            assert!(!bad_s.is_on(), "mode {bad_mode:o} must be refused");
+            assert_eq!(bad_s.facts().last_error, Some("summary_open_failed"));
+        }
     }
 
 }

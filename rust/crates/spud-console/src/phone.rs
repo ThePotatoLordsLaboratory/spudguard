@@ -632,7 +632,7 @@ pub fn field<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
 /// A fresh request id: a version-4 UUID in lowercase hex.
 pub fn new_request_id() -> Result<String> {
     let mut raw = [0u8; 16];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     Ok(uuid::Builder::from_random_bytes(raw).into_uuid().hyphenated().to_string())
 }
 

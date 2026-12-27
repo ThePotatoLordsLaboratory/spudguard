@@ -221,7 +221,7 @@ pub fn challenge_b64url(stored: &str) -> Option<String> {
 /// Mint a fresh 32-byte random base64url registration challenge for CLI-driven enrollment.
 pub fn mint_registration_challenge() -> std::result::Result<String, &'static str> {
     let mut raw = [0u8; 32];
-    getrandom::getrandom(&mut raw).map_err(|_| "webauthn_random_failed")?;
+    getrandom::fill(&mut raw).map_err(|_| "webauthn_random_failed")?;
     Ok(B64.encode(raw))
 }
 

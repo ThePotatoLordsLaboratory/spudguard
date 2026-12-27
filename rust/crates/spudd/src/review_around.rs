@@ -693,10 +693,23 @@ pub(crate) fn network_context(
     };
     let texts: Vec<String> = addresses.iter().map(IpAddr::to_string).collect();
     let flow = if machines.flow_input() && !texts.is_empty() { Some(stores.flow_alerts(&texts, from, seed, case_id)?) } else { None };
-    let (mut records, top_remote, baseline_conn_p95, above_baseline, outside_remotes) = match (net, &flow) {
-        (None, None) => return Ok(Err(Why::NotAvailable)),
-        (None, Some(None)) => return Ok(Err(Why::NotKept)),
-        (Some(net), _) => {
+    let flow_reply = match (machines.flow_summary(), addresses) {
+        (Some(path), [src, dst, ..]) => crate::flow_reply::inspect_pair_window(
+            path,
+            *src,
+            *dst,
+            seed,
+            crate::playbook::REPLY_CHECK_WINDOW,
+        )
+        .ok()
+        .flatten()
+        .filter(|obs| obs.inbound_flows > 0 || obs.reply_flows > 0),
+        _ => None,
+    };
+    let (mut records, top_remote, baseline_conn_p95, above_baseline, outside_remotes) = match (net, &flow, flow_reply) {
+        (None, None, None) => return Ok(Err(Why::NotAvailable)),
+        (None, Some(None), None) => return Ok(Err(Why::NotKept)),
+        (Some(net), _, _) => {
             let remotes_for_outside: &[String] = if net.all_remotes.is_empty() { &net.remote } else { &net.all_remotes };
             let outside = machines.has_own_networks().then(|| {
                 remotes_for_outside
@@ -713,10 +726,23 @@ pub(crate) fn network_context(
                 outside,
             )
         }
-        (None, Some(Some(_))) => (Vec::new(), Vec::new(), None, None, None),
+        (None, _, _) => (Vec::new(), Vec::new(), None, None, None),
     };
-    if let Some(Some(n)) = flow {
+    if let Some(Some(n)) = flow
+        && records.len() < 8
+    {
         records.push((FLOW_ALERTS.to_owned(), n.min(COUNT_MAX)));
+    }
+    if let Some(obs) = flow_reply {
+        for (code, val) in [
+            ("flow_inbound_touches", obs.inbound_flows),
+            ("flow_reply_flows", obs.reply_flows),
+            ("flow_reply_packets", obs.reply_packets),
+        ] {
+            if val > 0 && records.len() < 8 && !records.iter().any(|(k, _)| k == code) {
+                records.push((code.to_owned(), val.min(COUNT_MAX)));
+            }
+        }
     }
     let window = (-BEFORE_SECONDS, 0);
     Ok(Ok(NetworkContext {

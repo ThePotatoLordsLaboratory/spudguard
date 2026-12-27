@@ -421,6 +421,79 @@ pub(crate) fn open_optional_file(path: &Path, append: bool) -> std::io::Result<s
     Ok(file)
 }
 
+/// Parent directory custody for conversation-summary files: either an owner-only private directory
+/// (`0700` dir / `0600` files, the default) or a setgid group-readable shared output directory
+/// (`2750` dir / `0640` files, matching [`crate::output::SharedOutputDir`] for `spud-flow-out`).
+/// Any looser mode (`0750`, `0755`, `0770`, `2770`, symlinks, wrong owner/group) is refused.
+#[derive(Debug)]
+pub(crate) enum SummaryParent {
+    Private(PrivateParent),
+    Shared(crate::output::SharedOutputDir),
+}
+
+impl SummaryParent {
+    pub(crate) fn capture(path: &Path) -> std::io::Result<Self> {
+        if let Ok(private) = PrivateParent::capture(path) {
+            return Ok(Self::Private(private));
+        }
+        let parent = path.parent().ok_or_else(|| std::io::Error::other("no output parent"))?;
+        crate::output::check_shared_output_dir(parent)
+            .map(Self::Shared)
+            .map_err(std::io::Error::other)
+    }
+
+    pub(crate) fn check(&self) -> std::io::Result<()> {
+        match self {
+            Self::Private(p) => p.check(),
+            Self::Shared(s) => s.check_same().map_err(std::io::Error::other),
+        }
+    }
+
+    pub(crate) fn mutable_file(&self, path: &Path) -> std::io::Result<Option<(u64, u64, u64)>> {
+        use std::os::unix::fs::MetadataExt;
+        match self {
+            Self::Private(_) => mutable_file(path),
+            Self::Shared(s) => match std::fs::symlink_metadata(path) {
+                Ok(meta) => {
+                    s.check_file(&meta).map_err(std::io::Error::other)?;
+                    Ok(Some((meta.dev(), meta.ino(), meta.len())))
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e),
+            },
+        }
+    }
+
+    pub(crate) fn open_file(&self, path: &Path, append: bool) -> std::io::Result<std::fs::File> {
+        use std::os::unix::fs::MetadataExt;
+        match self {
+            Self::Private(_) => open_optional_file(path, append),
+            Self::Shared(s) => {
+                self.check()?;
+                let previous = self.mutable_file(path)?;
+                let file = if append {
+                    s.open_append(path).map_err(std::io::Error::other)?
+                } else {
+                    if previous.is_none() {
+                        return Err(std::io::Error::from(std::io::ErrorKind::NotFound));
+                    }
+                    std::fs::OpenOptions::new().read(true).open(path)?
+                };
+                let meta = file.metadata()?;
+                s.check_file(&meta).map_err(std::io::Error::other)?;
+                let identity = (meta.dev(), meta.ino());
+                self.check()?;
+                if self.mutable_file(path)?.map(|(dev, ino, _)| (dev, ino)) != Some(identity)
+                    || previous.is_some_and(|(dev, ino, _)| (dev, ino) != identity)
+                {
+                    return Err(std::io::Error::other("optional output name changed"));
+                }
+                Ok(file)
+            }
+        }
+    }
+}
+
 pub(crate) fn door_temporary(path: &Path) -> Option<PathBuf> {
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name()?);

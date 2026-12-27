@@ -41,10 +41,12 @@ pub mod console_adapter;
 pub mod detect_state;
 pub mod dns_context;
 pub mod durable;
+pub mod escalation_alert;
 pub mod exchange;
 pub mod feeds;
 pub mod fixture;
 pub mod flow_alerts;
+pub mod flow_reply;
 pub mod fold;
 pub mod freshness;
 pub mod follow;
@@ -72,6 +74,7 @@ mod projection;
 pub mod runtime;
 pub mod settings_snapshot;
 pub mod site;
+pub mod unifi_block;
 
 use spud_proto::{Map, Value};
 

@@ -513,6 +513,15 @@ impl SharedOutputDir {
         Ok(())
     }
 
+    /// Re-check that this directory still exists at the same `(dev, ino, gid)` with mode `2750`.
+    pub fn check_same(&self) -> Result<(), FlowError> {
+        let cur = check_shared_output_dir(&self.path)?;
+        if (cur.dev, cur.ino, cur.gid) != (self.dev, self.ino, self.gid) {
+            return Err(FlowError::Config("shared_output_dir_changed"));
+        }
+        Ok(())
+    }
+
     /// Check `path` if it exists (`lstat` only). `Ok(false)` when there is nothing there.
     pub fn check_existing(&self, path: &Path) -> Result<bool, FlowError> {
         match std::fs::symlink_metadata(path) {

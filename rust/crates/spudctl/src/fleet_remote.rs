@@ -295,7 +295,7 @@ impl Script {
     /// The text sent to `/bin/sh -s`.
     pub fn render(&self) -> Result<String> {
         let mut nonce = [0u8; 8];
-        getrandom::getrandom(&mut nonce).map_err(|_| rej("pki_random"))?;
+        getrandom::fill(&mut nonce).map_err(|_| rej("pki_random"))?;
         let delim = format!("SPUDCTL_EOF_{}", hex::encode(nonce));
         let mut out = String::from("set -eu\n");
         let step = [("P_STEP", self.step.to_owned())];

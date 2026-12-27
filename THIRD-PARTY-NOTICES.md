@@ -2,9 +2,9 @@
 
 This inventory covers every registry package in the workspace lockfile, including build, test and target-specific dependencies. The final column reproduces the licence expression declared in the matching package manifest. A row does not imply that a given binary includes that package.
 
-The full texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). It was collected offline from the original `.crate` archives, each checked against its `Cargo.lock` checksum, and it names the SHA-256 of the lockfile it was made from. Its package index lists all 359 packages with the same declared licences as this table, and points each one at the licence files, inline notices and identified supplemental terms found in its archive. Byte-identical texts are stored once.
+The full texts are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt). It was collected offline from the original `.crate` archives, each checked against its `Cargo.lock` checksum, and it names the SHA-256 of the lockfile it was made from. Its package index lists all 360 packages with the same declared licences as this table, and points each one at the licence files, inline notices and identified supplemental terms found in its archive. Byte-identical texts are stored once.
 
-All 359 of 359 crates resolve to verbatim notices, with 0 unresolved entries. Ten crates whose crates.io archives omit a standalone licence file, `asn1-rs-impl` 0.2.0, `etherparse` 0.21.1, `jni` 0.22.5, `jni-macros` 0.22.5, `jni-sys-macros` 0.4.1, `maud` 0.27.0, `maud_macros` 0.27.0, `rsqlite-vfs` 0.2.0, `rustls-platform-verifier-android` 0.2.0 and `valuable` 0.1.1, were resolved from the exact upstream VCS revision each archive names in its `.cargo_vcs_info.json`. The section "Texts from upstream revisions" lists each repository, commit, file and text SHA-256.
+All 360 of 360 crates resolve to verbatim notices, with 0 unresolved entries. Ten crates whose crates.io archives omit a standalone licence file, `asn1-rs-impl` 0.2.0, `etherparse` 0.21.2, `jni` 0.22.5, `jni-macros` 0.22.5, `jni-sys-macros` 0.4.1, `maud` 0.27.0, `maud_macros` 0.27.0, `rsqlite-vfs` 0.2.0, `rustls-platform-verifier-android` 0.2.0 and `valuable` 0.1.1, were resolved from the exact upstream VCS revision each archive names in its `.cargo_vcs_info.json`. The section "Texts from upstream revisions" lists each repository, commit, file and text SHA-256.
 
 For redistribution, identify what the target actually links, including bundled native code, and ship the applicable texts with the binaries. A row in this table does not mean a binary includes that package. See [Cargo.lock](rust/Cargo.lock) for checksums and [LICENSE](LICENSE) for SpudGuard itself.
 
@@ -93,7 +93,7 @@ For redistribution, identify what the target actually links, including bundled n
 | elliptic-curve | 0.14.3 | Apache-2.0 OR MIT |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | errno | 0.3.15 | MIT OR Apache-2.0 |
-| etherparse | 0.21.1 | MIT OR Apache-2.0 |
+| etherparse | 0.21.2 | MIT OR Apache-2.0 |
 | fallible-iterator | 0.3.0 | MIT/Apache-2.0 |
 | fallible-streaming-iterator | 0.1.9 | MIT/Apache-2.0 |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
@@ -304,6 +304,7 @@ For redistribution, identify what the target actually links, including bundled n
 | toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 |
 | tower | 0.5.3 | MIT |
 | tower-http | 0.6.11 | MIT |
+| tower-http | 0.7.1 | MIT |
 | tower-layer | 0.3.3 | MIT |
 | tower-service | 0.3.3 | MIT |
 | tracing | 0.1.45 | MIT |

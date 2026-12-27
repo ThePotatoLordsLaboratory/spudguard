@@ -102,6 +102,10 @@ pub(crate) struct Step {
     state: Option<std::path::PathBuf>,
     /// The agent ids the site marks protected (`[feeds.agents.devices] protected = true`).
     protected: BTreeSet<String>,
+    /// Optional `spud-flowd` conversation summary path (`[feeds.flow_summary]`), read-only.
+    flow_summary: Option<std::path::PathBuf>,
+    /// Offline IP geolocation/ASN tables (`[geoip]`) for `Outcome::Now` Threat Alert Summaries.
+    geoip: std::sync::Arc<crate::site::GeoIp>,
 }
 
 impl Step {
@@ -136,6 +140,8 @@ impl Step {
                 .as_ref()
                 .map(|a| a.devices.values().filter(|d| d.protected).map(|d| d.agent_id.clone()).collect())
                 .unwrap_or_default(),
+            flow_summary: feeds.flow_summary.as_ref().map(|f| f.path.clone()),
+            geoip: site.geoip(),
         }
     }
 
@@ -177,6 +183,7 @@ fn table_exists(conn: &Connection, table: &str) -> Result<bool> {
 /// Create the tables and note when counting began. In the closing step's open transaction.
 pub(crate) fn open(conn: &Connection, now: Timestamp) -> Result<()> {
     conn.execute_batch(SCHEMA)?;
+    conn.execute_batch(crate::escalation_alert::SCHEMA)?;
     conn.execute("INSERT OR IGNORE INTO manager_playbook_state(name,value) VALUES('kept_since',?1)", [now.as_f64()])?;
     conn.execute("INSERT OR IGNORE INTO manager_playbook_state(name,value) VALUES('evicted_through',0)", [])?;
     Ok(())
@@ -227,6 +234,8 @@ pub(crate) fn kept_details(conn: &Connection, case_id: &str) -> Result<Option<De
 /// The checks' view of the hot queue.
 struct Queue<'c> {
     conn: &'c Connection,
+    flow_summary: Option<&'c std::path::Path>,
+    last_flow_obs: Option<crate::flow_reply::FlowPairObservation>,
 }
 
 impl pb::Store for Queue<'_> {
@@ -267,6 +276,23 @@ impl pb::Store for Queue<'_> {
             Some(first) if first != short_key(&[case_id]) => Answer::Yes,
             _ => Answer::No,
         })
+    }
+
+    fn flow_pair_window(
+        &mut self,
+        src: std::net::IpAddr,
+        dst: std::net::IpAddr,
+        at: f64,
+        window_seconds: u32,
+    ) -> Result<Option<crate::flow_reply::FlowPairObservation>> {
+        let found = match self.flow_summary {
+            Some(path) => crate::flow_reply::inspect_pair_window(path, src, dst, at, window_seconds)?,
+            None => None,
+        };
+        if let Some(obs) = found {
+            self.last_flow_obs = Some(obs);
+        }
+        Ok(found)
     }
 }
 
@@ -469,7 +495,9 @@ fn record(conn: &Connection, step: &Step, event: &Map, ending: Ending, away: (An
         })
         .collect();
     let site = SiteFacts { machines: &step.machines, fresh, away, owner: &step.owner };
-    let verdict = pb::evaluate(entry, &case, &step.catalogue, &site, &mut Queue { conn });
+    let mut queue = Queue { conn, flow_summary: step.flow_summary.as_deref(), last_flow_obs: None };
+    let verdict = pb::evaluate(entry, &case, &step.catalogue, &site, &mut queue);
+    let last_flow_obs = queue.last_flow_obs;
     let checks = pb::answers_text(&verdict.answers);
     // The closing step's own decision, made just before in this transaction (shadow).
     let closing: Option<String> = conn
@@ -519,9 +547,25 @@ fn record(conn: &Connection, step: &Step, event: &Map, ending: Ending, away: (An
     }
     // An edge play told now about the declared game service: propose pausing its forward, one
     // per service and hour.
-    if let Some(p) = pb::edge_proposal(entry, &case, verdict.outcome, &step.catalogue) {
+    let edge_prop = pb::edge_proposal(entry, &case, verdict.outcome, &step.catalogue);
+    if let Some(p) = &edge_prop {
         let hour = (now.as_f64() / 3_600.0).floor().to_string();
-        note_proposal(conn, &p, &[p.kind, &p.target, &hour], case.id, Some(&verdict.playbook), now)?;
+        note_proposal(conn, p, &[p.kind, &p.target, &hour], case.id, Some(&verdict.playbook), now)?;
+    }
+    if verdict.outcome == Outcome::Now
+        && let Some(esc) = crate::escalation_alert::build_escalation(crate::escalation_alert::EscalationInput {
+            case: &case,
+            verdict: &verdict,
+            event,
+            flow_obs: last_flow_obs,
+            geoip: &step.geoip,
+            proposed_action: edge_prop.as_ref().map(|p| p.kind.to_owned()),
+            day: today,
+            now,
+        })
+        && crate::escalation_alert::record_escalation(conn, &esc)?
+    {
+        bump(conn, today, "escalation_alerts", 1)?;
     }
     let unknown: BTreeSet<&str> =
         verdict.answers.iter().filter(|a| a.answer == Answer::Unknown).map(|a| a.check.code()).collect();
@@ -800,7 +844,7 @@ mod tests {
     #[test]
     fn repeats_are_bounded_and_answer_unknown_once_their_window_lost_rows() {
         let (_d, conn) = store();
-        let mut q = Queue { conn: &conn };
+        let mut q = Queue { conn: &conn, flow_summary: None, last_flow_obs: None };
         let entry = crate::playbook::built_in().into_iter().find(|e| e.id == "ssh_password_guessing").unwrap();
         let inside = crate::playbook::Inside::default();
         let note = |id: &str, at: f64| {

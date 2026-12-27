@@ -263,7 +263,7 @@ struct PrivateScratchDir {
 impl PrivateScratchDir {
     fn create(prefix: &str) -> Result<Self> {
         let mut nonce = [0u8; 16];
-        getrandom::getrandom(&mut nonce).map_err(|_| rej("update_random_failed"))?;
+        getrandom::fill(&mut nonce).map_err(|_| rej("update_random_failed"))?;
         let path = std::env::temp_dir().join(format!("{prefix}{}", hex::encode(nonce)));
         fs::DirBuilder::new().mode(0o700).create(&path)?;
         Ok(Self { path })

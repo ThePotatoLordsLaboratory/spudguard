@@ -43,6 +43,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
 
 pub mod advisory;
+pub mod alert_summary;
 pub mod bundle_writer;
 pub mod context;
 pub mod distro;

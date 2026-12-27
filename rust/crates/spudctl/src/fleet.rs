@@ -297,7 +297,7 @@ impl MachineState {
         let mut m = BTreeMap::new();
         for k in ["boot", "detector_device", "enrollment", "target", "vantage"] {
             let mut b = [0u8; 16];
-            getrandom::getrandom(&mut b).map_err(|_| rej("pki_random"))?;
+            getrandom::fill(&mut b).map_err(|_| rej("pki_random"))?;
             m.insert(k.to_owned(), hex::encode(b));
         }
         self.write("ids.json", &serde_json::to_string(&m).map_err(|_| rej("fleet_state_ids"))?)?;

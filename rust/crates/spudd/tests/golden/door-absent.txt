@@ -1,7 +1,7 @@
 == round: store
 main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
-main.detection_checkpoint rows=1 sha256=88317a4ab42209475b2e592203b81e7b331efb8a9b9a04b02136e44135372bb7
+main.detection_checkpoint rows=1 sha256=52d3c21a20a742a56d9cbcfdf6471a47a92cb3f1746b6bb8c21f32ac001319b5
 main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -37,7 +37,8 @@ main.manager_feed_urgent rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e46
 main.manager_first_parts rows=5 sha256=2d7c966355b4c2b43d86907b72443125de3f201d4d40b414b64e8b11a82c7757
 main.manager_first_seen rows=2 sha256=72107bb162161e4fbb8b1dcdde7b5d16848d567ced8da3d9a2476d3801cee144
 main.manager_history_fill rows=1 sha256=6d7dab22823425b16d71089cc070195a232413f5b780d2490474f2d5d6e254d0
-main.manager_playbook_days rows=6 sha256=32b3fed9cdfb84f39fee6f402c52d6d5513eeec2071e6bdac1be5b7465edad6e
+main.manager_playbook_days rows=7 sha256=71f8113dfd0c7831554a8e326629aaa55f2ff8b367f9cbdc1adbb89d753f7d82
+main.manager_playbook_escalations rows=20 sha256=f22782e9410713909d609ad12803437b213be5f24a69188273e3f68f3115ebef
 main.manager_playbook_outcomes rows=20 sha256=74a04b8df7466e7378a1ebf22a1394df8af208c3f3e598400c17f0a1e60c90cd
 main.manager_playbook_proposals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_playbook_repeats rows=20 sha256=2679973888ed9eab9e62544e83ac0f21137c226ec9372223c13ba85438e9afb8
@@ -1026,12 +1027,12 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "threads": "single",
     "worker_threads": 1
   },
-  "hot_bytes": 667648,
+  "hot_bytes": 720896,
   "hot_capacity_events": 10000,
   "hot_cases": {},
   "hot_hold_seconds": 21600,
   "hot_queue": {
-    "bookkeeping_worst_bytes": 389707648,
+    "bookkeeping_worst_bytes": 396802164,
     "bytes_by_part": {
       "actions": 77824,
       "cases": 65536,
@@ -1040,7 +1041,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
       "history": 20480,
       "line2": 114688,
       "line3": 45056,
-      "other": 167936,
+      "other": 221184,
       "playbooks": 69632
     },
     "bytes_by_part_at": 1800000340.0,
@@ -1048,9 +1049,9 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "capacity_bytes": 687865856,
     "evicted": {},
     "ordinary_byte_limit": 601882624,
-    "ordinary_room_bytes": 601214976,
+    "ordinary_room_bytes": 601161728,
     "planned_case_bytes": 16384,
-    "used_bytes": 667648
+    "used_bytes": 720896
   },
   "last_error": null,
   "last_upkeep_error": null,
@@ -1351,7 +1352,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
 == no_line_3: store
 main.archived_events rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.counters rows=1 sha256=18ec928596feca8886a54370bc0d20e703e3a84466a33cb71e18da9fa49dfec3
-main.detection_checkpoint rows=1 sha256=88317a4ab42209475b2e592203b81e7b331efb8a9b9a04b02136e44135372bb7
+main.detection_checkpoint rows=1 sha256=52d3c21a20a742a56d9cbcfdf6471a47a92cb3f1746b6bb8c21f32ac001319b5
 main.detection_evidence rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_failures rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.detection_findings rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -1382,7 +1383,8 @@ main.manager_feed_urgent rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e46
 main.manager_first_parts rows=5 sha256=2d7c966355b4c2b43d86907b72443125de3f201d4d40b414b64e8b11a82c7757
 main.manager_first_seen rows=2 sha256=72107bb162161e4fbb8b1dcdde7b5d16848d567ced8da3d9a2476d3801cee144
 main.manager_history_fill rows=1 sha256=6d7dab22823425b16d71089cc070195a232413f5b780d2490474f2d5d6e254d0
-main.manager_playbook_days rows=6 sha256=32b3fed9cdfb84f39fee6f402c52d6d5513eeec2071e6bdac1be5b7465edad6e
+main.manager_playbook_days rows=7 sha256=71f8113dfd0c7831554a8e326629aaa55f2ff8b367f9cbdc1adbb89d753f7d82
+main.manager_playbook_escalations rows=20 sha256=f22782e9410713909d609ad12803437b213be5f24a69188273e3f68f3115ebef
 main.manager_playbook_outcomes rows=20 sha256=74a04b8df7466e7378a1ebf22a1394df8af208c3f3e598400c17f0a1e60c90cd
 main.manager_playbook_proposals rows=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 main.manager_playbook_repeats rows=20 sha256=2679973888ed9eab9e62544e83ac0f21137c226ec9372223c13ba85438e9afb8
@@ -2371,12 +2373,12 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "threads": "single",
     "worker_threads": 1
   },
-  "hot_bytes": 614400,
+  "hot_bytes": 667648,
   "hot_capacity_events": 10000,
   "hot_cases": {},
   "hot_hold_seconds": 21600,
   "hot_queue": {
-    "bookkeeping_worst_bytes": 389707648,
+    "bookkeeping_worst_bytes": 396802164,
     "bytes_by_part": {
       "actions": 77824,
       "cases": 65536,
@@ -2384,7 +2386,7 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
       "feeds": 36864,
       "history": 20480,
       "line2": 114688,
-      "other": 159744,
+      "other": 212992,
       "playbooks": 69632
     },
     "bytes_by_part_at": 1800000340.0,
@@ -2392,9 +2394,9 @@ actions.schema_version rows=3 sha256=1beccac9be90329994515395aa7f3bd84f4d1836ad7
     "capacity_bytes": 687865856,
     "evicted": {},
     "ordinary_byte_limit": 601882624,
-    "ordinary_room_bytes": 601268224,
+    "ordinary_room_bytes": 601214976,
     "planned_case_bytes": 16384,
-    "used_bytes": 614400
+    "used_bytes": 667648
   },
   "last_error": null,
   "last_upkeep_error": null,

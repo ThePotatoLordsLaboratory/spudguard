@@ -52,6 +52,7 @@ pub mod network_summary;
 pub mod optional;
 pub mod output;
 pub mod paths;
+pub mod regime_shift;
 pub mod sampling;
 pub mod sequence;
 pub mod service;

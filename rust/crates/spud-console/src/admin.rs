@@ -127,7 +127,7 @@ pub fn is_unlock_id(id: &str) -> bool {
 /// A new unlock's id: 128 random bits as 32 lower-case hex digits. Not derived from anything.
 fn new_unlock_id() -> Result<String> {
     let mut raw = [0u8; 16];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     Ok(hex::encode(raw))
 }
 
@@ -416,7 +416,7 @@ impl KeyHash {
 /// The line kept for `secret`, with a fresh salt.
 fn hash_key(secret: &str, rounds: u32) -> Result<Zeroizing<String>> {
     let mut salt = [0u8; 16];
-    getrandom::getrandom(&mut salt).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut salt).map_err(|_| ConsoleError::operator_unavailable())?;
     let hash = pbkdf2(secret.as_bytes(), &salt, rounds)?;
     Ok(Zeroizing::new(format!("{KEY_FORMAT}:{rounds}:{}:{}\n", hex::encode(salt), hex::encode(hash.as_slice()))))
 }
@@ -854,7 +854,7 @@ pub fn new_challenge(store: &mut OperatorStore, admin: &AdminSettings, s: &Signe
         return Err(refused());
     }
     let mut raw = [0u8; 32];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     let challenge = format!("{CHALLENGE_PREFIX}{}", hex::encode(raw));
     store.db.execute_batch(ADMIN_SCHEMA)?;
     let now = store.now();
@@ -874,7 +874,7 @@ pub fn new_webauthn_challenge(store: &mut OperatorStore, admin: &AdminSettings, 
         return Err(refused());
     }
     let mut raw = [0u8; 32];
-    getrandom::getrandom(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(&mut raw).map_err(|_| ConsoleError::operator_unavailable())?;
     let stored = format!("{}{}", crate::webauthn::WEBAUTHN_CHALLENGE_PREFIX, hex::encode(raw));
     let b64 = crate::webauthn::challenge_b64url(&stored).ok_or_else(ConsoleError::operator_unavailable)?;
     store.db.execute_batch(ADMIN_SCHEMA)?;
@@ -1392,7 +1392,7 @@ fn otpauth(secret: &str) -> Zeroizing<String> {
 pub fn init_totp(file: Option<&Path>, force: bool, qr: bool, colour: bool) -> Result<Zeroizing<String>> {
     let file = file.ok_or(ConsoleError::new(400, "admin_totp_file_not_set"))?;
     let mut secret = Zeroizing::new([0u8; TOTP_SECRET_BYTES]);
-    getrandom::getrandom(secret.as_mut_slice()).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(secret.as_mut_slice()).map_err(|_| ConsoleError::operator_unavailable())?;
     put_file(file, secret.as_slice(), force)?;
     let text = base32(secret.as_slice());
     let uri = otpauth(&text);
@@ -1538,7 +1538,7 @@ pub(crate) fn keep_test_key(file: &Path, key: &str) -> Result<()> {
 fn generated_key() -> Result<Zeroizing<String>> {
     const LETTERS: &[u8; 32] = b"abcdefghijkmnpqrstuvwxyz23456789";
     let mut raw = Zeroizing::new([0u8; 32]);
-    getrandom::getrandom(raw.as_mut_slice()).map_err(|_| ConsoleError::operator_unavailable())?;
+    getrandom::fill(raw.as_mut_slice()).map_err(|_| ConsoleError::operator_unavailable())?;
     Ok(Zeroizing::new(raw.iter().filter_map(|b| LETTERS.get(usize::from(b & 31))).map(|b| char::from(*b)).collect()))
 }
 

@@ -1,8 +1,8 @@
 SpudGuard third-party license texts and attributions
 ====================================================
 
-Cargo.lock SHA-256  a5afa717a1a97dfe329f99b05aa221724fe17849da0f40dd8dcae260e1c64081
-359 registry packages. Each reference points to a text below.
+Cargo.lock SHA-256  774387254e26b07cb72f2d3b5b51b7c219b901b3fede95b474f25146acbcc4a7
+360 registry packages. Each reference points to a text below.
 Byte-identical texts share one number. Inline notices are excerpts.
 Supplemental texts identify their source package. Common terms alone
 cannot establish the copyright holders of another package.
@@ -359,8 +359,8 @@ errno-0.3.15  [MIT OR Apache-2.0]
   T0288  LICENSE-MIT
   Inline notices  T0137 T0199
 
-etherparse-0.21.1  [MIT OR Apache-2.0]
-  T0161  LICENSE-MIT (upstream bdfcb9b3bd53)
+etherparse-0.21.2  [MIT OR Apache-2.0]
+  T0161  LICENSE-MIT (upstream bb30178b3619)
   T0416  Supplement from jni-sys-0.4.1/LICENSE-APACHE
   Inline notices  T0221
 
@@ -1239,6 +1239,9 @@ tower-0.5.3  [MIT]
 tower-http-0.6.11  [MIT]
   T0176  LICENSE
 
+tower-http-0.7.1  [MIT]
+  T0176  LICENSE
+
 tower-layer-0.3.3  [MIT]
   T0148  LICENSE
 
@@ -1501,10 +1504,10 @@ asn1-rs-impl-0.2.0
   https://github.com/rusticata/asn1-rs
   Revision a20e5f7319c896737ad0f2557037817b91ad854f  LICENSE-MIT
 
-etherparse-0.21.1
+etherparse-0.21.2
   T0161  SHA-256 4be7e6a9b3e7293807bbebfd081941c2d87fa445733e1ad0a9fc6efbc4f3029a
   https://github.com/JulianSchmid/etherparse
-  Revision bdfcb9b3bd53ba1f740a3a06cc58029a13495d89  LICENSE-MIT
+  Revision bb30178b3619f8b8b96d75afe39915fbc8a8e599  LICENSE-MIT
 
 jni-0.22.5
   T0517  SHA-256 fea1d5bf3dd71605ce5d7d2ff695c1837e914c77195e523a86b5391716477960

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.0 - 2026-12-26
+
+Feature and reliability release connecting flow conversation summaries into manager playbooks and Line 2 review evidence, adding high-priority playbook escalation alerts with offline Threat Alert Summary cards, adding clean-room defensive algorithm libraries across five crates, adding a dry-run-by-default UniFi Local API containment adapter, and updating Rust dependencies (`getrandom 0.4.4`, `tower-http 0.7.1`, `ssh-key 0.7.0`, `p256 0.14.0`, `nix 0.32.0`). All new collectors, adapters, and response features remain **off or dry-run by default**.
+
+### Flow-confirmed inbound escalation, settle delay & escalation alerts (`spudd`, `spud-flow`, `spud-feeds`, `spud-intel`)
+
+- **Flow-summary reply detection in playbooks (`spudd::flow_reply`, `[feeds.flow_summary]`):** Reads `spud-flowd`'s `conversations.jsonl` strictly read-only to evaluate `Check::NoReplySeen` and `Check::InboundSingleTouch`, escalating listed/reputation inbound probes to `Outcome::Now` whenever return packets (`flow_reply_seen`) or repeated touches (`flow_multiple_touches`) are observed while refusing to auto-close incomplete or overflowed slots (`flow_coverage_incomplete`).
+- **Shared `2750`/`0640` conversation-summary custody (`spud-flow`):** Extends `WholeLineFile` and `read_tail` with `SummaryParent` so `spud-flowd` accepts `SharedOutputDir` (`2750` setgid directory / `0640` group-readable files, matching `spud-flow-out`) across restarts and log rotations while keeping `0700`/`0600` as default and refusing looser permissions (`0750`, `0755`, `2770`, `0660`).
+- **High-priority escalation alerts & offline Threat Alert Summary cards (`spudd::escalation_alert`, `spud-intel::alert_summary`):** Persists `Outcome::Now` escalations into a bounded additive `manager_playbook_escalations` table (`high`/`critical`, cap 512 rows) carrying offline JSON + plain-text Threat Alert Summary cards (`Authority::None`) that honestly distinguish `blocked` vs `detected_only_not_blocked` and `reply_observed` vs `no_reply_observed`.
+- **Post-flush flow settle delay for Line 2 (`[feeds.flow_summary] settle_seconds`):** Optionally holds medium/low non-agent gateway and flow cases (default `0`, cap `600` seconds; never delays high/critical or sensor cases) until `spud-flowd` flushes its covering slot, and injects `flow_inbound_touches`, `flow_reply_flows`, and `flow_reply_packets` into Line 2 `network_context`.
+- **Class-200 UniFi IPS enforcement context (`spud-feeds::unifi`):** Adds `spudguard.gateway-ips-context.v1` (`IpsEnforcementReading`, `ips_context_record`, `ips_context_record_ok`) to extract `blocked` vs `detected` enforcement actions (fail-closed on unknown/conflicting keys), destination client MAC, source/destination zones, and bounded sorted `extension_keys` (key names only) without altering `unifi-cef-v1` or `spudguard.gateway-event-context.v1`.
+- **Dry-run UniFi Local API blocklist & game-forward adapter (`spudd::unifi_block`):** Fail-closed adapter for timed external IP/narrow-CIDR blocking (`>= /24` IPv4, `>= /48` IPv6, `60..=86400s` TTL, protected-IP refusal) via a managed firewall address group and read-before-write port-forward pause/resume. Defaults strictly to `ExecutionMode::DryRun`, routes through `spud-ai`'s pinned-TLS HTTP client with SHA-256-pinned owner-only API keys in `Zeroizing`, and enforces `CompositionGate` with zero new Cargo dependencies.
+
+### Clean-room defense algorithms (`spud-flow`, `spud-store`, `spud-ai`, `spud-response`)
+
+- **Two-sided Page–Hinkley / CUSUM + surprise-momentum detector (`spud-flow::regime_shift`):** Bounded non-stationary regime-shift detector for central subnet/endpoint baseline drift and alert-fatigue suppression.
+- **`AdHash256` integrity accumulator & signal-fenced atomic `REDO` publisher (`spud-store::atomic_redo`):** `O(1)` order-independent accumulator (explicit unkeyed boundary + RFC 2104 keyed HMAC-SHA256 helper) paired with `SignalFd`-fenced `.pending-redo` crash-safe multi-file publication.
+- **Anytime Bernoulli sampling monitor (`spud-ai::audit_sample`):** Randomized inspection monitor providing Horvitz–Thompson estimates, Azuma–Hoeffding upper confidence bounds, and ~10x tighter exact zero-failure supermartingale bounds.
+- **Static capability lattice & transitive taint-flow gate (`spud-response::composition_gate`):** Executor-safe (`#![forbid(unsafe_code)]`, `grants_execution_authority() == false`) playbook composition checker blocking transitive `ReadSensitive -> ExternalIo` escalation and unverified state writes.
+
+### Dependencies & CI hygiene
+
+- Upgrades `etherparse` to `0.21.2` (fixing `RUSTSEC-2026-0720` and `RUSTSEC-2026-0721`), `getrandom` to `0.4.4` (migrating all workspace calls to `getrandom::fill`), `tower-http` to `0.7.1`, `ssh-key` to `0.7.0`, `p256` to `0.14.0`, `nix` to `0.32.0`, and refreshes `THIRD-PARTY-LICENSES.txt` / `THIRD-PARTY-NOTICES.md` across all 360 crates (resolving `RUSTSEC-2023-0071`, `RUSTSEC-2026-0387`, `RUSTSEC-2026-0720`, and `RUSTSEC-2026-0721`).
+- Updates `.github/dependabot.yml` with explicit ignores for upstream-blocked major/minor splits (`signature 3.x`, `sha2 0.11`, `hmac 0.13`, `maud 0.28`) and aligns GitHub Actions PR labels.
+
 ## 1.3.0 - 2026-12-19
 
 Feature, defense-depth, and supply-chain hardening release wiring five built-in collector/analysis modules end-to-end into `spud-feedsd` and `spudd`, adding two pure-safe-Rust Linux fileless and persistence watchers on `spud-agent`, and adding automated CI dependency scanning (`osv-scanner` + Dependabot) and a dedicated privacy policy. All new collectors and detectors stay **off by default**.
